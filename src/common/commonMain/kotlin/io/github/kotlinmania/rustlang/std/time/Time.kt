@@ -151,7 +151,11 @@ import io.github.kotlinmania.rustlang.std.sys.time.UNIX_EPOCH as SYS_UNIX_EPOCH
  */
 public open class Instant(
     public var value: io.github.kotlinmania.rustlang.std.sys.time.Instant,
-) : Add<Duration, Instant>, AddAssign<Duration>, Sub<Duration, Instant>, SubAssign<Duration>, Comparable<Instant> {
+) : Add<Duration, Instant>,
+    AddAssign<Duration>,
+    Sub<Duration, Instant>,
+    SubAssign<Duration>,
+    Comparable<Instant> {
     public var field0: io.github.kotlinmania.rustlang.std.sys.time.Instant
         get() = value
         set(v) {
@@ -335,7 +339,11 @@ public open class Instant(
          * val now = Instant.now()
          * ```
          */
-        public fun now(): Instant = Instant(io.github.kotlinmania.rustlang.std.sys.time.Instant.now())
+        public fun now(): Instant =
+            Instant(
+                io.github.kotlinmania.rustlang.std.sys.time.Instant
+                    .now(),
+            )
     }
 }
 
@@ -432,7 +440,12 @@ public open class Instant(
  */
 public open class SystemTime(
     public var value: io.github.kotlinmania.rustlang.std.sys.time.SystemTime,
-) : Add<Duration, SystemTime>, AddAssign<Duration>, Sub<Duration, SystemTime>, SubAssign<Duration>, IntoInner<io.github.kotlinmania.rustlang.std.sys.time.SystemTime>, Comparable<SystemTime> {
+) : Add<Duration, SystemTime>,
+    AddAssign<Duration>,
+    Sub<Duration, SystemTime>,
+    SubAssign<Duration>,
+    IntoInner<io.github.kotlinmania.rustlang.std.sys.time.SystemTime>,
+    Comparable<SystemTime> {
     public var field0: io.github.kotlinmania.rustlang.std.sys.time.SystemTime
         get() = value
         set(v) {
@@ -719,7 +732,11 @@ public open class SystemTime(
          * val sysTime = SystemTime.now()
          * ```
          */
-        public fun now(): SystemTime = SystemTime(io.github.kotlinmania.rustlang.std.sys.time.SystemTime.now())
+        public fun now(): SystemTime =
+            SystemTime(
+                io.github.kotlinmania.rustlang.std.sys.time.SystemTime
+                    .now(),
+            )
 
         public override fun fromInner(inner: io.github.kotlinmania.rustlang.std.sys.time.SystemTime): SystemTime = SystemTime(inner)
     }
@@ -789,7 +806,11 @@ public open class SystemTimeError(
      */
     public open fun duration(): Duration = this.value
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append("second time provided was later than self"); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append("second time provided was later than self")
+            Result.Ok(Unit)
+        }
 
     override fun equals(other: Any?): Boolean = other is SystemTimeError && this.value == other.value
 

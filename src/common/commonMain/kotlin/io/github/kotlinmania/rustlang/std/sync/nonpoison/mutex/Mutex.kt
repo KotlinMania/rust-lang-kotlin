@@ -359,7 +359,12 @@ public open class Mutex<T>(
          * ```
          */
         public fun <T> new(t: T): Mutex<T> =
-            Mutex(inner = io.github.kotlinmania.rustlang.std.sys.sync.mutex.futex.Mutex.new(), data = UnsafeCell(t))
+            Mutex(
+                inner =
+                    io.github.kotlinmania.rustlang.std.sys.sync.mutex.futex.Mutex
+                        .new(),
+                data = UnsafeCell(t),
+            )
 
         /**
          * Creates a new mutex in an unlocked state ready for use.
@@ -389,7 +394,9 @@ public open class Mutex<T>(
  */
 public open class MutexGuard<T>(
     public var lock: Mutex<T>,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -449,7 +456,11 @@ public open class MutexGuard<T>(
         }
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
@@ -538,7 +549,9 @@ public open class MappedMutexGuard<T>(
     private val valueGetter: () -> T,
     private val valueSetter: (T) -> Unit,
     public var inner: io.github.kotlinmania.rustlang.std.sys.sync.mutex.futex.Mutex,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -588,7 +601,11 @@ public open class MappedMutexGuard<T>(
         }
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 

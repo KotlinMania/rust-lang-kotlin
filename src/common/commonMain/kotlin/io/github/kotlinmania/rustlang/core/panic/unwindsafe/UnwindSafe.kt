@@ -186,24 +186,24 @@ public interface RefUnwindSafe
  * // ...
  * ```
  */
-public open class AssertUnwindSafe<T>(public var value: T) {
+public open class AssertUnwindSafe<T>(
+    public var value: T,
+) {
     public var field0: T
         get() = value
         set(v) {
             value = v
         }
 
-    public open fun deref(): T {
-        return this.value
-    }
+    public open fun deref(): T = this.value
 
-    public open fun derefMut(): T {
-        return this.value
-    }
+    public open fun derefMut(): T = this.value
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
-        return run { DebugTuple(f, "AssertUnwindSafe").field(this.value).finish(); Result.Ok<Unit, Unit>(Unit) }
-    }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            DebugTuple(f, "AssertUnwindSafe").field(this.value).finish()
+            Result.Ok<Unit, Unit>(Unit)
+        }
 
     public companion object {
         public fun <T> typeLayout(typeLayoutT: TypeLayout<T>): TypeLayout<AssertUnwindSafe<T>> =
@@ -226,17 +226,13 @@ public open class AssertUnwindSafe<T>(public var value: T) {
                 }
             }
 
-        public fun <T> default(defaultTFn: () -> T): AssertUnwindSafe<T> {
-            return AssertUnwindSafe(defaultTFn())
-        }
+        public fun <T> default(defaultTFn: () -> T): AssertUnwindSafe<T> = AssertUnwindSafe(defaultTFn())
 
         /**
          * If a value's type is already `UnwindSafe`,
          * wrapping it in `AssertUnwindSafe` is never incorrect.
          */
-        public fun <T> from(value: T): AssertUnwindSafe<T> {
-            return AssertUnwindSafe(value)
-        }
+        public fun <T> from(value: T): AssertUnwindSafe<T> = AssertUnwindSafe(value)
     }
 }
 
@@ -252,9 +248,7 @@ public open class AssertUnwindSafe<T>(public var value: T) {
 // only thing which doesn't implement it (which then transitively applies to
 // everything else).
 
-public fun <R, F : () -> R> AssertUnwindSafe<F>.callOnce(args: Unit): R {
-    return (this.value)()
-}
+public fun <R, F : () -> R> AssertUnwindSafe<F>.callOnce(args: Unit): R = (this.value)()
 
 public fun <Output, F : Future<Output>> Pin<AssertUnwindSafe<F>>.poll(
     cx: Context,
@@ -270,6 +264,4 @@ public fun <Item, S : AsyncIterator<Item>> Pin<AssertUnwindSafe<S>>.pollNext(cx:
     return this.mapUncheckedMut({ x -> x.value }).pollNext(cx)
 }
 
-public fun <Item, S : AsyncIterator<Item>> AssertUnwindSafe<S>.sizeHint(): Pair<Int, Int?> {
-    return this.value.sizeHint()
-}
+public fun <Item, S : AsyncIterator<Item>> AssertUnwindSafe<S>.sizeHint(): Pair<Int, Int?> = this.value.sizeHint()

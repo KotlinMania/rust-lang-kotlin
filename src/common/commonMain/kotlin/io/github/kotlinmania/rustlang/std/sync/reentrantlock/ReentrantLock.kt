@@ -257,12 +257,13 @@ public open class ReentrantLock<T> internal constructor(
             owner: Tid,
             lockCount: UnsafeCell<UInt>,
             data: UnsafeCell<T>,
-        ): ReentrantLock<T> = ReentrantLock<T>(
-            mutex = mutex,
-            owner = owner,
-            lockCountCtorArg = lockCount,
-            data = data,
-        )
+        ): ReentrantLock<T> =
+            ReentrantLock<T>(
+                mutex = mutex,
+                owner = owner,
+                lockCountCtorArg = lockCount,
+                data = data,
+            )
 
         /**
          * Creates a new re-entrant lock in an unlocked state ready for use.
@@ -328,7 +329,9 @@ public open class Tid(
  */
 public open class ReentrantLockGuard<T>(
     public var lock: ReentrantLock<T>,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -357,7 +360,11 @@ public open class ReentrantLockGuard<T>(
 
     public open fun deref(): T = this.lock.data.value
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 

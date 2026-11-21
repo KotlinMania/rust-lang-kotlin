@@ -75,9 +75,10 @@ public open class ThreadId internal constructor(
 
         public operator fun invoke(
             value: NonZero<ULong, NonZeroU64Inner>,
-        ): ThreadId = ThreadId(
-            valueCtorArg = value,
-        )
+        ): ThreadId =
+            ThreadId(
+                valueCtorArg = value,
+            )
 
         // Generate a new unique thread ID.
         public fun new(): ThreadId {

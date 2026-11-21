@@ -311,8 +311,8 @@ public open class RwLock<T>(
      * }
      * ```
      */
-    public open fun tryRead(): TryLockResult<RwLockReadGuard<T>> {
-        return if (this.inner.tryRead()) {
+    public open fun tryRead(): TryLockResult<RwLockReadGuard<T>> =
+        if (this.inner.tryRead()) {
             when (val tryResult = RwLockReadGuard.new(this)) {
                 is Result.Ok<*, *> -> Result.Ok(tryResult.okValue())
                 is Result.Err<*, *> -> Result.Err(TryLockError.from(tryResult.errValue()))
@@ -320,7 +320,6 @@ public open class RwLock<T>(
         } else {
             Result.Err(TryLockError.WouldBlock())
         }
-    }
 
     /**
      * Locks this `RwLock` with exclusive write access, blocking the current
@@ -398,8 +397,8 @@ public open class RwLock<T>(
      * check(lock.tryWrite().isErr())
      * ```
      */
-    public open fun tryWrite(): TryLockResult<RwLockWriteGuard<T>> {
-        return if (this.inner.tryWrite()) {
+    public open fun tryWrite(): TryLockResult<RwLockWriteGuard<T>> =
+        if (this.inner.tryWrite()) {
             when (val tryResult = RwLockWriteGuard.new(this)) {
                 is Result.Ok<*, *> -> Result.Ok(tryResult.okValue())
                 is Result.Err<*, *> -> Result.Err(TryLockError.from(tryResult.errValue()))
@@ -407,7 +406,6 @@ public open class RwLock<T>(
         } else {
             Result.Err(TryLockError.WouldBlock())
         }
-    }
 
     /**
      * Determines whether the lock is poisoned.
@@ -582,7 +580,13 @@ public open class RwLock<T>(
          * ```
          */
         public fun <T> new(t: T): RwLock<T> =
-            RwLock(inner = io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock.new(), poison = Flag.new(), data = UnsafeCell(t))
+            RwLock(
+                inner =
+                    io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock
+                        .new(),
+                poison = Flag.new(),
+                data = UnsafeCell(t),
+            )
 
         /**
          * Creates a new `RwLock<T>`, with the `Default` value for T.
@@ -617,7 +621,9 @@ public open class RwLockReadGuard<T>(
      * A reference to the internal [sys.RwLock] that we have read-locked.
      */
     public var innerLock: io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -654,7 +660,11 @@ public open class RwLockReadGuard<T>(
 
     public open fun deref(): T = valueGetter()
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
@@ -756,7 +766,9 @@ public open class RwLockWriteGuard<T>(
      * The poison guard. See the [poison] module for more information.
      */
     public var poison: Guard,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -815,7 +827,11 @@ public open class RwLockWriteGuard<T>(
         this.lock.data.value = value
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
@@ -983,7 +999,9 @@ public open class MappedRwLockReadGuard<T>(
      * A reference to the internal [sys.RwLock] that we have read-locked.
      */
     public var innerLock: io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -1020,7 +1038,11 @@ public open class MappedRwLockReadGuard<T>(
 
     public open fun deref(): T = valueGetter()
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
@@ -1116,7 +1138,9 @@ public open class MappedRwLockWriteGuard<T>(
      * The poison guard. See the [poison] module for more information.
      */
     public var poisonGuard: Guard,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -1176,7 +1200,11 @@ public open class MappedRwLockWriteGuard<T>(
         valueSetter(value)
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 

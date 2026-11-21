@@ -97,7 +97,18 @@ public val DAYS_PER_WEEK: ULong = 7uL
  *
  * Alternatively, you can display the value as seconds via [Duration.displaySeconds].
  */
-public open class Duration(public var secs: ULong, public var nanos: Nanoseconds) : Add<Duration, Duration>, AddAssign<Duration>, Sub<Duration, Duration>, SubAssign<Duration>, Mul<UInt, Duration>, MulAssign<UInt>, Div<UInt, Duration>, DivAssign<UInt>, Sum<Duration, Duration> {
+public open class Duration(
+    public var secs: ULong,
+    public var nanos: Nanoseconds,
+) : Add<Duration, Duration>,
+    AddAssign<Duration>,
+    Sub<Duration, Duration>,
+    SubAssign<Duration>,
+    Mul<UInt, Duration>,
+    MulAssign<UInt>,
+    Div<UInt, Duration>,
+    DivAssign<UInt>,
+    Sum<Duration, Duration> {
     public open fun clone(): Duration = Duration(secs, nanos)
 
     public override fun <I : Iterator<Duration>> sum(iter: I): Duration = Duration.sum(iter)
@@ -119,9 +130,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(!Duration.fromSecs(1).isZero())
      * ```
      */
-    public open fun isZero(): Boolean {
-        return this.secs == 0uL && this.nanos.asInner() == 0
-    }
+    public open fun isZero(): Boolean = this.secs == 0uL && this.nanos.asInner() == 0
 
     /**
      * Returns the number of _whole_ seconds contained by this `Duration`.
@@ -145,9 +154,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * [asSecsF32]: Duration.asSecsF32
      * [subsecNanos]: Duration.subsecNanos
      */
-    public open fun asSecs(): ULong {
-        return this.secs
-    }
+    public open fun asSecs(): ULong = this.secs
 
     /**
      * Returns the fractional part of this `Duration`, in whole milliseconds.
@@ -166,9 +173,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(duration.subsecMillis() == 432)
      * ```
      */
-    public open fun subsecMillis(): UInt {
-        return this.nanos.asInner() / NANOS_PER_MILLI
-    }
+    public open fun subsecMillis(): UInt = this.nanos.asInner() / NANOS_PER_MILLI
 
     /**
      * Returns the fractional part of this `Duration`, in whole microseconds.
@@ -187,9 +192,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(duration.subsecMicros() == 234567)
      * ```
      */
-    public open fun subsecMicros(): UInt {
-        return this.nanos.asInner() / NANOS_PER_MICRO
-    }
+    public open fun subsecMicros(): UInt = this.nanos.asInner() / NANOS_PER_MICRO
 
     /**
      * Returns the fractional part of this `Duration`, in nanoseconds.
@@ -208,9 +211,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(duration.subsecNanos() == 10000000)
      * ```
      */
-    public open fun subsecNanos(): UInt {
-        return this.nanos.asInner()
-    }
+    public open fun subsecNanos(): UInt = this.nanos.asInner()
 
     /**
      * Returns the total number of whole milliseconds contained by this `Duration`.
@@ -224,9 +225,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(duration.asMillis() == 5730)
      * ```
      */
-    public open fun asMillis(): U128 {
-        return U128.fromULong(this.secs) * U128.fromULong(MILLIS_PER_SEC) + U128.fromUInt((this.nanos.asInner() / NANOS_PER_MILLI))
-    }
+    public open fun asMillis(): U128 = U128.fromULong(this.secs) * U128.fromULong(MILLIS_PER_SEC) + U128.fromUInt((this.nanos.asInner() / NANOS_PER_MILLI))
 
     /**
      * Returns the total number of whole microseconds contained by this `Duration`.
@@ -240,9 +239,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(duration.asMicros() == 5730023)
      * ```
      */
-    public open fun asMicros(): U128 {
-        return U128.fromULong(this.secs) * U128.fromULong(MICROS_PER_SEC) + U128.fromUInt((this.nanos.asInner() / NANOS_PER_MICRO))
-    }
+    public open fun asMicros(): U128 = U128.fromULong(this.secs) * U128.fromULong(MICROS_PER_SEC) + U128.fromUInt((this.nanos.asInner() / NANOS_PER_MICRO))
 
     /**
      * Returns the total number of nanoseconds contained by this `Duration`.
@@ -256,9 +253,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(duration.asNanos() == 5730023852)
      * ```
      */
-    public open fun asNanos(): U128 {
-        return U128.fromULong(this.secs) * U128.fromUInt(NANOS_PER_SEC) + U128.fromLong(this.nanos.asInner().toLong())
-    }
+    public open fun asNanos(): U128 = U128.fromULong(this.secs) * U128.fromUInt(NANOS_PER_SEC) + U128.fromLong(this.nanos.asInner().toLong())
 
     /**
      * Computes the absolute difference between `self` and `other`.
@@ -272,8 +267,8 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(Duration.new(100, 400000000).absDiff(Duration.new(110, 0)) == Duration.new(9, 600000000))
      * ```
      */
-    public open fun absDiff(other: Duration): Duration {
-        return when (val matchVal = this.checkedSub(other)) {
+    public open fun absDiff(other: Duration): Duration =
+        when (val matchVal = this.checkedSub(other)) {
             null -> {
                 other.checkedSub(this)!!
             }
@@ -282,7 +277,6 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
                 res
             }
         }
-    }
 
     /**
      * Checked `Duration` addition. Computes `self + other`, returning [None]
@@ -331,15 +325,14 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(Duration.new(1, 0).saturatingAdd(Duration.new(ULong.MAX_VALUE, 0)) == Duration.MAX)
      * ```
      */
-    public open fun saturatingAdd(rhs: Duration): Duration {
-        return when (val matchVal = this.checkedAdd(rhs)) {
+    public open fun saturatingAdd(rhs: Duration): Duration =
+        when (val matchVal = this.checkedAdd(rhs)) {
             null -> Duration.MAX
             else -> {
                 val res = matchVal
                 res
             }
         }
-    }
 
     /**
      * Checked `Duration` subtraction. Computes `self - other`, returning [None]
@@ -361,18 +354,21 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
             }
             else -> {
                 val secs = matchVal
-                val nanos = if (this.nanos.asInner() >= rhs.nanos.asInner()) {
-                    this.nanos.asInner() - rhs.nanos.asInner()
-                } else when (val matchVal1 = secs.checkedSub(1uL)) {
-                    null -> {
-                        return null
+                val nanos =
+                    if (this.nanos.asInner() >= rhs.nanos.asInner()) {
+                        this.nanos.asInner() - rhs.nanos.asInner()
+                    } else {
+                        when (val matchVal1 = secs.checkedSub(1uL)) {
+                            null -> {
+                                return null
+                            }
+                            else -> {
+                                val subSecs = matchVal1
+                                secs = subSecs
+                                this.nanos.asInner() + NANOS_PER_SEC - rhs.nanos.asInner()
+                            }
+                        }
                     }
-                    else -> {
-                        val subSecs = matchVal1
-                        secs = subSecs
-                        this.nanos.asInner() + NANOS_PER_SEC - rhs.nanos.asInner()
-                    }
-                }
                 if (false) {
                     check(nanos < NANOS_PER_SEC)
                 }
@@ -394,15 +390,14 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(Duration.new(0, 0).saturatingSub(Duration.new(0, 1)) == Duration.ZERO)
      * ```
      */
-    public open fun saturatingSub(rhs: Duration): Duration {
-        return when (val matchVal = this.checkedSub(rhs)) {
+    public open fun saturatingSub(rhs: Duration): Duration =
+        when (val matchVal = this.checkedSub(rhs)) {
             null -> Duration.ZERO
             else -> {
                 val res = matchVal
                 res
             }
         }
-    }
 
     /**
      * Checked `Duration` multiplication. Computes `self * other`, returning
@@ -455,15 +450,14 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(Duration.new(ULong.MAX_VALUE - 1uL, 0).saturatingMul(2) == Duration.MAX)
      * ```
      */
-    public open fun saturatingMul(rhs: UInt): Duration {
-        return when (val matchVal = this.checkedMul(rhs)) {
+    public open fun saturatingMul(rhs: UInt): Duration =
+        when (val matchVal = this.checkedMul(rhs)) {
             null -> Duration.MAX
             else -> {
                 val res = matchVal
                 res
             }
         }
-    }
 
     /**
      * Checked `Duration` division. Computes `self / other`, returning [None]
@@ -479,8 +473,8 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(Duration.new(2, 0).checkedDiv(0) == null)
      * ```
      */
-    public open fun checkedDiv(rhs: UInt): Duration? {
-        return if (rhs != 0u) {
+    public open fun checkedDiv(rhs: UInt): Duration? =
+        if (rhs != 0u) {
             val (secs, extraSecs) = Pair(this.secs / (rhs.toULong()), this.secs % (rhs.toULong()))
             var (nanos, extraNanos) = Pair(this.nanos.asInner() / rhs, this.nanos.asInner() % rhs)
             nanos += ((extraSecs * (NANOS_PER_SEC.toULong()) + extraNanos.toULong()) / (rhs.toULong())).toUInt()
@@ -491,7 +485,6 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
         } else {
             null
         }
-    }
 
     /**
      * Returns the number of seconds contained by this `Duration` as `Double`.
@@ -506,9 +499,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(dur.asSecsF64() == 2.7)
      * ```
      */
-    public open fun asSecsF64(): Double {
-        return (this.secs.toDouble()) + (this.nanos.asInner().toDouble()) / (NANOS_PER_SEC.toDouble())
-    }
+    public open fun asSecsF64(): Double = (this.secs.toDouble()) + (this.nanos.asInner().toDouble()) / (NANOS_PER_SEC.toDouble())
 
     /**
      * Returns the number of seconds contained by this `Duration` as `Float`.
@@ -523,9 +514,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(dur.asSecsF32() == 2.7)
      * ```
      */
-    public open fun asSecsF32(): Float {
-        return (this.secs.toFloat()) + (this.nanos.asInner().toFloat()) / (NANOS_PER_SEC.toFloat())
-    }
+    public open fun asSecsF32(): Float = (this.secs.toFloat()) + (this.nanos.asInner().toFloat()) / (NANOS_PER_SEC.toFloat())
 
     /**
      * Returns the number of milliseconds contained by this `Duration` as `Double`.
@@ -543,9 +532,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * }
      * ```
      */
-    public open fun asMillisF64(): Double {
-        return (this.secs.toDouble()) * (MILLIS_PER_SEC.toDouble()) + (this.nanos.asInner().toDouble()) / (NANOS_PER_MILLI.toDouble())
-    }
+    public open fun asMillisF64(): Double = (this.secs.toDouble()) * (MILLIS_PER_SEC.toDouble()) + (this.nanos.asInner().toDouble()) / (NANOS_PER_MILLI.toDouble())
 
     /**
      * Returns the number of milliseconds contained by this `Duration` as `Float`.
@@ -563,9 +550,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * }
      * ```
      */
-    public open fun asMillisF32(): Float {
-        return (this.secs.toFloat()) * (MILLIS_PER_SEC.toFloat()) + (this.nanos.asInner().toFloat()) / (NANOS_PER_MILLI.toFloat())
-    }
+    public open fun asMillisF32(): Float = (this.secs.toFloat()) * (MILLIS_PER_SEC.toFloat()) + (this.nanos.asInner().toFloat()) / (NANOS_PER_MILLI.toFloat())
 
     /**
      * Multiplies `Duration` by `Double`.
@@ -609,9 +594,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * Duration.fromSecs(ULong.MAX_VALUE).mulF64(1.0)
      * ```
      */
-    public open fun mulF64(rhs: Double): Duration {
-        return Duration.fromSecsF64(rhs * this.asSecsF64())
-    }
+    public open fun mulF64(rhs: Double): Duration = Duration.fromSecsF64(rhs * this.asSecsF64())
 
     /**
      * Multiplies `Duration` by `Float`.
@@ -635,9 +618,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(dur.mulF32(3.14e5) == Duration.new(847800, 0))
      * ```
      */
-    public open fun mulF32(rhs: Float): Duration {
-        return this.mulF64(rhs.into())
-    }
+    public open fun mulF32(rhs: Float): Duration = this.mulF64(rhs.into())
 
     /**
      * Divides `Duration` by `Double`.
@@ -681,9 +662,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * Duration.fromSecs(ULong.MAX_VALUE).divF64(1.0)
      * ```
      */
-    public open fun divF64(rhs: Double): Duration {
-        return Duration.fromSecsF64(this.asSecsF64() / rhs)
-    }
+    public open fun divF64(rhs: Double): Duration = Duration.fromSecsF64(this.asSecsF64() / rhs)
 
     /**
      * Divides `Duration` by `Float`.
@@ -707,9 +686,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * check(dur.divF32(3.14e5) == Duration.new(0, 8599))
      * ```
      */
-    public open fun divF32(rhs: Float): Duration {
-        return this.divF64(rhs.into())
-    }
+    public open fun divF32(rhs: Float): Duration = this.divF64(rhs.into())
 
     /**
      * Divides `Duration` by `Duration` and returns `Double`.
@@ -763,9 +740,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * }
      * ```
      */
-    public open fun divDurationFloor(rhs: Duration): U128 {
-        return this.asNanos().divFloor(rhs.asNanos())
-    }
+    public open fun divDurationFloor(rhs: Duration): U128 = this.asNanos().divFloor(rhs.asNanos())
 
     /**
      * Divides `Duration` by `Duration` and returns `ULong`, rounding the result towards positive infinity.
@@ -783,9 +758,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * }
      * ```
      */
-    public open fun divDurationCeil(rhs: Duration): U128 {
-        return this.asNanos().divCeil(rhs.asNanos())
-    }
+    public open fun divDurationCeil(rhs: Duration): U128 = this.asNanos().divCeil(rhs.asNanos())
 
     /**
      * Displays `Duration` in seconds, even if it only contains the nanosecond part.
@@ -822,13 +795,9 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
      * }
      * ```
      */
-    public open fun displaySeconds(): DisplaySeconds {
-        return DisplaySeconds(this)
-    }
+    public open fun displaySeconds(): DisplaySeconds = DisplaySeconds(this)
 
-    public override fun add(rhs: Duration): Duration {
-        return (this.checkedAdd(rhs) ?: error("adding durations should not exceed u64::MAX"))
-    }
+    public override fun add(rhs: Duration): Duration = (this.checkedAdd(rhs) ?: error("adding durations should not exceed u64::MAX"))
 
     public operator fun plus(rhs: Duration): Duration = add(rhs)
 
@@ -838,9 +807,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
         this.nanos = updated.nanos
     }
 
-    public override fun sub(rhs: Duration): Duration {
-        return (this.checkedSub(rhs) ?: error("subtracting durations should not be negative"))
-    }
+    public override fun sub(rhs: Duration): Duration = (this.checkedSub(rhs) ?: error("subtracting durations should not be negative"))
 
     public operator fun minus(rhs: Duration): Duration = sub(rhs)
 
@@ -850,9 +817,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
         this.nanos = updated.nanos
     }
 
-    public override fun mul(rhs: UInt): Duration {
-        return (this.checkedMul(rhs) ?: error("multiplying duration by scalar should not exceed u64::MAX"))
-    }
+    public override fun mul(rhs: UInt): Duration = (this.checkedMul(rhs) ?: error("multiplying duration by scalar should not exceed u64::MAX"))
 
     public operator fun times(rhs: UInt): Duration = mul(rhs)
 
@@ -862,9 +827,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
         this.nanos = updated.nanos
     }
 
-    public override operator fun div(rhs: UInt): Duration {
-        return (this.checkedDiv(rhs) ?: error("divisor should not be zero"))
-    }
+    public override operator fun div(rhs: UInt): Duration = (this.checkedDiv(rhs) ?: error("divisor should not be zero"))
 
     public override fun divAssign(rhs: UInt) {
         val updated = this / rhs
@@ -1097,8 +1060,8 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
          * val fiveSeconds = Duration.new(5, 0)
          * ```
          */
-        public fun new(secs: ULong, nanos: UInt): Duration {
-            return if (nanos < NANOS_PER_SEC) {
+        public fun new(secs: ULong, nanos: UInt): Duration =
+            if (nanos < NANOS_PER_SEC) {
                 // SAFETY: nanos < NANOS_PER_SEC, therefore nanos is within the valid range
                 Duration(secs = secs, nanos = Nanoseconds.newUnchecked(nanos))
             } else {
@@ -1107,7 +1070,6 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
                 // SAFETY: nanos % NANOS_PER_SEC < NANOS_PER_SEC, therefore nanos is within the valid range
                 Duration(secs = secs1, nanos = Nanoseconds.newUnchecked(nanos1))
             }
-        }
 
         /**
          * Creates a new `Duration` from the specified number of whole seconds.
@@ -1122,9 +1084,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
          * check(0 == duration.subsecNanos())
          * ```
          */
-        public fun fromSecs(secs: ULong): Duration {
-            return Duration(secs = secs, nanos = Nanoseconds.ZERO)
-        }
+        public fun fromSecs(secs: ULong): Duration = Duration(secs = secs, nanos = Nanoseconds.ZERO)
 
         /**
          * Creates a new `Duration` from the specified number of milliseconds.
@@ -1369,18 +1329,20 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
          * check(res6 == Duration.new(0, 1))
          * ```
          */
-        public fun fromSecsF64(secs: Double): Duration {
-            return run {
+        public fun fromSecsF64(secs: Double): Duration =
+            run {
                 val matchVal = Duration.tryFromSecsF64(secs)
-                when (matchVal) { is Result.Ok<*, *> -> {
-                    val v = matchVal.okValue()
-                    v
-                }; is Result.Err<*, *> -> {
-                    val e = matchVal.errValue()
-                    error("$e")
-                } }
+                when (matchVal) {
+                    is Result.Ok<*, *> -> {
+                        val v = matchVal.okValue()
+                        v
+                    }
+                    is Result.Err<*, *> -> {
+                        val e = matchVal.errValue()
+                        error("$e")
+                    }
+                }
             }
-        }
 
         /**
          * Creates a new `Duration` from the specified number of seconds represented
@@ -1411,64 +1373,66 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
          * check(res6 == Duration.new(0, 1))
          * ```
          */
-        public fun fromSecsF32(secs: Float): Duration {
-            return run {
+        public fun fromSecsF32(secs: Float): Duration =
+            run {
                 val matchVal = Duration.tryFromSecsF32(secs)
-                when (matchVal) { is Result.Ok<*, *> -> {
-                    val v = matchVal.okValue()
-                    v
-                }; is Result.Err<*, *> -> {
-                    val e = matchVal.errValue()
-                    error("$e")
-                } }
+                when (matchVal) {
+                    is Result.Ok<*, *> -> {
+                        val v = matchVal.okValue()
+                        v
+                    }
+                    is Result.Err<*, *> -> {
+                        val e = matchVal.errValue()
+                        error("$e")
+                    }
+                }
             }
-        }
 
-        public fun <I : Iterator<Duration>> sum(iter: I): Duration {
-            return run {
+        public fun <I : Iterator<Duration>> sum(iter: I): Duration =
+            run {
                 var totalSecs: ULong = 0uL
                 var totalNanos: ULong = 0uL
                 for (entry in iter) {
                     totalSecs = (totalSecs.checkedAdd(entry.secs.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
-                    totalNanos = when (val matchVal = totalNanos.checkedAdd(entry.nanos.asInner().toULong())) {
-                        null -> {
-                            totalSecs = (totalSecs.checkedAdd(totalNanos / NANOS_PER_SEC.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
-                            (totalNanos % NANOS_PER_SEC.toULong()) + entry.nanos.asInner().toULong()
+                    totalNanos =
+                        when (val matchVal = totalNanos.checkedAdd(entry.nanos.asInner().toULong())) {
+                            null -> {
+                                totalSecs = (totalSecs.checkedAdd(totalNanos / NANOS_PER_SEC.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
+                                (totalNanos % NANOS_PER_SEC.toULong()) + entry.nanos.asInner().toULong()
+                            }
+                            else -> {
+                                val n = matchVal
+                                n
+                            }
                         }
-                        else -> {
-                            val n = matchVal
-                            n
-                        }
-                    }
                 }
                 totalSecs = (totalSecs.checkedAdd(totalNanos / NANOS_PER_SEC.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
                 totalNanos %= NANOS_PER_SEC.toULong()
                 Duration.new(totalSecs, totalNanos.toUInt())
             }
-        }
 
-        public fun <I : Iterator<Duration>> sumDuration(iter: I): Duration {
-            return run {
+        public fun <I : Iterator<Duration>> sumDuration(iter: I): Duration =
+            run {
                 var totalSecs: ULong = 0uL
                 var totalNanos: ULong = 0uL
                 for (entry in iter) {
                     totalSecs = (totalSecs.checkedAdd(entry.secs.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
-                    totalNanos = when (val matchVal = totalNanos.checkedAdd(entry.nanos.asInner().toULong())) {
-                        null -> {
-                            totalSecs = (totalSecs.checkedAdd(totalNanos / NANOS_PER_SEC.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
-                            (totalNanos % NANOS_PER_SEC.toULong()) + entry.nanos.asInner().toULong()
+                    totalNanos =
+                        when (val matchVal = totalNanos.checkedAdd(entry.nanos.asInner().toULong())) {
+                            null -> {
+                                totalSecs = (totalSecs.checkedAdd(totalNanos / NANOS_PER_SEC.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
+                                (totalNanos % NANOS_PER_SEC.toULong()) + entry.nanos.asInner().toULong()
+                            }
+                            else -> {
+                                val n = matchVal
+                                n
+                            }
                         }
-                        else -> {
-                            val n = matchVal
-                            n
-                        }
-                    }
                 }
                 totalSecs = (totalSecs.checkedAdd(totalNanos / NANOS_PER_SEC.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
                 totalNanos %= NANOS_PER_SEC.toULong()
                 Duration.new(totalSecs, totalNanos.toUInt())
             }
-        }
 
         /**
          * The checked version of [fromSecsF32].
@@ -1704,9 +1668,7 @@ public open class Duration(public var secs: ULong, public var nanos: Nanoseconds
     }
 }
 
-public fun UInt.mul(rhs: Duration): Duration {
-    return rhs * this
-}
+public fun UInt.mul(rhs: Duration): Duration = rhs * this
 
 /**
  * Formats a floating point number in decimal notation.
@@ -1848,20 +1810,18 @@ public fun fmtDecimal(
  * }
  * ```
  */
-public open class DisplaySeconds(public var value: Duration) {
+public open class DisplaySeconds(
+    public var value: Duration,
+) {
     public var field0: Duration
         get() = value
         set(v) {
             value = v
         }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
-        return fmtDisplay(f)
-    }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = fmtDisplay(f)
 
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> {
-        return fmtDecimal(f, this.value.secs, this.value.nanos.asInner(), NANOS_PER_SEC / 10u, "", "s")
-    }
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = fmtDecimal(f, this.value.secs, this.value.nanos.asInner(), NANOS_PER_SEC / 10u, "", "s")
 
     override fun toString(): String = buildString { fmtDisplay(this) }
 }
@@ -1887,11 +1847,13 @@ public open class DisplaySeconds(public var value: Duration) {
  * }
  * ```
  */
-public open class TryFromFloatSecsError(public var kind: TryFromFloatSecsErrorKind) {
+public open class TryFromFloatSecsError(
+    public var kind: TryFromFloatSecsErrorKind,
+) {
     public open fun clone(): TryFromFloatSecsError = TryFromFloatSecsError(kind)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
-        return when (this.kind) {
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        when (this.kind) {
             TryFromFloatSecsErrorKind.Negative -> {
                 "cannot convert float seconds to Duration: value is negative"
             }
@@ -1899,12 +1861,12 @@ public open class TryFromFloatSecsError(public var kind: TryFromFloatSecsErrorKi
                 "cannot convert float seconds to Duration: value is either too big or NaN"
             }
         }.fmt(f)
-    }
 }
 
 public sealed class TryFromFloatSecsErrorKind {
     // Value is negative.
     public data object Negative : TryFromFloatSecsErrorKind()
+
     // Value is either too big to be represented as `Duration` or `NaN`.
     public data object OverflowOrNan : TryFromFloatSecsErrorKind()
 
@@ -1912,8 +1874,8 @@ public sealed class TryFromFloatSecsErrorKind {
 
     private fun kmDiscriminant(): Int =
         when (this) {
-        Negative -> 0
-        OverflowOrNan -> 1
+            Negative -> 0
+            OverflowOrNan -> 1
         }
 
     public fun toByte(): Byte = kmDiscriminant().toByte()

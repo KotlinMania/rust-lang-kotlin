@@ -17,9 +17,17 @@ public typealias TryLockResult<Guard> = Result<Guard, WouldBlock>
  * A lock could not be acquired at this time because the operation would otherwise block.
  */
 public open class WouldBlock {
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append("WouldBlock"); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append("WouldBlock")
+            Result.Ok(Unit)
+        }
 
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = run { f.append("try_lock failed because the operation would block"); Result.Ok(Unit) }
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append("try_lock failed because the operation would block")
+            Result.Ok(Unit)
+        }
 
     override fun equals(other: Any?): Boolean = other is WouldBlock
 

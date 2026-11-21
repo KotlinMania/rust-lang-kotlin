@@ -457,7 +457,12 @@ public open class RwLock<T>(
          * ```
          */
         public fun <T> new(t: T): RwLock<T> =
-            RwLock(inner = io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock.new(), data = UnsafeCell(t))
+            RwLock(
+                inner =
+                    io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock
+                        .new(),
+                data = UnsafeCell(t),
+            )
 
         /**
          * Creates a new `RwLock<T>`, with the `Default` value for T.
@@ -492,7 +497,9 @@ public open class RwLockReadGuard<T>(
      * A reference to the internal [sys.RwLock] that we have read-locked.
      */
     public var innerLock: io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -529,7 +536,11 @@ public open class RwLockReadGuard<T>(
 
     public open fun deref(): T = valueGetter()
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
@@ -628,7 +639,9 @@ public open class RwLockWriteGuard<T>(
      * A reference to the [RwLock] that we have write-locked.
      */
     public var lock: RwLock<T>,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -674,7 +687,11 @@ public open class RwLockWriteGuard<T>(
         this.lock.data.value = value
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
@@ -837,7 +854,9 @@ public open class MappedRwLockReadGuard<T>(
      * A reference to the internal [sys.RwLock] that we have read-locked.
      */
     public var innerLock: io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -881,7 +900,11 @@ public open class MappedRwLockReadGuard<T>(
     public open fun deref(): T = valueGetter()
 
     // @unstable(feature = "nonpoisonRwlock", issue = "134645")
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     // @unstable(feature = "nonpoisonRwlock", issue = "134645")
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
@@ -974,7 +997,9 @@ public open class MappedRwLockWriteGuard<T>(
      * A reference to the internal [sys.RwLock] that we have write-locked.
      */
     public var innerLock: io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -1028,7 +1053,11 @@ public open class MappedRwLockWriteGuard<T>(
     }
 
     // @unstable(feature = "nonpoisonRwlock", issue = "134645")
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     // @unstable(feature = "nonpoisonRwlock", issue = "134645")
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)

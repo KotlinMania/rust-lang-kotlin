@@ -93,7 +93,8 @@ public open class LazyLock<T, F> internal constructor(
     // Note(nonpoisonOnce): if possible, switch to nonpoison version once it is available
     public var once: Once,
     dataCtorArg: UnsafeCell<Data<T, F>>,
-) : Drop, AutoCloseable {
+) : Drop,
+    AutoCloseable {
     public var data: UnsafeCell<Data<T, F>> = dataCtorArg
         internal set
 
@@ -136,10 +137,11 @@ public open class LazyLock<T, F> internal constructor(
         public operator fun <T, F> invoke(
             once: Once,
             data: UnsafeCell<Data<T, F>>,
-        ): LazyLock<T, F> = LazyLock<T, F>(
-            once = once,
-            dataCtorArg = data,
-        )
+        ): LazyLock<T, F> =
+            LazyLock<T, F>(
+                once = once,
+                dataCtorArg = data,
+            )
 
         /**
          * Creates a new lazy value with the given initializing function.

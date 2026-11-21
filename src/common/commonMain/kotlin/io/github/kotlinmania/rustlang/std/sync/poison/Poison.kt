@@ -163,9 +163,17 @@ public open class Guard(
 public open class PoisonError<T>(
     public var data: T,
 ) {
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { DebugStruct(f, "PoisonError").finishNonExhaustive(); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            DebugStruct(f, "PoisonError").finishNonExhaustive()
+            Result.Ok(Unit)
+        }
 
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = run { f.append("poisoned lock: another task failed inside"); Result.Ok(Unit) }
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append("poisoned lock: another task failed inside")
+            Result.Ok(Unit)
+        }
 
     /**
      * Consumes this error indicating that a lock is poisoned, returning the
@@ -202,9 +210,7 @@ public open class PoisonError<T>(
      * Reaches into this error indicating that a lock is poisoned, returning a
      * mutable reference to the associated data.
      */
-    public open fun getMut(): kotlin.reflect.KMutableProperty0<T> {
-        return this::data
-    }
+    public open fun getMut(): kotlin.reflect.KMutableProperty0<T> = this::data
 
     public companion object {
         /**
@@ -229,7 +235,10 @@ public sealed class TryLockError<T> {
      * The lock could not be acquired because another thread failed while holding
      * the lock.
      */
-    public data class Poisoned<T>(public var value: PoisonError<T>) : TryLockError<T>()
+    public data class Poisoned<T>(
+        public var value: PoisonError<T>,
+    ) : TryLockError<T>()
+
     /**
      * The lock could not be acquired at this time because the operation would
      * otherwise block.
@@ -244,8 +253,16 @@ public sealed class TryLockError<T> {
 
     public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
         when (this) {
-            is TryLockError.Poisoned<*> -> run { f.append("Poisoned(..)"); Result.Ok(Unit) }
-            is TryLockError.WouldBlock<*> -> run { f.append("WouldBlock"); Result.Ok(Unit) }
+            is TryLockError.Poisoned<*> ->
+                run {
+                    f.append("Poisoned(..)")
+                    Result.Ok(Unit)
+                }
+            is TryLockError.WouldBlock<*> ->
+                run {
+                    f.append("WouldBlock")
+                    Result.Ok(Unit)
+                }
         }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> {

@@ -14,7 +14,10 @@ public sealed class Poll<T> {
     /**
      * Represents that a value is immediately ready.
      */
-    public data class Ready<T>(public var value: T) : Poll<T>()
+    public data class Ready<T>(
+        public var value: T,
+    ) : Poll<T>()
+
     /**
      * Represents that a value is not ready yet.
      *
@@ -22,7 +25,7 @@ public sealed class Poll<T> {
      * ensure that the current task is scheduled to be awoken when
      * progress can be made.
      */
-    public class Pending<T>() : Poll<T>()
+    public class Pending<T> : Poll<T>()
 
     public fun rustEquals(other: Poll<T>): Boolean = this == other
 
@@ -42,8 +45,8 @@ public sealed class Poll<T> {
      * check(pollSomeLen == Poll.Ready(13))
      * ```
      */
-    public open fun <U> map(f: (T) -> U): Poll<U> {
-        return when (this) {
+    public open fun <U> map(f: (T) -> U): Poll<U> =
+        when (this) {
             is Poll.Ready<*> -> {
                 @Suppress("UNCHECKED_CAST")
                 val t = value as T
@@ -51,7 +54,6 @@ public sealed class Poll<T> {
             }
             is Poll.Pending<*> -> Poll.Pending()
         }
-    }
 
     /**
      * Returns `true` if the poll is a [Poll.Ready] value.
@@ -65,12 +67,11 @@ public sealed class Poll<T> {
      * check(x1.isReady() == false)
      * ```
      */
-    public open fun isReady(): Boolean {
-        return when (this) {
+    public open fun isReady(): Boolean =
+        when (this) {
             is Poll.Ready<*> -> true
             else -> false
         }
-    }
 
     /**
      * Returns `true` if the poll is a [Pending] value.
@@ -86,9 +87,7 @@ public sealed class Poll<T> {
      * check(x1.isPending() == true)
      * ```
      */
-    public open fun isPending(): Boolean {
-        return !this.isReady()
-    }
+    public open fun isPending(): Boolean = !this.isReady()
 
     public companion object {
         /**
@@ -100,9 +99,7 @@ public sealed class Poll<T> {
          * check(Poll.from(true) == Poll.Ready(true))
          * ```
          */
-        public fun <T> from(t: T): Poll<T> {
-            return Poll.Ready(t)
-        }
+        public fun <T> from(t: T): Poll<T> = Poll.Ready(t)
     }
 }
 
@@ -121,8 +118,8 @@ public sealed class Poll<T> {
  * check(squared == Poll.Ready(Result.success(144)))
  * ```
  */
-public fun <T, E, U> Poll<Result<T, E>>.mapOk(f: (T) -> U): Poll<Result<U, E>> {
-    return when (this) {
+public fun <T, E, U> Poll<Result<T, E>>.mapOk(f: (T) -> U): Poll<Result<U, E>> =
+    when (this) {
         is Poll.Ready<*> -> {
             when (val res = value) {
                 is Result.Ok<*, *> -> {
@@ -138,7 +135,6 @@ public fun <T, E, U> Poll<Result<T, E>>.mapOk(f: (T) -> U): Poll<Result<U, E>> {
         }
         is Poll.Pending<*> -> Poll.Pending()
     }
-}
 
 /**
  * Maps a `Poll.Ready<Result<T, E>>` to `Poll.Ready<Result<T, U>>` by
@@ -156,8 +152,8 @@ public fun <T, E, U> Poll<Result<T, E>>.mapOk(f: (T) -> U): Poll<Result<U, E>> {
  * check(res1 == Poll.Ready(Result.failure(0)))
  * ```
  */
-public fun <T, E, U> Poll<Result<T, E>>.mapErr(f: (E) -> U): Poll<Result<T, U>> {
-    return when (this) {
+public fun <T, E, U> Poll<Result<T, E>>.mapErr(f: (E) -> U): Poll<Result<T, U>> =
+    when (this) {
         is Poll.Ready<*> -> {
             when (val res = value) {
                 is Result.Ok<*, *> -> {
@@ -173,14 +169,11 @@ public fun <T, E, U> Poll<Result<T, E>>.mapErr(f: (E) -> U): Poll<Result<T, U>> 
         }
         is Poll.Pending<*> -> Poll.Pending()
     }
-}
 
-public fun <T, E> tryFromOutputPollResultTE(c: Poll<T>): Poll<Result<T, E>> {
-    return c.map({ Result.Ok(it) })
-}
+public fun <T, E> tryFromOutputPollResultTE(c: Poll<T>): Poll<Result<T, E>> = c.map({ Result.Ok(it) })
 
-public fun <T, E> Poll<Result<T, E>>.branch(): ControlFlow<Result<Nothing, E>, Poll<T>> {
-    return when (this) {
+public fun <T, E> Poll<Result<T, E>>.branch(): ControlFlow<Result<Nothing, E>, Poll<T>> =
+    when (this) {
         is Poll.Ready<*> -> {
             when (val res = value) {
                 is Result.Ok<*, *> -> {
@@ -196,13 +189,12 @@ public fun <T, E> Poll<Result<T, E>>.branch(): ControlFlow<Result<Nothing, E>, P
         }
         is Poll.Pending<*> -> ControlFlow.Continue(Poll.Pending())
     }
-}
 
 public fun <T, E, F> fromResidualPollResultTF(
     x: Result<Nothing, E>,
     fromErrFn: (E) -> F,
-): Poll<Result<T, F>> {
-    return when (x) {
+): Poll<Result<T, F>> =
+    when (x) {
         is Result.Ok<*, *> -> error("unreachable Result.Ok<Nothing, E>")
         is Result.Err<*, *> -> {
             @Suppress("UNCHECKED_CAST")
@@ -210,17 +202,14 @@ public fun <T, E, F> fromResidualPollResultTF(
             Poll.Ready(Result.Err(fromErrFn(e)))
         }
     }
-}
 
-public fun <T, E> tryFromOutputPollOptionResultTE(c: Poll<T?>): Poll<Result<T, E>?> {
-    return c.map({ x -> x?.let { Result.Ok<T, E>(it) } })
-}
+public fun <T, E> tryFromOutputPollOptionResultTE(c: Poll<T?>): Poll<Result<T, E>?> = c.map({ x -> x?.let { Result.Ok<T, E>(it) } })
 
 public fun <T, E, F> fromResidualPollOptionResultTF(
     x: Result<Nothing, E>,
     fromErrFn: (E) -> F,
-): Poll<Result<T, F>?> {
-    return when (x) {
+): Poll<Result<T, F>?> =
+    when (x) {
         is Result.Ok<*, *> -> error("unreachable Result.Ok<Nothing, E>")
         is Result.Err<*, *> -> {
             @Suppress("UNCHECKED_CAST")
@@ -228,4 +217,3 @@ public fun <T, E, F> fromResidualPollOptionResultTF(
             Poll.Ready(Result.Err(fromErrFn(e)))
         }
     }
-}

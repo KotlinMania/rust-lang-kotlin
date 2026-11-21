@@ -15,19 +15,24 @@ internal actual fun stdOsFutexWait(
     addr: Long,
     expected: UInt,
     timeoutNs: Long,
-): Int = io.github.kotlinmania.rustlang.std.sys.os.cinterop.kmStdOsFutexWait(addr, expected, timeoutNs)
+): Int =
+    io.github.kotlinmania.rustlang.std.sys.os.cinterop
+        .kmStdOsFutexWait(addr, expected, timeoutNs)
 
 internal actual fun stdOsFutexWakeOne(addr: Long): Int =
-    io.github.kotlinmania.rustlang.std.sys.os.cinterop.kmStdOsFutexWakeOne(addr)
+    io.github.kotlinmania.rustlang.std.sys.os.cinterop
+        .kmStdOsFutexWakeOne(addr)
 
 internal actual fun stdOsFutexWakeAll(addr: Long): Int =
-    io.github.kotlinmania.rustlang.std.sys.os.cinterop.kmStdOsFutexWakeAll(addr)
+    io.github.kotlinmania.rustlang.std.sys.os.cinterop
+        .kmStdOsFutexWakeAll(addr)
 
 internal actual fun stdOsMonotonicNow(): OsTimestamp =
     memScoped {
         val sec = alloc<LongVar>()
         val nsec = alloc<IntVar>()
-        io.github.kotlinmania.rustlang.std.sys.os.cinterop.kmStdOsMonotonicNow(sec.ptr, nsec.ptr)
+        io.github.kotlinmania.rustlang.std.sys.os.cinterop
+            .kmStdOsMonotonicNow(sec.ptr, nsec.ptr)
         OsTimestamp(sec.value, nsec.value)
     }
 
@@ -35,16 +40,19 @@ internal actual fun stdOsRealtimeNow(): OsTimestamp =
     memScoped {
         val sec = alloc<LongVar>()
         val nsec = alloc<IntVar>()
-        io.github.kotlinmania.rustlang.std.sys.os.cinterop.kmStdOsRealtimeNow(sec.ptr, nsec.ptr)
+        io.github.kotlinmania.rustlang.std.sys.os.cinterop
+            .kmStdOsRealtimeNow(sec.ptr, nsec.ptr)
         OsTimestamp(sec.value, nsec.value)
     }
 
 internal actual fun stdOsCurrentThreadId(): Long =
-    io.github.kotlinmania.rustlang.std.sys.os.cinterop.kmStdOsCurrentThreadId()
+    io.github.kotlinmania.rustlang.std.sys.os.cinterop
+        .kmStdOsCurrentThreadId()
 
 internal actual fun stdOsSleepNanos(
     secs: Long,
     nanos: Int,
 ) {
-    io.github.kotlinmania.rustlang.std.sys.os.cinterop.kmStdOsSleepNanos(secs, nanos)
+    io.github.kotlinmania.rustlang.std.sys.os.cinterop
+        .kmStdOsSleepNanos(secs, nanos)
 }

@@ -249,18 +249,32 @@ public open class Once(
         this.inner.setState(newState)
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { DebugStruct(f, "Once").finishNonExhaustive(); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            DebugStruct(f, "Once").finishNonExhaustive()
+            Result.Ok(Unit)
+        }
 
     public companion object {
         /**
          * Creates a new `Once` value.
          */
-        public fun new(): Once = Once(inner = io.github.kotlinmania.rustlang.std.sys.sync.once.futex.Once.new())
+        public fun new(): Once =
+            Once(
+                inner =
+                    io.github.kotlinmania.rustlang.std.sys.sync.once.futex.Once
+                        .new(),
+            )
 
         /**
          * Creates a new `Once` value that starts already completed.
          */
-        public fun newComplete(): Once = Once(inner = io.github.kotlinmania.rustlang.std.sys.sync.once.futex.Once.newComplete())
+        public fun newComplete(): Once =
+            Once(
+                inner =
+                    io.github.kotlinmania.rustlang.std.sys.sync.once.futex.Once
+                        .newComplete(),
+            )
 
         /**
          * Creates a new `Once` value, same as [Once.new].
@@ -321,7 +335,11 @@ public open class OnceState(
         this.inner.poison()
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { DebugStruct(f, "OnceState").field("poisoned", this.isPoisoned()).finish(); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            DebugStruct(f, "OnceState").field("poisoned", this.isPoisoned()).finish()
+            Result.Ok(Unit)
+        }
 
     public companion object
 }
@@ -337,9 +355,9 @@ public sealed class OnceExclusiveState {
 
     private fun kmDiscriminant(): Int =
         when (this) {
-        Incomplete -> 0
-        Poisoned -> 1
-        Complete -> 2
+            Incomplete -> 0
+            Poisoned -> 1
+            Complete -> 2
         }
 
     public fun toByte(): Byte = kmDiscriminant().toByte()

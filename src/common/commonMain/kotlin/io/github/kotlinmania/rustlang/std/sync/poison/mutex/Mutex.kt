@@ -433,8 +433,8 @@ public open class Mutex<T>(
      * check(mutex.lock().unwrap() == 10)
      * ```
      */
-    public open fun tryLock(): TryLockResult<MutexGuard<T>> {
-        return if (this.inner.tryLock()) {
+    public open fun tryLock(): TryLockResult<MutexGuard<T>> =
+        if (this.inner.tryLock()) {
             when (val tryResult = MutexGuard.new(this)) {
                 is Result.Ok<*, *> -> Result.Ok(tryResult.okValue())
                 is Result.Err<*, *> -> Result.Err(TryLockError.from(tryResult.errValue()))
@@ -442,7 +442,6 @@ public open class Mutex<T>(
         } else {
             Result.Err(TryLockError.WouldBlock())
         }
-    }
 
     /**
      * Determines whether the mutex is poisoned.
@@ -612,7 +611,13 @@ public open class Mutex<T>(
          * ```
          */
         public fun <T> new(t: T): Mutex<T> =
-            Mutex(inner = io.github.kotlinmania.rustlang.std.sys.sync.mutex.futex.Mutex.new(), poison = Flag.new(), data = UnsafeCell(t))
+            Mutex(
+                inner =
+                    io.github.kotlinmania.rustlang.std.sys.sync.mutex.futex.Mutex
+                        .new(),
+                poison = Flag.new(),
+                data = UnsafeCell(t),
+            )
 
         /**
          * Creates a new mutex in an unlocked state ready for use.
@@ -643,7 +648,9 @@ public open class Mutex<T>(
 public open class MutexGuard<T>(
     public var lock: Mutex<T>,
     public var poison: Guard,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -716,7 +723,11 @@ public open class MutexGuard<T>(
         }
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
@@ -816,7 +827,9 @@ public open class MappedMutexGuard<T>(
     public var inner: io.github.kotlinmania.rustlang.std.sys.sync.mutex.futex.Mutex,
     public var poisonFlag: Flag,
     public var poison: Guard,
-) : Drop, KmForgettableResource, AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
     private var released: Boolean = false
     private val cleaner: KmResourceCleaner =
         run {
@@ -876,7 +889,11 @@ public open class MappedMutexGuard<T>(
         }
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
     public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 

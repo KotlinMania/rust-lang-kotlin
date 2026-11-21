@@ -75,17 +75,19 @@ public open class OnceState internal constructor(
         public operator fun invoke(
             poisoned: Boolean,
             setStateTo: Cell<Primitive>,
-        ): OnceState = OnceState(
-            poisoned = poisoned,
-            setStateToCtorArg = setStateTo,
-        )
+        ): OnceState =
+            OnceState(
+                poisoned = poisoned,
+                setStateToCtorArg = setStateTo,
+            )
     }
 }
 
 public open class CompletionGuard(
     public var stateAndQueued: Futex,
     public var setStateOnDropTo: Primitive,
-) : Drop, AutoCloseable {
+) : Drop,
+    AutoCloseable {
     private var dropped: Boolean = false
 
     override fun close() {
@@ -142,7 +144,9 @@ public open class Once(
             val state = stateAndQueued and STATE_MASK
             val queued = (stateAndQueued and QUEUED) != 0u
             when {
-                state == COMPLETE -> { return }
+                state == COMPLETE -> {
+                    return
+                }
                 state == POISONED && !ignorePoisoning -> {
                     // Panic to propagate the poison.
                     error("Once instance has previously been poisoned")
@@ -173,7 +177,9 @@ public open class Once(
             val state = stateAndQueued and STATE_MASK
             val queued = (stateAndQueued and QUEUED) != 0u
             when {
-                state == COMPLETE -> { return }
+                state == COMPLETE -> {
+                    return
+                }
                 state == POISONED && !ignorePoisoning -> {
                     // Panic to propagate the poison.
                     error("Once instance has previously been poisoned")
@@ -200,7 +206,9 @@ public open class Once(
                     val waiterQueue = CompletionGuard(stateAndQueued = this.stateAndQueued, setStateOnDropTo = POISONED)
                     try {
                         // Run the function, letting it know if we're poisoned or not.
-                        val fState = io.github.kotlinmania.rustlang.std.sync.once.OnceState(inner = OnceState(poisoned = state == POISONED, setStateTo = Cell.new(COMPLETE)))
+                        val fState =
+                            io.github.kotlinmania.rustlang.std.sync.once
+                                .OnceState(inner = OnceState(poisoned = state == POISONED, setStateTo = Cell.new(COMPLETE)))
                         f(fState)
                         waiterQueue.setStateOnDropTo = fState.inner.setStateTo.get()
                     } finally {

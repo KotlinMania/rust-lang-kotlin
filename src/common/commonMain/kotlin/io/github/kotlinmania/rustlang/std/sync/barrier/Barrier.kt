@@ -40,7 +40,11 @@ public open class Barrier internal constructor(
     public var lock: Mutex<BarrierState> = lockCtorArg
         internal set
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { DebugStruct(f, "Barrier").finishNonExhaustive(); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            DebugStruct(f, "Barrier").finishNonExhaustive()
+            Result.Ok(Unit)
+        }
 
     /**
      * Blocks the current thread until all threads have rendezvoused here.
@@ -99,11 +103,12 @@ public open class Barrier internal constructor(
             lock: Mutex<BarrierState>,
             cvar: Condvar,
             numThreads: Int,
-        ): Barrier = Barrier(
-            lockCtorArg = lock,
-            cvar = cvar,
-            numThreads = numThreads,
-        )
+        ): Barrier =
+            Barrier(
+                lockCtorArg = lock,
+                cvar = cvar,
+                numThreads = numThreads,
+            )
 
         /**
          * Creates a new barrier that can block a given number of threads.
@@ -155,7 +160,11 @@ public open class BarrierWaitResult(
             value = v
         }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { DebugStruct(f, "BarrierWaitResult").field("is_leader", this.isLeader()).finish(); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            DebugStruct(f, "BarrierWaitResult").field("is_leader", this.isLeader()).finish()
+            Result.Ok(Unit)
+        }
 
     /**
      * Returns `true` if this thread is the "leader thread" for the call to

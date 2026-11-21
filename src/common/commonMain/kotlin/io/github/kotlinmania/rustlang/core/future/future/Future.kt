@@ -99,6 +99,4 @@ public interface Future<Output> {
     public fun poll(cx: Context): Poll<Output>
 }
 
-public fun <Output, P : Future<Output>> Pin<P>.poll(cx: Context): Poll<Output> {
-    return this.pointer.poll(cx)
-}
+public fun <Output, P : Future<Output>> Pin<P>.poll(cx: Context): Poll<Output> = this.pointer.poll(cx)

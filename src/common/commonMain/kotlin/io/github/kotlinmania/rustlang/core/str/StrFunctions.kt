@@ -49,4 +49,8 @@ public fun String.partialCmp(other: String): Ordering = threeWayCompare(this, ot
 
 public fun String.chars(): Sequence<Char> = asSequence()
 
-public fun String.fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this); Result.Ok(Unit) }
+public fun String.fmt(f: StringBuilder): Result<Unit, Unit> =
+    run {
+        f.append(this)
+        Result.Ok(Unit)
+    }

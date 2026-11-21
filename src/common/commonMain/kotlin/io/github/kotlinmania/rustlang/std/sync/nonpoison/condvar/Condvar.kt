@@ -293,7 +293,9 @@ public open class Condvar(
         while (condition(guard.derefMut())) {
             val timeout1 =
                 when (val matchVal = dur.checkedSub(start.elapsed())) {
-                    null -> { return WaitTimeoutResult(true) }
+                    null -> {
+                        return WaitTimeoutResult(true)
+                    }
                     else -> {
                         val timeout = matchVal
                         timeout
@@ -394,7 +396,11 @@ public open class Condvar(
         this.inner.notifyAll()
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { DebugStruct(f, "Condvar").finishNonExhaustive(); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            DebugStruct(f, "Condvar").finishNonExhaustive()
+            Result.Ok(Unit)
+        }
 
     public companion object {
         /**
@@ -409,7 +415,12 @@ public open class Condvar(
          * val condvar = Condvar.new()
          * ```
          */
-        public fun new(): Condvar = Condvar(inner = io.github.kotlinmania.rustlang.std.sys.sync.condvar.futex.Condvar.new())
+        public fun new(): Condvar =
+            Condvar(
+                inner =
+                    io.github.kotlinmania.rustlang.std.sys.sync.condvar.futex.Condvar
+                        .new(),
+            )
 
         /**
          * Creates a `Condvar` which is ready to be waited on and notified.

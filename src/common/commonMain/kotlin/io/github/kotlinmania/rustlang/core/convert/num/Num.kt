@@ -97,28 +97,26 @@ public interface FloatToInt<Int> {
 // signed non-zero integer -> signed non-zero integer
 // unsigned non-zero integer -> signed non-zero integer
 // signed non-zero integer -> unsigned non-zero integer
-public fun F16.toIntUnchecked(): UByte {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.U8)
-}
+public fun F16.toIntUnchecked(): UByte = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.U8)
 
-public fun F16.toIntSaturating(): UByte {
-    return this.toUByte()
-}
+public fun F16.toIntSaturating(): UByte = this.toUByte()
 
 public fun F16.toIntChecked(): UByte? {
-    val LOW_THRESHOLD: F16 = run {
-        val intMin = F16.fromUByte(UByte.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F16 =
+        run {
+            val intMin = F16.fromUByte(UByte.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F16 = run {
-        val half = (UByte.MAX_VALUE / 2u.toUByte()) + 1u.toUByte()
-        F16.fromUByte(half) + F16.fromUByte(half)
-    }
+    val HIGH_THRESHOLD: F16 =
+        run {
+            val half = (UByte.MAX_VALUE / 2u.toUByte()) + 1u.toUByte()
+            F16.fromUByte(half) + F16.fromUByte(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -126,28 +124,26 @@ public fun F16.toIntChecked(): UByte? {
     }
 }
 
-public fun F16.toIntUncheckedUShort(): UShort {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.U16)
-}
+public fun F16.toIntUncheckedUShort(): UShort = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.U16)
 
-public fun F16.toIntSaturatingUShort(): UShort {
-    return this.toUShort()
-}
+public fun F16.toIntSaturatingUShort(): UShort = this.toUShort()
 
 public fun F16.toIntCheckedUShort(): UShort? {
-    val LOW_THRESHOLD: F16 = run {
-        val intMin = F16.fromUShort(UShort.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F16 =
+        run {
+            val intMin = F16.fromUShort(UShort.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F16 = run {
-        val half = (UShort.MAX_VALUE / 2u.toUShort()) + 1u.toUShort()
-        F16.fromUShort(half) + F16.fromUShort(half)
-    }
+    val HIGH_THRESHOLD: F16 =
+        run {
+            val half = (UShort.MAX_VALUE / 2u.toUShort()) + 1u.toUShort()
+            F16.fromUShort(half) + F16.fromUShort(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toUShort()
     } else {
@@ -155,28 +151,26 @@ public fun F16.toIntCheckedUShort(): UShort? {
     }
 }
 
-public fun F16.toIntUncheckedUInt(): UInt {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.U32)
-}
+public fun F16.toIntUncheckedUInt(): UInt = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.U32)
 
-public fun F16.toIntSaturatingUInt(): UInt {
-    return this.toUInt()
-}
+public fun F16.toIntSaturatingUInt(): UInt = this.toUInt()
 
 public fun F16.toIntCheckedUInt(): UInt? {
-    val LOW_THRESHOLD: F16 = run {
-        val intMin = F16.fromUInt(UInt.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F16 =
+        run {
+            val intMin = F16.fromUInt(UInt.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F16 = run {
-        val half = (UInt.MAX_VALUE / 2u) + 1u
-        F16.fromUInt(half) + F16.fromUInt(half)
-    }
+    val HIGH_THRESHOLD: F16 =
+        run {
+            val half = (UInt.MAX_VALUE / 2u) + 1u
+            F16.fromUInt(half) + F16.fromUInt(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toUInt()
     } else {
@@ -184,28 +178,26 @@ public fun F16.toIntCheckedUInt(): UInt? {
     }
 }
 
-public fun F16.toIntUncheckedULong(): ULong {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.U64)
-}
+public fun F16.toIntUncheckedULong(): ULong = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.U64)
 
-public fun F16.toIntSaturatingULong(): ULong {
-    return this.toULong()
-}
+public fun F16.toIntSaturatingULong(): ULong = this.toULong()
 
 public fun F16.toIntCheckedULong(): ULong? {
-    val LOW_THRESHOLD: F16 = run {
-        val intMin = F16.fromULong(ULong.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F16 =
+        run {
+            val intMin = F16.fromULong(ULong.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F16 = run {
-        val half = (ULong.MAX_VALUE / 2uL) + 1uL
-        F16.fromULong(half) + F16.fromULong(half)
-    }
+    val HIGH_THRESHOLD: F16 =
+        run {
+            val half = (ULong.MAX_VALUE / 2uL) + 1uL
+            F16.fromULong(half) + F16.fromULong(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toULong()
     } else {
@@ -213,28 +205,26 @@ public fun F16.toIntCheckedULong(): ULong? {
     }
 }
 
-public fun F16.toIntUncheckedU128(): U128 {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.u128Layout(::U128, { it.high }, { it.low }))
-}
+public fun F16.toIntUncheckedU128(): U128 = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.u128Layout(::U128, { it.high }, { it.low }))
 
-public fun F16.toIntSaturatingU128(): U128 {
-    return U128.fromULong(this.toULong())
-}
+public fun F16.toIntSaturatingU128(): U128 = U128.fromULong(this.toULong())
 
 public fun F16.toIntCheckedU128(): U128? {
-    val LOW_THRESHOLD: F16 = run {
-        val intMin = F16.fromDouble(U128.MIN_VALUE.toDouble())
-        val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F16 =
+        run {
+            val intMin = F16.fromDouble(U128.MIN_VALUE.toDouble())
+            val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F16 = run {
-        val half = (U128.MAX_VALUE / U128(0x0uL, 0x2uL)) + U128(0x0uL, 0x1uL)
-        F16.fromDouble(half.toDouble()) + F16.fromDouble(half.toDouble())
-    }
+    val HIGH_THRESHOLD: F16 =
+        run {
+            val half = (U128.MAX_VALUE / U128(0x0uL, 0x2uL)) + U128(0x0uL, 0x1uL)
+            F16.fromDouble(half.toDouble()) + F16.fromDouble(half.toDouble())
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -242,28 +232,26 @@ public fun F16.toIntCheckedU128(): U128? {
     }
 }
 
-public fun F16.toIntUncheckedInt(): Int {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.U32)
-}
+public fun F16.toIntUncheckedInt(): Int = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.U32)
 
-public fun F16.toIntSaturatingInt(): Int {
-    return this.toInt()
-}
+public fun F16.toIntSaturatingInt(): Int = this.toInt()
 
 public fun F16.toIntCheckedInt(): Int? {
-    val LOW_THRESHOLD: F16 = run {
-        val intMin = F16.fromInt(0)
-        val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F16 =
+        run {
+            val intMin = F16.fromInt(0)
+            val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F16 = run {
-        val half = (Int.MAX_VALUE / 2) + 1
-        F16.fromInt(half) + F16.fromInt(half)
-    }
+    val HIGH_THRESHOLD: F16 =
+        run {
+            val half = (Int.MAX_VALUE / 2) + 1
+            F16.fromInt(half) + F16.fromInt(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toInt()
     } else {
@@ -271,28 +259,26 @@ public fun F16.toIntCheckedInt(): Int? {
     }
 }
 
-public fun F16.toIntUncheckedByte(): Byte {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.I8)
-}
+public fun F16.toIntUncheckedByte(): Byte = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.I8)
 
-public fun F16.toIntSaturatingByte(): Byte {
-    return this.toByte()
-}
+public fun F16.toIntSaturatingByte(): Byte = this.toByte()
 
 public fun F16.toIntCheckedByte(): Byte? {
-    val LOW_THRESHOLD: F16 = run {
-        val intMin = F16.fromByte(Byte.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F16 =
+        run {
+            val intMin = F16.fromByte(Byte.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F16 = run {
-        val half = (Byte.MAX_VALUE / 2) + 1
-        F16.fromByte(half) + F16.fromByte(half)
-    }
+    val HIGH_THRESHOLD: F16 =
+        run {
+            val half = (Byte.MAX_VALUE / 2) + 1
+            F16.fromByte(half) + F16.fromByte(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toByte()
     } else {
@@ -300,28 +286,26 @@ public fun F16.toIntCheckedByte(): Byte? {
     }
 }
 
-public fun F16.toIntUncheckedShort(): Short {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.I16)
-}
+public fun F16.toIntUncheckedShort(): Short = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.I16)
 
-public fun F16.toIntSaturatingShort(): Short {
-    return this.toShort()
-}
+public fun F16.toIntSaturatingShort(): Short = this.toShort()
 
 public fun F16.toIntCheckedShort(): Short? {
-    val LOW_THRESHOLD: F16 = run {
-        val intMin = F16.fromShort(Short.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F16 =
+        run {
+            val intMin = F16.fromShort(Short.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F16 = run {
-        val half = (Short.MAX_VALUE / 2) + 1
-        F16.fromShort(half) + F16.fromShort(half)
-    }
+    val HIGH_THRESHOLD: F16 =
+        run {
+            val half = (Short.MAX_VALUE / 2) + 1
+            F16.fromShort(half) + F16.fromShort(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toShort()
     } else {
@@ -329,28 +313,26 @@ public fun F16.toIntCheckedShort(): Short? {
     }
 }
 
-public fun F16.toIntUncheckedLong(): Long {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.I64)
-}
+public fun F16.toIntUncheckedLong(): Long = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.I64)
 
-public fun F16.toIntSaturatingLong(): Long {
-    return this.toLong()
-}
+public fun F16.toIntSaturatingLong(): Long = this.toLong()
 
 public fun F16.toIntCheckedLong(): Long? {
-    val LOW_THRESHOLD: F16 = run {
-        val intMin = F16.fromLong(Long.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F16 =
+        run {
+            val intMin = F16.fromLong(Long.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F16 = run {
-        val half = (Long.MAX_VALUE / 2L) + 1L
-        F16.fromLong(half) + F16.fromLong(half)
-    }
+    val HIGH_THRESHOLD: F16 =
+        run {
+            val half = (Long.MAX_VALUE / 2L) + 1L
+            F16.fromLong(half) + F16.fromLong(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toLong()
     } else {
@@ -358,28 +340,26 @@ public fun F16.toIntCheckedLong(): Long? {
     }
 }
 
-public fun F16.toIntUncheckedI128(): I128 {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.i128Layout(::I128, { it.high }, { it.low }))
-}
+public fun F16.toIntUncheckedI128(): I128 = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F16_LAYOUT, PrimitiveLayouts.i128Layout(::I128, { it.high }, { it.low }))
 
-public fun F16.toIntSaturatingI128(): I128 {
-    return I128.fromLong(this.toLong())
-}
+public fun F16.toIntSaturatingI128(): I128 = I128.fromLong(this.toLong())
 
 public fun F16.toIntCheckedI128(): I128? {
-    val LOW_THRESHOLD: F16 = run {
-        val intMin = F16.fromDouble(I128.MIN_VALUE.toDouble())
-        val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F16 =
+        run {
+            val intMin = F16.fromDouble(I128.MIN_VALUE.toDouble())
+            val oneBelowIfRepresentable = intMin - F16.fromFloat(1.0f)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F16 = run {
-        val half = (I128.MAX_VALUE / I128(0x0L, 0x2uL)) + I128(0x0L, 0x1uL)
-        F16.fromDouble(half.toDouble()) + F16.fromDouble(half.toDouble())
-    }
+    val HIGH_THRESHOLD: F16 =
+        run {
+            val half = (I128.MAX_VALUE / I128(0x0L, 0x2uL)) + I128(0x0L, 0x1uL)
+            F16.fromDouble(half.toDouble()) + F16.fromDouble(half.toDouble())
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -387,28 +367,26 @@ public fun F16.toIntCheckedI128(): I128? {
     }
 }
 
-public fun Float.toIntUnchecked(): UByte {
-    return kmFloatToU64Unchecked(this).toUByte()
-}
+public fun Float.toIntUnchecked(): UByte = kmFloatToU64Unchecked(this).toUByte()
 
-public fun Float.toIntSaturating(): UByte {
-    return this.toUByte()
-}
+public fun Float.toIntSaturating(): UByte = this.toUByte()
 
 public fun Float.toIntChecked(): UByte? {
-    val LOW_THRESHOLD: Float = run {
-        val intMin = UByte.MIN_VALUE.toFloat()
-        val oneBelowIfRepresentable = intMin - 1.0f
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Float =
+        run {
+            val intMin = UByte.MIN_VALUE.toFloat()
+            val oneBelowIfRepresentable = intMin - 1.0f
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Float = run {
-        val half = (UByte.MAX_VALUE / 2u.toUByte()) + 1u.toUByte()
-        half.toFloat() + half.toFloat()
-    }
+    val HIGH_THRESHOLD: Float =
+        run {
+            val half = (UByte.MAX_VALUE / 2u.toUByte()) + 1u.toUByte()
+            half.toFloat() + half.toFloat()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -416,28 +394,26 @@ public fun Float.toIntChecked(): UByte? {
     }
 }
 
-public fun Float.toIntUncheckedUShort(): UShort {
-    return kmFloatToU64Unchecked(this).toUShort()
-}
+public fun Float.toIntUncheckedUShort(): UShort = kmFloatToU64Unchecked(this).toUShort()
 
-public fun Float.toIntSaturatingUShort(): UShort {
-    return this.toUShort()
-}
+public fun Float.toIntSaturatingUShort(): UShort = this.toUShort()
 
 public fun Float.toIntCheckedUShort(): UShort? {
-    val LOW_THRESHOLD: Float = run {
-        val intMin = UShort.MIN_VALUE.toFloat()
-        val oneBelowIfRepresentable = intMin - 1.0f
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Float =
+        run {
+            val intMin = UShort.MIN_VALUE.toFloat()
+            val oneBelowIfRepresentable = intMin - 1.0f
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Float = run {
-        val half = (UShort.MAX_VALUE / 2u.toUShort()) + 1u.toUShort()
-        half.toFloat() + half.toFloat()
-    }
+    val HIGH_THRESHOLD: Float =
+        run {
+            val half = (UShort.MAX_VALUE / 2u.toUShort()) + 1u.toUShort()
+            half.toFloat() + half.toFloat()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toUShort()
     } else {
@@ -445,28 +421,26 @@ public fun Float.toIntCheckedUShort(): UShort? {
     }
 }
 
-public fun Float.toIntUncheckedUInt(): UInt {
-    return kmFloatToU64Unchecked(this).toUInt()
-}
+public fun Float.toIntUncheckedUInt(): UInt = kmFloatToU64Unchecked(this).toUInt()
 
-public fun Float.toIntSaturatingUInt(): UInt {
-    return this.toUInt()
-}
+public fun Float.toIntSaturatingUInt(): UInt = this.toUInt()
 
 public fun Float.toIntCheckedUInt(): UInt? {
-    val LOW_THRESHOLD: Float = run {
-        val intMin = UInt.MIN_VALUE.toFloat()
-        val oneBelowIfRepresentable = intMin - 1.0f
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Float =
+        run {
+            val intMin = UInt.MIN_VALUE.toFloat()
+            val oneBelowIfRepresentable = intMin - 1.0f
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Float = run {
-        val half = (UInt.MAX_VALUE / 2u) + 1u
-        half.toFloat() + half.toFloat()
-    }
+    val HIGH_THRESHOLD: Float =
+        run {
+            val half = (UInt.MAX_VALUE / 2u) + 1u
+            half.toFloat() + half.toFloat()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toUInt()
     } else {
@@ -474,28 +448,26 @@ public fun Float.toIntCheckedUInt(): UInt? {
     }
 }
 
-public fun Float.toIntUncheckedULong(): ULong {
-    return kmFloatToU64Unchecked(this)
-}
+public fun Float.toIntUncheckedULong(): ULong = kmFloatToU64Unchecked(this)
 
-public fun Float.toIntSaturatingULong(): ULong {
-    return this.toULong()
-}
+public fun Float.toIntSaturatingULong(): ULong = this.toULong()
 
 public fun Float.toIntCheckedULong(): ULong? {
-    val LOW_THRESHOLD: Float = run {
-        val intMin = ULong.MIN_VALUE.toFloat()
-        val oneBelowIfRepresentable = intMin - 1.0f
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Float =
+        run {
+            val intMin = ULong.MIN_VALUE.toFloat()
+            val oneBelowIfRepresentable = intMin - 1.0f
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Float = run {
-        val half = (ULong.MAX_VALUE / 2uL) + 1uL
-        half.toFloat() + half.toFloat()
-    }
+    val HIGH_THRESHOLD: Float =
+        run {
+            val half = (ULong.MAX_VALUE / 2uL) + 1uL
+            half.toFloat() + half.toFloat()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toULong()
     } else {
@@ -503,28 +475,26 @@ public fun Float.toIntCheckedULong(): ULong? {
     }
 }
 
-public fun Float.toIntUncheckedU128(): U128 {
-    return kmFloatToU128Unchecked(this).let { U128(it.hi, it.lo) }
-}
+public fun Float.toIntUncheckedU128(): U128 = kmFloatToU128Unchecked(this).let { U128(it.hi, it.lo) }
 
-public fun Float.toIntSaturatingU128(): U128 {
-    return U128.fromULong(this.toULong())
-}
+public fun Float.toIntSaturatingU128(): U128 = U128.fromULong(this.toULong())
 
 public fun Float.toIntCheckedU128(): U128? {
-    val LOW_THRESHOLD: Float = run {
-        val intMin = U128.MIN_VALUE.toFloat()
-        val oneBelowIfRepresentable = intMin - 1.0f
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Float =
+        run {
+            val intMin = U128.MIN_VALUE.toFloat()
+            val oneBelowIfRepresentable = intMin - 1.0f
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Float = run {
-        val half = (U128.MAX_VALUE / U128(0x0uL, 0x2uL)) + U128(0x0uL, 0x1uL)
-        half.toFloat() + half.toFloat()
-    }
+    val HIGH_THRESHOLD: Float =
+        run {
+            val half = (U128.MAX_VALUE / U128(0x0uL, 0x2uL)) + U128(0x0uL, 0x1uL)
+            half.toFloat() + half.toFloat()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -532,28 +502,26 @@ public fun Float.toIntCheckedU128(): U128? {
     }
 }
 
-public fun Float.toIntUncheckedInt(): Int {
-    return kmFloatToU64Unchecked(this).toUInt()
-}
+public fun Float.toIntUncheckedInt(): Int = kmFloatToU64Unchecked(this).toUInt()
 
-public fun Float.toIntSaturatingInt(): Int {
-    return this.toInt()
-}
+public fun Float.toIntSaturatingInt(): Int = this.toInt()
 
 public fun Float.toIntCheckedInt(): Int? {
-    val LOW_THRESHOLD: Float = run {
-        val intMin = 0.toFloat()
-        val oneBelowIfRepresentable = intMin - 1.0f
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Float =
+        run {
+            val intMin = 0.toFloat()
+            val oneBelowIfRepresentable = intMin - 1.0f
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Float = run {
-        val half = (Int.MAX_VALUE / 2) + 1
-        half.toFloat() + half.toFloat()
-    }
+    val HIGH_THRESHOLD: Float =
+        run {
+            val half = (Int.MAX_VALUE / 2) + 1
+            half.toFloat() + half.toFloat()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toInt()
     } else {
@@ -561,28 +529,26 @@ public fun Float.toIntCheckedInt(): Int? {
     }
 }
 
-public fun Float.toIntUncheckedByte(): Byte {
-    return (this).toInt().toByte()
-}
+public fun Float.toIntUncheckedByte(): Byte = (this).toInt().toByte()
 
-public fun Float.toIntSaturatingByte(): Byte {
-    return this.toByte()
-}
+public fun Float.toIntSaturatingByte(): Byte = this.toByte()
 
 public fun Float.toIntCheckedByte(): Byte? {
-    val LOW_THRESHOLD: Float = run {
-        val intMin = Byte.MIN_VALUE.toFloat()
-        val oneBelowIfRepresentable = intMin - 1.0f
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Float =
+        run {
+            val intMin = Byte.MIN_VALUE.toFloat()
+            val oneBelowIfRepresentable = intMin - 1.0f
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Float = run {
-        val half = (Byte.MAX_VALUE / 2) + 1
-        half.toFloat() + half.toFloat()
-    }
+    val HIGH_THRESHOLD: Float =
+        run {
+            val half = (Byte.MAX_VALUE / 2) + 1
+            half.toFloat() + half.toFloat()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toByte()
     } else {
@@ -590,28 +556,26 @@ public fun Float.toIntCheckedByte(): Byte? {
     }
 }
 
-public fun Float.toIntUncheckedShort(): Short {
-    return (this).toInt().toShort()
-}
+public fun Float.toIntUncheckedShort(): Short = (this).toInt().toShort()
 
-public fun Float.toIntSaturatingShort(): Short {
-    return this.toShort()
-}
+public fun Float.toIntSaturatingShort(): Short = this.toShort()
 
 public fun Float.toIntCheckedShort(): Short? {
-    val LOW_THRESHOLD: Float = run {
-        val intMin = Short.MIN_VALUE.toFloat()
-        val oneBelowIfRepresentable = intMin - 1.0f
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Float =
+        run {
+            val intMin = Short.MIN_VALUE.toFloat()
+            val oneBelowIfRepresentable = intMin - 1.0f
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Float = run {
-        val half = (Short.MAX_VALUE / 2) + 1
-        half.toFloat() + half.toFloat()
-    }
+    val HIGH_THRESHOLD: Float =
+        run {
+            val half = (Short.MAX_VALUE / 2) + 1
+            half.toFloat() + half.toFloat()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toShort()
     } else {
@@ -619,28 +583,26 @@ public fun Float.toIntCheckedShort(): Short? {
     }
 }
 
-public fun Float.toIntUncheckedLong(): Long {
-    return (this).toLong()
-}
+public fun Float.toIntUncheckedLong(): Long = (this).toLong()
 
-public fun Float.toIntSaturatingLong(): Long {
-    return this.toLong()
-}
+public fun Float.toIntSaturatingLong(): Long = this.toLong()
 
 public fun Float.toIntCheckedLong(): Long? {
-    val LOW_THRESHOLD: Float = run {
-        val intMin = Long.MIN_VALUE.toFloat()
-        val oneBelowIfRepresentable = intMin - 1.0f
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Float =
+        run {
+            val intMin = Long.MIN_VALUE.toFloat()
+            val oneBelowIfRepresentable = intMin - 1.0f
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Float = run {
-        val half = (Long.MAX_VALUE / 2L) + 1L
-        half.toFloat() + half.toFloat()
-    }
+    val HIGH_THRESHOLD: Float =
+        run {
+            val half = (Long.MAX_VALUE / 2L) + 1L
+            half.toFloat() + half.toFloat()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toLong()
     } else {
@@ -648,28 +610,26 @@ public fun Float.toIntCheckedLong(): Long? {
     }
 }
 
-public fun Float.toIntUncheckedI128(): I128 {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F32, PrimitiveLayouts.i128Layout(::I128, { it.high }, { it.low }))
-}
+public fun Float.toIntUncheckedI128(): I128 = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F32, PrimitiveLayouts.i128Layout(::I128, { it.high }, { it.low }))
 
-public fun Float.toIntSaturatingI128(): I128 {
-    return I128.fromLong(this.toLong())
-}
+public fun Float.toIntSaturatingI128(): I128 = I128.fromLong(this.toLong())
 
 public fun Float.toIntCheckedI128(): I128? {
-    val LOW_THRESHOLD: Float = run {
-        val intMin = I128.MIN_VALUE.toFloat()
-        val oneBelowIfRepresentable = intMin - 1.0f
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Float =
+        run {
+            val intMin = I128.MIN_VALUE.toFloat()
+            val oneBelowIfRepresentable = intMin - 1.0f
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Float = run {
-        val half = (I128.MAX_VALUE / I128(0x0L, 0x2uL)) + I128(0x0L, 0x1uL)
-        half.toFloat() + half.toFloat()
-    }
+    val HIGH_THRESHOLD: Float =
+        run {
+            val half = (I128.MAX_VALUE / I128(0x0L, 0x2uL)) + I128(0x0L, 0x1uL)
+            half.toFloat() + half.toFloat()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -677,28 +637,26 @@ public fun Float.toIntCheckedI128(): I128? {
     }
 }
 
-public fun Double.toIntUnchecked(): UByte {
-    return kmDoubleToU64Unchecked(this).toUByte()
-}
+public fun Double.toIntUnchecked(): UByte = kmDoubleToU64Unchecked(this).toUByte()
 
-public fun Double.toIntSaturating(): UByte {
-    return this.toUByte()
-}
+public fun Double.toIntSaturating(): UByte = this.toUByte()
 
 public fun Double.toIntChecked(): UByte? {
-    val LOW_THRESHOLD: Double = run {
-        val intMin = UByte.MIN_VALUE.toDouble()
-        val oneBelowIfRepresentable = intMin - 1.0
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Double =
+        run {
+            val intMin = UByte.MIN_VALUE.toDouble()
+            val oneBelowIfRepresentable = intMin - 1.0
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Double = run {
-        val half = (UByte.MAX_VALUE / 2u.toUByte()) + 1u.toUByte()
-        half.toDouble() + half.toDouble()
-    }
+    val HIGH_THRESHOLD: Double =
+        run {
+            val half = (UByte.MAX_VALUE / 2u.toUByte()) + 1u.toUByte()
+            half.toDouble() + half.toDouble()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -706,28 +664,26 @@ public fun Double.toIntChecked(): UByte? {
     }
 }
 
-public fun Double.toIntUncheckedUShort(): UShort {
-    return kmDoubleToU64Unchecked(this).toUShort()
-}
+public fun Double.toIntUncheckedUShort(): UShort = kmDoubleToU64Unchecked(this).toUShort()
 
-public fun Double.toIntSaturatingUShort(): UShort {
-    return this.toUShort()
-}
+public fun Double.toIntSaturatingUShort(): UShort = this.toUShort()
 
 public fun Double.toIntCheckedUShort(): UShort? {
-    val LOW_THRESHOLD: Double = run {
-        val intMin = UShort.MIN_VALUE.toDouble()
-        val oneBelowIfRepresentable = intMin - 1.0
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Double =
+        run {
+            val intMin = UShort.MIN_VALUE.toDouble()
+            val oneBelowIfRepresentable = intMin - 1.0
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Double = run {
-        val half = (UShort.MAX_VALUE / 2u.toUShort()) + 1u.toUShort()
-        half.toDouble() + half.toDouble()
-    }
+    val HIGH_THRESHOLD: Double =
+        run {
+            val half = (UShort.MAX_VALUE / 2u.toUShort()) + 1u.toUShort()
+            half.toDouble() + half.toDouble()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toUShort()
     } else {
@@ -735,28 +691,26 @@ public fun Double.toIntCheckedUShort(): UShort? {
     }
 }
 
-public fun Double.toIntUncheckedUInt(): UInt {
-    return kmDoubleToU64Unchecked(this).toUInt()
-}
+public fun Double.toIntUncheckedUInt(): UInt = kmDoubleToU64Unchecked(this).toUInt()
 
-public fun Double.toIntSaturatingUInt(): UInt {
-    return this.toUInt()
-}
+public fun Double.toIntSaturatingUInt(): UInt = this.toUInt()
 
 public fun Double.toIntCheckedUInt(): UInt? {
-    val LOW_THRESHOLD: Double = run {
-        val intMin = UInt.MIN_VALUE.toDouble()
-        val oneBelowIfRepresentable = intMin - 1.0
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Double =
+        run {
+            val intMin = UInt.MIN_VALUE.toDouble()
+            val oneBelowIfRepresentable = intMin - 1.0
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Double = run {
-        val half = (UInt.MAX_VALUE / 2u) + 1u
-        half.toDouble() + half.toDouble()
-    }
+    val HIGH_THRESHOLD: Double =
+        run {
+            val half = (UInt.MAX_VALUE / 2u) + 1u
+            half.toDouble() + half.toDouble()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toUInt()
     } else {
@@ -764,28 +718,26 @@ public fun Double.toIntCheckedUInt(): UInt? {
     }
 }
 
-public fun Double.toIntUncheckedULong(): ULong {
-    return kmDoubleToU64Unchecked(this)
-}
+public fun Double.toIntUncheckedULong(): ULong = kmDoubleToU64Unchecked(this)
 
-public fun Double.toIntSaturatingULong(): ULong {
-    return this.toULong()
-}
+public fun Double.toIntSaturatingULong(): ULong = this.toULong()
 
 public fun Double.toIntCheckedULong(): ULong? {
-    val LOW_THRESHOLD: Double = run {
-        val intMin = ULong.MIN_VALUE.toDouble()
-        val oneBelowIfRepresentable = intMin - 1.0
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Double =
+        run {
+            val intMin = ULong.MIN_VALUE.toDouble()
+            val oneBelowIfRepresentable = intMin - 1.0
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Double = run {
-        val half = (ULong.MAX_VALUE / 2uL) + 1uL
-        half.toDouble() + half.toDouble()
-    }
+    val HIGH_THRESHOLD: Double =
+        run {
+            val half = (ULong.MAX_VALUE / 2uL) + 1uL
+            half.toDouble() + half.toDouble()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toULong()
     } else {
@@ -793,28 +745,26 @@ public fun Double.toIntCheckedULong(): ULong? {
     }
 }
 
-public fun Double.toIntUncheckedU128(): U128 {
-    return kmDoubleToU128Unchecked(this).let { U128(it.hi, it.lo) }
-}
+public fun Double.toIntUncheckedU128(): U128 = kmDoubleToU128Unchecked(this).let { U128(it.hi, it.lo) }
 
-public fun Double.toIntSaturatingU128(): U128 {
-    return U128.fromULong(this.toULong())
-}
+public fun Double.toIntSaturatingU128(): U128 = U128.fromULong(this.toULong())
 
 public fun Double.toIntCheckedU128(): U128? {
-    val LOW_THRESHOLD: Double = run {
-        val intMin = U128.MIN_VALUE.toDouble()
-        val oneBelowIfRepresentable = intMin - 1.0
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Double =
+        run {
+            val intMin = U128.MIN_VALUE.toDouble()
+            val oneBelowIfRepresentable = intMin - 1.0
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Double = run {
-        val half = (U128.MAX_VALUE / U128(0x0uL, 0x2uL)) + U128(0x0uL, 0x1uL)
-        half.toDouble() + half.toDouble()
-    }
+    val HIGH_THRESHOLD: Double =
+        run {
+            val half = (U128.MAX_VALUE / U128(0x0uL, 0x2uL)) + U128(0x0uL, 0x1uL)
+            half.toDouble() + half.toDouble()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -822,28 +772,26 @@ public fun Double.toIntCheckedU128(): U128? {
     }
 }
 
-public fun Double.toIntUncheckedInt(): Int {
-    return kmDoubleToU64Unchecked(this).toUInt()
-}
+public fun Double.toIntUncheckedInt(): Int = kmDoubleToU64Unchecked(this).toUInt()
 
-public fun Double.toIntSaturatingInt(): Int {
-    return this.toInt()
-}
+public fun Double.toIntSaturatingInt(): Int = this.toInt()
 
 public fun Double.toIntCheckedInt(): Int? {
-    val LOW_THRESHOLD: Double = run {
-        val intMin = 0.toDouble()
-        val oneBelowIfRepresentable = intMin - 1.0
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Double =
+        run {
+            val intMin = 0.toDouble()
+            val oneBelowIfRepresentable = intMin - 1.0
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Double = run {
-        val half = (Int.MAX_VALUE / 2) + 1
-        half.toDouble() + half.toDouble()
-    }
+    val HIGH_THRESHOLD: Double =
+        run {
+            val half = (Int.MAX_VALUE / 2) + 1
+            half.toDouble() + half.toDouble()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toInt()
     } else {
@@ -851,28 +799,26 @@ public fun Double.toIntCheckedInt(): Int? {
     }
 }
 
-public fun Double.toIntUncheckedByte(): Byte {
-    return (this).toInt().toByte()
-}
+public fun Double.toIntUncheckedByte(): Byte = (this).toInt().toByte()
 
-public fun Double.toIntSaturatingByte(): Byte {
-    return this.toByte()
-}
+public fun Double.toIntSaturatingByte(): Byte = this.toByte()
 
 public fun Double.toIntCheckedByte(): Byte? {
-    val LOW_THRESHOLD: Double = run {
-        val intMin = Byte.MIN_VALUE.toDouble()
-        val oneBelowIfRepresentable = intMin - 1.0
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Double =
+        run {
+            val intMin = Byte.MIN_VALUE.toDouble()
+            val oneBelowIfRepresentable = intMin - 1.0
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Double = run {
-        val half = (Byte.MAX_VALUE / 2) + 1
-        half.toDouble() + half.toDouble()
-    }
+    val HIGH_THRESHOLD: Double =
+        run {
+            val half = (Byte.MAX_VALUE / 2) + 1
+            half.toDouble() + half.toDouble()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toByte()
     } else {
@@ -880,28 +826,26 @@ public fun Double.toIntCheckedByte(): Byte? {
     }
 }
 
-public fun Double.toIntUncheckedShort(): Short {
-    return (this).toInt().toShort()
-}
+public fun Double.toIntUncheckedShort(): Short = (this).toInt().toShort()
 
-public fun Double.toIntSaturatingShort(): Short {
-    return this.toShort()
-}
+public fun Double.toIntSaturatingShort(): Short = this.toShort()
 
 public fun Double.toIntCheckedShort(): Short? {
-    val LOW_THRESHOLD: Double = run {
-        val intMin = Short.MIN_VALUE.toDouble()
-        val oneBelowIfRepresentable = intMin - 1.0
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Double =
+        run {
+            val intMin = Short.MIN_VALUE.toDouble()
+            val oneBelowIfRepresentable = intMin - 1.0
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Double = run {
-        val half = (Short.MAX_VALUE / 2) + 1
-        half.toDouble() + half.toDouble()
-    }
+    val HIGH_THRESHOLD: Double =
+        run {
+            val half = (Short.MAX_VALUE / 2) + 1
+            half.toDouble() + half.toDouble()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toShort()
     } else {
@@ -909,28 +853,26 @@ public fun Double.toIntCheckedShort(): Short? {
     }
 }
 
-public fun Double.toIntUncheckedLong(): Long {
-    return (this).toLong()
-}
+public fun Double.toIntUncheckedLong(): Long = (this).toLong()
 
-public fun Double.toIntSaturatingLong(): Long {
-    return this.toLong()
-}
+public fun Double.toIntSaturatingLong(): Long = this.toLong()
 
 public fun Double.toIntCheckedLong(): Long? {
-    val LOW_THRESHOLD: Double = run {
-        val intMin = Long.MIN_VALUE.toDouble()
-        val oneBelowIfRepresentable = intMin - 1.0
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Double =
+        run {
+            val intMin = Long.MIN_VALUE.toDouble()
+            val oneBelowIfRepresentable = intMin - 1.0
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Double = run {
-        val half = (Long.MAX_VALUE / 2L) + 1L
-        half.toDouble() + half.toDouble()
-    }
+    val HIGH_THRESHOLD: Double =
+        run {
+            val half = (Long.MAX_VALUE / 2L) + 1L
+            half.toDouble() + half.toDouble()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toLong()
     } else {
@@ -938,28 +880,26 @@ public fun Double.toIntCheckedLong(): Long? {
     }
 }
 
-public fun Double.toIntUncheckedI128(): I128 {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F64, PrimitiveLayouts.i128Layout(::I128, { it.high }, { it.low }))
-}
+public fun Double.toIntUncheckedI128(): I128 = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F64, PrimitiveLayouts.i128Layout(::I128, { it.high }, { it.low }))
 
-public fun Double.toIntSaturatingI128(): I128 {
-    return I128.fromLong(this.toLong())
-}
+public fun Double.toIntSaturatingI128(): I128 = I128.fromLong(this.toLong())
 
 public fun Double.toIntCheckedI128(): I128? {
-    val LOW_THRESHOLD: Double = run {
-        val intMin = I128.MIN_VALUE.toDouble()
-        val oneBelowIfRepresentable = intMin - 1.0
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: Double =
+        run {
+            val intMin = I128.MIN_VALUE.toDouble()
+            val oneBelowIfRepresentable = intMin - 1.0
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: Double = run {
-        val half = (I128.MAX_VALUE / I128(0x0L, 0x2uL)) + I128(0x0L, 0x1uL)
-        half.toDouble() + half.toDouble()
-    }
+    val HIGH_THRESHOLD: Double =
+        run {
+            val half = (I128.MAX_VALUE / I128(0x0L, 0x2uL)) + I128(0x0L, 0x1uL)
+            half.toDouble() + half.toDouble()
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -967,28 +907,26 @@ public fun Double.toIntCheckedI128(): I128? {
     }
 }
 
-public fun F128.toIntUnchecked(): UByte {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.U8)
-}
+public fun F128.toIntUnchecked(): UByte = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.U8)
 
-public fun F128.toIntSaturating(): UByte {
-    return this.toUByte()
-}
+public fun F128.toIntSaturating(): UByte = this.toUByte()
 
 public fun F128.toIntChecked(): UByte? {
-    val LOW_THRESHOLD: F128 = run {
-        val intMin = F128.fromUByte(UByte.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F128 =
+        run {
+            val intMin = F128.fromUByte(UByte.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F128 = run {
-        val half = (UByte.MAX_VALUE / 2u.toUByte()) + 1u.toUByte()
-        F128.fromUByte(half) + F128.fromUByte(half)
-    }
+    val HIGH_THRESHOLD: F128 =
+        run {
+            val half = (UByte.MAX_VALUE / 2u.toUByte()) + 1u.toUByte()
+            F128.fromUByte(half) + F128.fromUByte(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -996,28 +934,26 @@ public fun F128.toIntChecked(): UByte? {
     }
 }
 
-public fun F128.toIntUncheckedUShort(): UShort {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.U16)
-}
+public fun F128.toIntUncheckedUShort(): UShort = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.U16)
 
-public fun F128.toIntSaturatingUShort(): UShort {
-    return this.toUShort()
-}
+public fun F128.toIntSaturatingUShort(): UShort = this.toUShort()
 
 public fun F128.toIntCheckedUShort(): UShort? {
-    val LOW_THRESHOLD: F128 = run {
-        val intMin = F128.fromUShort(UShort.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F128 =
+        run {
+            val intMin = F128.fromUShort(UShort.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F128 = run {
-        val half = (UShort.MAX_VALUE / 2u.toUShort()) + 1u.toUShort()
-        F128.fromUShort(half) + F128.fromUShort(half)
-    }
+    val HIGH_THRESHOLD: F128 =
+        run {
+            val half = (UShort.MAX_VALUE / 2u.toUShort()) + 1u.toUShort()
+            F128.fromUShort(half) + F128.fromUShort(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toUShort()
     } else {
@@ -1025,28 +961,26 @@ public fun F128.toIntCheckedUShort(): UShort? {
     }
 }
 
-public fun F128.toIntUncheckedUInt(): UInt {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.U32)
-}
+public fun F128.toIntUncheckedUInt(): UInt = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.U32)
 
-public fun F128.toIntSaturatingUInt(): UInt {
-    return this.toUInt()
-}
+public fun F128.toIntSaturatingUInt(): UInt = this.toUInt()
 
 public fun F128.toIntCheckedUInt(): UInt? {
-    val LOW_THRESHOLD: F128 = run {
-        val intMin = F128.fromUInt(UInt.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F128 =
+        run {
+            val intMin = F128.fromUInt(UInt.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F128 = run {
-        val half = (UInt.MAX_VALUE / 2u) + 1u
-        F128.fromUInt(half) + F128.fromUInt(half)
-    }
+    val HIGH_THRESHOLD: F128 =
+        run {
+            val half = (UInt.MAX_VALUE / 2u) + 1u
+            F128.fromUInt(half) + F128.fromUInt(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toUInt()
     } else {
@@ -1054,28 +988,26 @@ public fun F128.toIntCheckedUInt(): UInt? {
     }
 }
 
-public fun F128.toIntUncheckedULong(): ULong {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.U64)
-}
+public fun F128.toIntUncheckedULong(): ULong = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.U64)
 
-public fun F128.toIntSaturatingULong(): ULong {
-    return this.toULong()
-}
+public fun F128.toIntSaturatingULong(): ULong = this.toULong()
 
 public fun F128.toIntCheckedULong(): ULong? {
-    val LOW_THRESHOLD: F128 = run {
-        val intMin = F128.fromULong(ULong.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F128 =
+        run {
+            val intMin = F128.fromULong(ULong.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F128 = run {
-        val half = (ULong.MAX_VALUE / 2uL) + 1uL
-        F128.fromULong(half) + F128.fromULong(half)
-    }
+    val HIGH_THRESHOLD: F128 =
+        run {
+            val half = (ULong.MAX_VALUE / 2uL) + 1uL
+            F128.fromULong(half) + F128.fromULong(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toULong()
     } else {
@@ -1083,28 +1015,26 @@ public fun F128.toIntCheckedULong(): ULong? {
     }
 }
 
-public fun F128.toIntUncheckedU128(): U128 {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.u128Layout(::U128, { it.high }, { it.low }))
-}
+public fun F128.toIntUncheckedU128(): U128 = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.u128Layout(::U128, { it.high }, { it.low }))
 
-public fun F128.toIntSaturatingU128(): U128 {
-    return U128.fromULong(this.toULong())
-}
+public fun F128.toIntSaturatingU128(): U128 = U128.fromULong(this.toULong())
 
 public fun F128.toIntCheckedU128(): U128? {
-    val LOW_THRESHOLD: F128 = run {
-        val intMin = F128.fromDouble(U128.MIN_VALUE.toDouble())
-        val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F128 =
+        run {
+            val intMin = F128.fromDouble(U128.MIN_VALUE.toDouble())
+            val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F128 = run {
-        val half = (U128.MAX_VALUE / U128(0x0uL, 0x2uL)) + U128(0x0uL, 0x1uL)
-        F128.fromDouble(half.toDouble()) + F128.fromDouble(half.toDouble())
-    }
+    val HIGH_THRESHOLD: F128 =
+        run {
+            val half = (U128.MAX_VALUE / U128(0x0uL, 0x2uL)) + U128(0x0uL, 0x1uL)
+            F128.fromDouble(half.toDouble()) + F128.fromDouble(half.toDouble())
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -1112,28 +1042,26 @@ public fun F128.toIntCheckedU128(): U128? {
     }
 }
 
-public fun F128.toIntUncheckedInt(): Int {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.U32)
-}
+public fun F128.toIntUncheckedInt(): Int = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.U32)
 
-public fun F128.toIntSaturatingInt(): Int {
-    return this.toInt()
-}
+public fun F128.toIntSaturatingInt(): Int = this.toInt()
 
 public fun F128.toIntCheckedInt(): Int? {
-    val LOW_THRESHOLD: F128 = run {
-        val intMin = F128.fromInt(0)
-        val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F128 =
+        run {
+            val intMin = F128.fromInt(0)
+            val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F128 = run {
-        val half = (Int.MAX_VALUE / 2) + 1
-        F128.fromInt(half) + F128.fromInt(half)
-    }
+    val HIGH_THRESHOLD: F128 =
+        run {
+            val half = (Int.MAX_VALUE / 2) + 1
+            F128.fromInt(half) + F128.fromInt(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toInt()
     } else {
@@ -1141,28 +1069,26 @@ public fun F128.toIntCheckedInt(): Int? {
     }
 }
 
-public fun F128.toIntUncheckedByte(): Byte {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.I8)
-}
+public fun F128.toIntUncheckedByte(): Byte = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.I8)
 
-public fun F128.toIntSaturatingByte(): Byte {
-    return this.toByte()
-}
+public fun F128.toIntSaturatingByte(): Byte = this.toByte()
 
 public fun F128.toIntCheckedByte(): Byte? {
-    val LOW_THRESHOLD: F128 = run {
-        val intMin = F128.fromByte(Byte.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F128 =
+        run {
+            val intMin = F128.fromByte(Byte.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F128 = run {
-        val half = (Byte.MAX_VALUE / 2) + 1
-        F128.fromByte(half) + F128.fromByte(half)
-    }
+    val HIGH_THRESHOLD: F128 =
+        run {
+            val half = (Byte.MAX_VALUE / 2) + 1
+            F128.fromByte(half) + F128.fromByte(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toByte()
     } else {
@@ -1170,28 +1096,26 @@ public fun F128.toIntCheckedByte(): Byte? {
     }
 }
 
-public fun F128.toIntUncheckedShort(): Short {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.I16)
-}
+public fun F128.toIntUncheckedShort(): Short = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.I16)
 
-public fun F128.toIntSaturatingShort(): Short {
-    return this.toShort()
-}
+public fun F128.toIntSaturatingShort(): Short = this.toShort()
 
 public fun F128.toIntCheckedShort(): Short? {
-    val LOW_THRESHOLD: F128 = run {
-        val intMin = F128.fromShort(Short.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F128 =
+        run {
+            val intMin = F128.fromShort(Short.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F128 = run {
-        val half = (Short.MAX_VALUE / 2) + 1
-        F128.fromShort(half) + F128.fromShort(half)
-    }
+    val HIGH_THRESHOLD: F128 =
+        run {
+            val half = (Short.MAX_VALUE / 2) + 1
+            F128.fromShort(half) + F128.fromShort(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toShort()
     } else {
@@ -1199,28 +1123,26 @@ public fun F128.toIntCheckedShort(): Short? {
     }
 }
 
-public fun F128.toIntUncheckedLong(): Long {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.I64)
-}
+public fun F128.toIntUncheckedLong(): Long = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.I64)
 
-public fun F128.toIntSaturatingLong(): Long {
-    return this.toLong()
-}
+public fun F128.toIntSaturatingLong(): Long = this.toLong()
 
 public fun F128.toIntCheckedLong(): Long? {
-    val LOW_THRESHOLD: F128 = run {
-        val intMin = F128.fromLong(Long.MIN_VALUE)
-        val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F128 =
+        run {
+            val intMin = F128.fromLong(Long.MIN_VALUE)
+            val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F128 = run {
-        val half = (Long.MAX_VALUE / 2L) + 1L
-        F128.fromLong(half) + F128.fromLong(half)
-    }
+    val HIGH_THRESHOLD: F128 =
+        run {
+            val half = (Long.MAX_VALUE / 2L) + 1L
+            F128.fromLong(half) + F128.fromLong(half)
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         (this.toIntUnchecked()).toLong()
     } else {
@@ -1228,28 +1150,26 @@ public fun F128.toIntCheckedLong(): Long? {
     }
 }
 
-public fun F128.toIntUncheckedI128(): I128 {
-    return floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.i128Layout(::I128, { it.high }, { it.low }))
-}
+public fun F128.toIntUncheckedI128(): I128 = floatToIntUncheckedWithLayout(this, PrimitiveLayouts.F128_LAYOUT, PrimitiveLayouts.i128Layout(::I128, { it.high }, { it.low }))
 
-public fun F128.toIntSaturatingI128(): I128 {
-    return I128.fromLong(this.toLong())
-}
+public fun F128.toIntSaturatingI128(): I128 = I128.fromLong(this.toLong())
 
 public fun F128.toIntCheckedI128(): I128? {
-    val LOW_THRESHOLD: F128 = run {
-        val intMin = F128.fromDouble(I128.MIN_VALUE.toDouble())
-        val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
-        if (oneBelowIfRepresentable == intMin) {
-            intMin.nextDown()
-        } else {
-            oneBelowIfRepresentable
+    val LOW_THRESHOLD: F128 =
+        run {
+            val intMin = F128.fromDouble(I128.MIN_VALUE.toDouble())
+            val oneBelowIfRepresentable = intMin - F128.fromDouble(1.0)
+            if (oneBelowIfRepresentable == intMin) {
+                intMin.nextDown()
+            } else {
+                oneBelowIfRepresentable
+            }
         }
-    }
-    val HIGH_THRESHOLD: F128 = run {
-        val half = (I128.MAX_VALUE / I128(0x0L, 0x2uL)) + I128(0x0L, 0x1uL)
-        F128.fromDouble(half.toDouble()) + F128.fromDouble(half.toDouble())
-    }
+    val HIGH_THRESHOLD: F128 =
+        run {
+            val half = (I128.MAX_VALUE / I128(0x0L, 0x2uL)) + I128(0x0L, 0x1uL)
+            F128.fromDouble(half.toDouble()) + F128.fromDouble(half.toDouble())
+        }
     return if (LOW_THRESHOLD < this && this < HIGH_THRESHOLD) {
         this.toIntUnchecked()
     } else {
@@ -1265,69 +1185,37 @@ public interface FloatToFloat<Flt> {
     public fun cast(): Flt
 }
 
-public fun F16.cast(): F16 {
-    return this
-}
+public fun F16.cast(): F16 = this
 
-public fun F16.castFloat(): Float {
-    return this.toFloat()
-}
+public fun F16.castFloat(): Float = this.toFloat()
 
-public fun F16.castDouble(): Double {
-    return this.toDouble()
-}
+public fun F16.castDouble(): Double = this.toDouble()
 
-public fun F16.castF128(): F128 {
-    return F128.fromF16(this)
-}
+public fun F16.castF128(): F128 = F128.fromF16(this)
 
-public fun Float.cast(): F16 {
-    return F16.fromFloat(this)
-}
+public fun Float.cast(): F16 = F16.fromFloat(this)
 
-public fun Float.castFloat(): Float {
-    return this
-}
+public fun Float.castFloat(): Float = this
 
-public fun Float.castDouble(): Double {
-    return this.toDouble()
-}
+public fun Float.castDouble(): Double = this.toDouble()
 
-public fun Float.castF128(): F128 {
-    return F128.fromFloat(this)
-}
+public fun Float.castF128(): F128 = F128.fromFloat(this)
 
-public fun Double.cast(): F16 {
-    return F16.fromDouble(this)
-}
+public fun Double.cast(): F16 = F16.fromDouble(this)
 
-public fun Double.castFloat(): Float {
-    return this.toFloat()
-}
+public fun Double.castFloat(): Float = this.toFloat()
 
-public fun Double.castDouble(): Double {
-    return this
-}
+public fun Double.castDouble(): Double = this
 
-public fun Double.castF128(): F128 {
-    return F128.fromDouble(this)
-}
+public fun Double.castF128(): F128 = F128.fromDouble(this)
 
-public fun F128.cast(): F16 {
-    return F16.fromDouble(this.toDouble())
-}
+public fun F128.cast(): F16 = F16.fromDouble(this.toDouble())
 
-public fun F128.castFloat(): Float {
-    return this.toFloat()
-}
+public fun F128.castFloat(): Float = this.toFloat()
 
-public fun F128.castDouble(): Double {
-    return this.toDouble()
-}
+public fun F128.castDouble(): Double = this.toDouble()
 
-public fun F128.castF128(): F128 {
-    return this
-}
+public fun F128.castF128(): F128 = this
 
 /**
  * Converts from [bool] to
@@ -1338,9 +1226,7 @@ public fun F128.castF128(): F128 {
  * ```kotlin
  * ```
  */
-public fun UByte.Companion.from(b: Boolean): UByte {
-    return (if (b) 1u else 0u).toUByte()
-}
+public fun UByte.Companion.from(b: Boolean): UByte = (if (b) 1u else 0u).toUByte()
 
 /**
  * Converts from [bool] to
@@ -1351,9 +1237,7 @@ public fun UByte.Companion.from(b: Boolean): UByte {
  * ```kotlin
  * ```
  */
-public fun UShort.Companion.from(b: Boolean): UShort {
-    return (if (b) 1u else 0u).toUShort()
-}
+public fun UShort.Companion.from(b: Boolean): UShort = (if (b) 1u else 0u).toUShort()
 
 /**
  * Converts from [bool] to
@@ -1364,9 +1248,7 @@ public fun UShort.Companion.from(b: Boolean): UShort {
  * ```kotlin
  * ```
  */
-public fun UInt.Companion.from(b: Boolean): UInt {
-    return (if (b) 1u else 0u)
-}
+public fun UInt.Companion.from(b: Boolean): UInt = (if (b) 1u else 0u)
 
 /**
  * Converts from [bool] to
@@ -1377,9 +1259,7 @@ public fun UInt.Companion.from(b: Boolean): UInt {
  * ```kotlin
  * ```
  */
-public fun ULong.Companion.from(b: Boolean): ULong {
-    return (if (b) 1uL else 0uL)
-}
+public fun ULong.Companion.from(b: Boolean): ULong = (if (b) 1uL else 0uL)
 
 /**
  * Converts from [bool] to
@@ -1390,9 +1270,7 @@ public fun ULong.Companion.from(b: Boolean): ULong {
  * ```kotlin
  * ```
  */
-public fun U128.Companion.from(b: Boolean): U128 {
-    return (if (b) U128.ONE else U128.ZERO)
-}
+public fun U128.Companion.from(b: Boolean): U128 = (if (b) U128.ONE else U128.ZERO)
 
 /**
  * Converts from [bool] to
@@ -1403,9 +1281,7 @@ public fun U128.Companion.from(b: Boolean): U128 {
  * ```kotlin
  * ```
  */
-public fun Int.Companion.from(b: Boolean): Int {
-    return (if (b) 1 else 0)
-}
+public fun Int.Companion.from(b: Boolean): Int = (if (b) 1 else 0)
 
 /**
  * Converts from [bool] to
@@ -1416,9 +1292,7 @@ public fun Int.Companion.from(b: Boolean): Int {
  * ```kotlin
  * ```
  */
-public fun Byte.Companion.from(b: Boolean): Byte {
-    return (if (b) 1 else 0).toByte()
-}
+public fun Byte.Companion.from(b: Boolean): Byte = (if (b) 1 else 0).toByte()
 
 /**
  * Converts from [bool] to
@@ -1429,9 +1303,7 @@ public fun Byte.Companion.from(b: Boolean): Byte {
  * ```kotlin
  * ```
  */
-public fun Short.Companion.from(b: Boolean): Short {
-    return (if (b) 1 else 0).toShort()
-}
+public fun Short.Companion.from(b: Boolean): Short = (if (b) 1 else 0).toShort()
 
 /**
  * Converts from [bool] to
@@ -1442,9 +1314,7 @@ public fun Short.Companion.from(b: Boolean): Short {
  * ```kotlin
  * ```
  */
-public fun Long.Companion.from(b: Boolean): Long {
-    return (if (b) 1L else 0L)
-}
+public fun Long.Companion.from(b: Boolean): Long = (if (b) 1L else 0L)
 
 /**
  * Converts from [bool] to
@@ -1455,9 +1325,7 @@ public fun Long.Companion.from(b: Boolean): Long {
  * ```kotlin
  * ```
  */
-public fun I128.Companion.from(b: Boolean): I128 {
-    return (if (b) I128.ONE else I128.ZERO)
-}
+public fun I128.Companion.from(b: Boolean): I128 = (if (b) I128.ONE else I128.ZERO)
 
 public fun UShort.Companion.from(small: UByte): UShort {
     if (false) {
@@ -2032,9 +1900,7 @@ public fun F128.Companion.from(small: Double): F128 {
  * }
  * ```
  */
-public fun F16.Companion.from(small: Boolean): F16 {
-    return F16.fromUByte(((if (small) 1u else 0u).toUByte()))
-}
+public fun F16.Companion.from(small: Boolean): F16 = F16.fromUByte(((if (small) 1u else 0u).toUByte()))
 
 /**
  * The resulting value is positive `0.0` for `false` and `1.0` for `true` values.
@@ -2046,9 +1912,7 @@ public fun F16.Companion.from(small: Boolean): F16 {
  * check(y == 1.0)
  * ```
  */
-public fun Float.Companion.from(small: Boolean): Float {
-    return ((if (small) 1u else 0u).toUByte()).toFloat()
-}
+public fun Float.Companion.from(small: Boolean): Float = ((if (small) 1u else 0u).toUByte()).toFloat()
 
 /**
  * The resulting value is positive `0.0` for `false` and `1.0` for `true` values.
@@ -2060,9 +1924,7 @@ public fun Float.Companion.from(small: Boolean): Float {
  * check(y == 1.0)
  * ```
  */
-public fun Double.Companion.from(small: Boolean): Double {
-    return ((if (small) 1u else 0u).toUByte()).toDouble()
-}
+public fun Double.Companion.from(small: Boolean): Double = ((if (small) 1u else 0u).toUByte()).toDouble()
 
 /**
  * The resulting value is positive `0.0` for `false` and `1.0` for `true` values.
@@ -2077,9 +1939,7 @@ public fun Double.Companion.from(small: Boolean): Double {
  * }
  * ```
  */
-public fun F128.Companion.from(small: Boolean): F128 {
-    return F128.fromUByte(((if (small) 1u else 0u).toUByte()))
-}
+public fun F128.Companion.from(small: Boolean): F128 = F128.fromUByte(((if (small) 1u else 0u).toUByte()))
 
 /**
  * Tries to create a bool from an integer type.
@@ -2090,13 +1950,12 @@ public fun F128.Companion.from(small: Boolean): F128 {
  * ```kotlin
  * ```
  */
-public fun Boolean.Companion.tryFrom(i: U128): Result<Boolean, TryFromIntError> {
-    return when {
+public fun Boolean.Companion.tryFrom(i: U128): Result<Boolean, TryFromIntError> =
+    when {
         i == U128(0x0uL, 0x0uL) -> Result.Ok<Boolean, TryFromIntError>(false)
         i == U128(0x0uL, 0x1uL) -> Result.Ok<Boolean, TryFromIntError>(true)
         else -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     }
-}
 
 /**
  * Tries to create a bool from an integer type.
@@ -2107,13 +1966,12 @@ public fun Boolean.Companion.tryFrom(i: U128): Result<Boolean, TryFromIntError> 
  * ```kotlin
  * ```
  */
-public fun Boolean.Companion.tryFrom(i: ULong): Result<Boolean, TryFromIntError> {
-    return when {
+public fun Boolean.Companion.tryFrom(i: ULong): Result<Boolean, TryFromIntError> =
+    when {
         i == 0uL -> Result.Ok<Boolean, TryFromIntError>(false)
         i == 1uL -> Result.Ok<Boolean, TryFromIntError>(true)
         else -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     }
-}
 
 /**
  * Tries to create a bool from an integer type.
@@ -2124,13 +1982,12 @@ public fun Boolean.Companion.tryFrom(i: ULong): Result<Boolean, TryFromIntError>
  * ```kotlin
  * ```
  */
-public fun Boolean.Companion.tryFrom(i: UInt): Result<Boolean, TryFromIntError> {
-    return when {
+public fun Boolean.Companion.tryFrom(i: UInt): Result<Boolean, TryFromIntError> =
+    when {
         i == 0u -> Result.Ok<Boolean, TryFromIntError>(false)
         i == 1u -> Result.Ok<Boolean, TryFromIntError>(true)
         else -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     }
-}
 
 /**
  * Tries to create a bool from an integer type.
@@ -2141,13 +1998,12 @@ public fun Boolean.Companion.tryFrom(i: UInt): Result<Boolean, TryFromIntError> 
  * ```kotlin
  * ```
  */
-public fun Boolean.Companion.tryFrom(i: UShort): Result<Boolean, TryFromIntError> {
-    return when {
+public fun Boolean.Companion.tryFrom(i: UShort): Result<Boolean, TryFromIntError> =
+    when {
         i == 0u.toUShort() -> Result.Ok<Boolean, TryFromIntError>(false)
         i == 1u.toUShort() -> Result.Ok<Boolean, TryFromIntError>(true)
         else -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     }
-}
 
 /**
  * Tries to create a bool from an integer type.
@@ -2158,13 +2014,12 @@ public fun Boolean.Companion.tryFrom(i: UShort): Result<Boolean, TryFromIntError
  * ```kotlin
  * ```
  */
-public fun Boolean.Companion.tryFrom(i: UByte): Result<Boolean, TryFromIntError> {
-    return when {
+public fun Boolean.Companion.tryFrom(i: UByte): Result<Boolean, TryFromIntError> =
+    when {
         i == 0u.toUByte() -> Result.Ok<Boolean, TryFromIntError>(false)
         i == 1u.toUByte() -> Result.Ok<Boolean, TryFromIntError>(true)
         else -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     }
-}
 
 /**
  * Tries to create a bool from an integer type.
@@ -2175,14 +2030,13 @@ public fun Boolean.Companion.tryFrom(i: UByte): Result<Boolean, TryFromIntError>
  * ```kotlin
  * ```
  */
-public fun Boolean.Companion.tryFrom(i: I128): Result<Boolean, TryFromIntError> {
-    return when {
+public fun Boolean.Companion.tryFrom(i: I128): Result<Boolean, TryFromIntError> =
+    when {
         i == I128(0x0L, 0x0uL) -> Result.Ok<Boolean, TryFromIntError>(false)
         i == I128(0x0L, 0x1uL) -> Result.Ok<Boolean, TryFromIntError>(true)
         i < I128(0x0L, 0x0uL) -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
         else -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     }
-}
 
 /**
  * Tries to create a bool from an integer type.
@@ -2193,14 +2047,13 @@ public fun Boolean.Companion.tryFrom(i: I128): Result<Boolean, TryFromIntError> 
  * ```kotlin
  * ```
  */
-public fun Boolean.Companion.tryFrom(i: Long): Result<Boolean, TryFromIntError> {
-    return when {
+public fun Boolean.Companion.tryFrom(i: Long): Result<Boolean, TryFromIntError> =
+    when {
         i == 0L -> Result.Ok<Boolean, TryFromIntError>(false)
         i == 1L -> Result.Ok<Boolean, TryFromIntError>(true)
         i < 0L -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
         else -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     }
-}
 
 /**
  * Tries to create a bool from an integer type.
@@ -2211,14 +2064,13 @@ public fun Boolean.Companion.tryFrom(i: Long): Result<Boolean, TryFromIntError> 
  * ```kotlin
  * ```
  */
-public fun Boolean.Companion.tryFrom(i: Int): Result<Boolean, TryFromIntError> {
-    return when {
+public fun Boolean.Companion.tryFrom(i: Int): Result<Boolean, TryFromIntError> =
+    when {
         i == 0 -> Result.Ok<Boolean, TryFromIntError>(false)
         i == 1 -> Result.Ok<Boolean, TryFromIntError>(true)
         i < 0 -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
         else -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     }
-}
 
 /**
  * Tries to create a bool from an integer type.
@@ -2229,14 +2081,13 @@ public fun Boolean.Companion.tryFrom(i: Int): Result<Boolean, TryFromIntError> {
  * ```kotlin
  * ```
  */
-public fun Boolean.Companion.tryFrom(i: Short): Result<Boolean, TryFromIntError> {
-    return when {
+public fun Boolean.Companion.tryFrom(i: Short): Result<Boolean, TryFromIntError> =
+    when {
         i == 0.toShort() -> Result.Ok<Boolean, TryFromIntError>(false)
         i == 1.toShort() -> Result.Ok<Boolean, TryFromIntError>(true)
         i < 0.toShort() -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
         else -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     }
-}
 
 /**
  * Tries to create a bool from an integer type.
@@ -2247,134 +2098,123 @@ public fun Boolean.Companion.tryFrom(i: Short): Result<Boolean, TryFromIntError>
  * ```kotlin
  * ```
  */
-public fun Boolean.Companion.tryFrom(i: Byte): Result<Boolean, TryFromIntError> {
-    return when {
+public fun Boolean.Companion.tryFrom(i: Byte): Result<Boolean, TryFromIntError> =
+    when {
         i == 0.toByte() -> Result.Ok<Boolean, TryFromIntError>(false)
         i == 1.toByte() -> Result.Ok<Boolean, TryFromIntError>(true)
         i < 0.toByte() -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
         else -> Result.Err<Boolean, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UByte.Companion.tryFrom(u: UShort): Result<UByte, TryFromIntError> {
-    return if (u > (UByte.MAX_VALUE.toUShort())) {
+public fun UByte.Companion.tryFrom(u: UShort): Result<UByte, TryFromIntError> =
+    if (u > (UByte.MAX_VALUE.toUShort())) {
         Result.Err<UByte, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<UByte, TryFromIntError>(u.toUByte())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UByte.Companion.tryFrom(u: UInt): Result<UByte, TryFromIntError> {
-    return if (u > (UByte.MAX_VALUE.toUInt())) {
+public fun UByte.Companion.tryFrom(u: UInt): Result<UByte, TryFromIntError> =
+    if (u > (UByte.MAX_VALUE.toUInt())) {
         Result.Err<UByte, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<UByte, TryFromIntError>(u.toUByte())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UShort.Companion.tryFrom(u: UInt): Result<UShort, TryFromIntError> {
-    return if (u > (UShort.MAX_VALUE.toUInt())) {
+public fun UShort.Companion.tryFrom(u: UInt): Result<UShort, TryFromIntError> =
+    if (u > (UShort.MAX_VALUE.toUInt())) {
         Result.Err<UShort, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<UShort, TryFromIntError>(u.toUShort())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UByte.Companion.tryFrom(u: ULong): Result<UByte, TryFromIntError> {
-    return if (u > (UByte.MAX_VALUE.toULong())) {
+public fun UByte.Companion.tryFrom(u: ULong): Result<UByte, TryFromIntError> =
+    if (u > (UByte.MAX_VALUE.toULong())) {
         Result.Err<UByte, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<UByte, TryFromIntError>(u.toUByte())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UShort.Companion.tryFrom(u: ULong): Result<UShort, TryFromIntError> {
-    return if (u > (UShort.MAX_VALUE.toULong())) {
+public fun UShort.Companion.tryFrom(u: ULong): Result<UShort, TryFromIntError> =
+    if (u > (UShort.MAX_VALUE.toULong())) {
         Result.Err<UShort, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<UShort, TryFromIntError>(u.toUShort())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UInt.Companion.tryFrom(u: ULong): Result<UInt, TryFromIntError> {
-    return if (u > (UInt.MAX_VALUE.toULong())) {
+public fun UInt.Companion.tryFrom(u: ULong): Result<UInt, TryFromIntError> =
+    if (u > (UInt.MAX_VALUE.toULong())) {
         Result.Err<UInt, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<UInt, TryFromIntError>(u.toUInt())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UByte.Companion.tryFrom(u: U128): Result<UByte, TryFromIntError> {
-    return if (u > (U128.fromLong(UByte.MAX_VALUE.toLong()))) {
+public fun UByte.Companion.tryFrom(u: U128): Result<UByte, TryFromIntError> =
+    if (u > (U128.fromLong(UByte.MAX_VALUE.toLong()))) {
         Result.Err<UByte, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<UByte, TryFromIntError>(u.toUByte())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UShort.Companion.tryFrom(u: U128): Result<UShort, TryFromIntError> {
-    return if (u > (U128.fromLong(UShort.MAX_VALUE.toLong()))) {
+public fun UShort.Companion.tryFrom(u: U128): Result<UShort, TryFromIntError> =
+    if (u > (U128.fromLong(UShort.MAX_VALUE.toLong()))) {
         Result.Err<UShort, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<UShort, TryFromIntError>(u.toUShort())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UInt.Companion.tryFrom(u: U128): Result<UInt, TryFromIntError> {
-    return if (u > (U128.fromLong(UInt.MAX_VALUE.toLong()))) {
+public fun UInt.Companion.tryFrom(u: U128): Result<UInt, TryFromIntError> =
+    if (u > (U128.fromLong(UInt.MAX_VALUE.toLong()))) {
         Result.Err<UInt, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<UInt, TryFromIntError>(u.toUInt())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun ULong.Companion.tryFrom(u: U128): Result<ULong, TryFromIntError> {
-    return if (u > (U128.fromULong(ULong.MAX_VALUE))) {
+public fun ULong.Companion.tryFrom(u: U128): Result<ULong, TryFromIntError> =
+    if (u > (U128.fromULong(ULong.MAX_VALUE))) {
         Result.Err<ULong, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<ULong, TryFromIntError>(u.toULong())
     }
-}
 
 /**
  * Tries to create the target number type from a source
@@ -2550,241 +2390,221 @@ public fun Long.Companion.tryFrom(u: I128): Result<Long, TryFromIntError> {
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Byte.Companion.tryFrom(u: UByte): Result<Byte, TryFromIntError> {
-    return if (u > (Byte.MAX_VALUE.toUByte())) {
+public fun Byte.Companion.tryFrom(u: UByte): Result<Byte, TryFromIntError> =
+    if (u > (Byte.MAX_VALUE.toUByte())) {
         Result.Err<Byte, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Byte, TryFromIntError>(u.toByte())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Byte.Companion.tryFrom(u: UShort): Result<Byte, TryFromIntError> {
-    return if (u > (Byte.MAX_VALUE.toUShort())) {
+public fun Byte.Companion.tryFrom(u: UShort): Result<Byte, TryFromIntError> =
+    if (u > (Byte.MAX_VALUE.toUShort())) {
         Result.Err<Byte, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Byte, TryFromIntError>(u.toByte())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Short.Companion.tryFrom(u: UShort): Result<Short, TryFromIntError> {
-    return if (u > (Short.MAX_VALUE.toUShort())) {
+public fun Short.Companion.tryFrom(u: UShort): Result<Short, TryFromIntError> =
+    if (u > (Short.MAX_VALUE.toUShort())) {
         Result.Err<Short, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Short, TryFromIntError>(u.toShort())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Byte.Companion.tryFrom(u: UInt): Result<Byte, TryFromIntError> {
-    return if (u > (Byte.MAX_VALUE.toUInt())) {
+public fun Byte.Companion.tryFrom(u: UInt): Result<Byte, TryFromIntError> =
+    if (u > (Byte.MAX_VALUE.toUInt())) {
         Result.Err<Byte, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Byte, TryFromIntError>(u.toByte())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Short.Companion.tryFrom(u: UInt): Result<Short, TryFromIntError> {
-    return if (u > (Short.MAX_VALUE.toUInt())) {
+public fun Short.Companion.tryFrom(u: UInt): Result<Short, TryFromIntError> =
+    if (u > (Short.MAX_VALUE.toUInt())) {
         Result.Err<Short, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Short, TryFromIntError>(u.toShort())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Int.Companion.tryFrom(u: UInt): Result<Int, TryFromIntError> {
-    return if (u > (Int.MAX_VALUE.toUInt())) {
+public fun Int.Companion.tryFrom(u: UInt): Result<Int, TryFromIntError> =
+    if (u > (Int.MAX_VALUE.toUInt())) {
         Result.Err<Int, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Int, TryFromIntError>(u.toInt())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Byte.Companion.tryFrom(u: ULong): Result<Byte, TryFromIntError> {
-    return if (u > (Byte.MAX_VALUE.toULong())) {
+public fun Byte.Companion.tryFrom(u: ULong): Result<Byte, TryFromIntError> =
+    if (u > (Byte.MAX_VALUE.toULong())) {
         Result.Err<Byte, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Byte, TryFromIntError>(u.toByte())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Short.Companion.tryFrom(u: ULong): Result<Short, TryFromIntError> {
-    return if (u > (Short.MAX_VALUE.toULong())) {
+public fun Short.Companion.tryFrom(u: ULong): Result<Short, TryFromIntError> =
+    if (u > (Short.MAX_VALUE.toULong())) {
         Result.Err<Short, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Short, TryFromIntError>(u.toShort())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Int.Companion.tryFrom(u: ULong): Result<Int, TryFromIntError> {
-    return if (u > (Int.MAX_VALUE.toULong())) {
+public fun Int.Companion.tryFrom(u: ULong): Result<Int, TryFromIntError> =
+    if (u > (Int.MAX_VALUE.toULong())) {
         Result.Err<Int, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Int, TryFromIntError>(u.toInt())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Long.Companion.tryFrom(u: ULong): Result<Long, TryFromIntError> {
-    return if (u > (Long.MAX_VALUE.toULong())) {
+public fun Long.Companion.tryFrom(u: ULong): Result<Long, TryFromIntError> =
+    if (u > (Long.MAX_VALUE.toULong())) {
         Result.Err<Long, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Long, TryFromIntError>(u.toLong())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Byte.Companion.tryFrom(u: U128): Result<Byte, TryFromIntError> {
-    return if (u > (U128.fromLong(Byte.MAX_VALUE.toLong()))) {
+public fun Byte.Companion.tryFrom(u: U128): Result<Byte, TryFromIntError> =
+    if (u > (U128.fromLong(Byte.MAX_VALUE.toLong()))) {
         Result.Err<Byte, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Byte, TryFromIntError>(u.toByte())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Short.Companion.tryFrom(u: U128): Result<Short, TryFromIntError> {
-    return if (u > (U128.fromLong(Short.MAX_VALUE.toLong()))) {
+public fun Short.Companion.tryFrom(u: U128): Result<Short, TryFromIntError> =
+    if (u > (U128.fromLong(Short.MAX_VALUE.toLong()))) {
         Result.Err<Short, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Short, TryFromIntError>(u.toShort())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Int.Companion.tryFrom(u: U128): Result<Int, TryFromIntError> {
-    return if (u > (U128.fromLong(Int.MAX_VALUE.toLong()))) {
+public fun Int.Companion.tryFrom(u: U128): Result<Int, TryFromIntError> =
+    if (u > (U128.fromLong(Int.MAX_VALUE.toLong()))) {
         Result.Err<Int, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Int, TryFromIntError>(u.toInt())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Long.Companion.tryFrom(u: U128): Result<Long, TryFromIntError> {
-    return if (u > (U128.fromLong(Long.MAX_VALUE.toLong()))) {
+public fun Long.Companion.tryFrom(u: U128): Result<Long, TryFromIntError> =
+    if (u > (U128.fromLong(Long.MAX_VALUE.toLong()))) {
         Result.Err<Long, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Long, TryFromIntError>(u.toLong())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun I128.Companion.tryFrom(u: U128): Result<I128, TryFromIntError> {
-    return if (u > I128.MAX_VALUE.toU128()) {
+public fun I128.Companion.tryFrom(u: U128): Result<I128, TryFromIntError> =
+    if (u > I128.MAX_VALUE.toU128()) {
         Result.Err<I128, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<I128, TryFromIntError>(u.toI128())
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UByte.Companion.tryFrom(u: Byte): Result<UByte, TryFromIntError> {
-    return if (u >= 0.toByte()) {
+public fun UByte.Companion.tryFrom(u: Byte): Result<UByte, TryFromIntError> =
+    if (u >= 0.toByte()) {
         Result.Ok<UByte, TryFromIntError>(u.toUByte())
     } else {
         Result.Err<UByte, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UShort.Companion.tryFrom(u: Byte): Result<UShort, TryFromIntError> {
-    return if (u >= 0.toByte()) {
+public fun UShort.Companion.tryFrom(u: Byte): Result<UShort, TryFromIntError> =
+    if (u >= 0.toByte()) {
         Result.Ok<UShort, TryFromIntError>(u.toUShort())
     } else {
         Result.Err<UShort, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UInt.Companion.tryFrom(u: Byte): Result<UInt, TryFromIntError> {
-    return if (u >= 0.toByte()) {
+public fun UInt.Companion.tryFrom(u: Byte): Result<UInt, TryFromIntError> =
+    if (u >= 0.toByte()) {
         Result.Ok<UInt, TryFromIntError>(u.toUInt())
     } else {
         Result.Err<UInt, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun ULong.Companion.tryFrom(u: Byte): Result<ULong, TryFromIntError> {
-    return if (u >= 0.toByte()) {
+public fun ULong.Companion.tryFrom(u: Byte): Result<ULong, TryFromIntError> =
+    if (u >= 0.toByte()) {
         Result.Ok<ULong, TryFromIntError>(u.toULong())
     } else {
         Result.Err<ULong, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun U128.Companion.tryFrom(u: Byte): Result<U128, TryFromIntError> {
-    return if (u >= 0.toByte()) {
+public fun U128.Companion.tryFrom(u: Byte): Result<U128, TryFromIntError> =
+    if (u >= 0.toByte()) {
         Result.Ok<U128, TryFromIntError>(U128.fromByte(u))
     } else {
         Result.Err<U128, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
@@ -2807,49 +2627,45 @@ public fun UByte.Companion.tryFrom(u: Short): Result<UByte, TryFromIntError> {
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UShort.Companion.tryFrom(u: Short): Result<UShort, TryFromIntError> {
-    return if (u >= 0.toShort()) {
+public fun UShort.Companion.tryFrom(u: Short): Result<UShort, TryFromIntError> =
+    if (u >= 0.toShort()) {
         Result.Ok<UShort, TryFromIntError>(u.toUShort())
     } else {
         Result.Err<UShort, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UInt.Companion.tryFrom(u: Short): Result<UInt, TryFromIntError> {
-    return if (u >= 0.toShort()) {
+public fun UInt.Companion.tryFrom(u: Short): Result<UInt, TryFromIntError> =
+    if (u >= 0.toShort()) {
         Result.Ok<UInt, TryFromIntError>(u.toUInt())
     } else {
         Result.Err<UInt, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun ULong.Companion.tryFrom(u: Short): Result<ULong, TryFromIntError> {
-    return if (u >= 0.toShort()) {
+public fun ULong.Companion.tryFrom(u: Short): Result<ULong, TryFromIntError> =
+    if (u >= 0.toShort()) {
         Result.Ok<ULong, TryFromIntError>(u.toULong())
     } else {
         Result.Err<ULong, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun U128.Companion.tryFrom(u: Short): Result<U128, TryFromIntError> {
-    return if (u >= 0.toShort()) {
+public fun U128.Companion.tryFrom(u: Short): Result<U128, TryFromIntError> =
+    if (u >= 0.toShort()) {
         Result.Ok<U128, TryFromIntError>(U128.fromShort(u))
     } else {
         Result.Err<U128, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
@@ -2889,37 +2705,34 @@ public fun UShort.Companion.tryFrom(u: Int): Result<UShort, TryFromIntError> {
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun UInt.Companion.tryFrom(u: Int): Result<UInt, TryFromIntError> {
-    return if (u >= 0) {
+public fun UInt.Companion.tryFrom(u: Int): Result<UInt, TryFromIntError> =
+    if (u >= 0) {
         Result.Ok<UInt, TryFromIntError>(u.toUInt())
     } else {
         Result.Err<UInt, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun ULong.Companion.tryFrom(u: Int): Result<ULong, TryFromIntError> {
-    return if (u >= 0) {
+public fun ULong.Companion.tryFrom(u: Int): Result<ULong, TryFromIntError> =
+    if (u >= 0) {
         Result.Ok<ULong, TryFromIntError>(u.toULong())
     } else {
         Result.Err<ULong, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun U128.Companion.tryFrom(u: Int): Result<U128, TryFromIntError> {
-    return if (u >= 0) {
+public fun U128.Companion.tryFrom(u: Int): Result<U128, TryFromIntError> =
+    if (u >= 0) {
         Result.Ok<U128, TryFromIntError>(U128.fromInt(u))
     } else {
         Result.Err<U128, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
@@ -2976,25 +2789,23 @@ public fun UInt.Companion.tryFrom(u: Long): Result<UInt, TryFromIntError> {
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun ULong.Companion.tryFrom(u: Long): Result<ULong, TryFromIntError> {
-    return if (u >= 0L) {
+public fun ULong.Companion.tryFrom(u: Long): Result<ULong, TryFromIntError> =
+    if (u >= 0L) {
         Result.Ok<ULong, TryFromIntError>(u.toULong())
     } else {
         Result.Err<ULong, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun U128.Companion.tryFrom(u: Long): Result<U128, TryFromIntError> {
-    return if (u >= 0L) {
+public fun U128.Companion.tryFrom(u: Long): Result<U128, TryFromIntError> =
+    if (u >= 0L) {
         Result.Ok<U128, TryFromIntError>(U128.fromLong(u))
     } else {
         Result.Err<U128, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
@@ -3068,184 +2879,258 @@ public fun ULong.Companion.tryFrom(u: I128): Result<ULong, TryFromIntError> {
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun U128.Companion.tryFrom(u: I128): Result<U128, TryFromIntError> {
-    return if (u >= I128(0x0L, 0x0uL)) {
+public fun U128.Companion.tryFrom(u: I128): Result<U128, TryFromIntError> =
+    if (u >= I128(0x0L, 0x0uL)) {
         Result.Ok<U128, TryFromIntError>(u.toU128())
     } else {
         Result.Err<U128, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Int.Companion.tryFrom(u: Int): Result<Int, TryFromIntError> {
-    return if (u > (Int.MAX_VALUE.toInt())) {
+public fun Int.Companion.tryFrom(u: Int): Result<Int, TryFromIntError> =
+    if (u > (Int.MAX_VALUE.toInt())) {
         Result.Err<Int, TryFromIntError>(TryFromIntError(IntErrorKind.PosOverflow))
     } else {
         Result.Ok<Int, TryFromIntError>(u)
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Long.Companion.tryFrom(u: Int): Result<Long, TryFromIntError> {
-    return Result.Ok<Long, TryFromIntError>(u.toLong())
-}
+public fun Long.Companion.tryFrom(u: Int): Result<Long, TryFromIntError> = Result.Ok<Long, TryFromIntError>(u.toLong())
 
 /**
  * Tries to create the target number type from a source
  * number type. This never returns an error.
  */
-public fun I128.Companion.tryFrom(value: Int): Result<I128, TryFromIntError> {
-    return Result.Ok<I128, TryFromIntError>(I128.fromInt(value))
-}
+public fun I128.Companion.tryFrom(value: Int): Result<I128, TryFromIntError> = Result.Ok<I128, TryFromIntError>(I128.fromInt(value))
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Int.Companion.tryFrom(u: Byte): Result<Int, TryFromIntError> {
-    return if (u >= 0.toByte()) {
+public fun Int.Companion.tryFrom(u: Byte): Result<Int, TryFromIntError> =
+    if (u >= 0.toByte()) {
         Result.Ok<Int, TryFromIntError>(u.toInt())
     } else {
         Result.Err<Int, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This returns an error if the source value
  */
-public fun Int.Companion.tryFrom(u: Short): Result<Int, TryFromIntError> {
-    return if (u >= 0.toShort()) {
+public fun Int.Companion.tryFrom(u: Short): Result<Int, TryFromIntError> =
+    if (u >= 0.toShort()) {
         Result.Ok<Int, TryFromIntError>(u.toInt())
     } else {
         Result.Err<Int, TryFromIntError>(TryFromIntError(IntErrorKind.NegOverflow))
     }
-}
 
 /**
  * Tries to create the target number type from a source
  * number type. This never returns an error.
  */
-public fun Int.Companion.tryFrom(value: UShort): Result<Int, TryFromIntError> {
-    return Result.Ok<Int, TryFromIntError>(value.toInt())
-}
+public fun Int.Companion.tryFrom(value: UShort): Result<Int, TryFromIntError> = Result.Ok<Int, TryFromIntError>(value.toInt())
 
-public fun fromNonZeroUShort(small: NonZero<UByte, NonZeroU8Inner>): NonZero<UShort, NonZeroU16Inner> {
-    return NonZero.newUnchecked<NonZeroU16Inner, UShort>(small.get().toUShort())
-}
+public fun fromNonZeroUShort(small: NonZero<UByte, NonZeroU8Inner>): NonZero<UShort, NonZeroU16Inner> = NonZero.newUnchecked<NonZeroU16Inner, UShort>(small.get().toUShort())
 
-public fun fromNonZeroUInt(small: NonZero<UByte, NonZeroU8Inner>): NonZero<UInt, NonZeroU32Inner> {
-    return NonZero.newUnchecked<NonZeroU32Inner, UInt>(small.get().toUInt())
-}
+public fun fromNonZeroUInt(small: NonZero<UByte, NonZeroU8Inner>): NonZero<UInt, NonZeroU32Inner> = NonZero.newUnchecked<NonZeroU32Inner, UInt>(small.get().toUInt())
 
-public fun fromNonZeroULong(small: NonZero<UByte, NonZeroU8Inner>): NonZero<ULong, NonZeroU64Inner> {
-    return NonZero.newUnchecked<NonZeroU64Inner, ULong>(small.get().toULong())
-}
+public fun fromNonZeroULong(small: NonZero<UByte, NonZeroU8Inner>): NonZero<ULong, NonZeroU64Inner> = NonZero.newUnchecked<NonZeroU64Inner, ULong>(small.get().toULong())
 
-public fun fromNonZeroU128(small: NonZero<UByte, NonZeroU8Inner>): NonZero<U128, NonZeroU128Inner> {
-    return NonZero.newUnchecked<NonZeroU128Inner, U128>(U128.fromUByte(small.get()))
-}
+public fun fromNonZeroU128(small: NonZero<UByte, NonZeroU8Inner>): NonZero<U128, NonZeroU128Inner> = NonZero.newUnchecked<NonZeroU128Inner, U128>(U128.fromUByte(small.get()))
 
-public fun fromNonZeroInt(small: NonZero<UByte, NonZeroU8Inner>): NonZero<Int, NonZeroUsizeInner> {
-    return NonZero.newUnchecked<NonZeroUsizeInner, Int>(small.get().toInt())
-}
+public fun fromNonZeroInt(small: NonZero<UByte, NonZeroU8Inner>): NonZero<Int, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Int>(small.get().toInt())
 
-public fun fromNonZeroShort(small: NonZero<Byte, NonZeroI8Inner>): NonZero<Short, NonZeroI16Inner> {
-    return NonZero.newUnchecked<NonZeroI16Inner, Short>(small.get().toShort())
-}
+public fun fromNonZeroShort(small: NonZero<Byte, NonZeroI8Inner>): NonZero<Short, NonZeroI16Inner> = NonZero.newUnchecked<NonZeroI16Inner, Short>(small.get().toShort())
 
-public fun fromNonZeroLong(small: NonZero<Byte, NonZeroI8Inner>): NonZero<Long, NonZeroI64Inner> {
-    return NonZero.newUnchecked<NonZeroI64Inner, Long>(small.get().toLong())
-}
+public fun fromNonZeroLong(small: NonZero<Byte, NonZeroI8Inner>): NonZero<Long, NonZeroI64Inner> = NonZero.newUnchecked<NonZeroI64Inner, Long>(small.get().toLong())
 
-public fun fromNonZeroI128(small: NonZero<Byte, NonZeroI8Inner>): NonZero<I128, NonZeroI128Inner> {
-    return NonZero.newUnchecked<NonZeroI128Inner, I128>(I128.fromByte(small.get()))
-}
+public fun fromNonZeroI128(small: NonZero<Byte, NonZeroI8Inner>): NonZero<I128, NonZeroI128Inner> = NonZero.newUnchecked<NonZeroI128Inner, I128>(I128.fromByte(small.get()))
 
-public fun tryFromNonZeroUByte(value: UByte): Result<NonZero<UByte, NonZeroU8Inner>, TryFromIntError> {
-    return run { val optRecv0 = NonZero.new<NonZeroU8Inner, UByte>(value); val optErr0 = TryFromIntError(IntErrorKind.Zero); if (optRecv0 != null) Result.Ok<NonZero<UByte, NonZeroU8Inner>, TryFromIntError>(optRecv0) else Result.Err<NonZero<UByte, NonZeroU8Inner>, TryFromIntError>(optErr0) }
-}
+public fun tryFromNonZeroUByte(value: UByte): Result<NonZero<UByte, NonZeroU8Inner>, TryFromIntError> =
+    run {
+        val optRecv0 = NonZero.new<NonZeroU8Inner, UByte>(value)
+        val optErr0 = TryFromIntError(IntErrorKind.Zero)
+        if (optRecv0 != null) Result.Ok<NonZero<UByte, NonZeroU8Inner>, TryFromIntError>(optRecv0) else Result.Err<NonZero<UByte, NonZeroU8Inner>, TryFromIntError>(optErr0)
+    }
 
-public fun tryFromNonZeroUShort(value: UShort): Result<NonZero<UShort, NonZeroU16Inner>, TryFromIntError> {
-    return run { val optRecv1 = NonZero.new<NonZeroU16Inner, UShort>(value); val optErr1 = TryFromIntError(IntErrorKind.Zero); if (optRecv1 != null) Result.Ok<NonZero<UShort, NonZeroU16Inner>, TryFromIntError>(optRecv1) else Result.Err<NonZero<UShort, NonZeroU16Inner>, TryFromIntError>(optErr1) }
-}
+public fun tryFromNonZeroUShort(value: UShort): Result<NonZero<UShort, NonZeroU16Inner>, TryFromIntError> =
+    run {
+        val optRecv1 = NonZero.new<NonZeroU16Inner, UShort>(value)
+        val optErr1 = TryFromIntError(IntErrorKind.Zero)
+        if (optRecv1 != null) Result.Ok<NonZero<UShort, NonZeroU16Inner>, TryFromIntError>(optRecv1) else Result.Err<NonZero<UShort, NonZeroU16Inner>, TryFromIntError>(optErr1)
+    }
 
-public fun tryFromNonZeroUInt(value: UInt): Result<NonZero<UInt, NonZeroU32Inner>, TryFromIntError> {
-    return run { val optRecv2 = NonZero.new<NonZeroU32Inner, UInt>(value); val optErr2 = TryFromIntError(IntErrorKind.Zero); if (optRecv2 != null) Result.Ok<NonZero<UInt, NonZeroU32Inner>, TryFromIntError>(optRecv2) else Result.Err<NonZero<UInt, NonZeroU32Inner>, TryFromIntError>(optErr2) }
-}
+public fun tryFromNonZeroUInt(value: UInt): Result<NonZero<UInt, NonZeroU32Inner>, TryFromIntError> =
+    run {
+        val optRecv2 = NonZero.new<NonZeroU32Inner, UInt>(value)
+        val optErr2 = TryFromIntError(IntErrorKind.Zero)
+        if (optRecv2 != null) Result.Ok<NonZero<UInt, NonZeroU32Inner>, TryFromIntError>(optRecv2) else Result.Err<NonZero<UInt, NonZeroU32Inner>, TryFromIntError>(optErr2)
+    }
 
-public fun tryFromNonZeroULong(value: ULong): Result<NonZero<ULong, NonZeroU64Inner>, TryFromIntError> {
-    return run { val optRecv3 = NonZero.new<NonZeroU64Inner, ULong>(value); val optErr3 = TryFromIntError(IntErrorKind.Zero); if (optRecv3 != null) Result.Ok<NonZero<ULong, NonZeroU64Inner>, TryFromIntError>(optRecv3) else Result.Err<NonZero<ULong, NonZeroU64Inner>, TryFromIntError>(optErr3) }
-}
+public fun tryFromNonZeroULong(value: ULong): Result<NonZero<ULong, NonZeroU64Inner>, TryFromIntError> =
+    run {
+        val optRecv3 = NonZero.new<NonZeroU64Inner, ULong>(value)
+        val optErr3 = TryFromIntError(IntErrorKind.Zero)
+        if (optRecv3 != null) Result.Ok<NonZero<ULong, NonZeroU64Inner>, TryFromIntError>(optRecv3) else Result.Err<NonZero<ULong, NonZeroU64Inner>, TryFromIntError>(optErr3)
+    }
 
-public fun tryFromNonZeroU128(value: U128): Result<NonZero<U128, NonZeroU128Inner>, TryFromIntError> {
-    return run { val optRecv4 = NonZero.new<NonZeroU128Inner, U128>(value); val optErr4 = TryFromIntError(IntErrorKind.Zero); if (optRecv4 != null) Result.Ok<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(optRecv4) else Result.Err<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(optErr4) }
-}
+public fun tryFromNonZeroU128(value: U128): Result<NonZero<U128, NonZeroU128Inner>, TryFromIntError> =
+    run {
+        val optRecv4 = NonZero.new<NonZeroU128Inner, U128>(value)
+        val optErr4 = TryFromIntError(IntErrorKind.Zero)
+        if (optRecv4 != null) Result.Ok<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(optRecv4) else Result.Err<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(optErr4)
+    }
 
-public fun tryFromNonZeroInt(value: Int): Result<NonZero<Int, NonZeroUsizeInner>, TryFromIntError> {
-    return run { val optRecv5 = NonZero.new<NonZeroUsizeInner, Int>(value); val optErr5 = TryFromIntError(IntErrorKind.Zero); if (optRecv5 != null) Result.Ok<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(optRecv5) else Result.Err<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(optErr5) }
-}
+public fun tryFromNonZeroInt(value: Int): Result<NonZero<Int, NonZeroUsizeInner>, TryFromIntError> =
+    run {
+        val optRecv5 = NonZero.new<NonZeroUsizeInner, Int>(value)
+        val optErr5 = TryFromIntError(IntErrorKind.Zero)
+        if (optRecv5 != null) Result.Ok<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(optRecv5) else Result.Err<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(optErr5)
+    }
 
-public fun tryFromNonZeroByte(value: Byte): Result<NonZero<Byte, NonZeroI8Inner>, TryFromIntError> {
-    return run { val optRecv6 = NonZero.new<NonZeroI8Inner, Byte>(value); val optErr6 = TryFromIntError(IntErrorKind.Zero); if (optRecv6 != null) Result.Ok<NonZero<Byte, NonZeroI8Inner>, TryFromIntError>(optRecv6) else Result.Err<NonZero<Byte, NonZeroI8Inner>, TryFromIntError>(optErr6) }
-}
+public fun tryFromNonZeroByte(value: Byte): Result<NonZero<Byte, NonZeroI8Inner>, TryFromIntError> =
+    run {
+        val optRecv6 = NonZero.new<NonZeroI8Inner, Byte>(value)
+        val optErr6 = TryFromIntError(IntErrorKind.Zero)
+        if (optRecv6 != null) Result.Ok<NonZero<Byte, NonZeroI8Inner>, TryFromIntError>(optRecv6) else Result.Err<NonZero<Byte, NonZeroI8Inner>, TryFromIntError>(optErr6)
+    }
 
-public fun tryFromNonZeroShort(value: Short): Result<NonZero<Short, NonZeroI16Inner>, TryFromIntError> {
-    return run { val optRecv7 = NonZero.new<NonZeroI16Inner, Short>(value); val optErr7 = TryFromIntError(IntErrorKind.Zero); if (optRecv7 != null) Result.Ok<NonZero<Short, NonZeroI16Inner>, TryFromIntError>(optRecv7) else Result.Err<NonZero<Short, NonZeroI16Inner>, TryFromIntError>(optErr7) }
-}
+public fun tryFromNonZeroShort(value: Short): Result<NonZero<Short, NonZeroI16Inner>, TryFromIntError> =
+    run {
+        val optRecv7 = NonZero.new<NonZeroI16Inner, Short>(value)
+        val optErr7 = TryFromIntError(IntErrorKind.Zero)
+        if (optRecv7 != null) Result.Ok<NonZero<Short, NonZeroI16Inner>, TryFromIntError>(optRecv7) else Result.Err<NonZero<Short, NonZeroI16Inner>, TryFromIntError>(optErr7)
+    }
 
-public fun tryFromNonZeroLong(value: Long): Result<NonZero<Long, NonZeroI64Inner>, TryFromIntError> {
-    return run { val optRecv8 = NonZero.new<NonZeroI64Inner, Long>(value); val optErr8 = TryFromIntError(IntErrorKind.Zero); if (optRecv8 != null) Result.Ok<NonZero<Long, NonZeroI64Inner>, TryFromIntError>(optRecv8) else Result.Err<NonZero<Long, NonZeroI64Inner>, TryFromIntError>(optErr8) }
-}
+public fun tryFromNonZeroLong(value: Long): Result<NonZero<Long, NonZeroI64Inner>, TryFromIntError> =
+    run {
+        val optRecv8 = NonZero.new<NonZeroI64Inner, Long>(value)
+        val optErr8 = TryFromIntError(IntErrorKind.Zero)
+        if (optRecv8 != null) Result.Ok<NonZero<Long, NonZeroI64Inner>, TryFromIntError>(optRecv8) else Result.Err<NonZero<Long, NonZeroI64Inner>, TryFromIntError>(optErr8)
+    }
 
-public fun tryFromNonZeroI128(value: I128): Result<NonZero<I128, NonZeroI128Inner>, TryFromIntError> {
-    return run { val optRecv9 = NonZero.new<NonZeroI128Inner, I128>(value); val optErr9 = TryFromIntError(IntErrorKind.Zero); if (optRecv9 != null) Result.Ok<NonZero<I128, NonZeroI128Inner>, TryFromIntError>(optRecv9) else Result.Err<NonZero<I128, NonZeroI128Inner>, TryFromIntError>(optErr9) }
-}
+public fun tryFromNonZeroI128(value: I128): Result<NonZero<I128, NonZeroI128Inner>, TryFromIntError> =
+    run {
+        val optRecv9 = NonZero.new<NonZeroI128Inner, I128>(value)
+        val optErr9 = TryFromIntError(IntErrorKind.Zero)
+        if (optRecv9 != null) Result.Ok<NonZero<I128, NonZeroI128Inner>, TryFromIntError>(optRecv9) else Result.Err<NonZero<I128, NonZeroI128Inner>, TryFromIntError>(optErr9)
+    }
 
 public fun tryFromNonZeroUByte(value: NonZero<UShort, NonZeroU16Inner>): Result<NonZero<UByte, NonZeroU8Inner>, TryFromIntError> {
-    return Result.Ok<NonZero<UByte, NonZeroU8Inner>, TryFromIntError>(NonZero.newUnchecked<NonZeroU8Inner, UByte>(when (val tryResult = UByte.tryFrom(value.get())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZero<UByte, NonZeroU8Inner>, TryFromIntError>(tryResult.errValue()) }))
+    return Result.Ok<NonZero<UByte, NonZeroU8Inner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroU8Inner, UByte>(
+            when (val tryResult = UByte.tryFrom(value.get())) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<NonZero<UByte, NonZeroU8Inner>, TryFromIntError>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun tryFromNonZeroUShort(value: NonZero<UInt, NonZeroU32Inner>): Result<NonZero<UShort, NonZeroU16Inner>, TryFromIntError> {
-    return Result.Ok<NonZero<UShort, NonZeroU16Inner>, TryFromIntError>(NonZero.newUnchecked<NonZeroU16Inner, UShort>(when (val tryResult = UShort.tryFrom(value.get())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZero<UShort, NonZeroU16Inner>, TryFromIntError>(tryResult.errValue()) }))
+    return Result.Ok<NonZero<UShort, NonZeroU16Inner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroU16Inner, UShort>(
+            when (val tryResult = UShort.tryFrom(value.get())) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<NonZero<UShort, NonZeroU16Inner>, TryFromIntError>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun tryFromNonZeroInt(value: NonZero<UInt, NonZeroU32Inner>): Result<NonZero<Int, NonZeroUsizeInner>, TryFromIntError> {
-    return Result.Ok<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(when (val tryResult = Int.tryFrom(value.get())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(tryResult.errValue()) }))
+    return Result.Ok<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroUsizeInner, Int>(
+            when (val tryResult = Int.tryFrom(value.get())) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun tryFromNonZeroUInt(value: NonZero<ULong, NonZeroU64Inner>): Result<NonZero<UInt, NonZeroU32Inner>, TryFromIntError> {
-    return Result.Ok<NonZero<UInt, NonZeroU32Inner>, TryFromIntError>(NonZero.newUnchecked<NonZeroU32Inner, UInt>(when (val tryResult = UInt.tryFrom(value.get())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZero<UInt, NonZeroU32Inner>, TryFromIntError>(tryResult.errValue()) }))
+    return Result.Ok<NonZero<UInt, NonZeroU32Inner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroU32Inner, UInt>(
+            when (val tryResult = UInt.tryFrom(value.get())) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<NonZero<UInt, NonZeroU32Inner>, TryFromIntError>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun tryFromNonZeroULong(value: NonZero<U128, NonZeroU128Inner>): Result<NonZero<ULong, NonZeroU64Inner>, TryFromIntError> {
-    return Result.Ok<NonZero<ULong, NonZeroU64Inner>, TryFromIntError>(NonZero.newUnchecked<NonZeroU64Inner, ULong>(when (val tryResult = ULong.tryFrom(value.get())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZero<ULong, NonZeroU64Inner>, TryFromIntError>(tryResult.errValue()) }))
+    return Result.Ok<NonZero<ULong, NonZeroU64Inner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroU64Inner, ULong>(
+            when (val tryResult = ULong.tryFrom(value.get())) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<NonZero<ULong, NonZeroU64Inner>, TryFromIntError>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun tryFromNonZeroU128(value: NonZero<Int, NonZeroUsizeInner>): Result<NonZero<U128, NonZeroU128Inner>, TryFromIntError> {
-    return Result.Ok<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(NonZero.newUnchecked<NonZeroU128Inner, U128>(when (val tryResult = U128.tryFrom(value.get())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(tryResult.errValue()) }))
+    return Result.Ok<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroU128Inner, U128>(
+            when (val tryResult = U128.tryFrom(value.get())) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun tryFromNonZeroByte(value: NonZero<Short, NonZeroI16Inner>): Result<NonZero<Byte, NonZeroI8Inner>, TryFromIntError> {
-    return Result.Ok<NonZero<Byte, NonZeroI8Inner>, TryFromIntError>(NonZero.newUnchecked<NonZeroI8Inner, Byte>(when (val tryResult = Byte.tryFrom(value.get())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZero<Byte, NonZeroI8Inner>, TryFromIntError>(tryResult.errValue()) }))
+    return Result.Ok<NonZero<Byte, NonZeroI8Inner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroI8Inner, Byte>(
+            when (val tryResult = Byte.tryFrom(value.get())) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<NonZero<Byte, NonZeroI8Inner>, TryFromIntError>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun tryFromNonZeroShort(value: NonZero<Int, NonZeroI32Inner>): Result<NonZero<Short, NonZeroI16Inner>, TryFromIntError> {
-    return Result.Ok<NonZero<Short, NonZeroI16Inner>, TryFromIntError>(NonZero.newUnchecked<NonZeroI16Inner, Short>(when (val tryResult = Short.tryFrom(value.get())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZero<Short, NonZeroI16Inner>, TryFromIntError>(tryResult.errValue()) }))
+    return Result.Ok<NonZero<Short, NonZeroI16Inner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroI16Inner, Short>(
+            when (val tryResult = Short.tryFrom(value.get())) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<NonZero<Short, NonZeroI16Inner>, TryFromIntError>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun tryFromNonZeroLong(value: NonZero<I128, NonZeroI128Inner>): Result<NonZero<Long, NonZeroI64Inner>, TryFromIntError> {
-    return Result.Ok<NonZero<Long, NonZeroI64Inner>, TryFromIntError>(NonZero.newUnchecked<NonZeroI64Inner, Long>(when (val tryResult = Long.tryFrom(value.get())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZero<Long, NonZeroI64Inner>, TryFromIntError>(tryResult.errValue()) }))
+    return Result.Ok<NonZero<Long, NonZeroI64Inner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroI64Inner, Long>(
+            when (val tryResult = Long.tryFrom(value.get())) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<NonZero<Long, NonZeroI64Inner>, TryFromIntError>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun tryFromNonZeroI128(value: NonZero<Int, NonZeroIsizeInner>): Result<NonZero<I128, NonZeroI128Inner>, TryFromIntError> {
-    return Result.Ok<NonZero<I128, NonZeroI128Inner>, TryFromIntError>(NonZero.newUnchecked<NonZeroI128Inner, I128>(when (val tryResult = I128.tryFrom(value.get())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonZero<I128, NonZeroI128Inner>, TryFromIntError>(tryResult.errValue()) }))
+    return Result.Ok<NonZero<I128, NonZeroI128Inner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroI128Inner, I128>(
+            when (val tryResult = I128.tryFrom(value.get())) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<NonZero<I128, NonZeroI128Inner>, TryFromIntError>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 /**
@@ -3292,29 +3177,25 @@ public interface CheckedCastFromInt<T, SelfType> {
     public fun strictCastFrom(value: T): SelfType
 }
 
-public fun checkedCastFromIntCheckedCastFromUByte(value: UByte): UByte? {
-    return Result.Ok<UByte, kotlin.Nothing>(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUByte(value: UByte): UByte? = Result.Ok<UByte, kotlin.Nothing>(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUByte(value: UByte): UByte {
-    return Result.Ok<UByte, kotlin.Nothing>(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUByte(value: UByte): UByte = Result.Ok<UByte, kotlin.Nothing>(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUByte(value: UByte): UByte {
-    return run {
+public fun checkedCastFromIntStrictCastFromUByte(value: UByte): UByte =
+    run {
         val matchVal = Result.Ok<UByte, kotlin.Nothing>(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUByte(value: UByte): UByte {
-    return value
-}
+public fun boundedCastFromIntWrappingCastFromUByte(value: UByte): UByte = value
 
 public fun boundedCastFromIntSaturatingCastFromUByte(value: UByte): UByte {
     when (val matchVal = Result.Ok<UByte, kotlin.Nothing>(value)) {
@@ -3331,29 +3212,25 @@ public fun boundedCastFromIntSaturatingCastFromUByte(value: UByte): UByte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUShort(value: UByte): UShort? {
-    return Result.Ok<UShort, kotlin.Nothing>(UShort.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUShort(value: UByte): UShort? = Result.Ok<UShort, kotlin.Nothing>(UShort.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUShort(value: UByte): UShort {
-    return Result.Ok<UShort, kotlin.Nothing>(UShort.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUShort(value: UByte): UShort = Result.Ok<UShort, kotlin.Nothing>(UShort.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUShort(value: UByte): UShort {
-    return run {
+public fun checkedCastFromIntStrictCastFromUShort(value: UByte): UShort =
+    run {
         val matchVal = Result.Ok<UShort, kotlin.Nothing>(UShort.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUShort(value: UByte): UShort {
-    return value.toUShort()
-}
+public fun boundedCastFromIntWrappingCastFromUShort(value: UByte): UShort = value.toUShort()
 
 public fun boundedCastFromIntSaturatingCastFromUShort(value: UByte): UShort {
     when (val matchVal = Result.Ok<UShort, kotlin.Nothing>(UShort.from(value))) {
@@ -3370,29 +3247,25 @@ public fun boundedCastFromIntSaturatingCastFromUShort(value: UByte): UShort {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUInt(value: UByte): UInt? {
-    return Result.Ok<UInt, kotlin.Nothing>(UInt.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUInt(value: UByte): UInt? = Result.Ok<UInt, kotlin.Nothing>(UInt.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUInt(value: UByte): UInt {
-    return Result.Ok<UInt, kotlin.Nothing>(UInt.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUInt(value: UByte): UInt = Result.Ok<UInt, kotlin.Nothing>(UInt.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUInt(value: UByte): UInt {
-    return run {
+public fun checkedCastFromIntStrictCastFromUInt(value: UByte): UInt =
+    run {
         val matchVal = Result.Ok<UInt, kotlin.Nothing>(UInt.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUInt(value: UByte): UInt {
-    return value.toUInt()
-}
+public fun boundedCastFromIntWrappingCastFromUInt(value: UByte): UInt = value.toUInt()
 
 public fun boundedCastFromIntSaturatingCastFromUInt(value: UByte): UInt {
     when (val matchVal = Result.Ok<UInt, kotlin.Nothing>(UInt.from(value))) {
@@ -3409,29 +3282,25 @@ public fun boundedCastFromIntSaturatingCastFromUInt(value: UByte): UInt {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromULong(value: UByte): ULong? {
-    return Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromULong(value: UByte): ULong? = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromULong(value: UByte): ULong {
-    return Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromULong(value: UByte): ULong = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromULong(value: UByte): ULong {
-    return run {
+public fun checkedCastFromIntStrictCastFromULong(value: UByte): ULong =
+    run {
         val matchVal = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromULong(value: UByte): ULong {
-    return value.toULong()
-}
+public fun boundedCastFromIntWrappingCastFromULong(value: UByte): ULong = value.toULong()
 
 public fun boundedCastFromIntSaturatingCastFromULong(value: UByte): ULong {
     when (val matchVal = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value))) {
@@ -3448,29 +3317,25 @@ public fun boundedCastFromIntSaturatingCastFromULong(value: UByte): ULong {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromU128(value: UByte): U128? {
-    return Result.Ok<U128, kotlin.Nothing>(U128.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromU128(value: UByte): U128? = Result.Ok<U128, kotlin.Nothing>(U128.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromU128(value: UByte): U128 {
-    return Result.Ok<U128, kotlin.Nothing>(U128.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromU128(value: UByte): U128 = Result.Ok<U128, kotlin.Nothing>(U128.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromU128(value: UByte): U128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromU128(value: UByte): U128 =
+    run {
         val matchVal = Result.Ok<U128, kotlin.Nothing>(U128.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromU128(value: UByte): U128 {
-    return U128.fromUByte(value)
-}
+public fun boundedCastFromIntWrappingCastFromU128(value: UByte): U128 = U128.fromUByte(value)
 
 public fun boundedCastFromIntSaturatingCastFromU128(value: UByte): U128 {
     when (val matchVal = Result.Ok<U128, kotlin.Nothing>(U128.from(value))) {
@@ -3487,29 +3352,25 @@ public fun boundedCastFromIntSaturatingCastFromU128(value: UByte): U128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromInt(value: UByte): Int? {
-    return Result.Ok<Int, kotlin.Nothing>(Int.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromInt(value: UByte): Int? = Result.Ok<Int, kotlin.Nothing>(Int.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromInt(value: UByte): Int {
-    return Result.Ok<Int, kotlin.Nothing>(Int.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromInt(value: UByte): Int = Result.Ok<Int, kotlin.Nothing>(Int.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromInt(value: UByte): Int {
-    return run {
+public fun checkedCastFromIntStrictCastFromInt(value: UByte): Int =
+    run {
         val matchVal = Result.Ok<Int, kotlin.Nothing>(Int.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromInt(value: UByte): Int {
-    return value.toInt()
-}
+public fun boundedCastFromIntWrappingCastFromInt(value: UByte): Int = value.toInt()
 
 public fun boundedCastFromIntSaturatingCastFromInt(value: UByte): Int {
     when (val matchVal = Result.Ok<Int, kotlin.Nothing>(Int.from(value))) {
@@ -3526,29 +3387,25 @@ public fun boundedCastFromIntSaturatingCastFromInt(value: UByte): Int {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromByte(value: UByte): Byte? {
-    return Byte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromByte(value: UByte): Byte? = Byte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromByte(value: UByte): Byte {
-    return Byte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromByte(value: UByte): Byte = Byte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromByte(value: UByte): Byte {
-    return run {
+public fun checkedCastFromIntStrictCastFromByte(value: UByte): Byte =
+    run {
         val matchVal = Byte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromByte(value: UByte): Byte {
-    return value.toByte()
-}
+public fun boundedCastFromIntWrappingCastFromByte(value: UByte): Byte = value.toByte()
 
 public fun boundedCastFromIntSaturatingCastFromByte(value: UByte): Byte {
     when (val matchVal = Byte.tryFrom(value)) {
@@ -3565,29 +3422,25 @@ public fun boundedCastFromIntSaturatingCastFromByte(value: UByte): Byte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromShort(value: UByte): Short? {
-    return Result.Ok<Short, kotlin.Nothing>(Short.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromShort(value: UByte): Short? = Result.Ok<Short, kotlin.Nothing>(Short.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromShort(value: UByte): Short {
-    return Result.Ok<Short, kotlin.Nothing>(Short.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromShort(value: UByte): Short = Result.Ok<Short, kotlin.Nothing>(Short.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromShort(value: UByte): Short {
-    return run {
+public fun checkedCastFromIntStrictCastFromShort(value: UByte): Short =
+    run {
         val matchVal = Result.Ok<Short, kotlin.Nothing>(Short.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromShort(value: UByte): Short {
-    return value.toShort()
-}
+public fun boundedCastFromIntWrappingCastFromShort(value: UByte): Short = value.toShort()
 
 public fun boundedCastFromIntSaturatingCastFromShort(value: UByte): Short {
     when (val matchVal = Result.Ok<Short, kotlin.Nothing>(Short.from(value))) {
@@ -3604,29 +3457,25 @@ public fun boundedCastFromIntSaturatingCastFromShort(value: UByte): Short {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromLong(value: UByte): Long? {
-    return Result.Ok<Long, kotlin.Nothing>(Long.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromLong(value: UByte): Long? = Result.Ok<Long, kotlin.Nothing>(Long.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromLong(value: UByte): Long {
-    return Result.Ok<Long, kotlin.Nothing>(Long.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromLong(value: UByte): Long = Result.Ok<Long, kotlin.Nothing>(Long.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromLong(value: UByte): Long {
-    return run {
+public fun checkedCastFromIntStrictCastFromLong(value: UByte): Long =
+    run {
         val matchVal = Result.Ok<Long, kotlin.Nothing>(Long.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromLong(value: UByte): Long {
-    return value.toLong()
-}
+public fun boundedCastFromIntWrappingCastFromLong(value: UByte): Long = value.toLong()
 
 public fun boundedCastFromIntSaturatingCastFromLong(value: UByte): Long {
     when (val matchVal = Result.Ok<Long, kotlin.Nothing>(Long.from(value))) {
@@ -3643,29 +3492,25 @@ public fun boundedCastFromIntSaturatingCastFromLong(value: UByte): Long {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromI128(value: UByte): I128? {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromI128(value: UByte): I128? = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromI128(value: UByte): I128 {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromI128(value: UByte): I128 = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromI128(value: UByte): I128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromI128(value: UByte): I128 =
+    run {
         val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromI128(value: UByte): I128 {
-    return I128.fromUByte(value)
-}
+public fun boundedCastFromIntWrappingCastFromI128(value: UByte): I128 = I128.fromUByte(value)
 
 public fun boundedCastFromIntSaturatingCastFromI128(value: UByte): I128 {
     when (val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))) {
@@ -3682,29 +3527,25 @@ public fun boundedCastFromIntSaturatingCastFromI128(value: UByte): I128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUByte(value: UShort): UByte? {
-    return UByte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUByte(value: UShort): UByte? = UByte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUByte(value: UShort): UByte {
-    return UByte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUByte(value: UShort): UByte = UByte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUByte(value: UShort): UByte {
-    return run {
+public fun checkedCastFromIntStrictCastFromUByte(value: UShort): UByte =
+    run {
         val matchVal = UByte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUByte(value: UShort): UByte {
-    return value.toUByte()
-}
+public fun boundedCastFromIntWrappingCastFromUByte(value: UShort): UByte = value.toUByte()
 
 public fun boundedCastFromIntSaturatingCastFromUByte(value: UShort): UByte {
     when (val matchVal = UByte.tryFrom(value)) {
@@ -3721,29 +3562,25 @@ public fun boundedCastFromIntSaturatingCastFromUByte(value: UShort): UByte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUShort(value: UShort): UShort? {
-    return Result.Ok<UShort, kotlin.Nothing>(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUShort(value: UShort): UShort? = Result.Ok<UShort, kotlin.Nothing>(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUShort(value: UShort): UShort {
-    return Result.Ok<UShort, kotlin.Nothing>(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUShort(value: UShort): UShort = Result.Ok<UShort, kotlin.Nothing>(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUShort(value: UShort): UShort {
-    return run {
+public fun checkedCastFromIntStrictCastFromUShort(value: UShort): UShort =
+    run {
         val matchVal = Result.Ok<UShort, kotlin.Nothing>(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUShort(value: UShort): UShort {
-    return value
-}
+public fun boundedCastFromIntWrappingCastFromUShort(value: UShort): UShort = value
 
 public fun boundedCastFromIntSaturatingCastFromUShort(value: UShort): UShort {
     when (val matchVal = Result.Ok<UShort, kotlin.Nothing>(value)) {
@@ -3760,29 +3597,25 @@ public fun boundedCastFromIntSaturatingCastFromUShort(value: UShort): UShort {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUInt(value: UShort): UInt? {
-    return Result.Ok<UInt, kotlin.Nothing>(UInt.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUInt(value: UShort): UInt? = Result.Ok<UInt, kotlin.Nothing>(UInt.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUInt(value: UShort): UInt {
-    return Result.Ok<UInt, kotlin.Nothing>(UInt.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUInt(value: UShort): UInt = Result.Ok<UInt, kotlin.Nothing>(UInt.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUInt(value: UShort): UInt {
-    return run {
+public fun checkedCastFromIntStrictCastFromUInt(value: UShort): UInt =
+    run {
         val matchVal = Result.Ok<UInt, kotlin.Nothing>(UInt.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUInt(value: UShort): UInt {
-    return value.toUInt()
-}
+public fun boundedCastFromIntWrappingCastFromUInt(value: UShort): UInt = value.toUInt()
 
 public fun boundedCastFromIntSaturatingCastFromUInt(value: UShort): UInt {
     when (val matchVal = Result.Ok<UInt, kotlin.Nothing>(UInt.from(value))) {
@@ -3799,29 +3632,25 @@ public fun boundedCastFromIntSaturatingCastFromUInt(value: UShort): UInt {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromULong(value: UShort): ULong? {
-    return Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromULong(value: UShort): ULong? = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromULong(value: UShort): ULong {
-    return Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromULong(value: UShort): ULong = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromULong(value: UShort): ULong {
-    return run {
+public fun checkedCastFromIntStrictCastFromULong(value: UShort): ULong =
+    run {
         val matchVal = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromULong(value: UShort): ULong {
-    return value.toULong()
-}
+public fun boundedCastFromIntWrappingCastFromULong(value: UShort): ULong = value.toULong()
 
 public fun boundedCastFromIntSaturatingCastFromULong(value: UShort): ULong {
     when (val matchVal = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value))) {
@@ -3838,29 +3667,25 @@ public fun boundedCastFromIntSaturatingCastFromULong(value: UShort): ULong {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromU128(value: UShort): U128? {
-    return Result.Ok<U128, kotlin.Nothing>(U128.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromU128(value: UShort): U128? = Result.Ok<U128, kotlin.Nothing>(U128.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromU128(value: UShort): U128 {
-    return Result.Ok<U128, kotlin.Nothing>(U128.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromU128(value: UShort): U128 = Result.Ok<U128, kotlin.Nothing>(U128.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromU128(value: UShort): U128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromU128(value: UShort): U128 =
+    run {
         val matchVal = Result.Ok<U128, kotlin.Nothing>(U128.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromU128(value: UShort): U128 {
-    return U128.fromUShort(value)
-}
+public fun boundedCastFromIntWrappingCastFromU128(value: UShort): U128 = U128.fromUShort(value)
 
 public fun boundedCastFromIntSaturatingCastFromU128(value: UShort): U128 {
     when (val matchVal = Result.Ok<U128, kotlin.Nothing>(U128.from(value))) {
@@ -3877,29 +3702,25 @@ public fun boundedCastFromIntSaturatingCastFromU128(value: UShort): U128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromInt(value: UShort): Int? {
-    return Int.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromInt(value: UShort): Int? = Int.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromInt(value: UShort): Int {
-    return Int.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromInt(value: UShort): Int = Int.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromInt(value: UShort): Int {
-    return run {
+public fun checkedCastFromIntStrictCastFromInt(value: UShort): Int =
+    run {
         val matchVal = Int.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromInt(value: UShort): Int {
-    return value.toInt()
-}
+public fun boundedCastFromIntWrappingCastFromInt(value: UShort): Int = value.toInt()
 
 public fun boundedCastFromIntSaturatingCastFromInt(value: UShort): Int {
     when (val matchVal = Int.tryFrom(value)) {
@@ -3916,29 +3737,25 @@ public fun boundedCastFromIntSaturatingCastFromInt(value: UShort): Int {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromByte(value: UShort): Byte? {
-    return Byte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromByte(value: UShort): Byte? = Byte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromByte(value: UShort): Byte {
-    return Byte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromByte(value: UShort): Byte = Byte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromByte(value: UShort): Byte {
-    return run {
+public fun checkedCastFromIntStrictCastFromByte(value: UShort): Byte =
+    run {
         val matchVal = Byte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromByte(value: UShort): Byte {
-    return value.toByte()
-}
+public fun boundedCastFromIntWrappingCastFromByte(value: UShort): Byte = value.toByte()
 
 public fun boundedCastFromIntSaturatingCastFromByte(value: UShort): Byte {
     when (val matchVal = Byte.tryFrom(value)) {
@@ -3955,29 +3772,25 @@ public fun boundedCastFromIntSaturatingCastFromByte(value: UShort): Byte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromShort(value: UShort): Short? {
-    return Short.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromShort(value: UShort): Short? = Short.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromShort(value: UShort): Short {
-    return Short.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromShort(value: UShort): Short = Short.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromShort(value: UShort): Short {
-    return run {
+public fun checkedCastFromIntStrictCastFromShort(value: UShort): Short =
+    run {
         val matchVal = Short.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromShort(value: UShort): Short {
-    return value.toShort()
-}
+public fun boundedCastFromIntWrappingCastFromShort(value: UShort): Short = value.toShort()
 
 public fun boundedCastFromIntSaturatingCastFromShort(value: UShort): Short {
     when (val matchVal = Short.tryFrom(value)) {
@@ -3994,29 +3807,25 @@ public fun boundedCastFromIntSaturatingCastFromShort(value: UShort): Short {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromLong(value: UShort): Long? {
-    return Result.Ok<Long, kotlin.Nothing>(Long.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromLong(value: UShort): Long? = Result.Ok<Long, kotlin.Nothing>(Long.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromLong(value: UShort): Long {
-    return Result.Ok<Long, kotlin.Nothing>(Long.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromLong(value: UShort): Long = Result.Ok<Long, kotlin.Nothing>(Long.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromLong(value: UShort): Long {
-    return run {
+public fun checkedCastFromIntStrictCastFromLong(value: UShort): Long =
+    run {
         val matchVal = Result.Ok<Long, kotlin.Nothing>(Long.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromLong(value: UShort): Long {
-    return value.toLong()
-}
+public fun boundedCastFromIntWrappingCastFromLong(value: UShort): Long = value.toLong()
 
 public fun boundedCastFromIntSaturatingCastFromLong(value: UShort): Long {
     when (val matchVal = Result.Ok<Long, kotlin.Nothing>(Long.from(value))) {
@@ -4033,29 +3842,25 @@ public fun boundedCastFromIntSaturatingCastFromLong(value: UShort): Long {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromI128(value: UShort): I128? {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromI128(value: UShort): I128? = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromI128(value: UShort): I128 {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromI128(value: UShort): I128 = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromI128(value: UShort): I128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromI128(value: UShort): I128 =
+    run {
         val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromI128(value: UShort): I128 {
-    return I128.fromUShort(value)
-}
+public fun boundedCastFromIntWrappingCastFromI128(value: UShort): I128 = I128.fromUShort(value)
 
 public fun boundedCastFromIntSaturatingCastFromI128(value: UShort): I128 {
     when (val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))) {
@@ -4072,29 +3877,25 @@ public fun boundedCastFromIntSaturatingCastFromI128(value: UShort): I128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUByte(value: UInt): UByte? {
-    return UByte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUByte(value: UInt): UByte? = UByte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUByte(value: UInt): UByte {
-    return UByte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUByte(value: UInt): UByte = UByte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUByte(value: UInt): UByte {
-    return run {
+public fun checkedCastFromIntStrictCastFromUByte(value: UInt): UByte =
+    run {
         val matchVal = UByte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUByte(value: UInt): UByte {
-    return value.toUByte()
-}
+public fun boundedCastFromIntWrappingCastFromUByte(value: UInt): UByte = value.toUByte()
 
 public fun boundedCastFromIntSaturatingCastFromUByte(value: UInt): UByte {
     when (val matchVal = UByte.tryFrom(value)) {
@@ -4111,29 +3912,25 @@ public fun boundedCastFromIntSaturatingCastFromUByte(value: UInt): UByte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUShort(value: UInt): UShort? {
-    return UShort.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUShort(value: UInt): UShort? = UShort.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUShort(value: UInt): UShort {
-    return UShort.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUShort(value: UInt): UShort = UShort.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUShort(value: UInt): UShort {
-    return run {
+public fun checkedCastFromIntStrictCastFromUShort(value: UInt): UShort =
+    run {
         val matchVal = UShort.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUShort(value: UInt): UShort {
-    return value.toUShort()
-}
+public fun boundedCastFromIntWrappingCastFromUShort(value: UInt): UShort = value.toUShort()
 
 public fun boundedCastFromIntSaturatingCastFromUShort(value: UInt): UShort {
     when (val matchVal = UShort.tryFrom(value)) {
@@ -4150,29 +3947,25 @@ public fun boundedCastFromIntSaturatingCastFromUShort(value: UInt): UShort {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUInt(value: UInt): UInt? {
-    return Result.Ok<UInt, kotlin.Nothing>(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUInt(value: UInt): UInt? = Result.Ok<UInt, kotlin.Nothing>(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUInt(value: UInt): UInt {
-    return Result.Ok<UInt, kotlin.Nothing>(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUInt(value: UInt): UInt = Result.Ok<UInt, kotlin.Nothing>(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUInt(value: UInt): UInt {
-    return run {
+public fun checkedCastFromIntStrictCastFromUInt(value: UInt): UInt =
+    run {
         val matchVal = Result.Ok<UInt, kotlin.Nothing>(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUInt(value: UInt): UInt {
-    return value
-}
+public fun boundedCastFromIntWrappingCastFromUInt(value: UInt): UInt = value
 
 public fun boundedCastFromIntSaturatingCastFromUInt(value: UInt): UInt {
     when (val matchVal = Result.Ok<UInt, kotlin.Nothing>(value)) {
@@ -4189,29 +3982,25 @@ public fun boundedCastFromIntSaturatingCastFromUInt(value: UInt): UInt {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromULong(value: UInt): ULong? {
-    return Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromULong(value: UInt): ULong? = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromULong(value: UInt): ULong {
-    return Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromULong(value: UInt): ULong = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromULong(value: UInt): ULong {
-    return run {
+public fun checkedCastFromIntStrictCastFromULong(value: UInt): ULong =
+    run {
         val matchVal = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromULong(value: UInt): ULong {
-    return value.toULong()
-}
+public fun boundedCastFromIntWrappingCastFromULong(value: UInt): ULong = value.toULong()
 
 public fun boundedCastFromIntSaturatingCastFromULong(value: UInt): ULong {
     when (val matchVal = Result.Ok<ULong, kotlin.Nothing>(ULong.from(value))) {
@@ -4228,29 +4017,25 @@ public fun boundedCastFromIntSaturatingCastFromULong(value: UInt): ULong {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromU128(value: UInt): U128? {
-    return Result.Ok<U128, kotlin.Nothing>(U128.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromU128(value: UInt): U128? = Result.Ok<U128, kotlin.Nothing>(U128.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromU128(value: UInt): U128 {
-    return Result.Ok<U128, kotlin.Nothing>(U128.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromU128(value: UInt): U128 = Result.Ok<U128, kotlin.Nothing>(U128.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromU128(value: UInt): U128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromU128(value: UInt): U128 =
+    run {
         val matchVal = Result.Ok<U128, kotlin.Nothing>(U128.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromU128(value: UInt): U128 {
-    return U128.fromUInt(value)
-}
+public fun boundedCastFromIntWrappingCastFromU128(value: UInt): U128 = U128.fromUInt(value)
 
 public fun boundedCastFromIntSaturatingCastFromU128(value: UInt): U128 {
     when (val matchVal = Result.Ok<U128, kotlin.Nothing>(U128.from(value))) {
@@ -4267,29 +4052,25 @@ public fun boundedCastFromIntSaturatingCastFromU128(value: UInt): U128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromInt(value: UInt): Int? {
-    return Int.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromInt(value: UInt): Int? = Int.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromInt(value: UInt): Int {
-    return Int.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromInt(value: UInt): Int = Int.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromInt(value: UInt): Int {
-    return run {
+public fun checkedCastFromIntStrictCastFromInt(value: UInt): Int =
+    run {
         val matchVal = Int.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromInt(value: UInt): Int {
-    return value.toInt()
-}
+public fun boundedCastFromIntWrappingCastFromInt(value: UInt): Int = value.toInt()
 
 public fun boundedCastFromIntSaturatingCastFromInt(value: UInt): Int {
     when (val matchVal = Int.tryFrom(value)) {
@@ -4306,29 +4087,25 @@ public fun boundedCastFromIntSaturatingCastFromInt(value: UInt): Int {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromByte(value: UInt): Byte? {
-    return Byte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromByte(value: UInt): Byte? = Byte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromByte(value: UInt): Byte {
-    return Byte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromByte(value: UInt): Byte = Byte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromByte(value: UInt): Byte {
-    return run {
+public fun checkedCastFromIntStrictCastFromByte(value: UInt): Byte =
+    run {
         val matchVal = Byte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromByte(value: UInt): Byte {
-    return value.toByte()
-}
+public fun boundedCastFromIntWrappingCastFromByte(value: UInt): Byte = value.toByte()
 
 public fun boundedCastFromIntSaturatingCastFromByte(value: UInt): Byte {
     when (val matchVal = Byte.tryFrom(value)) {
@@ -4345,29 +4122,25 @@ public fun boundedCastFromIntSaturatingCastFromByte(value: UInt): Byte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromShort(value: UInt): Short? {
-    return Short.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromShort(value: UInt): Short? = Short.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromShort(value: UInt): Short {
-    return Short.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromShort(value: UInt): Short = Short.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromShort(value: UInt): Short {
-    return run {
+public fun checkedCastFromIntStrictCastFromShort(value: UInt): Short =
+    run {
         val matchVal = Short.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromShort(value: UInt): Short {
-    return value.toShort()
-}
+public fun boundedCastFromIntWrappingCastFromShort(value: UInt): Short = value.toShort()
 
 public fun boundedCastFromIntSaturatingCastFromShort(value: UInt): Short {
     when (val matchVal = Short.tryFrom(value)) {
@@ -4384,29 +4157,25 @@ public fun boundedCastFromIntSaturatingCastFromShort(value: UInt): Short {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromLong(value: UInt): Long? {
-    return Result.Ok<Long, kotlin.Nothing>(Long.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromLong(value: UInt): Long? = Result.Ok<Long, kotlin.Nothing>(Long.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromLong(value: UInt): Long {
-    return Result.Ok<Long, kotlin.Nothing>(Long.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromLong(value: UInt): Long = Result.Ok<Long, kotlin.Nothing>(Long.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromLong(value: UInt): Long {
-    return run {
+public fun checkedCastFromIntStrictCastFromLong(value: UInt): Long =
+    run {
         val matchVal = Result.Ok<Long, kotlin.Nothing>(Long.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromLong(value: UInt): Long {
-    return value.toLong()
-}
+public fun boundedCastFromIntWrappingCastFromLong(value: UInt): Long = value.toLong()
 
 public fun boundedCastFromIntSaturatingCastFromLong(value: UInt): Long {
     when (val matchVal = Result.Ok<Long, kotlin.Nothing>(Long.from(value))) {
@@ -4423,29 +4192,25 @@ public fun boundedCastFromIntSaturatingCastFromLong(value: UInt): Long {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromI128(value: UInt): I128? {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromI128(value: UInt): I128? = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromI128(value: UInt): I128 {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromI128(value: UInt): I128 = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromI128(value: UInt): I128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromI128(value: UInt): I128 =
+    run {
         val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromI128(value: UInt): I128 {
-    return I128.fromUInt(value)
-}
+public fun boundedCastFromIntWrappingCastFromI128(value: UInt): I128 = I128.fromUInt(value)
 
 public fun boundedCastFromIntSaturatingCastFromI128(value: UInt): I128 {
     when (val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))) {
@@ -4462,29 +4227,25 @@ public fun boundedCastFromIntSaturatingCastFromI128(value: UInt): I128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUByte(value: ULong): UByte? {
-    return UByte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUByte(value: ULong): UByte? = UByte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUByte(value: ULong): UByte {
-    return UByte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUByte(value: ULong): UByte = UByte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUByte(value: ULong): UByte {
-    return run {
+public fun checkedCastFromIntStrictCastFromUByte(value: ULong): UByte =
+    run {
         val matchVal = UByte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUByte(value: ULong): UByte {
-    return value.toUByte()
-}
+public fun boundedCastFromIntWrappingCastFromUByte(value: ULong): UByte = value.toUByte()
 
 public fun boundedCastFromIntSaturatingCastFromUByte(value: ULong): UByte {
     when (val matchVal = UByte.tryFrom(value)) {
@@ -4501,29 +4262,25 @@ public fun boundedCastFromIntSaturatingCastFromUByte(value: ULong): UByte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUShort(value: ULong): UShort? {
-    return UShort.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUShort(value: ULong): UShort? = UShort.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUShort(value: ULong): UShort {
-    return UShort.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUShort(value: ULong): UShort = UShort.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUShort(value: ULong): UShort {
-    return run {
+public fun checkedCastFromIntStrictCastFromUShort(value: ULong): UShort =
+    run {
         val matchVal = UShort.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUShort(value: ULong): UShort {
-    return value.toUShort()
-}
+public fun boundedCastFromIntWrappingCastFromUShort(value: ULong): UShort = value.toUShort()
 
 public fun boundedCastFromIntSaturatingCastFromUShort(value: ULong): UShort {
     when (val matchVal = UShort.tryFrom(value)) {
@@ -4540,29 +4297,25 @@ public fun boundedCastFromIntSaturatingCastFromUShort(value: ULong): UShort {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUInt(value: ULong): UInt? {
-    return UInt.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUInt(value: ULong): UInt? = UInt.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUInt(value: ULong): UInt {
-    return UInt.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUInt(value: ULong): UInt = UInt.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUInt(value: ULong): UInt {
-    return run {
+public fun checkedCastFromIntStrictCastFromUInt(value: ULong): UInt =
+    run {
         val matchVal = UInt.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUInt(value: ULong): UInt {
-    return value.toUInt()
-}
+public fun boundedCastFromIntWrappingCastFromUInt(value: ULong): UInt = value.toUInt()
 
 public fun boundedCastFromIntSaturatingCastFromUInt(value: ULong): UInt {
     when (val matchVal = UInt.tryFrom(value)) {
@@ -4579,29 +4332,25 @@ public fun boundedCastFromIntSaturatingCastFromUInt(value: ULong): UInt {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromULong(value: ULong): ULong? {
-    return Result.Ok<ULong, kotlin.Nothing>(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromULong(value: ULong): ULong? = Result.Ok<ULong, kotlin.Nothing>(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromULong(value: ULong): ULong {
-    return Result.Ok<ULong, kotlin.Nothing>(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromULong(value: ULong): ULong = Result.Ok<ULong, kotlin.Nothing>(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromULong(value: ULong): ULong {
-    return run {
+public fun checkedCastFromIntStrictCastFromULong(value: ULong): ULong =
+    run {
         val matchVal = Result.Ok<ULong, kotlin.Nothing>(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromULong(value: ULong): ULong {
-    return value
-}
+public fun boundedCastFromIntWrappingCastFromULong(value: ULong): ULong = value
 
 public fun boundedCastFromIntSaturatingCastFromULong(value: ULong): ULong {
     when (val matchVal = Result.Ok<ULong, kotlin.Nothing>(value)) {
@@ -4618,29 +4367,25 @@ public fun boundedCastFromIntSaturatingCastFromULong(value: ULong): ULong {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromU128(value: ULong): U128? {
-    return Result.Ok<U128, kotlin.Nothing>(U128.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromU128(value: ULong): U128? = Result.Ok<U128, kotlin.Nothing>(U128.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromU128(value: ULong): U128 {
-    return Result.Ok<U128, kotlin.Nothing>(U128.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromU128(value: ULong): U128 = Result.Ok<U128, kotlin.Nothing>(U128.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromU128(value: ULong): U128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromU128(value: ULong): U128 =
+    run {
         val matchVal = Result.Ok<U128, kotlin.Nothing>(U128.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromU128(value: ULong): U128 {
-    return U128.fromULong(value)
-}
+public fun boundedCastFromIntWrappingCastFromU128(value: ULong): U128 = U128.fromULong(value)
 
 public fun boundedCastFromIntSaturatingCastFromU128(value: ULong): U128 {
     when (val matchVal = Result.Ok<U128, kotlin.Nothing>(U128.from(value))) {
@@ -4657,29 +4402,25 @@ public fun boundedCastFromIntSaturatingCastFromU128(value: ULong): U128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromInt(value: ULong): Int? {
-    return Int.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromInt(value: ULong): Int? = Int.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromInt(value: ULong): Int {
-    return Int.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromInt(value: ULong): Int = Int.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromInt(value: ULong): Int {
-    return run {
+public fun checkedCastFromIntStrictCastFromInt(value: ULong): Int =
+    run {
         val matchVal = Int.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromInt(value: ULong): Int {
-    return value.toInt()
-}
+public fun boundedCastFromIntWrappingCastFromInt(value: ULong): Int = value.toInt()
 
 public fun boundedCastFromIntSaturatingCastFromInt(value: ULong): Int {
     when (val matchVal = Int.tryFrom(value)) {
@@ -4696,29 +4437,25 @@ public fun boundedCastFromIntSaturatingCastFromInt(value: ULong): Int {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromByte(value: ULong): Byte? {
-    return Byte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromByte(value: ULong): Byte? = Byte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromByte(value: ULong): Byte {
-    return Byte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromByte(value: ULong): Byte = Byte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromByte(value: ULong): Byte {
-    return run {
+public fun checkedCastFromIntStrictCastFromByte(value: ULong): Byte =
+    run {
         val matchVal = Byte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromByte(value: ULong): Byte {
-    return value.toByte()
-}
+public fun boundedCastFromIntWrappingCastFromByte(value: ULong): Byte = value.toByte()
 
 public fun boundedCastFromIntSaturatingCastFromByte(value: ULong): Byte {
     when (val matchVal = Byte.tryFrom(value)) {
@@ -4735,29 +4472,25 @@ public fun boundedCastFromIntSaturatingCastFromByte(value: ULong): Byte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromShort(value: ULong): Short? {
-    return Short.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromShort(value: ULong): Short? = Short.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromShort(value: ULong): Short {
-    return Short.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromShort(value: ULong): Short = Short.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromShort(value: ULong): Short {
-    return run {
+public fun checkedCastFromIntStrictCastFromShort(value: ULong): Short =
+    run {
         val matchVal = Short.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromShort(value: ULong): Short {
-    return value.toShort()
-}
+public fun boundedCastFromIntWrappingCastFromShort(value: ULong): Short = value.toShort()
 
 public fun boundedCastFromIntSaturatingCastFromShort(value: ULong): Short {
     when (val matchVal = Short.tryFrom(value)) {
@@ -4774,29 +4507,25 @@ public fun boundedCastFromIntSaturatingCastFromShort(value: ULong): Short {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromLong(value: ULong): Long? {
-    return Long.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromLong(value: ULong): Long? = Long.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromLong(value: ULong): Long {
-    return Long.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromLong(value: ULong): Long = Long.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromLong(value: ULong): Long {
-    return run {
+public fun checkedCastFromIntStrictCastFromLong(value: ULong): Long =
+    run {
         val matchVal = Long.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromLong(value: ULong): Long {
-    return value.toLong()
-}
+public fun boundedCastFromIntWrappingCastFromLong(value: ULong): Long = value.toLong()
 
 public fun boundedCastFromIntSaturatingCastFromLong(value: ULong): Long {
     when (val matchVal = Long.tryFrom(value)) {
@@ -4813,29 +4542,25 @@ public fun boundedCastFromIntSaturatingCastFromLong(value: ULong): Long {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromI128(value: ULong): I128? {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromI128(value: ULong): I128? = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromI128(value: ULong): I128 {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromI128(value: ULong): I128 = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromI128(value: ULong): I128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromI128(value: ULong): I128 =
+    run {
         val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromI128(value: ULong): I128 {
-    return I128.fromULong(value)
-}
+public fun boundedCastFromIntWrappingCastFromI128(value: ULong): I128 = I128.fromULong(value)
 
 public fun boundedCastFromIntSaturatingCastFromI128(value: ULong): I128 {
     when (val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))) {
@@ -4852,29 +4577,25 @@ public fun boundedCastFromIntSaturatingCastFromI128(value: ULong): I128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUByte(value: U128): UByte? {
-    return UByte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUByte(value: U128): UByte? = UByte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUByte(value: U128): UByte {
-    return UByte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUByte(value: U128): UByte = UByte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUByte(value: U128): UByte {
-    return run {
+public fun checkedCastFromIntStrictCastFromUByte(value: U128): UByte =
+    run {
         val matchVal = UByte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUByte(value: U128): UByte {
-    return value.toUByte()
-}
+public fun boundedCastFromIntWrappingCastFromUByte(value: U128): UByte = value.toUByte()
 
 public fun boundedCastFromIntSaturatingCastFromUByte(value: U128): UByte {
     when (val matchVal = UByte.tryFrom(value)) {
@@ -4891,29 +4612,25 @@ public fun boundedCastFromIntSaturatingCastFromUByte(value: U128): UByte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUShort(value: U128): UShort? {
-    return UShort.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUShort(value: U128): UShort? = UShort.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUShort(value: U128): UShort {
-    return UShort.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUShort(value: U128): UShort = UShort.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUShort(value: U128): UShort {
-    return run {
+public fun checkedCastFromIntStrictCastFromUShort(value: U128): UShort =
+    run {
         val matchVal = UShort.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUShort(value: U128): UShort {
-    return value.toUShort()
-}
+public fun boundedCastFromIntWrappingCastFromUShort(value: U128): UShort = value.toUShort()
 
 public fun boundedCastFromIntSaturatingCastFromUShort(value: U128): UShort {
     when (val matchVal = UShort.tryFrom(value)) {
@@ -4930,29 +4647,25 @@ public fun boundedCastFromIntSaturatingCastFromUShort(value: U128): UShort {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUInt(value: U128): UInt? {
-    return UInt.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUInt(value: U128): UInt? = UInt.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUInt(value: U128): UInt {
-    return UInt.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUInt(value: U128): UInt = UInt.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUInt(value: U128): UInt {
-    return run {
+public fun checkedCastFromIntStrictCastFromUInt(value: U128): UInt =
+    run {
         val matchVal = UInt.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUInt(value: U128): UInt {
-    return value.toUInt()
-}
+public fun boundedCastFromIntWrappingCastFromUInt(value: U128): UInt = value.toUInt()
 
 public fun boundedCastFromIntSaturatingCastFromUInt(value: U128): UInt {
     when (val matchVal = UInt.tryFrom(value)) {
@@ -4969,29 +4682,25 @@ public fun boundedCastFromIntSaturatingCastFromUInt(value: U128): UInt {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromULong(value: U128): ULong? {
-    return ULong.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromULong(value: U128): ULong? = ULong.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromULong(value: U128): ULong {
-    return ULong.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromULong(value: U128): ULong = ULong.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromULong(value: U128): ULong {
-    return run {
+public fun checkedCastFromIntStrictCastFromULong(value: U128): ULong =
+    run {
         val matchVal = ULong.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromULong(value: U128): ULong {
-    return value.toULong()
-}
+public fun boundedCastFromIntWrappingCastFromULong(value: U128): ULong = value.toULong()
 
 public fun boundedCastFromIntSaturatingCastFromULong(value: U128): ULong {
     when (val matchVal = ULong.tryFrom(value)) {
@@ -5008,29 +4717,25 @@ public fun boundedCastFromIntSaturatingCastFromULong(value: U128): ULong {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromU128(value: U128): U128? {
-    return Result.Ok<U128, kotlin.Nothing>(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromU128(value: U128): U128? = Result.Ok<U128, kotlin.Nothing>(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromU128(value: U128): U128 {
-    return Result.Ok<U128, kotlin.Nothing>(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromU128(value: U128): U128 = Result.Ok<U128, kotlin.Nothing>(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromU128(value: U128): U128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromU128(value: U128): U128 =
+    run {
         val matchVal = Result.Ok<U128, kotlin.Nothing>(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromU128(value: U128): U128 {
-    return value
-}
+public fun boundedCastFromIntWrappingCastFromU128(value: U128): U128 = value
 
 public fun boundedCastFromIntSaturatingCastFromU128(value: U128): U128 {
     when (val matchVal = Result.Ok<U128, kotlin.Nothing>(value)) {
@@ -5047,29 +4752,25 @@ public fun boundedCastFromIntSaturatingCastFromU128(value: U128): U128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromInt(value: U128): Int? {
-    return Int.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromInt(value: U128): Int? = Int.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromInt(value: U128): Int {
-    return Int.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromInt(value: U128): Int = Int.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromInt(value: U128): Int {
-    return run {
+public fun checkedCastFromIntStrictCastFromInt(value: U128): Int =
+    run {
         val matchVal = Int.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromInt(value: U128): Int {
-    return value.toInt()
-}
+public fun boundedCastFromIntWrappingCastFromInt(value: U128): Int = value.toInt()
 
 public fun boundedCastFromIntSaturatingCastFromInt(value: U128): Int {
     when (val matchVal = Int.tryFrom(value)) {
@@ -5086,29 +4787,25 @@ public fun boundedCastFromIntSaturatingCastFromInt(value: U128): Int {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromByte(value: U128): Byte? {
-    return Byte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromByte(value: U128): Byte? = Byte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromByte(value: U128): Byte {
-    return Byte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromByte(value: U128): Byte = Byte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromByte(value: U128): Byte {
-    return run {
+public fun checkedCastFromIntStrictCastFromByte(value: U128): Byte =
+    run {
         val matchVal = Byte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromByte(value: U128): Byte {
-    return value.toByte()
-}
+public fun boundedCastFromIntWrappingCastFromByte(value: U128): Byte = value.toByte()
 
 public fun boundedCastFromIntSaturatingCastFromByte(value: U128): Byte {
     when (val matchVal = Byte.tryFrom(value)) {
@@ -5125,29 +4822,25 @@ public fun boundedCastFromIntSaturatingCastFromByte(value: U128): Byte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromShort(value: U128): Short? {
-    return Short.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromShort(value: U128): Short? = Short.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromShort(value: U128): Short {
-    return Short.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromShort(value: U128): Short = Short.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromShort(value: U128): Short {
-    return run {
+public fun checkedCastFromIntStrictCastFromShort(value: U128): Short =
+    run {
         val matchVal = Short.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromShort(value: U128): Short {
-    return value.toShort()
-}
+public fun boundedCastFromIntWrappingCastFromShort(value: U128): Short = value.toShort()
 
 public fun boundedCastFromIntSaturatingCastFromShort(value: U128): Short {
     when (val matchVal = Short.tryFrom(value)) {
@@ -5164,29 +4857,25 @@ public fun boundedCastFromIntSaturatingCastFromShort(value: U128): Short {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromLong(value: U128): Long? {
-    return Long.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromLong(value: U128): Long? = Long.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromLong(value: U128): Long {
-    return Long.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromLong(value: U128): Long = Long.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromLong(value: U128): Long {
-    return run {
+public fun checkedCastFromIntStrictCastFromLong(value: U128): Long =
+    run {
         val matchVal = Long.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromLong(value: U128): Long {
-    return value.toLong()
-}
+public fun boundedCastFromIntWrappingCastFromLong(value: U128): Long = value.toLong()
 
 public fun boundedCastFromIntSaturatingCastFromLong(value: U128): Long {
     when (val matchVal = Long.tryFrom(value)) {
@@ -5203,29 +4892,25 @@ public fun boundedCastFromIntSaturatingCastFromLong(value: U128): Long {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromI128(value: U128): I128? {
-    return I128.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromI128(value: U128): I128? = I128.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromI128(value: U128): I128 {
-    return I128.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromI128(value: U128): I128 = I128.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromI128(value: U128): I128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromI128(value: U128): I128 =
+    run {
         val matchVal = I128.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromI128(value: U128): I128 {
-    return value.toI128()
-}
+public fun boundedCastFromIntWrappingCastFromI128(value: U128): I128 = value.toI128()
 
 public fun boundedCastFromIntSaturatingCastFromI128(value: U128): I128 {
     when (val matchVal = I128.tryFrom(value)) {
@@ -5242,29 +4927,25 @@ public fun boundedCastFromIntSaturatingCastFromI128(value: U128): I128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUByte(value: Int): UByte? {
-    return UByte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUByte(value: Int): UByte? = UByte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUByte(value: Int): UByte {
-    return UByte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUByte(value: Int): UByte = UByte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUByte(value: Int): UByte {
-    return run {
+public fun checkedCastFromIntStrictCastFromUByte(value: Int): UByte =
+    run {
         val matchVal = UByte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUByte(value: Int): UByte {
-    return value.toUByte()
-}
+public fun boundedCastFromIntWrappingCastFromUByte(value: Int): UByte = value.toUByte()
 
 public fun boundedCastFromIntSaturatingCastFromUByte(value: Int): UByte {
     when (val matchVal = UByte.tryFrom(value)) {
@@ -5281,29 +4962,25 @@ public fun boundedCastFromIntSaturatingCastFromUByte(value: Int): UByte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUShort(value: Int): UShort? {
-    return UShort.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUShort(value: Int): UShort? = UShort.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUShort(value: Int): UShort {
-    return UShort.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUShort(value: Int): UShort = UShort.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUShort(value: Int): UShort {
-    return run {
+public fun checkedCastFromIntStrictCastFromUShort(value: Int): UShort =
+    run {
         val matchVal = UShort.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUShort(value: Int): UShort {
-    return value.toUShort()
-}
+public fun boundedCastFromIntWrappingCastFromUShort(value: Int): UShort = value.toUShort()
 
 public fun boundedCastFromIntSaturatingCastFromUShort(value: Int): UShort {
     when (val matchVal = UShort.tryFrom(value)) {
@@ -5320,29 +4997,25 @@ public fun boundedCastFromIntSaturatingCastFromUShort(value: Int): UShort {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUInt(value: Int): UInt? {
-    return UInt.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUInt(value: Int): UInt? = UInt.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUInt(value: Int): UInt {
-    return UInt.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUInt(value: Int): UInt = UInt.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUInt(value: Int): UInt {
-    return run {
+public fun checkedCastFromIntStrictCastFromUInt(value: Int): UInt =
+    run {
         val matchVal = UInt.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUInt(value: Int): UInt {
-    return value.toUInt()
-}
+public fun boundedCastFromIntWrappingCastFromUInt(value: Int): UInt = value.toUInt()
 
 public fun boundedCastFromIntSaturatingCastFromUInt(value: Int): UInt {
     when (val matchVal = UInt.tryFrom(value)) {
@@ -5359,29 +5032,25 @@ public fun boundedCastFromIntSaturatingCastFromUInt(value: Int): UInt {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromULong(value: Int): ULong? {
-    return ULong.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromULong(value: Int): ULong? = ULong.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromULong(value: Int): ULong {
-    return ULong.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromULong(value: Int): ULong = ULong.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromULong(value: Int): ULong {
-    return run {
+public fun checkedCastFromIntStrictCastFromULong(value: Int): ULong =
+    run {
         val matchVal = ULong.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromULong(value: Int): ULong {
-    return value.toULong()
-}
+public fun boundedCastFromIntWrappingCastFromULong(value: Int): ULong = value.toULong()
 
 public fun boundedCastFromIntSaturatingCastFromULong(value: Int): ULong {
     when (val matchVal = ULong.tryFrom(value)) {
@@ -5398,29 +5067,25 @@ public fun boundedCastFromIntSaturatingCastFromULong(value: Int): ULong {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromU128(value: Int): U128? {
-    return U128.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromU128(value: Int): U128? = U128.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromU128(value: Int): U128 {
-    return U128.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromU128(value: Int): U128 = U128.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromU128(value: Int): U128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromU128(value: Int): U128 =
+    run {
         val matchVal = U128.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromU128(value: Int): U128 {
-    return U128.fromInt(value)
-}
+public fun boundedCastFromIntWrappingCastFromU128(value: Int): U128 = U128.fromInt(value)
 
 public fun boundedCastFromIntSaturatingCastFromU128(value: Int): U128 {
     when (val matchVal = U128.tryFrom(value)) {
@@ -5437,29 +5102,25 @@ public fun boundedCastFromIntSaturatingCastFromU128(value: Int): U128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromInt(value: Int): Int? {
-    return Result.Ok<Int, kotlin.Nothing>(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromInt(value: Int): Int? = Result.Ok<Int, kotlin.Nothing>(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromInt(value: Int): Int {
-    return Result.Ok<Int, kotlin.Nothing>(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromInt(value: Int): Int = Result.Ok<Int, kotlin.Nothing>(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromInt(value: Int): Int {
-    return run {
+public fun checkedCastFromIntStrictCastFromInt(value: Int): Int =
+    run {
         val matchVal = Result.Ok<Int, kotlin.Nothing>(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromInt(value: Int): Int {
-    return value
-}
+public fun boundedCastFromIntWrappingCastFromInt(value: Int): Int = value
 
 public fun boundedCastFromIntSaturatingCastFromInt(value: Int): Int {
     when (val matchVal = Result.Ok<Int, kotlin.Nothing>(value)) {
@@ -5476,29 +5137,25 @@ public fun boundedCastFromIntSaturatingCastFromInt(value: Int): Int {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromByte(value: Int): Byte? {
-    return Byte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromByte(value: Int): Byte? = Byte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromByte(value: Int): Byte {
-    return Byte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromByte(value: Int): Byte = Byte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromByte(value: Int): Byte {
-    return run {
+public fun checkedCastFromIntStrictCastFromByte(value: Int): Byte =
+    run {
         val matchVal = Byte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromByte(value: Int): Byte {
-    return value.toByte()
-}
+public fun boundedCastFromIntWrappingCastFromByte(value: Int): Byte = value.toByte()
 
 public fun boundedCastFromIntSaturatingCastFromByte(value: Int): Byte {
     when (val matchVal = Byte.tryFrom(value)) {
@@ -5515,29 +5172,25 @@ public fun boundedCastFromIntSaturatingCastFromByte(value: Int): Byte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromShort(value: Int): Short? {
-    return Short.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromShort(value: Int): Short? = Short.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromShort(value: Int): Short {
-    return Short.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromShort(value: Int): Short = Short.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromShort(value: Int): Short {
-    return run {
+public fun checkedCastFromIntStrictCastFromShort(value: Int): Short =
+    run {
         val matchVal = Short.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromShort(value: Int): Short {
-    return value.toShort()
-}
+public fun boundedCastFromIntWrappingCastFromShort(value: Int): Short = value.toShort()
 
 public fun boundedCastFromIntSaturatingCastFromShort(value: Int): Short {
     when (val matchVal = Short.tryFrom(value)) {
@@ -5554,29 +5207,25 @@ public fun boundedCastFromIntSaturatingCastFromShort(value: Int): Short {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromLong(value: Int): Long? {
-    return Long.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromLong(value: Int): Long? = Long.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromLong(value: Int): Long {
-    return Long.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromLong(value: Int): Long = Long.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromLong(value: Int): Long {
-    return run {
+public fun checkedCastFromIntStrictCastFromLong(value: Int): Long =
+    run {
         val matchVal = Long.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromLong(value: Int): Long {
-    return value.toLong()
-}
+public fun boundedCastFromIntWrappingCastFromLong(value: Int): Long = value.toLong()
 
 public fun boundedCastFromIntSaturatingCastFromLong(value: Int): Long {
     when (val matchVal = Long.tryFrom(value)) {
@@ -5593,29 +5242,25 @@ public fun boundedCastFromIntSaturatingCastFromLong(value: Int): Long {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromI128(value: Int): I128? {
-    return I128.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromI128(value: Int): I128? = I128.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromI128(value: Int): I128 {
-    return I128.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromI128(value: Int): I128 = I128.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromI128(value: Int): I128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromI128(value: Int): I128 =
+    run {
         val matchVal = I128.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromI128(value: Int): I128 {
-    return I128.fromInt(value)
-}
+public fun boundedCastFromIntWrappingCastFromI128(value: Int): I128 = I128.fromInt(value)
 
 public fun boundedCastFromIntSaturatingCastFromI128(value: Int): I128 {
     when (val matchVal = I128.tryFrom(value)) {
@@ -5632,29 +5277,25 @@ public fun boundedCastFromIntSaturatingCastFromI128(value: Int): I128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUByte(value: Byte): UByte? {
-    return UByte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUByte(value: Byte): UByte? = UByte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUByte(value: Byte): UByte {
-    return UByte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUByte(value: Byte): UByte = UByte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUByte(value: Byte): UByte {
-    return run {
+public fun checkedCastFromIntStrictCastFromUByte(value: Byte): UByte =
+    run {
         val matchVal = UByte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUByte(value: Byte): UByte {
-    return value.toUByte()
-}
+public fun boundedCastFromIntWrappingCastFromUByte(value: Byte): UByte = value.toUByte()
 
 public fun boundedCastFromIntSaturatingCastFromUByte(value: Byte): UByte {
     when (val matchVal = UByte.tryFrom(value)) {
@@ -5671,29 +5312,25 @@ public fun boundedCastFromIntSaturatingCastFromUByte(value: Byte): UByte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUShort(value: Byte): UShort? {
-    return UShort.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUShort(value: Byte): UShort? = UShort.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUShort(value: Byte): UShort {
-    return UShort.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUShort(value: Byte): UShort = UShort.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUShort(value: Byte): UShort {
-    return run {
+public fun checkedCastFromIntStrictCastFromUShort(value: Byte): UShort =
+    run {
         val matchVal = UShort.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUShort(value: Byte): UShort {
-    return value.toUShort()
-}
+public fun boundedCastFromIntWrappingCastFromUShort(value: Byte): UShort = value.toUShort()
 
 public fun boundedCastFromIntSaturatingCastFromUShort(value: Byte): UShort {
     when (val matchVal = UShort.tryFrom(value)) {
@@ -5710,29 +5347,25 @@ public fun boundedCastFromIntSaturatingCastFromUShort(value: Byte): UShort {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUInt(value: Byte): UInt? {
-    return UInt.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUInt(value: Byte): UInt? = UInt.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUInt(value: Byte): UInt {
-    return UInt.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUInt(value: Byte): UInt = UInt.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUInt(value: Byte): UInt {
-    return run {
+public fun checkedCastFromIntStrictCastFromUInt(value: Byte): UInt =
+    run {
         val matchVal = UInt.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUInt(value: Byte): UInt {
-    return value.toUInt()
-}
+public fun boundedCastFromIntWrappingCastFromUInt(value: Byte): UInt = value.toUInt()
 
 public fun boundedCastFromIntSaturatingCastFromUInt(value: Byte): UInt {
     when (val matchVal = UInt.tryFrom(value)) {
@@ -5749,29 +5382,25 @@ public fun boundedCastFromIntSaturatingCastFromUInt(value: Byte): UInt {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromULong(value: Byte): ULong? {
-    return ULong.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromULong(value: Byte): ULong? = ULong.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromULong(value: Byte): ULong {
-    return ULong.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromULong(value: Byte): ULong = ULong.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromULong(value: Byte): ULong {
-    return run {
+public fun checkedCastFromIntStrictCastFromULong(value: Byte): ULong =
+    run {
         val matchVal = ULong.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromULong(value: Byte): ULong {
-    return value.toULong()
-}
+public fun boundedCastFromIntWrappingCastFromULong(value: Byte): ULong = value.toULong()
 
 public fun boundedCastFromIntSaturatingCastFromULong(value: Byte): ULong {
     when (val matchVal = ULong.tryFrom(value)) {
@@ -5788,29 +5417,25 @@ public fun boundedCastFromIntSaturatingCastFromULong(value: Byte): ULong {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromU128(value: Byte): U128? {
-    return U128.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromU128(value: Byte): U128? = U128.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromU128(value: Byte): U128 {
-    return U128.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromU128(value: Byte): U128 = U128.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromU128(value: Byte): U128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromU128(value: Byte): U128 =
+    run {
         val matchVal = U128.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromU128(value: Byte): U128 {
-    return U128.fromByte(value)
-}
+public fun boundedCastFromIntWrappingCastFromU128(value: Byte): U128 = U128.fromByte(value)
 
 public fun boundedCastFromIntSaturatingCastFromU128(value: Byte): U128 {
     when (val matchVal = U128.tryFrom(value)) {
@@ -5827,29 +5452,25 @@ public fun boundedCastFromIntSaturatingCastFromU128(value: Byte): U128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromInt(value: Byte): Int? {
-    return Int.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromInt(value: Byte): Int? = Int.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromInt(value: Byte): Int {
-    return Int.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromInt(value: Byte): Int = Int.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromInt(value: Byte): Int {
-    return run {
+public fun checkedCastFromIntStrictCastFromInt(value: Byte): Int =
+    run {
         val matchVal = Int.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromInt(value: Byte): Int {
-    return value.toInt()
-}
+public fun boundedCastFromIntWrappingCastFromInt(value: Byte): Int = value.toInt()
 
 public fun boundedCastFromIntSaturatingCastFromInt(value: Byte): Int {
     when (val matchVal = Int.tryFrom(value)) {
@@ -5866,29 +5487,25 @@ public fun boundedCastFromIntSaturatingCastFromInt(value: Byte): Int {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromByte(value: Byte): Byte? {
-    return Result.Ok<Byte, kotlin.Nothing>(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromByte(value: Byte): Byte? = Result.Ok<Byte, kotlin.Nothing>(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromByte(value: Byte): Byte {
-    return Result.Ok<Byte, kotlin.Nothing>(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromByte(value: Byte): Byte = Result.Ok<Byte, kotlin.Nothing>(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromByte(value: Byte): Byte {
-    return run {
+public fun checkedCastFromIntStrictCastFromByte(value: Byte): Byte =
+    run {
         val matchVal = Result.Ok<Byte, kotlin.Nothing>(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromByte(value: Byte): Byte {
-    return value
-}
+public fun boundedCastFromIntWrappingCastFromByte(value: Byte): Byte = value
 
 public fun boundedCastFromIntSaturatingCastFromByte(value: Byte): Byte {
     when (val matchVal = Result.Ok<Byte, kotlin.Nothing>(value)) {
@@ -5905,29 +5522,25 @@ public fun boundedCastFromIntSaturatingCastFromByte(value: Byte): Byte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromShort(value: Byte): Short? {
-    return Result.Ok<Short, kotlin.Nothing>(Short.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromShort(value: Byte): Short? = Result.Ok<Short, kotlin.Nothing>(Short.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromShort(value: Byte): Short {
-    return Result.Ok<Short, kotlin.Nothing>(Short.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromShort(value: Byte): Short = Result.Ok<Short, kotlin.Nothing>(Short.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromShort(value: Byte): Short {
-    return run {
+public fun checkedCastFromIntStrictCastFromShort(value: Byte): Short =
+    run {
         val matchVal = Result.Ok<Short, kotlin.Nothing>(Short.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromShort(value: Byte): Short {
-    return value.toShort()
-}
+public fun boundedCastFromIntWrappingCastFromShort(value: Byte): Short = value.toShort()
 
 public fun boundedCastFromIntSaturatingCastFromShort(value: Byte): Short {
     when (val matchVal = Result.Ok<Short, kotlin.Nothing>(Short.from(value))) {
@@ -5944,29 +5557,25 @@ public fun boundedCastFromIntSaturatingCastFromShort(value: Byte): Short {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromLong(value: Byte): Long? {
-    return Result.Ok<Long, kotlin.Nothing>(Long.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromLong(value: Byte): Long? = Result.Ok<Long, kotlin.Nothing>(Long.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromLong(value: Byte): Long {
-    return Result.Ok<Long, kotlin.Nothing>(Long.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromLong(value: Byte): Long = Result.Ok<Long, kotlin.Nothing>(Long.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromLong(value: Byte): Long {
-    return run {
+public fun checkedCastFromIntStrictCastFromLong(value: Byte): Long =
+    run {
         val matchVal = Result.Ok<Long, kotlin.Nothing>(Long.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromLong(value: Byte): Long {
-    return value.toLong()
-}
+public fun boundedCastFromIntWrappingCastFromLong(value: Byte): Long = value.toLong()
 
 public fun boundedCastFromIntSaturatingCastFromLong(value: Byte): Long {
     when (val matchVal = Result.Ok<Long, kotlin.Nothing>(Long.from(value))) {
@@ -5983,29 +5592,25 @@ public fun boundedCastFromIntSaturatingCastFromLong(value: Byte): Long {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromI128(value: Byte): I128? {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromI128(value: Byte): I128? = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromI128(value: Byte): I128 {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromI128(value: Byte): I128 = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromI128(value: Byte): I128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromI128(value: Byte): I128 =
+    run {
         val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromI128(value: Byte): I128 {
-    return I128.fromByte(value)
-}
+public fun boundedCastFromIntWrappingCastFromI128(value: Byte): I128 = I128.fromByte(value)
 
 public fun boundedCastFromIntSaturatingCastFromI128(value: Byte): I128 {
     when (val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))) {
@@ -6022,29 +5627,25 @@ public fun boundedCastFromIntSaturatingCastFromI128(value: Byte): I128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUByte(value: Short): UByte? {
-    return UByte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUByte(value: Short): UByte? = UByte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUByte(value: Short): UByte {
-    return UByte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUByte(value: Short): UByte = UByte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUByte(value: Short): UByte {
-    return run {
+public fun checkedCastFromIntStrictCastFromUByte(value: Short): UByte =
+    run {
         val matchVal = UByte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUByte(value: Short): UByte {
-    return value.toUByte()
-}
+public fun boundedCastFromIntWrappingCastFromUByte(value: Short): UByte = value.toUByte()
 
 public fun boundedCastFromIntSaturatingCastFromUByte(value: Short): UByte {
     when (val matchVal = UByte.tryFrom(value)) {
@@ -6061,29 +5662,25 @@ public fun boundedCastFromIntSaturatingCastFromUByte(value: Short): UByte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUShort(value: Short): UShort? {
-    return UShort.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUShort(value: Short): UShort? = UShort.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUShort(value: Short): UShort {
-    return UShort.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUShort(value: Short): UShort = UShort.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUShort(value: Short): UShort {
-    return run {
+public fun checkedCastFromIntStrictCastFromUShort(value: Short): UShort =
+    run {
         val matchVal = UShort.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUShort(value: Short): UShort {
-    return value.toUShort()
-}
+public fun boundedCastFromIntWrappingCastFromUShort(value: Short): UShort = value.toUShort()
 
 public fun boundedCastFromIntSaturatingCastFromUShort(value: Short): UShort {
     when (val matchVal = UShort.tryFrom(value)) {
@@ -6100,29 +5697,25 @@ public fun boundedCastFromIntSaturatingCastFromUShort(value: Short): UShort {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUInt(value: Short): UInt? {
-    return UInt.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUInt(value: Short): UInt? = UInt.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUInt(value: Short): UInt {
-    return UInt.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUInt(value: Short): UInt = UInt.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUInt(value: Short): UInt {
-    return run {
+public fun checkedCastFromIntStrictCastFromUInt(value: Short): UInt =
+    run {
         val matchVal = UInt.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUInt(value: Short): UInt {
-    return value.toUInt()
-}
+public fun boundedCastFromIntWrappingCastFromUInt(value: Short): UInt = value.toUInt()
 
 public fun boundedCastFromIntSaturatingCastFromUInt(value: Short): UInt {
     when (val matchVal = UInt.tryFrom(value)) {
@@ -6139,29 +5732,25 @@ public fun boundedCastFromIntSaturatingCastFromUInt(value: Short): UInt {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromULong(value: Short): ULong? {
-    return ULong.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromULong(value: Short): ULong? = ULong.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromULong(value: Short): ULong {
-    return ULong.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromULong(value: Short): ULong = ULong.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromULong(value: Short): ULong {
-    return run {
+public fun checkedCastFromIntStrictCastFromULong(value: Short): ULong =
+    run {
         val matchVal = ULong.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromULong(value: Short): ULong {
-    return value.toULong()
-}
+public fun boundedCastFromIntWrappingCastFromULong(value: Short): ULong = value.toULong()
 
 public fun boundedCastFromIntSaturatingCastFromULong(value: Short): ULong {
     when (val matchVal = ULong.tryFrom(value)) {
@@ -6178,29 +5767,25 @@ public fun boundedCastFromIntSaturatingCastFromULong(value: Short): ULong {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromU128(value: Short): U128? {
-    return U128.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromU128(value: Short): U128? = U128.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromU128(value: Short): U128 {
-    return U128.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromU128(value: Short): U128 = U128.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromU128(value: Short): U128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromU128(value: Short): U128 =
+    run {
         val matchVal = U128.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromU128(value: Short): U128 {
-    return U128.fromShort(value)
-}
+public fun boundedCastFromIntWrappingCastFromU128(value: Short): U128 = U128.fromShort(value)
 
 public fun boundedCastFromIntSaturatingCastFromU128(value: Short): U128 {
     when (val matchVal = U128.tryFrom(value)) {
@@ -6217,29 +5802,25 @@ public fun boundedCastFromIntSaturatingCastFromU128(value: Short): U128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromInt(value: Short): Int? {
-    return Int.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromInt(value: Short): Int? = Int.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromInt(value: Short): Int {
-    return Int.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromInt(value: Short): Int = Int.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromInt(value: Short): Int {
-    return run {
+public fun checkedCastFromIntStrictCastFromInt(value: Short): Int =
+    run {
         val matchVal = Int.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromInt(value: Short): Int {
-    return value.toInt()
-}
+public fun boundedCastFromIntWrappingCastFromInt(value: Short): Int = value.toInt()
 
 public fun boundedCastFromIntSaturatingCastFromInt(value: Short): Int {
     when (val matchVal = Int.tryFrom(value)) {
@@ -6256,29 +5837,25 @@ public fun boundedCastFromIntSaturatingCastFromInt(value: Short): Int {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromByte(value: Short): Byte? {
-    return Byte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromByte(value: Short): Byte? = Byte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromByte(value: Short): Byte {
-    return Byte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromByte(value: Short): Byte = Byte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromByte(value: Short): Byte {
-    return run {
+public fun checkedCastFromIntStrictCastFromByte(value: Short): Byte =
+    run {
         val matchVal = Byte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromByte(value: Short): Byte {
-    return value.toByte()
-}
+public fun boundedCastFromIntWrappingCastFromByte(value: Short): Byte = value.toByte()
 
 public fun boundedCastFromIntSaturatingCastFromByte(value: Short): Byte {
     when (val matchVal = Byte.tryFrom(value)) {
@@ -6295,29 +5872,25 @@ public fun boundedCastFromIntSaturatingCastFromByte(value: Short): Byte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromShort(value: Short): Short? {
-    return Result.Ok<Short, kotlin.Nothing>(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromShort(value: Short): Short? = Result.Ok<Short, kotlin.Nothing>(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromShort(value: Short): Short {
-    return Result.Ok<Short, kotlin.Nothing>(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromShort(value: Short): Short = Result.Ok<Short, kotlin.Nothing>(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromShort(value: Short): Short {
-    return run {
+public fun checkedCastFromIntStrictCastFromShort(value: Short): Short =
+    run {
         val matchVal = Result.Ok<Short, kotlin.Nothing>(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromShort(value: Short): Short {
-    return value
-}
+public fun boundedCastFromIntWrappingCastFromShort(value: Short): Short = value
 
 public fun boundedCastFromIntSaturatingCastFromShort(value: Short): Short {
     when (val matchVal = Result.Ok<Short, kotlin.Nothing>(value)) {
@@ -6334,29 +5907,25 @@ public fun boundedCastFromIntSaturatingCastFromShort(value: Short): Short {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromLong(value: Short): Long? {
-    return Result.Ok<Long, kotlin.Nothing>(Long.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromLong(value: Short): Long? = Result.Ok<Long, kotlin.Nothing>(Long.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromLong(value: Short): Long {
-    return Result.Ok<Long, kotlin.Nothing>(Long.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromLong(value: Short): Long = Result.Ok<Long, kotlin.Nothing>(Long.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromLong(value: Short): Long {
-    return run {
+public fun checkedCastFromIntStrictCastFromLong(value: Short): Long =
+    run {
         val matchVal = Result.Ok<Long, kotlin.Nothing>(Long.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromLong(value: Short): Long {
-    return value.toLong()
-}
+public fun boundedCastFromIntWrappingCastFromLong(value: Short): Long = value.toLong()
 
 public fun boundedCastFromIntSaturatingCastFromLong(value: Short): Long {
     when (val matchVal = Result.Ok<Long, kotlin.Nothing>(Long.from(value))) {
@@ -6373,29 +5942,25 @@ public fun boundedCastFromIntSaturatingCastFromLong(value: Short): Long {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromI128(value: Short): I128? {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromI128(value: Short): I128? = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromI128(value: Short): I128 {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromI128(value: Short): I128 = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromI128(value: Short): I128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromI128(value: Short): I128 =
+    run {
         val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromI128(value: Short): I128 {
-    return I128.fromShort(value)
-}
+public fun boundedCastFromIntWrappingCastFromI128(value: Short): I128 = I128.fromShort(value)
 
 public fun boundedCastFromIntSaturatingCastFromI128(value: Short): I128 {
     when (val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))) {
@@ -6412,29 +5977,25 @@ public fun boundedCastFromIntSaturatingCastFromI128(value: Short): I128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUByte(value: Long): UByte? {
-    return UByte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUByte(value: Long): UByte? = UByte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUByte(value: Long): UByte {
-    return UByte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUByte(value: Long): UByte = UByte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUByte(value: Long): UByte {
-    return run {
+public fun checkedCastFromIntStrictCastFromUByte(value: Long): UByte =
+    run {
         val matchVal = UByte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUByte(value: Long): UByte {
-    return value.toUByte()
-}
+public fun boundedCastFromIntWrappingCastFromUByte(value: Long): UByte = value.toUByte()
 
 public fun boundedCastFromIntSaturatingCastFromUByte(value: Long): UByte {
     when (val matchVal = UByte.tryFrom(value)) {
@@ -6451,29 +6012,25 @@ public fun boundedCastFromIntSaturatingCastFromUByte(value: Long): UByte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUShort(value: Long): UShort? {
-    return UShort.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUShort(value: Long): UShort? = UShort.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUShort(value: Long): UShort {
-    return UShort.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUShort(value: Long): UShort = UShort.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUShort(value: Long): UShort {
-    return run {
+public fun checkedCastFromIntStrictCastFromUShort(value: Long): UShort =
+    run {
         val matchVal = UShort.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUShort(value: Long): UShort {
-    return value.toUShort()
-}
+public fun boundedCastFromIntWrappingCastFromUShort(value: Long): UShort = value.toUShort()
 
 public fun boundedCastFromIntSaturatingCastFromUShort(value: Long): UShort {
     when (val matchVal = UShort.tryFrom(value)) {
@@ -6490,29 +6047,25 @@ public fun boundedCastFromIntSaturatingCastFromUShort(value: Long): UShort {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUInt(value: Long): UInt? {
-    return UInt.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUInt(value: Long): UInt? = UInt.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUInt(value: Long): UInt {
-    return UInt.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUInt(value: Long): UInt = UInt.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUInt(value: Long): UInt {
-    return run {
+public fun checkedCastFromIntStrictCastFromUInt(value: Long): UInt =
+    run {
         val matchVal = UInt.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUInt(value: Long): UInt {
-    return value.toUInt()
-}
+public fun boundedCastFromIntWrappingCastFromUInt(value: Long): UInt = value.toUInt()
 
 public fun boundedCastFromIntSaturatingCastFromUInt(value: Long): UInt {
     when (val matchVal = UInt.tryFrom(value)) {
@@ -6529,29 +6082,25 @@ public fun boundedCastFromIntSaturatingCastFromUInt(value: Long): UInt {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromULong(value: Long): ULong? {
-    return ULong.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromULong(value: Long): ULong? = ULong.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromULong(value: Long): ULong {
-    return ULong.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromULong(value: Long): ULong = ULong.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromULong(value: Long): ULong {
-    return run {
+public fun checkedCastFromIntStrictCastFromULong(value: Long): ULong =
+    run {
         val matchVal = ULong.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromULong(value: Long): ULong {
-    return value.toULong()
-}
+public fun boundedCastFromIntWrappingCastFromULong(value: Long): ULong = value.toULong()
 
 public fun boundedCastFromIntSaturatingCastFromULong(value: Long): ULong {
     when (val matchVal = ULong.tryFrom(value)) {
@@ -6568,29 +6117,25 @@ public fun boundedCastFromIntSaturatingCastFromULong(value: Long): ULong {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromU128(value: Long): U128? {
-    return U128.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromU128(value: Long): U128? = U128.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromU128(value: Long): U128 {
-    return U128.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromU128(value: Long): U128 = U128.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromU128(value: Long): U128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromU128(value: Long): U128 =
+    run {
         val matchVal = U128.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromU128(value: Long): U128 {
-    return U128.fromLong(value)
-}
+public fun boundedCastFromIntWrappingCastFromU128(value: Long): U128 = U128.fromLong(value)
 
 public fun boundedCastFromIntSaturatingCastFromU128(value: Long): U128 {
     when (val matchVal = U128.tryFrom(value)) {
@@ -6607,29 +6152,25 @@ public fun boundedCastFromIntSaturatingCastFromU128(value: Long): U128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromInt(value: Long): Int? {
-    return Int.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromInt(value: Long): Int? = Int.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromInt(value: Long): Int {
-    return Int.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromInt(value: Long): Int = Int.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromInt(value: Long): Int {
-    return run {
+public fun checkedCastFromIntStrictCastFromInt(value: Long): Int =
+    run {
         val matchVal = Int.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromInt(value: Long): Int {
-    return value.toInt()
-}
+public fun boundedCastFromIntWrappingCastFromInt(value: Long): Int = value.toInt()
 
 public fun boundedCastFromIntSaturatingCastFromInt(value: Long): Int {
     when (val matchVal = Int.tryFrom(value)) {
@@ -6646,29 +6187,25 @@ public fun boundedCastFromIntSaturatingCastFromInt(value: Long): Int {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromByte(value: Long): Byte? {
-    return Byte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromByte(value: Long): Byte? = Byte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromByte(value: Long): Byte {
-    return Byte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromByte(value: Long): Byte = Byte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromByte(value: Long): Byte {
-    return run {
+public fun checkedCastFromIntStrictCastFromByte(value: Long): Byte =
+    run {
         val matchVal = Byte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromByte(value: Long): Byte {
-    return value.toByte()
-}
+public fun boundedCastFromIntWrappingCastFromByte(value: Long): Byte = value.toByte()
 
 public fun boundedCastFromIntSaturatingCastFromByte(value: Long): Byte {
     when (val matchVal = Byte.tryFrom(value)) {
@@ -6685,29 +6222,25 @@ public fun boundedCastFromIntSaturatingCastFromByte(value: Long): Byte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromShort(value: Long): Short? {
-    return Short.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromShort(value: Long): Short? = Short.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromShort(value: Long): Short {
-    return Short.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromShort(value: Long): Short = Short.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromShort(value: Long): Short {
-    return run {
+public fun checkedCastFromIntStrictCastFromShort(value: Long): Short =
+    run {
         val matchVal = Short.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromShort(value: Long): Short {
-    return value.toShort()
-}
+public fun boundedCastFromIntWrappingCastFromShort(value: Long): Short = value.toShort()
 
 public fun boundedCastFromIntSaturatingCastFromShort(value: Long): Short {
     when (val matchVal = Short.tryFrom(value)) {
@@ -6724,29 +6257,25 @@ public fun boundedCastFromIntSaturatingCastFromShort(value: Long): Short {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromLong(value: Long): Long? {
-    return Result.Ok<Long, kotlin.Nothing>(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromLong(value: Long): Long? = Result.Ok<Long, kotlin.Nothing>(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromLong(value: Long): Long {
-    return Result.Ok<Long, kotlin.Nothing>(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromLong(value: Long): Long = Result.Ok<Long, kotlin.Nothing>(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromLong(value: Long): Long {
-    return run {
+public fun checkedCastFromIntStrictCastFromLong(value: Long): Long =
+    run {
         val matchVal = Result.Ok<Long, kotlin.Nothing>(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromLong(value: Long): Long {
-    return value
-}
+public fun boundedCastFromIntWrappingCastFromLong(value: Long): Long = value
 
 public fun boundedCastFromIntSaturatingCastFromLong(value: Long): Long {
     when (val matchVal = Result.Ok<Long, kotlin.Nothing>(value)) {
@@ -6763,29 +6292,25 @@ public fun boundedCastFromIntSaturatingCastFromLong(value: Long): Long {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromI128(value: Long): I128? {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
-}
+public fun checkedCastFromIntCheckedCastFromI128(value: Long): I128? = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).ok()
 
-public fun checkedCastFromIntUncheckedCastFromI128(value: Long): I128 {
-    return Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromI128(value: Long): I128 = Result.Ok<I128, kotlin.Nothing>(I128.from(value)).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromI128(value: Long): I128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromI128(value: Long): I128 =
+    run {
         val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromI128(value: Long): I128 {
-    return I128.fromLong(value)
-}
+public fun boundedCastFromIntWrappingCastFromI128(value: Long): I128 = I128.fromLong(value)
 
 public fun boundedCastFromIntSaturatingCastFromI128(value: Long): I128 {
     when (val matchVal = Result.Ok<I128, kotlin.Nothing>(I128.from(value))) {
@@ -6802,29 +6327,25 @@ public fun boundedCastFromIntSaturatingCastFromI128(value: Long): I128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUByte(value: I128): UByte? {
-    return UByte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUByte(value: I128): UByte? = UByte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUByte(value: I128): UByte {
-    return UByte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUByte(value: I128): UByte = UByte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUByte(value: I128): UByte {
-    return run {
+public fun checkedCastFromIntStrictCastFromUByte(value: I128): UByte =
+    run {
         val matchVal = UByte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUByte(value: I128): UByte {
-    return value.toUByte()
-}
+public fun boundedCastFromIntWrappingCastFromUByte(value: I128): UByte = value.toUByte()
 
 public fun boundedCastFromIntSaturatingCastFromUByte(value: I128): UByte {
     when (val matchVal = UByte.tryFrom(value)) {
@@ -6841,29 +6362,25 @@ public fun boundedCastFromIntSaturatingCastFromUByte(value: I128): UByte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUShort(value: I128): UShort? {
-    return UShort.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUShort(value: I128): UShort? = UShort.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUShort(value: I128): UShort {
-    return UShort.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUShort(value: I128): UShort = UShort.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUShort(value: I128): UShort {
-    return run {
+public fun checkedCastFromIntStrictCastFromUShort(value: I128): UShort =
+    run {
         val matchVal = UShort.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUShort(value: I128): UShort {
-    return value.toUShort()
-}
+public fun boundedCastFromIntWrappingCastFromUShort(value: I128): UShort = value.toUShort()
 
 public fun boundedCastFromIntSaturatingCastFromUShort(value: I128): UShort {
     when (val matchVal = UShort.tryFrom(value)) {
@@ -6880,29 +6397,25 @@ public fun boundedCastFromIntSaturatingCastFromUShort(value: I128): UShort {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromUInt(value: I128): UInt? {
-    return UInt.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromUInt(value: I128): UInt? = UInt.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromUInt(value: I128): UInt {
-    return UInt.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromUInt(value: I128): UInt = UInt.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromUInt(value: I128): UInt {
-    return run {
+public fun checkedCastFromIntStrictCastFromUInt(value: I128): UInt =
+    run {
         val matchVal = UInt.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromUInt(value: I128): UInt {
-    return value.toUInt()
-}
+public fun boundedCastFromIntWrappingCastFromUInt(value: I128): UInt = value.toUInt()
 
 public fun boundedCastFromIntSaturatingCastFromUInt(value: I128): UInt {
     when (val matchVal = UInt.tryFrom(value)) {
@@ -6919,29 +6432,25 @@ public fun boundedCastFromIntSaturatingCastFromUInt(value: I128): UInt {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromULong(value: I128): ULong? {
-    return ULong.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromULong(value: I128): ULong? = ULong.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromULong(value: I128): ULong {
-    return ULong.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromULong(value: I128): ULong = ULong.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromULong(value: I128): ULong {
-    return run {
+public fun checkedCastFromIntStrictCastFromULong(value: I128): ULong =
+    run {
         val matchVal = ULong.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromULong(value: I128): ULong {
-    return value.toULong()
-}
+public fun boundedCastFromIntWrappingCastFromULong(value: I128): ULong = value.toULong()
 
 public fun boundedCastFromIntSaturatingCastFromULong(value: I128): ULong {
     when (val matchVal = ULong.tryFrom(value)) {
@@ -6958,29 +6467,25 @@ public fun boundedCastFromIntSaturatingCastFromULong(value: I128): ULong {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromU128(value: I128): U128? {
-    return U128.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromU128(value: I128): U128? = U128.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromU128(value: I128): U128 {
-    return U128.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromU128(value: I128): U128 = U128.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromU128(value: I128): U128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromU128(value: I128): U128 =
+    run {
         val matchVal = U128.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromU128(value: I128): U128 {
-    return value.toU128()
-}
+public fun boundedCastFromIntWrappingCastFromU128(value: I128): U128 = value.toU128()
 
 public fun boundedCastFromIntSaturatingCastFromU128(value: I128): U128 {
     when (val matchVal = U128.tryFrom(value)) {
@@ -6997,29 +6502,25 @@ public fun boundedCastFromIntSaturatingCastFromU128(value: I128): U128 {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromInt(value: I128): Int? {
-    return Int.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromInt(value: I128): Int? = Int.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromInt(value: I128): Int {
-    return Int.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromInt(value: I128): Int = Int.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromInt(value: I128): Int {
-    return run {
+public fun checkedCastFromIntStrictCastFromInt(value: I128): Int =
+    run {
         val matchVal = Int.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromInt(value: I128): Int {
-    return value.toInt()
-}
+public fun boundedCastFromIntWrappingCastFromInt(value: I128): Int = value.toInt()
 
 public fun boundedCastFromIntSaturatingCastFromInt(value: I128): Int {
     when (val matchVal = Int.tryFrom(value)) {
@@ -7036,29 +6537,25 @@ public fun boundedCastFromIntSaturatingCastFromInt(value: I128): Int {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromByte(value: I128): Byte? {
-    return Byte.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromByte(value: I128): Byte? = Byte.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromByte(value: I128): Byte {
-    return Byte.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromByte(value: I128): Byte = Byte.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromByte(value: I128): Byte {
-    return run {
+public fun checkedCastFromIntStrictCastFromByte(value: I128): Byte =
+    run {
         val matchVal = Byte.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromByte(value: I128): Byte {
-    return value.toByte()
-}
+public fun boundedCastFromIntWrappingCastFromByte(value: I128): Byte = value.toByte()
 
 public fun boundedCastFromIntSaturatingCastFromByte(value: I128): Byte {
     when (val matchVal = Byte.tryFrom(value)) {
@@ -7075,29 +6572,25 @@ public fun boundedCastFromIntSaturatingCastFromByte(value: I128): Byte {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromShort(value: I128): Short? {
-    return Short.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromShort(value: I128): Short? = Short.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromShort(value: I128): Short {
-    return Short.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromShort(value: I128): Short = Short.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromShort(value: I128): Short {
-    return run {
+public fun checkedCastFromIntStrictCastFromShort(value: I128): Short =
+    run {
         val matchVal = Short.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromShort(value: I128): Short {
-    return value.toShort()
-}
+public fun boundedCastFromIntWrappingCastFromShort(value: I128): Short = value.toShort()
 
 public fun boundedCastFromIntSaturatingCastFromShort(value: I128): Short {
     when (val matchVal = Short.tryFrom(value)) {
@@ -7114,29 +6607,25 @@ public fun boundedCastFromIntSaturatingCastFromShort(value: I128): Short {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromLong(value: I128): Long? {
-    return Long.tryFrom(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromLong(value: I128): Long? = Long.tryFrom(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromLong(value: I128): Long {
-    return Long.tryFrom(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromLong(value: I128): Long = Long.tryFrom(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromLong(value: I128): Long {
-    return run {
+public fun checkedCastFromIntStrictCastFromLong(value: I128): Long =
+    run {
         val matchVal = Long.tryFrom(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromLong(value: I128): Long {
-    return value.toLong()
-}
+public fun boundedCastFromIntWrappingCastFromLong(value: I128): Long = value.toLong()
 
 public fun boundedCastFromIntSaturatingCastFromLong(value: I128): Long {
     when (val matchVal = Long.tryFrom(value)) {
@@ -7153,29 +6642,25 @@ public fun boundedCastFromIntSaturatingCastFromLong(value: I128): Long {
     }
 }
 
-public fun checkedCastFromIntCheckedCastFromI128(value: I128): I128? {
-    return Result.Ok<I128, kotlin.Nothing>(value).ok()
-}
+public fun checkedCastFromIntCheckedCastFromI128(value: I128): I128? = Result.Ok<I128, kotlin.Nothing>(value).ok()
 
-public fun checkedCastFromIntUncheckedCastFromI128(value: I128): I128 {
-    return Result.Ok<I128, kotlin.Nothing>(value).unwrapUnchecked()
-}
+public fun checkedCastFromIntUncheckedCastFromI128(value: I128): I128 = Result.Ok<I128, kotlin.Nothing>(value).unwrapUnchecked()
 
-public fun checkedCastFromIntStrictCastFromI128(value: I128): I128 {
-    return run {
+public fun checkedCastFromIntStrictCastFromI128(value: I128): I128 =
+    run {
         val matchVal = Result.Ok<I128, kotlin.Nothing>(value)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val x = matchVal.okValue()
-            x
-        }; is Result.Err<*, *> -> {
-            castInteger()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val x = matchVal.okValue()
+                x
+            }
+            is Result.Err<*, *> -> {
+                castInteger()
+            }
+        }
     }
-}
 
-public fun boundedCastFromIntWrappingCastFromI128(value: I128): I128 {
-    return value
-}
+public fun boundedCastFromIntWrappingCastFromI128(value: I128): I128 = value
 
 public fun boundedCastFromIntSaturatingCastFromI128(value: I128): I128 {
     when (val matchVal = Result.Ok<I128, kotlin.Nothing>(value)) {

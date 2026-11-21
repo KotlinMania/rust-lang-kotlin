@@ -157,7 +157,8 @@ public open class OnceLock<T> internal constructor(
      * ```
      */
     public var marker: Unit,
-) : Drop, AutoCloseable {
+) : Drop,
+    AutoCloseable {
     // Whether or not the value is initialized is tracked by `once.isCompleted()`.
     public var value: UnsafeCell<MaybeUninit<T>> = valueCtorArg
         internal set
@@ -664,11 +665,12 @@ public open class OnceLock<T> internal constructor(
             once: Once,
             value: UnsafeCell<MaybeUninit<T>>,
             marker: Unit,
-        ): OnceLock<T> = OnceLock<T>(
-            once = once,
-            valueCtorArg = value,
-            marker = marker,
-        )
+        ): OnceLock<T> =
+            OnceLock<T>(
+                once = once,
+                valueCtorArg = value,
+                marker = marker,
+            )
 
         /**
          * Creates a new uninitialized cell.

@@ -77,26 +77,18 @@ public interface AsyncIterator<Item> {
      * The default implementation returns <code>(0, [None])</code> which is correct for any
      * async iterator.
      */
-    public fun sizeHint(): Pair<Int, Int?> {
-        return Pair(0, null)
-    }
+    public fun sizeHint(): Pair<Int, Int?> = Pair(0, null)
 }
 
-public fun <Item, P : AsyncIterator<Item>> Pin<P>.pollNext(cx: Context): Poll<Item?> {
-    return this.pointer.pollNext(cx)
-}
+public fun <Item, P : AsyncIterator<Item>> Pin<P>.pollNext(cx: Context): Poll<Item?> = this.pointer.pollNext(cx)
 
-public fun <Item, P : AsyncIterator<Item>> Pin<P>.sizeHint(): Pair<Int, Int?> {
-    return this.pointer.sizeHint()
-}
+public fun <Item, P : AsyncIterator<Item>> Pin<P>.sizeHint(): Pair<Int, Int?> = this.pointer.sizeHint()
 
 /**
  * A helper function for internal desugaring -- produces `Ready(Some(t))`,
  * which corresponds to the async iterator yielding a value.
  */
-public fun <T> Poll.Companion.asyncGenReady(t: T): Poll<T?> {
-    return Poll.Ready(t)
-}
+public fun <T> Poll.Companion.asyncGenReady(t: T): Poll<T?> = Poll.Ready(t)
 
 // Note(genBlocks): This probably could be deduplicated.
 
@@ -122,6 +114,4 @@ public interface IntoAsyncIterator<Item, out IntoAsyncIter> {
     public fun intoAsyncIter(): IntoAsyncIter
 }
 
-public fun <Item, I : AsyncIterator<Item>> I.intoAsyncIter(): I {
-    return this
-}
+public fun <Item, I : AsyncIterator<Item>> I.intoAsyncIter(): I = this

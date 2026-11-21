@@ -488,11 +488,12 @@ public open class RcInner<T> internal constructor(
             strong: Cell<Int>,
             weak: Cell<Int>,
             value: T,
-        ): RcInner<T> = RcInner<T>(
-            strongCtorArg = strong,
-            weakCtorArg = weak,
-            value = value,
-        )
+        ): RcInner<T> =
+            RcInner<T>(
+                strongCtorArg = strong,
+                weakCtorArg = weak,
+                value = value,
+            )
     }
 }
 
@@ -818,11 +819,23 @@ public open class Rc<T, A : Allocator> internal constructor(
 
     public override fun hashCode(): Int = this.deref()?.hashCode() ?: 0
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun fmtDebug(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmtDebug(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun fmtPointer(f: StringBuilder): Result<Unit, Unit> = run { f.append(Rc.asPtr(this).toString()); Result.Ok(Unit) }
+    public open fun fmtPointer(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(Rc.asPtr(this).toString())
+            Result.Ok(Unit)
+        }
 
     public override fun borrow(): T = this.deref()
 
@@ -833,11 +846,12 @@ public open class Rc<T, A : Allocator> internal constructor(
             ptr: NonNull,
             phantom: Unit,
             alloc: A,
-        ): Rc<T, A> = Rc<T, A>(
-            ptrCtorArg = ptr,
-            phantom = phantom,
-            alloc = alloc,
-        )
+        ): Rc<T, A> =
+            Rc<T, A>(
+                ptrCtorArg = ptr,
+                phantom = phantom,
+                alloc = alloc,
+            )
 
         public fun <T, A : Allocator> intoInnerWithAllocator(thisRef: Rc<T, A>): Pair<NonNull, A> {
             val ptr = thisRef.ptr
@@ -2716,6 +2730,7 @@ public fun <A : Allocator, T> Rc<RustAny, A>.downcastUnchecked(): Rc<T, A> {
         if (entry != null) {
             @Suppress("UNCHECKED_CAST")
             val rawVal = entry.inner.value.rawValue as T
+
             @Suppress("UNCHECKED_CAST")
             val typedSlot = entry as RcSlotEntry<T>
             typedSlot.inner.value = rawVal
@@ -2755,6 +2770,7 @@ public fun <T> Rc.Companion.tryAllocateForLayout(valueLayout: Layout, allocate: 
         }
     // Initialize the RcInner
     val inner = memToRcInner(ptr.asNonNullPtr().asPtr())
+
     // ignore-tidy-undocumented-unchecked
     @Suppress("UNCHECKED_CAST")
     val emptyValue = null as T
@@ -3075,8 +3091,6 @@ public fun <T, I : Iterable<T>> fromIteratorFromIterRcTSlice(iter: I): Rc<List<T
  */
 public interface ToRcSlice<T> : Iterator<T> {
     public fun toRcSlice(): Rc<List<T>, Global>
-
-    public override fun next(): T
 }
 
 public fun <T, I : Iterator<T>> I.toRcSlice(): Rc<List<T>, Global> = Rc.copyFromSlice(this.asSequence().toList())
@@ -3422,16 +3436,21 @@ public open class Weak<T, A : Allocator> internal constructor(
         return Weak(ptr = this.ptr, alloc = kmCloneAlloc(this.alloc))
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append("(Weak)"); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append("(Weak)")
+            Result.Ok(Unit)
+        }
 
     public companion object {
         public operator fun <T, A : Allocator> invoke(
             ptr: NonNull,
             alloc: A,
-        ): Weak<T, A> = Weak<T, A>(
-            ptrCtorArg = ptr,
-            alloc = alloc,
-        )
+        ): Weak<T, A> =
+            Weak<T, A>(
+                ptrCtorArg = ptr,
+                alloc = alloc,
+            )
 
         /**
          * Constructs a new `Weak<T>`, without allocating any memory, technically in the provided
@@ -3548,10 +3567,11 @@ public open class WeakInner internal constructor(
         public operator fun invoke(
             weak: Cell<Int>,
             strong: Cell<Int>,
-        ): WeakInner = WeakInner(
-            weakCtorArg = weak,
-            strongCtorArg = strong,
-        )
+        ): WeakInner =
+            WeakInner(
+                weakCtorArg = weak,
+                strongCtorArg = strong,
+            )
     }
 }
 
@@ -3727,9 +3747,7 @@ public fun dataOffset(ptr: ConstPtr): Int {
     return dataOffsetAlignment(Alignment.ofValRaw(ptr))
 }
 
-public fun dataOffsetAlignment(alignment: Alignment): Int {
-    return RC_HEADER_LAYOUT.size() + RC_HEADER_LAYOUT.paddingNeededFor(alignment)
-}
+public fun dataOffsetAlignment(alignment: Alignment): Int = RC_HEADER_LAYOUT.size() + RC_HEADER_LAYOUT.paddingNeededFor(alignment)
 
 /**
  * A uniquely owned [Rc].
@@ -3818,11 +3836,23 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
     // but having an explicit negative impl is nice for documentation purposes
     // and results in nicer error messages.
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun fmtDebug(f: StringBuilder): Result<Unit, Unit> = run { f.append(this.deref().toString()); Result.Ok(Unit) }
+    public open fun fmtDebug(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun fmtPointer(f: StringBuilder): Result<Unit, Unit> = run { f.append(UniqueRc.asPtr(this).toString()); Result.Ok(Unit) }
+    public open fun fmtPointer(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(UniqueRc.asPtr(this).toString())
+            Result.Ok(Unit)
+        }
 
     public override fun borrow(): T = this.deref()
 
@@ -4042,12 +4072,13 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
             marker: Unit,
             marker2: Unit,
             alloc: A,
-        ): UniqueRc<T, A> = UniqueRc<T, A>(
-            ptrCtorArg = ptr,
-            marker = marker,
-            marker2 = marker2,
-            alloc = alloc,
-        )
+        ): UniqueRc<T, A> =
+            UniqueRc<T, A>(
+                ptrCtorArg = ptr,
+                marker = marker,
+                marker2 = marker2,
+                alloc = alloc,
+            )
 
         // @unstable(feature = "allocatorApi", issue = "163177")
 
@@ -4059,12 +4090,11 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
          * After converting the `UniqueRc` into an [Rc], any weak references created beforehand will
          * point to the new [Rc].
          */
-        public fun <T, A : Allocator> newIn(value: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): UniqueRc<T, A> {
-            return when (val res = UniqueRc.tryNewIn(value, alloc, typeLayoutT)) {
+        public fun <T, A : Allocator> newIn(value: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): UniqueRc<T, A> =
+            when (val res = UniqueRc.tryNewIn(value, alloc, typeLayoutT)) {
                 is Result.Ok -> res.value
                 is Result.Err -> handleAllocError(RC_HEADER_LAYOUT)
             }
-        }
 
         // @unstable(feature = "allocatorApi", issue = "163177")
 
@@ -4363,7 +4393,8 @@ public open class UniqueRcUninit<T, A : Allocator> internal constructor(
     ptrCtorArg: NonNull,
     public var layoutForValue: Layout,
     public var alloc: A?,
-) : Drop, KmForgettableResource {
+) : Drop,
+    KmForgettableResource {
     public var ptr: NonNull = ptrCtorArg
         internal set
 
@@ -4434,11 +4465,12 @@ public open class UniqueRcUninit<T, A : Allocator> internal constructor(
             ptr: NonNull,
             layoutForValue: Layout,
             alloc: A?,
-        ): UniqueRcUninit<T, A> = UniqueRcUninit<T, A>(
-            ptrCtorArg = ptr,
-            layoutForValue = layoutForValue,
-            alloc = alloc,
-        )
+        ): UniqueRcUninit<T, A> =
+            UniqueRcUninit<T, A>(
+                ptrCtorArg = ptr,
+                layoutForValue = layoutForValue,
+                alloc = alloc,
+            )
 
         /**
          * Allocates a RcInner with layout suitable to contain `forValue` or a clone of it.

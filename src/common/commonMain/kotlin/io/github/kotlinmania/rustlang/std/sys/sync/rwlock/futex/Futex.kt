@@ -67,13 +67,16 @@ public open class RwLock(
             if ((hasSlept && isReadLockableAfterWakeup(state)) || isReadLockable(state)) {
                 run {
                     val matchVal = this.state.compareExchangeWeak(state, state + READ_LOCKED, Acquire, Relaxed)
-                    when (matchVal) { is Result.Ok<*, *> -> {
-                        return
-                    }; is Result.Err<*, *> -> {
-                        val s = matchVal.errValue()
-                        state = s
-                        continue
-                    } }
+                    when (matchVal) {
+                        is Result.Ok<*, *> -> {
+                            return
+                        }
+                        is Result.Err<*, *> -> {
+                            val s = matchVal.errValue()
+                            state = s
+                            continue
+                        }
+                    }
                 }
             }
             // Check for overflow.
@@ -143,13 +146,16 @@ public open class RwLock(
             if (isUnlocked(state)) {
                 run {
                     val matchVal = this.state.compareExchangeWeak(state, state or WRITE_LOCKED or otherWritersWaiting, Acquire, Relaxed)
-                    when (matchVal) { is Result.Ok<*, *> -> {
-                        return
-                    }; is Result.Err<*, *> -> {
-                        val s = matchVal.errValue()
-                        state = s
-                        continue
-                    } }
+                    when (matchVal) {
+                        is Result.Ok<*, *> -> {
+                            return
+                        }
+                        is Result.Err<*, *> -> {
+                            val s = matchVal.errValue()
+                            state = s
+                            continue
+                        }
+                    }
                 }
             }
             // Set the waiting bit indicating that we're waiting on it.
@@ -203,14 +209,17 @@ public open class RwLock(
         if (state1 == WRITERS_WAITING) {
             run {
                 val matchVal = this.state.compareExchange(state1, 0u, Relaxed, Relaxed)
-                when (matchVal) { is Result.Ok<*, *> -> {
-                    this.wakeWriter()
-                    return
-                }; is Result.Err<*, *> -> {
-                    val s = matchVal.errValue()
-                    // Maybe some readers are now waiting too. So, continue to the next `if`.
-                    state1 = s
-                } }
+                when (matchVal) {
+                    is Result.Ok<*, *> -> {
+                        this.wakeWriter()
+                        return
+                    }
+                    is Result.Err<*, *> -> {
+                        val s = matchVal.errValue()
+                        // Maybe some readers are now waiting too. So, continue to the next `if`.
+                        state1 = s
+                    }
+                }
             }
         }
         // If both writers and readers are waiting, leave the readers waiting

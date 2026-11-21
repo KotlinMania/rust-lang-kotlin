@@ -41,12 +41,15 @@ public open class Mutex(
         if (state == UNLOCKED) {
             run {
                 val matchVal = this.futex.compareExchange(UNLOCKED, LOCKED, Acquire, Relaxed)
-                when (matchVal) { is Result.Ok<*, *> -> {
-                    return
-                }; is Result.Err<*, *> -> {
-                    val s = matchVal.errValue()
-                    state = s
-                } }
+                when (matchVal) {
+                    is Result.Ok<*, *> -> {
+                        return
+                    }
+                    is Result.Err<*, *> -> {
+                        val s = matchVal.errValue()
+                        state = s
+                    }
+                }
             }
         }
         while (true) {

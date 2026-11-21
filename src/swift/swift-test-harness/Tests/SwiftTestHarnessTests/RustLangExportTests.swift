@@ -127,4 +127,46 @@ struct RustLangExportTests {
         let two = CorePkg.I128.Companion.shared.fromInt(v: 2)
         #expect(two.pow(exp: 10).toInt() == 1024)
     }
+
+    @Test("std time, thread, Once, Barrier, and WaitTimeoutResult exports bridge to Swift")
+    func testStdSyncTimeAndThreadExports() throws {
+        typealias TimeCore = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.time
+        typealias TimeStd = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.time
+        typealias SyncPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.sync
+        typealias OncePkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.sync.once
+        typealias BarrierPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.sync.barrier
+        typealias ThreadIdPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.thread.id
+        typealias ThreadCurrentPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.thread.current
+        typealias ThreadFnsPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.thread.functions
+
+        let dur = TimeCore.Duration.Companion.shared.fromMillis(millis: 10)
+        let t0 = TimeStd.Instant.Companion.shared.now()
+        ThreadFnsPkg.sleep(dur: dur)
+        let t1 = TimeStd.Instant.Companion.shared.now()
+        #expect(t1.durationSince(earlier: t0).asSecs() == 0)
+
+        let sysNow = TimeStd.SystemTime.Companion.shared.now()
+        let epoch = TimeStd.SystemTime.Companion.shared.UNIX_EPOCH
+        #expect(sysNow.saturatingDurationSince(earlier: epoch).asSecs() > 0)
+
+        let waitResult = SyncPkg.WaitTimeoutResult(value: true)
+        #expect(waitResult.timedOut() == true)
+
+        let once = OncePkg.Once.Companion.shared.new()
+        #expect(once.isCompleted() == false)
+        var calls = 0
+        once.callOnce(f: { calls += 1 })
+        once.callOnce(f: { calls += 1 })
+        #expect(calls == 1)
+        #expect(once.isCompleted() == true)
+
+        let barrier = BarrierPkg.Barrier.Companion.shared.new(n: 1)
+        #expect(barrier.wait().isLeader() == true)
+
+        let tid1 = ThreadIdPkg.ThreadId.Companion.shared.new()
+        let tid2 = ThreadIdPkg.ThreadId.Companion.shared.new()
+        #expect(tid1 != tid2)
+        #expect(ThreadCurrentPkg.currentId() == ThreadCurrentPkg.currentId())
+        #expect(ThreadFnsPkg.panicking() == false)
+    }
 }
