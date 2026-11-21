@@ -61,6 +61,23 @@ public class F16(
     public fun isSignPositive(): Boolean = (bits.toInt() and 0x8000) == 0
     public fun isSignNegative(): Boolean = (bits.toInt() and 0x8000) != 0
 
+    public fun nextDown(): F16 {
+        val b = bits.toInt()
+        if (isNaN() || b == 0xFC00) {
+            return this
+        }
+        val abs = b and 0x7FFF
+        val nextBits =
+            if (abs == 0) {
+                0x8001
+            } else if (b == abs) {
+                b - 1
+            } else {
+                b + 1
+            }
+        return F16(nextBits.toUShort())
+    }
+
     public operator fun unaryPlus(): F16 = this
     public operator fun unaryMinus(): F16 = F16((bits.toInt() xor 0x8000).toUShort())
     public operator fun plus(other: F16): F16 = fromFloat(toFloat() + other.toFloat())
@@ -248,6 +265,25 @@ public class F128(
     public fun isFinite(): Boolean = ((high shr 48) and 0x7FFFuL) != 0x7FFFuL
     public fun isSignPositive(): Boolean = (high and 0x8000_0000_0000_0000uL) == 0uL
     public fun isSignNegative(): Boolean = (high and 0x8000_0000_0000_0000uL) != 0uL
+
+    public fun nextDown(): F128 {
+        if (isNaN() || (high == 0xFFFF_0000_0000_0000uL && low == 0uL)) {
+            return this
+        }
+        val absHigh = high and 0x7FFF_FFFF_FFFF_FFFFuL
+        if (absHigh == 0uL && low == 0uL) {
+            return F128(0x8000_0000_0000_0000uL, 1uL)
+        }
+        return if (high == absHigh) {
+            val newLow = low - 1uL
+            val newHigh = if (low == 0uL) high - 1uL else high
+            F128(newHigh, newLow)
+        } else {
+            val newLow = low + 1uL
+            val newHigh = if (newLow == 0uL) high + 1uL else high
+            F128(newHigh, newLow)
+        }
+    }
 
     public operator fun unaryPlus(): F128 = this
     public operator fun unaryMinus(): F128 = F128(high xor 0x8000_0000_0000_0000uL, low)

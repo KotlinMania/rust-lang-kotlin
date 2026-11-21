@@ -46,3 +46,7 @@ public fun String.isCharBoundary(index: Int): Boolean {
 public fun String.cmp(other: String): Ordering = threeWayCompare(this, other)
 
 public fun String.partialCmp(other: String): Ordering = threeWayCompare(this, other)
+
+public fun String.chars(): Sequence<Char> = asSequence()
+
+public fun String.fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append(this); Result.Ok(Unit) }
