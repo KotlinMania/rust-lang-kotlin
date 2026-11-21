@@ -941,9 +941,13 @@ internal object KmLinearMemoryArena {
         return loadU32(addr) != expected
     }
 
-    fun futexWakeOne(addr: Long) = Unit
+    fun futexWakeOne(addr: Long) {
+        val _unused = addr
+    }
 
-    fun futexWakeAll(addr: Long) = Unit
+    fun futexWakeAll(addr: Long) {
+        val _unused = addr
+    }
 
     fun currentThreadId(): ULong = 1uL
 
