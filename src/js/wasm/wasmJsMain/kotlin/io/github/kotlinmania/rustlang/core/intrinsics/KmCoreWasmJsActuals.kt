@@ -642,6 +642,21 @@ private external fun wasmKmFloatToU128Unchecked(v: Double): Int
 @JsFun("(v) => globalThis.kmCoreNapiV2.kmDoubleToU128Unchecked(v)")
 private external fun wasmKmDoubleToU128Unchecked(v: Double): Int
 
+@JsFun("(addrLo, addrHi, expected, timeoutLo, timeoutHi) => globalThis.kmCoreNapiV2.kmFutexWait(addrLo, addrHi, expected, timeoutLo, timeoutHi)")
+private external fun wasmKmFutexWait(addrLo: Int, addrHi: Int, expected: Int, timeoutLo: Int, timeoutHi: Int): Int
+
+@JsFun("(addrLo, addrHi) => { globalThis.kmCoreNapiV2.kmFutexWakeOne(addrLo, addrHi); }")
+private external fun wasmKmFutexWakeOne(addrLo: Int, addrHi: Int)
+
+@JsFun("(addrLo, addrHi) => { globalThis.kmCoreNapiV2.kmFutexWakeAll(addrLo, addrHi); }")
+private external fun wasmKmFutexWakeAll(addrLo: Int, addrHi: Int)
+
+@JsFun("() => globalThis.kmCoreNapiV2.kmCurrentThreadId()")
+private external fun wasmKmCurrentThreadId(): Int
+
+@JsFun("() => globalThis.kmCoreNapiV2.kmMonotonicNanos()")
+private external fun wasmKmMonotonicNanos(): Int
+
 public actual fun kmLoadU8(addr: Long): UByte =
     if (kmCoreNapiAvailable) wasmKmLoadU8(lo32(addr), hi32(addr)).toUByte() else KmLinearMemoryArena.loadU8(addr)
 public actual fun kmLoadU16(addr: Long): UShort =
@@ -1462,6 +1477,40 @@ public actual fun kmDoubleToU128Unchecked(v: Double): U128ValueOutcome =
         U128ValueOutcome(packU64(rLo0, wasmKmOut1()), packU64(wasmKmOut2(), wasmKmOut3()))
     } else {
         KmLinearMemoryArena.doubleToU128Unchecked(v)
+    }
+public actual fun kmFutexWait(addr: Long, expected: UInt, timeoutNs: Long): Boolean =
+    if (kmCoreNapiAvailable) {
+        wasmKmFutexWait(lo32(addr), hi32(addr), expected.toInt(), lo32(timeoutNs), hi32(timeoutNs)) != 0
+    } else {
+        KmLinearMemoryArena.futexWait(addr, expected, timeoutNs)
+    }
+public actual fun kmFutexWakeOne(addr: Long) {
+    if (kmCoreNapiAvailable) {
+        wasmKmFutexWakeOne(lo32(addr), hi32(addr))
+    } else {
+        KmLinearMemoryArena.futexWakeOne(addr)
+    }
+}
+public actual fun kmFutexWakeAll(addr: Long) {
+    if (kmCoreNapiAvailable) {
+        wasmKmFutexWakeAll(lo32(addr), hi32(addr))
+    } else {
+        KmLinearMemoryArena.futexWakeAll(addr)
+    }
+}
+public actual fun kmCurrentThreadId(): ULong =
+    if (kmCoreNapiAvailable) {
+        val lo = wasmKmCurrentThreadId()
+        packU64(lo, wasmKmOut1())
+    } else {
+        KmLinearMemoryArena.currentThreadId()
+    }
+public actual fun kmMonotonicNanos(): ULong =
+    if (kmCoreNapiAvailable) {
+        val lo = wasmKmMonotonicNanos()
+        packU64(lo, wasmKmOut1())
+    } else {
+        KmLinearMemoryArena.monotonicNanos()
     }
 
 internal class KmWasmCleanToken

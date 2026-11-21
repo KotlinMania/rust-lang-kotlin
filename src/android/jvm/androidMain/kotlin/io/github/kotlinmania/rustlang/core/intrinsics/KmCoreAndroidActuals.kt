@@ -395,6 +395,16 @@ internal object KmCoreJniBridge {
     @JvmStatic external fun kmFloatToU128UncheckedOut(v: Float, outBuf: LongArray)
 
     @JvmStatic external fun kmDoubleToU128UncheckedOut(v: Double, outBuf: LongArray)
+
+    @JvmStatic external fun kmFutexWait(addr: Long, expected: Int, timeoutNs: Long): Boolean
+
+    @JvmStatic external fun kmFutexWakeOne(addr: Long)
+
+    @JvmStatic external fun kmFutexWakeAll(addr: Long)
+
+    @JvmStatic external fun kmCurrentThreadId(): Long
+
+    @JvmStatic external fun kmMonotonicNanos(): Long
 }
 
 public actual fun kmLoadU8(addr: Long): UByte = KmCoreJniBridge.kmLoadU8(addr).toUByte()
@@ -814,6 +824,21 @@ public actual fun kmDoubleToU128Unchecked(v: Double): U128ValueOutcome {
     KmCoreJniBridge.kmDoubleToU128UncheckedOut(v, outBuf)
     return U128ValueOutcome(outBuf[0].toULong(), outBuf[1].toULong())
 }
+
+public actual fun kmFutexWait(addr: Long, expected: UInt, timeoutNs: Long): Boolean =
+    KmCoreJniBridge.kmFutexWait(addr, expected.toInt(), timeoutNs)
+
+public actual fun kmFutexWakeOne(addr: Long): Unit =
+    KmCoreJniBridge.kmFutexWakeOne(addr)
+
+public actual fun kmFutexWakeAll(addr: Long): Unit =
+    KmCoreJniBridge.kmFutexWakeAll(addr)
+
+public actual fun kmCurrentThreadId(): ULong =
+    KmCoreJniBridge.kmCurrentThreadId().toULong()
+
+public actual fun kmMonotonicNanos(): ULong =
+    KmCoreJniBridge.kmMonotonicNanos().toULong()
 
 internal class KmJvmCleanRef(
     referent: Any,

@@ -17,8 +17,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.truncate
 import kotlin.math.withSign
+import kotlin.time.TimeSource
 
 internal object KmLinearMemoryArena {
+    private val monotonicOrigin = TimeSource.Monotonic.markNow()
     private const val ARENA_BASE_ADDR: Long = 65536L
     private const val INITIAL_CAPACITY_BYTES: Int = 1048576
 
@@ -932,5 +934,25 @@ internal object KmLinearMemoryArena {
         val rem = v - hi.toDouble() * two64
         val lo = doubleToU64Unchecked(rem)
         return U128ValueOutcome(lo, hi)
+    }
+
+    fun futexWait(addr: Long, expected: UInt, timeoutNs: Long): Boolean {
+        if (addr == 0L) return true
+        return loadU32(addr) != expected
+    }
+
+    fun futexWakeOne(addr: Long) {
+        val _unused = addr
+    }
+
+    fun futexWakeAll(addr: Long) {
+        val _unused = addr
+    }
+
+    fun currentThreadId(): ULong = 1uL
+
+    fun monotonicNanos(): ULong {
+        val ns = monotonicOrigin.elapsedNow().inWholeNanoseconds
+        return if (ns > 0L) ns.toULong() else 0uL
     }
 }

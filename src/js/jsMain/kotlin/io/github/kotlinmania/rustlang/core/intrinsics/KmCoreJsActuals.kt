@@ -887,6 +887,40 @@ public actual fun kmDoubleToU128Unchecked(v: Double): U128ValueOutcome =
     } else {
         KmLinearMemoryArena.doubleToU128Unchecked(v)
     }
+public actual fun kmFutexWait(addr: Long, expected: UInt, timeoutNs: Long): Boolean =
+    if (kmCoreNapiAddon != null) {
+        (kmCoreNapiAddon.kmFutexWait(lo32(addr), hi32(addr), expected.toInt(), lo32(timeoutNs), hi32(timeoutNs)) as Int) != 0
+    } else {
+        KmLinearMemoryArena.futexWait(addr, expected, timeoutNs)
+    }
+public actual fun kmFutexWakeOne(addr: Long) {
+    if (kmCoreNapiAddon != null) {
+        kmCoreNapiAddon.kmFutexWakeOne(lo32(addr), hi32(addr))
+    } else {
+        KmLinearMemoryArena.futexWakeOne(addr)
+    }
+}
+public actual fun kmFutexWakeAll(addr: Long) {
+    if (kmCoreNapiAddon != null) {
+        kmCoreNapiAddon.kmFutexWakeAll(lo32(addr), hi32(addr))
+    } else {
+        KmLinearMemoryArena.futexWakeAll(addr)
+    }
+}
+public actual fun kmCurrentThreadId(): ULong =
+    if (kmCoreNapiAddon != null) {
+        val lo = (kmCoreNapiAddon.kmCurrentThreadId() as Int)
+        packU64(lo, (kmCoreNapiAddon.kmOut1() as Int))
+    } else {
+        KmLinearMemoryArena.currentThreadId()
+    }
+public actual fun kmMonotonicNanos(): ULong =
+    if (kmCoreNapiAddon != null) {
+        val lo = (kmCoreNapiAddon.kmMonotonicNanos() as Int)
+        packU64(lo, (kmCoreNapiAddon.kmOut1() as Int))
+    } else {
+        KmLinearMemoryArena.monotonicNanos()
+    }
 
 @JsName("FinalizationRegistry")
 private external class KmJsFinalizationRegistry(

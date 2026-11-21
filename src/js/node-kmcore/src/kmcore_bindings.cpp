@@ -15,6 +15,11 @@
 #elif __has_include("../../../native/interop/cinterop/km_core_intrinsics_inline.h")
 #include "../../../native/interop/cinterop/km_core_intrinsics_inline.h"
 #endif
+#if __has_include("km_core_sync_impl.h")
+#include "km_core_sync_impl.h"
+#elif __has_include("../../../native/interop/cinterop/km_core_sync_impl.h")
+#include "../../../native/interop/cinterop/km_core_sync_impl.h"
+#endif
 
 struct KmNapiRegistrarNode {
     void (*register_fn)(Napi::Env, Napi::Object);
@@ -1053,6 +1058,29 @@ coreObj.Set("kmDoubleToU128Unchecked", Napi::Function::New(env, [](const Napi::C
         kmCoreStoreU64Scratch(0, outLo);
         kmCoreStoreU64Scratch(2, outHi);
         return Napi::Number::New(info.Env(), g_kmCoreOutScratch[0]);
+    }));
+
+    coreObj.Set("kmFutexWait", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        uint8_t ok = kmFutexWait(
+            kmCoreNapiArgI64Pair(info, 0),
+            kmCoreNapiArgU32(info[2]),
+            kmCoreNapiArgI64Pair(info, 3)
+        );
+        return Napi::Number::New(info.Env(), ok ? 1 : 0);
+    }));
+    coreObj.Set("kmFutexWakeOne", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        kmFutexWakeOne(kmCoreNapiArgI64Pair(info, 0));
+        return info.Env().Undefined();
+    }));
+    coreObj.Set("kmFutexWakeAll", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        kmFutexWakeAll(kmCoreNapiArgI64Pair(info, 0));
+        return info.Env().Undefined();
+    }));
+    coreObj.Set("kmCurrentThreadId", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        return kmCoreReturnU64LoHi(info, kmCurrentThreadId());
+    }));
+    coreObj.Set("kmMonotonicNanos", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        return kmCoreReturnU64LoHi(info, kmMonotonicNanos());
     }));
 
     global.Set("kmCoreNapiV2", coreObj);

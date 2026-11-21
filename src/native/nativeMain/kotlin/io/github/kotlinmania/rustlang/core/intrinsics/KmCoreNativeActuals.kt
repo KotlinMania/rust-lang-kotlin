@@ -857,6 +857,21 @@ public actual fun kmDoubleToU128Unchecked(v: Double): U128ValueOutcome =
             .kmDoubleToU128UncheckedOut(v, outLo.ptr, outHi.ptr)
         U128ValueOutcome(outLo.value, outHi.value)
     }
+public actual fun kmFutexWait(addr: Long, expected: UInt, timeoutNs: Long): Boolean =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmFutexWait(addr, expected, timeoutNs) != 0u.toUByte()
+public actual fun kmFutexWakeOne(addr: Long): Unit =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmFutexWakeOne(addr)
+public actual fun kmFutexWakeAll(addr: Long): Unit =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmFutexWakeAll(addr)
+public actual fun kmCurrentThreadId(): ULong =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmCurrentThreadId()
+public actual fun kmMonotonicNanos(): ULong =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmMonotonicNanos()
 
 internal class KmNativeCleanState(
     private val cleanup: () -> Unit,
