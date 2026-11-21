@@ -225,12 +225,6 @@ public actual fun kmFloatToU64Unchecked(v: Float): ULong = KmLinearMemoryArena.f
 public actual fun kmDoubleToU64Unchecked(v: Double): ULong = KmLinearMemoryArena.doubleToU64Unchecked(v)
 public actual fun kmFloatToU128Unchecked(v: Float): U128ValueOutcome = KmLinearMemoryArena.floatToU128Unchecked(v)
 public actual fun kmDoubleToU128Unchecked(v: Double): U128ValueOutcome = KmLinearMemoryArena.doubleToU128Unchecked(v)
-public actual fun kmFutexWait(addr: Long, expected: UInt, timeoutNs: Long): Boolean =
-    KmLinearMemoryArena.futexWait(addr, expected, timeoutNs)
-public actual fun kmFutexWakeOne(addr: Long): Unit = KmLinearMemoryArena.futexWakeOne(addr)
-public actual fun kmFutexWakeAll(addr: Long): Unit = KmLinearMemoryArena.futexWakeAll(addr)
-public actual fun kmCurrentThreadId(): ULong = KmLinearMemoryArena.currentThreadId()
-public actual fun kmMonotonicNanos(): ULong = KmLinearMemoryArena.monotonicNanos()
 
 internal class KmWasmWasiCleanState(
     private var cleanup: (() -> Unit)?,

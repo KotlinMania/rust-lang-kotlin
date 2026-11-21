@@ -12,11 +12,6 @@
 #else
 #include "../../../native/interop/cinterop/km_core_llvm_asm.h"
 #endif
-#if __has_include("km_core_sync_impl.h")
-#include "km_core_sync_impl.h"
-#else
-#include "../../../native/interop/cinterop/km_core_sync_impl.h"
-#endif
 
 #define KM_JNI_FN(Name) Java_io_github_kotlinmania_rustlang_core_intrinsics_KmCoreJniBridge_##Name
 
@@ -1009,24 +1004,4 @@ JNIEXPORT void JNICALL KM_JNI_FN(kmDoubleToU128UncheckedOut)(JNIEnv* env, jclass
     buf[0] = (jlong)outLo;
     buf[1] = (jlong)outHi;
     (*env)->SetLongArrayRegion(env, outBuf, 0, 2, buf);
-}
-JNIEXPORT jboolean JNICALL KM_JNI_FN(kmFutexWait)(JNIEnv* env, jclass clazz, jlong addr, jint expected, jlong timeoutNs) {
-    (void)env; (void)clazz;
-    return kmFutexWait((int64_t)addr, (uint32_t)expected, (int64_t)timeoutNs) != 0 ? JNI_TRUE : JNI_FALSE;
-}
-JNIEXPORT void JNICALL KM_JNI_FN(kmFutexWakeOne)(JNIEnv* env, jclass clazz, jlong addr) {
-    (void)env; (void)clazz;
-    kmFutexWakeOne((int64_t)addr);
-}
-JNIEXPORT void JNICALL KM_JNI_FN(kmFutexWakeAll)(JNIEnv* env, jclass clazz, jlong addr) {
-    (void)env; (void)clazz;
-    kmFutexWakeAll((int64_t)addr);
-}
-JNIEXPORT jlong JNICALL KM_JNI_FN(kmCurrentThreadId)(JNIEnv* env, jclass clazz) {
-    (void)env; (void)clazz;
-    return (jlong)kmCurrentThreadId();
-}
-JNIEXPORT jlong JNICALL KM_JNI_FN(kmMonotonicNanos)(JNIEnv* env, jclass clazz) {
-    (void)env; (void)clazz;
-    return (jlong)kmMonotonicNanos();
 }

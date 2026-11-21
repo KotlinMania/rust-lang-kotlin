@@ -30,12 +30,6 @@ void kmCpuidCount(
 );
 uint64_t kmXgetbv(uint32_t xcr);
 
-uint8_t kmFutexWait(int64_t addr, uint32_t expected, int64_t timeoutNs);
-void kmFutexWakeOne(int64_t addr);
-void kmFutexWakeAll(int64_t addr);
-uint64_t kmCurrentThreadId(void);
-uint64_t kmMonotonicNanos(void);
-
 #ifdef __cplusplus
 }
 #endif

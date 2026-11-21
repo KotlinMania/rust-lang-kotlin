@@ -314,12 +314,6 @@ public expect fun kmDoubleToU64Unchecked(v: Double): ULong
 public expect fun kmFloatToU128Unchecked(v: Float): U128ValueOutcome
 public expect fun kmDoubleToU128Unchecked(v: Double): U128ValueOutcome
 
-public expect fun kmFutexWait(addr: Long, expected: UInt, timeoutNs: Long): Boolean
-public expect fun kmFutexWakeOne(addr: Long)
-public expect fun kmFutexWakeAll(addr: Long)
-public expect fun kmCurrentThreadId(): ULong
-public expect fun kmMonotonicNanos(): ULong
-
 private val internedCStrPool: MutableMap<String, Long> = linkedMapOf()
 private val internedWideStrPool: MutableMap<String, Long> = linkedMapOf()
 
