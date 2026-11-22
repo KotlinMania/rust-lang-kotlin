@@ -2,32 +2,11 @@
 package io.github.kotlinmania.rustlang.std.sync.lazylock
 
 import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
+import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.std.sync.once.Once
 import io.github.kotlinmania.rustlang.std.sync.once.OnceExclusiveState
-
-private class DebugTuple(
-    private val out: StringBuilder,
-    private val name: String,
-) {
-    private val fields: MutableList<String> = mutableListOf()
-
-    public fun field(value: Any?): DebugTuple =
-        apply {
-            fields.add(value.toString())
-        }
-
-    public fun finish() {
-        if (fields.isEmpty()) {
-            out.append(name)
-        } else if (name.isEmpty()) {
-            out.append("(${fields.joinToString(", ")})")
-        } else {
-            out.append("$name(${fields.joinToString(", ")})")
-        }
-    }
-}
 
 // We use the state of a Once as discriminant value. Upon creation, the state is
 // "incomplete" and `f` contains the initialization closure. In the first call to

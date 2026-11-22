@@ -3,6 +3,7 @@ package io.github.kotlinmania.rustlang.core.task.wake
 
 import io.github.kotlinmania.rustlang.core.RustAny
 import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
@@ -22,31 +23,6 @@ public fun interface FnCallback1 {
 
 public fun interface FromFnPtrFCallback {
     public operator fun invoke()
-}
-
-public class DebugStruct(
-    private val out: StringBuilder,
-    private val name: String,
-) {
-    private val fields: MutableList<String> = mutableListOf()
-
-    public fun field(name: String, value: Any?): DebugStruct =
-        apply {
-            fields.add("$name: $value")
-        }
-
-    public fun finish() {
-        if (fields.isEmpty()) {
-            out.append(name)
-        } else {
-            out.append("$name { ${fields.joinToString(", ")} }")
-        }
-    }
-
-    public fun finishNonExhaustive() {
-        fields.add("..")
-        finish()
-    }
 }
 
 /**
@@ -164,7 +140,7 @@ public open class RawWakerVTable(
      * task. Calling `wake` on the resulting [RawWaker] should result in a wakeup
      * of the same task that would have been awoken by the original [RawWaker].
      */
-    public var clone: FnCallback,
+    internal var clone: FnCallback,
     /**
      * This function will be called when `wake` is called on the [Waker].
      * It must wake up the task associated with this [RawWaker].
@@ -266,8 +242,8 @@ public sealed class ExtData {
  * which can be used to wake the current task.
  */
 public open class Context internal constructor(
-    public var waker: Waker,
-    public var localWaker: LocalWaker,
+    internal var waker: Waker,
+    internal var localWaker: LocalWaker,
     extCtorArg: AssertUnwindSafe<ExtData>,
     // Ensure we future-proof against variance changes by forcing
     // the scope to be invariant (argument-position scopes
@@ -278,8 +254,7 @@ public open class Context internal constructor(
     // for future `!Send` and / or `!Sync` fields.
     public var marker2: Unit,
 ) {
-    public var ext: AssertUnwindSafe<ExtData> = extCtorArg
-        internal set
+    internal var ext: AssertUnwindSafe<ExtData> = extCtorArg
 
     /**
      * Returns a reference to the [Waker] for the current task.

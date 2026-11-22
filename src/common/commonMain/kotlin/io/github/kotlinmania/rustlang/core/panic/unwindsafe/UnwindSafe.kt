@@ -3,6 +3,7 @@ package io.github.kotlinmania.rustlang.core.panic.unwindsafe
 
 import io.github.kotlinmania.rustlang.core.asynciter.asynciter.AsyncIterator
 import io.github.kotlinmania.rustlang.core.asynciter.asynciter.pollNext
+import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.future.future.Future
 import io.github.kotlinmania.rustlang.core.future.future.poll
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
@@ -12,28 +13,6 @@ import io.github.kotlinmania.rustlang.core.pin.mapUncheckedMut
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.task.poll.Poll
 import io.github.kotlinmania.rustlang.core.task.wake.Context
-
-public class DebugTuple(
-    private val out: StringBuilder,
-    private val name: String,
-) {
-    private val fields: MutableList<String> = mutableListOf()
-
-    public fun field(value: Any?): DebugTuple =
-        apply {
-            fields.add(value.toString())
-        }
-
-    public fun finish() {
-        if (fields.isEmpty()) {
-            out.append(name)
-        } else if (name.isEmpty()) {
-            out.append("(${fields.joinToString(", ")})")
-        } else {
-            out.append("$name(${fields.joinToString(", ")})")
-        }
-    }
-}
 
 /**
  * A marker trait which represents "panic safe" types in Rust.

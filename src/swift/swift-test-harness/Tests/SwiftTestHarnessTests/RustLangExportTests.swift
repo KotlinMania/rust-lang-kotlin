@@ -169,4 +169,18 @@ struct RustLangExportTests {
         #expect(ThreadCurrentPkg.currentId() == ThreadCurrentPkg.currentId())
         #expect(ThreadFnsPkg.panicking() == false)
     }
+
+    @Test("core.task.wake Context/Waker and core.fmt.Error export cleanly to Swift")
+    func testTaskWakeAndFmtExports() throws {
+        typealias WakePkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.task.wake
+        typealias FmtPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.fmt
+
+        let noopWaker = WakePkg.Waker.Companion.shared.noop()
+        let cx = WakePkg.Context.Companion.shared.fromWaker(waker: noopWaker)
+        cx.waker().wakeByRef()
+        cx.localWaker().wakeByRef()
+
+        let fmtErr = FmtPkg.Error.Companion.shared.default()
+        #expect(fmtErr.clone() == fmtErr)
+    }
 }

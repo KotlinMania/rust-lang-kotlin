@@ -25,8 +25,16 @@ import io.github.kotlinmania.rustlang.core.cmp.max
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.cmp.partialCmp
 import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
+import io.github.kotlinmania.rustlang.core.fmt.DebugList
+import io.github.kotlinmania.rustlang.core.fmt.DebugMap
+import io.github.kotlinmania.rustlang.core.fmt.DebugSet
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
+import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
+import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmRotateLeftU64
+import io.github.kotlinmania.rustlang.core.intrinsics.kmRotateRightU64
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.alignment.Alignment
 import io.github.kotlinmania.rustlang.core.mem.forget
@@ -498,5 +506,39 @@ class KernelMemoryAndCoreTest {
         } finally {
             allocStr.drop()
         }
+    }
+
+    @Test
+    fun coreFmtBuildersErrorAndU64RotateIntrinsics() {
+        val structOut = StringBuilder()
+        DebugStruct(structOut, "Point")
+            .field("x", 3)
+            .fieldWith("y") { it.append("0x04") }
+            .finishNonExhaustive()
+        assertEquals("Point { x: 3, y: 0x04, .. }", structOut.toString())
+
+        val tupleOut = StringBuilder()
+        DebugTuple(tupleOut, "Pair").field(10).field("ok").finish()
+        assertEquals("Pair(10, ok)", tupleOut.toString())
+
+        val listOut = StringBuilder()
+        DebugList(listOut).entries(listOf(1, 2, 3)).finish()
+        assertEquals("[1, 2, 3]", listOut.toString())
+
+        val setOut = StringBuilder()
+        DebugSet(setOut).entry("a").entry("b").finish()
+        assertEquals("{a, b}", setOut.toString())
+
+        val mapOut = StringBuilder()
+        DebugMap(mapOut).entry("k", 42).key("m").value(99).finish()
+        assertEquals("{k: 42, m: 99}", mapOut.toString())
+
+        val fmtErr = Error.default()
+        assertEquals(fmtErr, fmtErr.clone())
+        assertEquals("an error occurred when formatting an argument", fmtErr.toString())
+
+        val sample = 0x0123_4567_89AB_CDEFuL
+        assertEquals(0x2345_6789_ABCD_EF01uL, kmRotateLeftU64(sample, 8u))
+        assertEquals(sample, kmRotateRightU64(kmRotateLeftU64(sample, 19u), 19u))
     }
 }
