@@ -25,7 +25,8 @@ public open class Condvar(
         futexWake(this.futex)
     }
 
-    public open fun notifyAll() {
+    @kotlin.jvm.JvmName("rustNotifyAll")
+    public fun notifyAll() {
         this.futex.fetchAdd(1u, Relaxed)
         futexWakeAll(this.futex)
     }

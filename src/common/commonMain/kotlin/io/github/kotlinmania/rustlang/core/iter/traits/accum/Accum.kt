@@ -296,13 +296,11 @@ public fun <T, U, E, I> sumResultTE(
     val values = mutableListOf<U>()
     while (iter.hasNext()) {
         when (val item = iter.next()) {
-            is Result.Ok<*, *> -> {
-                @Suppress("UNCHECKED_CAST")
-                values.add(item.okValue() as U)
+            is Result.Ok -> {
+                values.add(item.value)
             }
-            is Result.Err<*, *> -> {
-                @Suppress("UNCHECKED_CAST")
-                return Result.Err(item.errValue() as E)
+            is Result.Err -> {
+                return Result.Err(item.value)
             }
         }
     }
@@ -335,13 +333,11 @@ public fun <T, U, E, I> productResultTE(
     val values = mutableListOf<U>()
     while (iter.hasNext()) {
         when (val item = iter.next()) {
-            is Result.Ok<*, *> -> {
-                @Suppress("UNCHECKED_CAST")
-                values.add(item.okValue() as U)
+            is Result.Ok -> {
+                values.add(item.value)
             }
-            is Result.Err<*, *> -> {
-                @Suppress("UNCHECKED_CAST")
-                return Result.Err(item.errValue() as E)
+            is Result.Err -> {
+                return Result.Err(item.value)
             }
         }
     }

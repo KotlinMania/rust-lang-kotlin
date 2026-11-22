@@ -3,7 +3,6 @@ package io.github.kotlinmania.rustlang.core.panic.unwindsafe
 
 import io.github.kotlinmania.rustlang.core.asynciter.asynciter.AsyncIterator
 import io.github.kotlinmania.rustlang.core.asynciter.asynciter.pollNext
-import io.github.kotlinmania.rustlang.core.asynciter.asynciter.sizeHint
 import io.github.kotlinmania.rustlang.core.future.future.Future
 import io.github.kotlinmania.rustlang.core.future.future.poll
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout

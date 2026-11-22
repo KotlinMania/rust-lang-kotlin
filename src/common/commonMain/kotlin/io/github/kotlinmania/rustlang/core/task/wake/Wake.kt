@@ -455,13 +455,26 @@ public open class Waker internal constructor(
     public val fieldStorage: MutPtr,
     public val fieldLayout: TypeLayout<RawWaker> = UnresolvedTypeLayout(),
 ) : AsRef<LocalWaker> {
+    private var boxedWaker: RawWaker? = null
+
     public var waker: RawWaker
-        get() = fieldLayout.readNative(fieldStorage.rawAddress)
+        get() = if (fieldLayout is UnresolvedTypeLayout) checkNotNull(boxedWaker) else fieldLayout.readNative(fieldStorage.rawAddress)
         set(value) {
-            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+            if (fieldLayout is UnresolvedTypeLayout) {
+                boxedWaker = value
+            } else {
+                fieldLayout.writeNative(fieldStorage.rawAddress, value)
+            }
         }
 
-    internal constructor(waker: RawWaker, fieldLayout: TypeLayout<RawWaker> = UnresolvedTypeLayout()) : this(allocateNativeCell(waker, fieldLayout), fieldLayout)
+    internal constructor(waker: RawWaker, fieldLayout: TypeLayout<RawWaker> = UnresolvedTypeLayout()) : this(
+        if (fieldLayout is UnresolvedTypeLayout) MutPtr(0L) else allocateNativeCell(waker, fieldLayout),
+        fieldLayout,
+    ) {
+        if (fieldLayout is UnresolvedTypeLayout) {
+            boxedWaker = waker
+        }
+    }
 
     public fun pointerLayout(): TypeLayout<Waker> =
         io.github.kotlinmania.rustlang.core.mem
@@ -594,7 +607,11 @@ public open class Waker internal constructor(
 
     public override fun asRef(): LocalWaker {
         // SAFETY: LocalWaker is just Waker without thread safety
-        return LocalWaker.fromFieldStorage(this.fieldStorage, this.fieldLayout)
+        return if (this.fieldLayout is UnresolvedTypeLayout) {
+            LocalWaker.fromRaw(this.waker, this.fieldLayout)
+        } else {
+            LocalWaker.fromFieldStorage(this.fieldStorage, this.fieldLayout)
+        }
     }
 
     public companion object {
@@ -683,7 +700,7 @@ public open class Waker internal constructor(
          */
         public fun fromFnPtr(f: FromFnPtrFCallback, fieldLayout: TypeLayout<RawWaker> = UnresolvedTypeLayout()): Waker {
             val vtable = fnPtrRawWakerVTable(f)
-            val raw = RawWaker.new(constPtrFromRustCast(f), vtable)
+            val raw = RawWaker.new(ConstPtr(0L), vtable)
             // SAFETY: `clone` is just a copy, `drop` is a no-op while `wake` and
             // `wakeByRef` just call the function pointer.
             return Waker.fromRaw(raw, fieldLayout = fieldLayout)
@@ -742,13 +759,26 @@ public open class LocalWaker internal constructor(
     public val fieldStorage: MutPtr,
     public val fieldLayout: TypeLayout<RawWaker> = UnresolvedTypeLayout(),
 ) {
+    private var boxedWaker: RawWaker? = null
+
     public var waker: RawWaker
-        get() = fieldLayout.readNative(fieldStorage.rawAddress)
+        get() = if (fieldLayout is UnresolvedTypeLayout) checkNotNull(boxedWaker) else fieldLayout.readNative(fieldStorage.rawAddress)
         set(value) {
-            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+            if (fieldLayout is UnresolvedTypeLayout) {
+                boxedWaker = value
+            } else {
+                fieldLayout.writeNative(fieldStorage.rawAddress, value)
+            }
         }
 
-    internal constructor(waker: RawWaker, fieldLayout: TypeLayout<RawWaker> = UnresolvedTypeLayout()) : this(allocateNativeCell(waker, fieldLayout), fieldLayout)
+    internal constructor(waker: RawWaker, fieldLayout: TypeLayout<RawWaker> = UnresolvedTypeLayout()) : this(
+        if (fieldLayout is UnresolvedTypeLayout) MutPtr(0L) else allocateNativeCell(waker, fieldLayout),
+        fieldLayout,
+    ) {
+        if (fieldLayout is UnresolvedTypeLayout) {
+            boxedWaker = waker
+        }
+    }
 
     public fun pointerLayout(): TypeLayout<LocalWaker> =
         io.github.kotlinmania.rustlang.core.mem
@@ -931,7 +961,7 @@ public open class LocalWaker internal constructor(
          */
         public fun fromFnPtr(f: FromFnPtrFCallback, fieldLayout: TypeLayout<RawWaker> = UnresolvedTypeLayout()): LocalWaker {
             val vtable = fnPtrRawWakerVTable(f)
-            val raw = RawWaker.new(constPtrFromRustCast(f), vtable)
+            val raw = RawWaker.new(ConstPtr(0L), vtable)
             // SAFETY: `clone` is just a copy, `drop` is a no-op while `wake` and
             // `wakeByRef` just call the function pointer.
             return LocalWaker.fromRaw(raw, fieldLayout = fieldLayout)

@@ -61,7 +61,6 @@ import io.github.kotlinmania.rustlang.core.ptr.addrEq
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.castSlice
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
-import io.github.kotlinmania.rustlang.core.ptr.withoutProvenance
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicUsize
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Acquire
@@ -281,6 +280,20 @@ private fun <A : Allocator> kmCloneAlloc(alloc: A): A =
         is Global -> Global() as A
         is Clone<*> -> alloc.clone() as A
         else -> alloc
+    }
+
+@Suppress("UNCHECKED_CAST")
+private fun <T, U> hasMatchingConcreteArcLayout(a: TypeLayout<T>, b: TypeLayout<U>): Boolean =
+    a !is UnresolvedTypeLayout &&
+        b !is UnresolvedTypeLayout &&
+        sizeOf(typeLayoutT = a) == sizeOf(typeLayoutT = b) &&
+        alignOf(typeLayoutT = a) == alignOf(typeLayoutT = b)
+
+private fun <T> safeArcValueLayout(typeLayout: TypeLayout<T>): Layout =
+    if (typeLayout !is UnresolvedTypeLayout) {
+        Layout.new(typeLayoutT = typeLayout)
+    } else {
+        Layout.fromSizeAlignUnchecked(0, 1)
     }
 
 @Suppress("UNCHECKED_CAST")
@@ -1016,7 +1029,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * Constructs a new `Pin<Arc<T, A>>` in the provided allocator. If `T` does not implement `Unpin`,
          * then `data` will be pinned in memory and unable to be moved.
          */
-        public fun <T, A : Allocator> pinIn(data: T, alloc: A): Pin<Arc<T, A>> where A : StaticAllocator {
+        public fun <T, A> pinIn(data: T, alloc: A): Pin<Arc<T, A>> where A : Allocator, A : StaticAllocator {
             // SAFETY: We own and create the pinned pointer.
             return Pin.newUnchecked(Arc.newIn(data, alloc))
         }
@@ -1025,7 +1038,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * Constructs a new `Pin<Arc<T, A>>` in the provided allocator, return an error if allocation
          * fails.
          */
-        public fun <T, A : Allocator> tryPinIn(data: T, alloc: A): Result<Pin<Arc<T, A>>, AllocError> where A : StaticAllocator {
+        public fun <T, A> tryPinIn(data: T, alloc: A): Result<Pin<Arc<T, A>>, AllocError> where A : Allocator, A : StaticAllocator {
             // SAFETY: We own and create the pinned pointer.
             return Result.Ok<Pin<Arc<T, A>>, AllocError>(
                 Pin.newUnchecked(
@@ -1372,8 +1385,7 @@ public open class Arc<T, A : Allocator> internal constructor(
             val baseAddr = thisRef.ptr.asPtr().rawAddress
             val slot = ArcInnerSlotTable.get<T>(baseAddr)
             if (slot != null &&
-                sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<U>(typeLayoutT = typeLayoutU) &&
-                alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<U>(typeLayoutT = typeLayoutU) &&
+                hasMatchingConcreteArcLayout(typeLayoutT, typeLayoutU) &&
                 Arc.isUnique(thisRef)
             ) {
                 val (ptr, alloc) = Arc.intoInnerWithAllocator(thisRef)
@@ -1417,28 +1429,27 @@ public open class Arc<T, A : Allocator> internal constructor(
             val baseAddr = thisRef.ptr.asPtr().rawAddress
             val slot = ArcInnerSlotTable.get<T>(baseAddr)
             if (slot != null &&
-                sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<Output>(typeLayoutT = typeLayoutOutput) &&
-                alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<Output>(typeLayoutT = typeLayoutOutput) &&
+                hasMatchingConcreteArcLayout(typeLayoutT, typeLayoutOutput) &&
                 Arc.isUnique(thisRef)
             ) {
-                val mapped =
+                val mapped: Output =
                     when (val tryResult = f(slot.inner.data)) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> {
+                        is Result.Ok -> tryResult.value
+                        is Result.Err -> {
                             thisRef.drop()
-                            return Result.Err(tryResult.errValue())
+                            return Result.Err(tryResult.value)
                         }
                     }
                 val (ptr, alloc) = Arc.intoInnerWithAllocator(thisRef)
                 ArcInnerSlotTable.replaceData(baseAddr, mapped, typeLayoutOutput)
                 return Result.Ok(Arc.fromInnerIn(ptr, alloc))
             }
-            val output =
+            val output: Output =
                 when (val tryResult = f(thisRef.deref())) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> {
                         thisRef.drop()
-                        return Result.Err(tryResult.errValue())
+                        return Result.Err(tryResult.value)
                     }
                 }
             val alloc1 = kmCloneAlloc(thisRef.alloc)
@@ -1659,7 +1670,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * val weakFive = Arc.downgrade(five)
          * ```
          */
-        public fun <T, A : Allocator> downgrade(thisRef: Arc<T, A>): Weak<T, A> where A : AllocatorClone {
+        public fun <T, A> downgrade(thisRef: Arc<T, A>): Weak<T, A> where A : Allocator, A : AllocatorClone {
             var cur = thisRef.inner().weak.load(Relaxed)
             while (true) {
                 if (cur == Int.MAX_VALUE) {
@@ -1766,7 +1777,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <A : Allocator> incrementStrongCountIn(ptr: ConstPtr, alloc: A) where A : AllocatorClone {
+        public fun <A> incrementStrongCountIn(ptr: ConstPtr, alloc: A) where A : Allocator, A : AllocatorClone {
             val temp = Arc.fromRawIn<Any?, A>(ptr, alloc)
             val cloned = temp.clone()
             temp.disarmCleaner()
@@ -2295,7 +2306,7 @@ public open class Weak<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun asPtr(): ConstPtr {
-        val ptr: MutPtr = NonNull.asPtr(this.ptr)
+        val ptr: MutPtr = this.ptr.asPtr()
         return if (isDangling((ptr).asConstPtr())) {
             ConstPtr(ptr.rawAddress, ptr.rawMeta)
         } else {
@@ -2564,7 +2575,7 @@ public open class Weak<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <T, A : Allocator> newIn(alloc: A): Weak<T, A> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize.MAX), alloc = alloc)
+        public fun <T, A : Allocator> newIn(alloc: A): Weak<T, A> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize(Int.MAX_VALUE)), alloc = alloc)
 
         /**
          * Converts a raw pointer previously created by [intoRaw] back into `Weak<T>` in the provided
@@ -3397,16 +3408,22 @@ public fun <T> arcFromSliceFromSliceArcTSlice(v: List<T>): Arc<List<T>, Global> 
  * printIfString(0)
  * ```
  */
+@PublishedApi
+@Suppress("UNCHECKED_CAST")
+internal fun <A : Allocator, T> Arc<RustAny, A>.downcastChecked(castValue: T): Arc<T, A> {
+    val baseAddr = this.ptr.asPtr().rawAddress
+    val entry = ArcInnerSlotTable.get<RustAny>(baseAddr)
+    if (entry != null) {
+        ArcInnerSlotTable.replaceData(baseAddr, castValue)
+    }
+    val (ptr, alloc) = Arc.intoInnerWithAllocator(this)
+    return Arc.fromInnerIn(ptr, alloc)
+}
+
 @Suppress("UNCHECKED_CAST")
 public inline fun <A : Allocator, reified T> Arc<RustAny, A>.downcast(): Result<Arc<T, A>, Arc<RustAny, A>> =
     if (this.deref().isType<T>()) {
-        val baseAddr = this.ptr.asPtr().rawAddress
-        val entry = ArcInnerSlotTable.get<RustAny>(baseAddr)
-        if (entry != null) {
-            ArcInnerSlotTable.replaceData(baseAddr, entry.inner.data.rawValue as T)
-        }
-        val (ptr, alloc) = Arc.intoInnerWithAllocator(this)
-        Result.Ok(Arc.fromInnerIn(ptr, alloc))
+        Result.Ok(this.downcastChecked(this.deref().rawValue as T))
     } else {
         Result.Err(this)
     }
@@ -3461,7 +3478,7 @@ public fun <A : Allocator, T> Arc<RustAny, A>.downcastUnchecked(): Arc<T, A> {
  * check(empty.upgrade() == null)
  * ```
  */
-public fun <T> Weak.Companion.new(): Weak<T, Global> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize.MAX), alloc = Global())
+public fun <T> Weak.Companion.new(): Weak<T, Global> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize(Int.MAX_VALUE)), alloc = Global())
 
 /**
  * Helper type to allow accessing the reference counts without
@@ -3662,7 +3679,7 @@ public fun defaultArcCStr(): Arc<CStr, Global> {
  * This may or may not share an allocation with other Arcs.
  */
 public fun <T> defaultArcTSlice(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<List<T>, Global> {
-    if (alignOf<T>(typeLayoutT = typeLayoutT) <= MAX_STATIC_INNER_SLICE_ALIGNMENT) {
+    if (typeLayoutT is UnresolvedTypeLayout || alignOf<T>(typeLayoutT = typeLayoutT) <= MAX_STATIC_INNER_SLICE_ALIGNMENT) {
         val staticPtr = NonNull.newUnchecked(MutPtr(STATIC_EMPTY_SLICE_ADDR))
         val thisRef = Arc.fromInner<List<T>>(staticPtr)
         thisRef.disarmCleaner()
@@ -3733,6 +3750,7 @@ public fun <T> fromArcTSlice(v: List<T>): Arc<List<T>, Global> = Arc.copyFromSli
  * check(listOf(1, 2, 3) == shared)
  * ```
  */
+@kotlin.jvm.JvmName("fromArcTSliceMut")
 public fun <T> fromArcTSlice(v: MutableList<T>): Arc<List<T>, Global> = Arc.copyFromSlice(v.toList())
 
 /**
@@ -3986,18 +4004,19 @@ public open class UniqueArcUninit<T, A : Allocator> internal constructor(
         /**
          * Allocates an ArcInner with layout suitable to contain `forValue` or a clone of it.
          */
-        public fun <T, A : Allocator> new(forValue: T, alloc: A): UniqueArcUninit<T, A> =
-            when (val r = tryNew(forValue, alloc)) {
+        public fun <T, A : Allocator> new(forValue: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): UniqueArcUninit<T, A> =
+            when (val r = tryNew(forValue, alloc, typeLayoutT)) {
                 is Result.Ok<*, *> -> r.okValue()
-                is Result.Err<*, *> -> handleAllocError(arcinnerLayoutForValueLayout(Layout.forValue(forValue)))
+                is Result.Err<*, *> -> handleAllocError(arcinnerLayoutForValueLayout(safeArcValueLayout(typeLayoutT)))
             }
 
         /**
          * Allocates an ArcInner with layout suitable to contain `forValue` or a clone of it,
          * returning an error if allocation fails.
          */
-        public fun <T, A : Allocator> tryNew(forValue: T, alloc: A): Result<UniqueArcUninit<T, A>, AllocError> {
-            val layout = Layout.forValue(forValue)
+        @Suppress("UNUSED_PARAMETER")
+        public fun <T, A : Allocator> tryNew(forValue: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<UniqueArcUninit<T, A>, AllocError> {
+            val layout = safeArcValueLayout(typeLayoutT)
             val entryResult =
                 allocateArcInnerEntry(
                     alloc = alloc,
@@ -4434,8 +4453,7 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
             val baseAddr = thisRef.ptr.asPtr().rawAddress
             val slot = ArcInnerSlotTable.get<T>(baseAddr)
             if (slot != null &&
-                sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<U>(typeLayoutT = typeLayoutU) &&
-                alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<U>(typeLayoutT = typeLayoutU) &&
+                hasMatchingConcreteArcLayout(typeLayoutT, typeLayoutU) &&
                 UniqueArc.weakCount(thisRef) == 0
             ) {
                 val (ptr, alloc) = UniqueArc.intoInnerWithAllocator(thisRef)
@@ -4480,27 +4498,26 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
             val baseAddr = thisRef.ptr.asPtr().rawAddress
             val slot = ArcInnerSlotTable.get<T>(baseAddr)
             if (slot != null &&
-                sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<Output>(typeLayoutT = typeLayoutOutput) &&
-                alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<Output>(typeLayoutT = typeLayoutOutput) &&
+                hasMatchingConcreteArcLayout(typeLayoutT, typeLayoutOutput) &&
                 UniqueArc.weakCount(thisRef) == 0
             ) {
                 val (ptr, alloc) = UniqueArc.intoInnerWithAllocator(thisRef)
-                val mapped =
+                val mapped: Output =
                     when (val tryResult = f(slot.inner.data)) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> {
+                        is Result.Ok -> tryResult.value
+                        is Result.Err -> {
                             releaseWeakRef(baseAddr, alloc)
-                            return Result.Err(tryResult.errValue())
+                            return Result.Err(tryResult.value)
                         }
                     }
                 ArcInnerSlotTable.replaceData(baseAddr, mapped, typeLayoutOutput)
                 return Result.Ok(UniqueArc.fromInnerIn(ptr, alloc))
             }
             val (value, alloc1) = UniqueArc.unwrapWithAllocator(thisRef)
-            val mapped =
+            val mapped: Output =
                 when (val tryResult = f(value)) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return Result.Err(tryResult.errValue())
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> return Result.Err(tryResult.value)
                 }
             return Result.Ok(UniqueArc.newIn(mapped, alloc1, typeLayoutOutput))
         }

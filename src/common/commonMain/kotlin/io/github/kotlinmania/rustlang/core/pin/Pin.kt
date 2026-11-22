@@ -1028,13 +1028,36 @@ public open class Pin<Ptr> internal constructor(
     public val fieldStorage: MutPtr,
     public val fieldLayout: TypeLayout<Ptr> = UnresolvedTypeLayout(),
 ) {
+    private var hasBoxedPointer: Boolean = false
+    private var boxedPointer: Ptr? = null
+
+    @Suppress("UNCHECKED_CAST")
     public var pointer: Ptr
-        get() = fieldLayout.readNative(fieldStorage.rawAddress)
+        get() =
+            if (fieldLayout is UnresolvedTypeLayout) {
+                check(hasBoxedPointer) { "Uninitialized Pin boxed pointer" }
+                boxedPointer as Ptr
+            } else {
+                fieldLayout.readNative(fieldStorage.rawAddress)
+            }
         set(value) {
-            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+            if (fieldLayout is UnresolvedTypeLayout) {
+                boxedPointer = value
+                hasBoxedPointer = true
+            } else {
+                fieldLayout.writeNative(fieldStorage.rawAddress, value)
+            }
         }
 
-    public constructor(pointer: Ptr, fieldLayout: TypeLayout<Ptr> = UnresolvedTypeLayout()) : this(allocateNativeCell(pointer, fieldLayout), fieldLayout)
+    public constructor(pointer: Ptr, fieldLayout: TypeLayout<Ptr> = UnresolvedTypeLayout()) : this(
+        if (fieldLayout is UnresolvedTypeLayout) MutPtr(0L) else allocateNativeCell(pointer, fieldLayout),
+        fieldLayout,
+    ) {
+        if (fieldLayout is UnresolvedTypeLayout) {
+            boxedPointer = pointer
+            hasBoxedPointer = true
+        }
+    }
 
     public fun pointerLayout(): TypeLayout<Pin<Ptr>> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Pin<Ptr>(ptr, layout) }, { it.pointer })
 

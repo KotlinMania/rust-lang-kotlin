@@ -89,8 +89,12 @@ public open class Once(
         if (this.inner.isCompleted()) {
             return
         }
-        var f1 = f
-        this.inner.call(false, { (f1.also { f1 = null })!!() })
+        var f1: (() -> Unit)? = f
+        this.inner.call(false) {
+            val fn = checkNotNull(f1)
+            f1 = null
+            fn()
+        }
     }
 
     /**
@@ -140,8 +144,12 @@ public open class Once(
         if (this.inner.isCompleted()) {
             return
         }
-        var f1 = f
-        this.inner.call(true, { p -> (f1.also { f1 = null })!!(p) })
+        var f1: ((OnceState) -> Unit)? = f
+        this.inner.call(true) { p ->
+            val fn = checkNotNull(f1)
+            f1 = null
+            fn(p)
+        }
     }
 
     /**
@@ -210,7 +218,8 @@ public open class Once(
      * panicked, this method will also panic. Use [`waitForce`](Self.waitForce)
      * if this behavior is not desired.
      */
-    public open fun wait() {
+    @kotlin.jvm.JvmName("rustWait")
+    public fun wait() {
         if (!this.inner.isCompleted()) {
             this.inner.wait(false)
         }

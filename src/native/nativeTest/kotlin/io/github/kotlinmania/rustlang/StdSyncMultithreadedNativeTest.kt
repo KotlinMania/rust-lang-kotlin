@@ -18,7 +18,6 @@ import io.github.kotlinmania.rustlang.std.thread.id.ThreadId
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.decrementAndFetch
-import kotlin.concurrent.atomics.fetchAndAdd
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.native.concurrent.Worker
 import kotlin.test.Test

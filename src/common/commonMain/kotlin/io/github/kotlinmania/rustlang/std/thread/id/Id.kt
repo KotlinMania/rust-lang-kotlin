@@ -8,7 +8,6 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicU64
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering
 import io.github.kotlinmania.rustlang.core.sync.atomic.compareExchangeWeak
-import io.github.kotlinmania.rustlang.core.sync.atomic.load
 
 /**
  * A unique identifier for a running thread.

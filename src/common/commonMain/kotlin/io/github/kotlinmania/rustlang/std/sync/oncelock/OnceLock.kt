@@ -507,7 +507,7 @@ public open class OnceLock<T> internal constructor(
      */
     public open fun take(): T? =
         if (this.initializedMut()) {
-            val v = this.value.value.assumeInitRead()
+            val v = this.value.value.assumeInit()
             this.value.value = MaybeUninit.uninit(UnresolvedTypeLayout())
             this.once = Once.new()
             v

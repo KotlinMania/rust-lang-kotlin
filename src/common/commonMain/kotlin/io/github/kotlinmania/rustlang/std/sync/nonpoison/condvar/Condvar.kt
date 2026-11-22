@@ -392,7 +392,8 @@ public open class Condvar(
      * }
      * ```
      */
-    public open fun notifyAll() {
+    @kotlin.jvm.JvmName("rustNotifyAll")
+    public fun notifyAll() {
         this.inner.notifyAll()
     }
 

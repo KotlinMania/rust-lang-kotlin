@@ -4,11 +4,10 @@
 package io.github.kotlinmania.rustlang.core.time
 
 import io.github.kotlinmania.rustlang.core.U128
-import io.github.kotlinmania.rustlang.core.convert.num.from
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
 import io.github.kotlinmania.rustlang.core.iter.traits.accum.Sum
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
-import io.github.kotlinmania.rustlang.core.num.checkedDiv
+import io.github.kotlinmania.rustlang.core.num.checkedIlog10
 import io.github.kotlinmania.rustlang.core.num.checkedMul
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.num.divCeil
@@ -108,8 +107,17 @@ public open class Duration(
     MulAssign<UInt>,
     Div<UInt, Duration>,
     DivAssign<UInt>,
-    Sum<Duration, Duration> {
+    Sum<Duration, Duration>,
+    Comparable<Duration> {
     public open fun clone(): Duration = Duration(secs, nanos)
+
+    public override operator fun compareTo(other: Duration): Int =
+        secs.compareTo(other.secs).let { if (it != 0) it else nanos.asInner().compareTo(other.nanos.asInner()) }
+
+    override fun equals(other: Any?): Boolean =
+        other is Duration && this.secs == other.secs && this.nanos.asInner() == other.nanos.asInner()
+
+    override fun hashCode(): Int = 31 * this.secs.hashCode() + this.nanos.asInner().hashCode()
 
     public override fun <I : Iterator<Duration>> sum(iter: I): Duration = Duration.sum(iter)
 
@@ -130,7 +138,7 @@ public open class Duration(
      * check(!Duration.fromSecs(1).isZero())
      * ```
      */
-    public open fun isZero(): Boolean = this.secs == 0uL && this.nanos.asInner() == 0
+    public open fun isZero(): Boolean = this.secs == 0uL && this.nanos.asInner() == 0u
 
     /**
      * Returns the number of _whole_ seconds contained by this `Duration`.
@@ -297,7 +305,7 @@ public open class Duration(
                 null
             }
             else -> {
-                val secs = matchVal
+                var secs = matchVal
                 var nanos = this.nanos.asInner() + rhs.nanos.asInner()
                 if (nanos >= NANOS_PER_SEC) {
                     nanos -= NANOS_PER_SEC
@@ -353,7 +361,7 @@ public open class Duration(
                 null
             }
             else -> {
-                val secs = matchVal
+                var secs = matchVal
                 val nanos =
                     if (this.nanos.asInner() >= rhs.nanos.asInner()) {
                         this.nanos.asInner() - rhs.nanos.asInner()
@@ -618,7 +626,7 @@ public open class Duration(
      * check(dur.mulF32(3.14e5) == Duration.new(847800, 0))
      * ```
      */
-    public open fun mulF32(rhs: Float): Duration = this.mulF64(rhs.into())
+    public open fun mulF32(rhs: Float): Duration = this.mulF64(rhs.toDouble())
 
     /**
      * Divides `Duration` by `Double`.
@@ -686,7 +694,7 @@ public open class Duration(
      * check(dur.divF32(3.14e5) == Duration.new(0, 8599))
      * ```
      */
-    public open fun divF32(rhs: Float): Duration = this.divF64(rhs.into())
+    public open fun divF32(rhs: Float): Duration = this.divF64(rhs.toDouble())
 
     /**
      * Divides `Duration` by `Duration` and returns `Double`.
@@ -740,7 +748,7 @@ public open class Duration(
      * }
      * ```
      */
-    public open fun divDurationFloor(rhs: Duration): U128 = this.asNanos().divFloor(rhs.asNanos())
+    public open fun divDurationFloor(rhs: Duration): U128 = this.asNanos() / rhs.asNanos()
 
     /**
      * Divides `Duration` by `Duration` and returns `ULong`, rounding the result towards positive infinity.
@@ -799,7 +807,7 @@ public open class Duration(
 
     public override fun add(rhs: Duration): Duration = (this.checkedAdd(rhs) ?: error("adding durations should not exceed u64::MAX"))
 
-    public operator fun plus(rhs: Duration): Duration = add(rhs)
+    public override operator fun plus(rhs: Duration): Duration = add(rhs)
 
     public override fun addAssign(rhs: Duration) {
         val updated = this + rhs
@@ -809,7 +817,7 @@ public open class Duration(
 
     public override fun sub(rhs: Duration): Duration = (this.checkedSub(rhs) ?: error("subtracting durations should not be negative"))
 
-    public operator fun minus(rhs: Duration): Duration = sub(rhs)
+    public override operator fun minus(rhs: Duration): Duration = sub(rhs)
 
     public override fun subAssign(rhs: Duration) {
         val updated = this - rhs
@@ -819,7 +827,7 @@ public open class Duration(
 
     public override fun mul(rhs: UInt): Duration = (this.checkedMul(rhs) ?: error("multiplying duration by scalar should not exceed u64::MAX"))
 
-    public operator fun times(rhs: UInt): Duration = mul(rhs)
+    public override operator fun times(rhs: UInt): Duration = mul(rhs)
 
     public override fun mulAssign(rhs: UInt) {
         val updated = this * rhs
@@ -1181,8 +1189,8 @@ public open class Duration(
             val nanosPerSec = U128.fromUInt(NANOS_PER_SEC)
             val secs =
                 when (val tryResult = ULong.tryFrom(nanos / nanosPerSec)) {
-                    is Result.Ok<*, *> -> (tryResult.okValue() as ULong)
-                    is Result.Err<*, *> -> error("overflow in `Duration::from_nanos_u128`")
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> error("overflow in `Duration::from_nanos_u128`")
                 }
             val subsecNanos = (nanos % nanosPerSec).toUInt()
             // SAFETY: x % 1_000_000_000 < 1_000_000_000 also, subsecNanos >= 0 since u128 >=0 and u32 >=0
@@ -1393,7 +1401,7 @@ public open class Duration(
                 var totalSecs: ULong = 0uL
                 var totalNanos: ULong = 0uL
                 for (entry in iter) {
-                    totalSecs = (totalSecs.checkedAdd(entry.secs.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
+                    totalSecs = (totalSecs.checkedAdd(entry.secs) ?: error("sum over duration iterator should not overflow u64::MAX"))
                     totalNanos =
                         when (val matchVal = totalNanos.checkedAdd(entry.nanos.asInner().toULong())) {
                             null -> {
@@ -1416,7 +1424,7 @@ public open class Duration(
                 var totalSecs: ULong = 0uL
                 var totalNanos: ULong = 0uL
                 for (entry in iter) {
-                    totalSecs = (totalSecs.checkedAdd(entry.secs.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
+                    totalSecs = (totalSecs.checkedAdd(entry.secs) ?: error("sum over duration iterator should not overflow u64::MAX"))
                     totalNanos =
                         when (val matchVal = totalNanos.checkedAdd(entry.nanos.asInner().toULong())) {
                             null -> {

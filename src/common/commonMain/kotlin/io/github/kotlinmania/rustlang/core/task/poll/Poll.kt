@@ -195,11 +195,9 @@ public fun <T, E, F> fromResidualPollResultTF(
     fromErrFn: (E) -> F,
 ): Poll<Result<T, F>> =
     when (x) {
-        is Result.Ok<*, *> -> error("unreachable Result.Ok<Nothing, E>")
-        is Result.Err<*, *> -> {
-            @Suppress("UNCHECKED_CAST")
-            val e = x.errValue() as E
-            Poll.Ready(Result.Err(fromErrFn(e)))
+        is Result.Ok -> error("unreachable Result.Ok<Nothing, E>")
+        is Result.Err -> {
+            Poll.Ready(Result.Err(fromErrFn(x.value)))
         }
     }
 
@@ -210,10 +208,8 @@ public fun <T, E, F> fromResidualPollOptionResultTF(
     fromErrFn: (E) -> F,
 ): Poll<Result<T, F>?> =
     when (x) {
-        is Result.Ok<*, *> -> error("unreachable Result.Ok<Nothing, E>")
-        is Result.Err<*, *> -> {
-            @Suppress("UNCHECKED_CAST")
-            val e = x.errValue() as E
-            Poll.Ready(Result.Err(fromErrFn(e)))
+        is Result.Ok -> error("unreachable Result.Ok<Nothing, E>")
+        is Result.Err -> {
+            Poll.Ready(Result.Err(fromErrFn(x.value)))
         }
     }

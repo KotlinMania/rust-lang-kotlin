@@ -308,14 +308,7 @@ public typealias LockResult<T> = Result<T, PoisonError<T>>
 public typealias TryLockResult<Guard> = Result<Guard, TryLockError<Guard>>
 
 public fun <T, U> mapResult(result: LockResult<T>, f: (T) -> U): LockResult<U> =
-    when {
-        result is Result.Ok<*, *> -> {
-            val t = result.okValue()
-            Result.Ok(f(t))
-        }
-        else -> {
-            val errValueVal = (result as Result.Err<*, *>).errValue()
-            val data = errValueVal.data
-            Result.Err(PoisonError.new(f(data)))
-        }
+    when (result) {
+        is Result.Ok -> Result.Ok(f(result.value))
+        is Result.Err -> Result.Err(PoisonError.new(f(result.value.data)))
     }
