@@ -2,14 +2,11 @@
 package io.github.kotlinmania.rustlang.std.sys.sync.condvar.futex
 
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Relaxed
-import io.github.kotlinmania.rustlang.core.sync.atomic.fetchAdd
-import io.github.kotlinmania.rustlang.core.sync.atomic.load
-import io.github.kotlinmania.rustlang.core.sync.atomic.new
 import io.github.kotlinmania.rustlang.core.time.Duration
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.Futex
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWait
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWake
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWakeAll
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.Futex
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.futexWait
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.futexWake
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.futexWakeAll
 import io.github.kotlinmania.rustlang.std.sys.sync.mutex.futex.Mutex
 
 public open class Condvar(
@@ -21,13 +18,12 @@ public open class Condvar(
     // All the memory orderings here are `Relaxed`,
     // because synchronization is done by unlocking and locking the mutex.
     public open fun notifyOne() {
-        this.futex.fetchAdd(1u, Relaxed)
+        this.futex.fetchAdd(1, Relaxed)
         futexWake(this.futex)
     }
 
-    @kotlin.jvm.JvmName("rustNotifyAll")
-    public fun notifyAll() {
-        this.futex.fetchAdd(1u, Relaxed)
+    public open fun notifyAll() {
+        this.futex.fetchAdd(1, Relaxed)
         futexWakeAll(this.futex)
     }
 
@@ -51,6 +47,6 @@ public open class Condvar(
     }
 
     public companion object {
-        public fun new(): Condvar = Condvar(futex = Futex.new(0u))
+        public fun new(): Condvar = Condvar(futex = Futex.new(0))
     }
 }

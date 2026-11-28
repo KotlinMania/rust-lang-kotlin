@@ -1,8 +1,10 @@
 // port-lint: source sync/nonpoison/condvar.rs
 package io.github.kotlinmania.rustlang.std.sync.nonpoison.condvar
 
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
+import io.github.kotlinmania.rustlang.core.fmt.Error
+import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.task.wake.DebugStruct
 import io.github.kotlinmania.rustlang.core.time.Duration
 import io.github.kotlinmania.rustlang.std.sync.WaitTimeoutResult
 import io.github.kotlinmania.rustlang.std.sync.nonpoison.mutex.MutexGuard
@@ -293,9 +295,7 @@ public open class Condvar(
         while (condition(guard.derefMut())) {
             val timeout1 =
                 when (val matchVal = dur.checkedSub(start.elapsed())) {
-                    null -> {
-                        return WaitTimeoutResult(true)
-                    }
+                    null -> { return WaitTimeoutResult(true) }
                     else -> {
                         val timeout = matchVal
                         timeout
@@ -392,16 +392,11 @@ public open class Condvar(
      * }
      * ```
      */
-    @kotlin.jvm.JvmName("rustNotifyAll")
-    public fun notifyAll() {
+    public open fun notifyAll() {
         this.inner.notifyAll()
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
-        run {
-            DebugStruct(f, "Condvar").finishNonExhaustive()
-            Result.Ok(Unit)
-        }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Condvar").finishNonExhaustive(); Result.Ok<Unit, Error>(Unit) }
 
     public companion object {
         /**
@@ -416,12 +411,7 @@ public open class Condvar(
          * val condvar = Condvar.new()
          * ```
          */
-        public fun new(): Condvar =
-            Condvar(
-                inner =
-                    io.github.kotlinmania.rustlang.std.sys.sync.condvar.futex.Condvar
-                        .new(),
-            )
+        public fun new(): Condvar = Condvar(inner = io.github.kotlinmania.rustlang.std.sys.sync.condvar.new())
 
         /**
          * Creates a `Condvar` which is ready to be waited on and notified.

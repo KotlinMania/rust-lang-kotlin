@@ -99,4 +99,4 @@ public interface Future<Output> {
     public fun poll(cx: Context): Poll<Output>
 }
 
-public fun <Output, P : Future<Output>> Pin<P>.poll(cx: Context): Poll<Output> = this.pointer.poll(cx)
+public fun <P> Pin<P>.poll(cx: Context): Poll<Output> = Target.poll(this.asDerefMut(), cx)

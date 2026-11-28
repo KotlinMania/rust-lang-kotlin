@@ -6,14 +6,10 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Acquire
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Relaxed
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Release
-import io.github.kotlinmania.rustlang.core.sync.atomic.compareExchange
-import io.github.kotlinmania.rustlang.core.sync.atomic.load
-import io.github.kotlinmania.rustlang.core.sync.atomic.new
-import io.github.kotlinmania.rustlang.core.sync.atomic.swap
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.SmallFutex
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.SmallPrimitive
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWait
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWake
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.SmallFutex
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.SmallPrimitive
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.futexWait
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.futexWake
 
 public typealias Futex = SmallFutex
 
@@ -41,15 +37,12 @@ public open class Mutex(
         if (state == UNLOCKED) {
             run {
                 val matchVal = this.futex.compareExchange(UNLOCKED, LOCKED, Acquire, Relaxed)
-                when (matchVal) {
-                    is Result.Ok<*, *> -> {
-                        return
-                    }
-                    is Result.Err<*, *> -> {
-                        val s = matchVal.errValue()
-                        state = s
-                    }
-                }
+                when (matchVal) { is Result.Ok<*, *> -> {
+                    return
+                }; is Result.Err<*, *> -> {
+                    val s = matchVal.errValue()
+                    state = s
+                } }
             }
         }
         while (true) {
@@ -75,8 +68,8 @@ public open class Mutex(
             val state = this.futex.load(Relaxed)
             // We stop spinning when the mutex is UNLOCKED,
             // but also when it's CONTENDED.
-            if (state != LOCKED || spin == 0) {
-                return state
+            if (state != LOCKED.toInt() || spin == 0) {
+                return state.toUInt()
             }
             kmSpinLoopHint()
             spin -= 1
