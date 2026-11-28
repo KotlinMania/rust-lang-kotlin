@@ -4,33 +4,12 @@ package io.github.kotlinmania.rustlang.core.cell.once
 
 import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
 import io.github.kotlinmania.rustlang.core.clone.clone
+import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
-
-private class DebugTuple(
-    private val out: StringBuilder,
-    private val name: String,
-) {
-    private val fields: MutableList<String> = mutableListOf()
-
-    public fun field(value: Any?): DebugTuple =
-        apply {
-            fields.add(value.toString())
-        }
-
-    public fun finish() {
-        if (fields.isEmpty()) {
-            out.append(name)
-        } else if (name.isEmpty()) {
-            out.append("(${fields.joinToString(", ")})")
-        } else {
-            out.append("$name(${fields.joinToString(", ")})")
-        }
-    }
-}
 
 /**
  * A cell which can nominally be written to only once.

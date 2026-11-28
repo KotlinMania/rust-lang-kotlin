@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.rustlang.std.sys.os.cinterop
+headers = std_sys_os_wrapper.h
+headerFilter = std_sys_os_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = std_sys_os_wrapper.a

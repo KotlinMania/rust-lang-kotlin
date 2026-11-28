@@ -2576,3 +2576,27 @@ public fun I128.clampMagnitude(limit: U128): I128 {
     if (mag <= limit) return this
     return if (this.high < 0L) (U128.ZERO - limit).toI128() else limit.toI128()
 }
+
+public fun UInt.checkedIlog10(): UInt? = if (this == 0u) null else ilog10()
+
+public fun ULong.checkedIlog10(): UInt? = if (this == 0uL) null else ilog10()
+
+public fun Int.checkedAddUnsigned(rhs: UInt): Int? {
+    val maxAdd = Int.MAX_VALUE.toUInt() - this.toUInt()
+    return if (rhs > maxAdd) null else (this.toUInt() + rhs).toInt()
+}
+
+public fun Int.checkedSubUnsigned(rhs: UInt): Int? {
+    val maxSub = this.toUInt() - Int.MIN_VALUE.toUInt()
+    return if (rhs > maxSub) null else (this.toUInt() - rhs).toInt()
+}
+
+public fun Long.checkedAddUnsigned(rhs: ULong): Long? {
+    val maxAdd = Long.MAX_VALUE.toULong() - this.toULong()
+    return if (rhs > maxAdd) null else (this.toULong() + rhs).toLong()
+}
+
+public fun Long.checkedSubUnsigned(rhs: ULong): Long? {
+    val maxSub = this.toULong() - Long.MIN_VALUE.toULong()
+    return if (rhs > maxSub) null else (this.toULong() - rhs).toLong()
+}

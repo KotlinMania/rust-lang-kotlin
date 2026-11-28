@@ -630,7 +630,7 @@ coreObj.Set("kmRotateLeftU32", Napi::Function::New(env, [](const Napi::CallbackI
         return Napi::Number::New(info.Env(), static_cast<int32_t>(kmRotateLeftU32(static_cast<uint32_t>(kmCoreNapiArgU32(info[0])), kmCoreNapiArgU32(info[1]))));
     }));
 coreObj.Set("kmRotateLeftU64", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
-        return Napi::Number::New(info.Env(), static_cast<int32_t>(kmRotateLeftU64(static_cast<uint64_t>(kmCoreNapiArgU32(info[0])), kmCoreNapiArgU32(info[1]))));
+        return kmCoreReturnU64LoHi(info, kmRotateLeftU64(kmCoreNapiArgU64Pair(info, 0), kmCoreNapiArgU32(info[2])));
     }));
 coreObj.Set("kmRotateLeftU128", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
         uint64_t outLo = 0ULL, outHi = 0ULL;
@@ -649,7 +649,7 @@ coreObj.Set("kmRotateRightU32", Napi::Function::New(env, [](const Napi::Callback
         return Napi::Number::New(info.Env(), static_cast<int32_t>(kmRotateRightU32(static_cast<uint32_t>(kmCoreNapiArgU32(info[0])), kmCoreNapiArgU32(info[1]))));
     }));
 coreObj.Set("kmRotateRightU64", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
-        return Napi::Number::New(info.Env(), static_cast<int32_t>(kmRotateRightU64(static_cast<uint64_t>(kmCoreNapiArgU32(info[0])), kmCoreNapiArgU32(info[1]))));
+        return kmCoreReturnU64LoHi(info, kmRotateRightU64(kmCoreNapiArgU64Pair(info, 0), kmCoreNapiArgU32(info[2])));
     }));
 coreObj.Set("kmRotateRightU128", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
         uint64_t outLo = 0ULL, outHi = 0ULL;

@@ -784,7 +784,7 @@ public open class Box<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <T, A> pinIn(x: T, alloc: A): Pin<Box<T, A>> where A : Allocator, A : StaticAllocator = Box.intoPin(Box.newIn(x, alloc))
+        public fun <T, A : StaticAllocator> pinIn(x: T, alloc: A): Pin<Box<T, A>> = Box.intoPin(Box.newIn(x, alloc))
 
         /**
          * Converts a `Holder<T>` into a `Holder<[T]>`
@@ -1556,7 +1556,7 @@ public open class Box<T, A : Allocator> internal constructor(
          * let bar = Pin.from(foo);
          * ```
          */
-        public fun <T, A> intoPin(boxed: Box<T, A>): Pin<Box<T, A>> where A : Allocator, A : StaticAllocator {
+        public fun <T, A : StaticAllocator> intoPin(boxed: Box<T, A>): Pin<Box<T, A>> {
             // SAFETY: It's not possible to move or replace the insides of a
             // `Pin<Holder<T>>` when `T: !Unpin`, so it's safe to pin it directly
             // so long as the allocator promises to not break the pinning invariants.

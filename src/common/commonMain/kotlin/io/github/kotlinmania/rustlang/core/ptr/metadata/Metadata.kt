@@ -6,6 +6,7 @@ import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
 import io.github.kotlinmania.rustlang.core.clone.TrivialClone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.cmp
+import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.intrinsics.aggregateRawPtr
 import io.github.kotlinmania.rustlang.core.intrinsics.ptrMetadata
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -17,28 +18,6 @@ import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
 
 public typealias Metadata = Int
-
-private class DebugTuple(
-    private val out: StringBuilder,
-    private val name: String,
-) {
-    private val fields: MutableList<String> = mutableListOf()
-
-    public fun field(value: Any?): DebugTuple =
-        apply {
-            fields.add(value.toString())
-        }
-
-    public fun finish() {
-        if (fields.isEmpty()) {
-            out.append(name)
-        } else if (name.isEmpty()) {
-            out.append("(${fields.joinToString(", ")})")
-        } else {
-            out.append("$name(${fields.joinToString(", ")})")
-        }
-    }
-}
 
 /**
  * Provides the pointer metadata type of any pointed-to type.
