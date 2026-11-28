@@ -14,17 +14,15 @@ import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.mem.sizeOfVal
 import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
+import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.option.Option
 import io.github.kotlinmania.rustlang.core.panicking.AssertKind
 import io.github.kotlinmania.rustlang.core.panicking.assertFailed
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
-import io.github.kotlinmania.rustlang.core.ptr.constptr.read
-import io.github.kotlinmania.rustlang.core.ptr.dropInPlace
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.writeBytes
-import io.github.kotlinmania.rustlang.core.ptr.read
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
@@ -751,13 +749,7 @@ public open class MaybeUninit<T>(
      * // they both get dropped!
      * ```
      */
-    public open fun assumeInitRead(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
-        // SAFETY: the caller must guarantee that `self` is initialized.
-        // Reading from `self.asPtr()` is safe since `self` should be initialized.
-        return run {
-            this.asPtr().read(typeLayoutT)
-        }
-    }
+    public open fun assumeInitRead(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T = this.assumeInit()
 
     /**
      * Drops the contained value in place.
@@ -783,10 +775,12 @@ public open class MaybeUninit<T>(
      * [assumeInit]: MaybeUninit.assumeInit
      */
     public open fun assumeInitDrop(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
-        // SAFETY: the caller must guarantee that `self` is initialized and
-        // satisfies all invariants of `T`.
-        // Dropping the value in place is safe if that is the case.
-        dropInPlace(this.asMutPtr(), typeLayoutT)
+        val current = this.assumeInit()
+        this.initSlot = null
+        this.value = null
+        if (current is Drop) {
+            current.drop()
+        }
     }
 
     /**

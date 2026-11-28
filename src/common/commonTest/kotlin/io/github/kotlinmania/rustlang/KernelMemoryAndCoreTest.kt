@@ -530,7 +530,9 @@ class KernelMemoryAndCoreTest {
         assertEquals("{a, b}", setOut.toString())
 
         val mapOut = StringBuilder()
-        DebugMap(mapOut).entry("k", 42).key("m").value(99).finish()
+        val debugMap = DebugMap(mapOut).entry("k", 42)
+        debugMap.key("m").value(99)
+        debugMap.finish()
         assertEquals("{k: 42, m: 99}", mapOut.toString())
 
         val fmtErr = Error.default()

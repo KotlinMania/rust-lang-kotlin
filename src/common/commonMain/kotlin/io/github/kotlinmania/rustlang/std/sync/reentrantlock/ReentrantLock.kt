@@ -2,6 +2,7 @@
 package io.github.kotlinmania.rustlang.std.sync.reentrantlock
 
 import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.intrinsics.KmForgettableResource
 import io.github.kotlinmania.rustlang.core.intrinsics.KmResourceCleaner
 import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
@@ -12,7 +13,6 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicU64
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Relaxed
 import io.github.kotlinmania.rustlang.core.sync.atomic.store
-import io.github.kotlinmania.rustlang.core.task.wake.DebugStruct
 import io.github.kotlinmania.rustlang.std.sys.sync.mutex.futex.Mutex
 import io.github.kotlinmania.rustlang.std.thread.current.currentId
 import io.github.kotlinmania.rustlang.std.thread.id.ThreadId

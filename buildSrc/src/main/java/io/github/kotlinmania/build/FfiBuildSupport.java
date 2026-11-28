@@ -560,6 +560,8 @@ public final class FfiBuildSupport {
                     cmd.add(outFile.getAbsolutePath());
                     if (isWindowsHost) {
                         cmd.add("-lws2_32");
+                    } else if (!isMacHost) {
+                        cmd.add("-lm");
                     }
                     task.getExecOperations().exec(s -> s.commandLine(cmd)).assertNormalExitValue();
                 } finally {
@@ -646,6 +648,7 @@ public final class FfiBuildSupport {
             }
             task.getInputs().property("androidMinSdk", configuredMinSdk);
             task.getInputs().property("androidArm64BranchProtection", "standard");
+            task.getInputs().property("androidLinkLibs", "-lm");
             task.getInputs().files(project.fileTree(jvmMainCDir, spec -> spec.include("*.c", "*.S", "*.s", "*.h")));
             task.getInputs().files(project.fileTree("src/native/interop/cinterop", spec -> spec.include("*.h", "*.S", "*.s")));
             task.getNativeDirectory().set(project.getLayout().getBuildDirectory().dir("android-jni-" + variantLower));
@@ -738,7 +741,7 @@ public final class FfiBuildSupport {
                         for (File asmObj : asmObjs) {
                             cmd.add(asmObj.getAbsolutePath());
                         }
-                        cmd.addAll(List.of("-o", output.getAbsolutePath()));
+                        cmd.addAll(List.of("-o", output.getAbsolutePath(), "-lm"));
                         task.getExecOperations().exec(s -> s.commandLine(cmd)).assertNormalExitValue();
                     } finally {
                         for (File asmObj : asmObjs) {

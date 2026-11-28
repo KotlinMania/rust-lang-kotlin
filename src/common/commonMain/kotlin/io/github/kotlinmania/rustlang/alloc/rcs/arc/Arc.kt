@@ -1029,7 +1029,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * Constructs a new `Pin<Arc<T, A>>` in the provided allocator. If `T` does not implement `Unpin`,
          * then `data` will be pinned in memory and unable to be moved.
          */
-        public fun <T, A> pinIn(data: T, alloc: A): Pin<Arc<T, A>> where A : Allocator, A : StaticAllocator {
+        public fun <T, A : StaticAllocator> pinIn(data: T, alloc: A): Pin<Arc<T, A>> {
             // SAFETY: We own and create the pinned pointer.
             return Pin.newUnchecked(Arc.newIn(data, alloc))
         }
@@ -1038,7 +1038,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * Constructs a new `Pin<Arc<T, A>>` in the provided allocator, return an error if allocation
          * fails.
          */
-        public fun <T, A> tryPinIn(data: T, alloc: A): Result<Pin<Arc<T, A>>, AllocError> where A : Allocator, A : StaticAllocator {
+        public fun <T, A : StaticAllocator> tryPinIn(data: T, alloc: A): Result<Pin<Arc<T, A>>, AllocError> {
             // SAFETY: We own and create the pinned pointer.
             return Result.Ok<Pin<Arc<T, A>>, AllocError>(
                 Pin.newUnchecked(
@@ -1670,7 +1670,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * val weakFive = Arc.downgrade(five)
          * ```
          */
-        public fun <T, A> downgrade(thisRef: Arc<T, A>): Weak<T, A> where A : Allocator, A : AllocatorClone {
+        public fun <T, A : AllocatorClone> downgrade(thisRef: Arc<T, A>): Weak<T, A> {
             var cur = thisRef.inner().weak.load(Relaxed)
             while (true) {
                 if (cur == Int.MAX_VALUE) {
@@ -1777,7 +1777,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <A> incrementStrongCountIn(ptr: ConstPtr, alloc: A) where A : Allocator, A : AllocatorClone {
+        public fun <A : AllocatorClone> incrementStrongCountIn(ptr: ConstPtr, alloc: A) {
             val temp = Arc.fromRawIn<Any?, A>(ptr, alloc)
             val cloned = temp.clone()
             temp.disarmCleaner()

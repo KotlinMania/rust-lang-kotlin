@@ -13,7 +13,8 @@ import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.num.wrappingMul
 import io.github.kotlinmania.rustlang.core.result.Result
 
-private inline fun <T, R> Iterator<T>.kmFold(
+@PublishedApi
+internal inline fun <T, R> Iterator<T>.kmFold(
     initial: R,
     operation: (R, T) -> R,
 ): R {
@@ -36,10 +37,18 @@ private inline fun <T, R> Iterator<T>.kmFold(
  */
 public interface Sum<A, T> {
     /**
-     * Takes an iterator and generates `Self` from the elements by "summing up"
+     * Takes a sequence of elements and generates `Self` from the elements by "summing up"
      * the items.
      */
-    public fun <I : Iterator<A>> sum(iter: I): T
+    public fun sum(items: List<A>): T
+}
+
+public inline fun <A, T, reified I : Iterator<A>> Sum<A, T>.sum(iter: I): T {
+    val items = mutableListOf<A>()
+    while (iter.hasNext()) {
+        items.add(iter.next())
+    }
+    return this.sum(items)
 }
 
 /**
@@ -55,215 +64,231 @@ public interface Sum<A, T> {
  */
 public interface Product<A, T> {
     /**
-     * Takes an iterator and generates `Self` from the elements by multiplying
+     * Takes a sequence of elements and generates `Self` from the elements by multiplying
      * the items.
      */
-    public fun <I : Iterator<A>> product(iter: I): T
+    public fun product(items: List<A>): T
 }
 
-public fun <I : Iterator<Byte>> sumByte(iter: I): Byte = iter.kmFold(0.toByte(), { a, b -> (a.toInt() + b.toInt()).toByte() })
+public inline fun <A, T, reified I : Iterator<A>> Product<A, T>.product(iter: I): T {
+    val items = mutableListOf<A>()
+    while (iter.hasNext()) {
+        items.add(iter.next())
+    }
+    return this.product(items)
+}
 
-public fun <I : Iterator<Byte>> productByte(iter: I): Byte = iter.kmFold(1.toByte(), { a, b -> (a.toInt() * b.toInt()).toByte() })
+public fun sumByte(items: List<Byte>): Byte = items.iterator().kmFold(0.toByte(), { a, b -> (a.toInt() + b.toInt()).toByte() })
 
-public fun <I : Iterator<Short>> sumShort(iter: I): Short = iter.kmFold(0.toShort(), { a, b -> (a.toInt() + b.toInt()).toShort() })
+public inline fun <reified I : Iterator<Byte>> sumByte(iter: I): Byte = iter.kmFold(0.toByte(), { a, b -> (a.toInt() + b.toInt()).toByte() })
 
-public fun <I : Iterator<Short>> productShort(iter: I): Short = iter.kmFold(1.toShort(), { a, b -> (a.toInt() * b.toInt()).toShort() })
+public fun productByte(items: List<Byte>): Byte = items.iterator().kmFold(1.toByte(), { a, b -> (a.toInt() * b.toInt()).toByte() })
 
-public fun <I : Iterator<Int>> sumInt(iter: I): Int = iter.kmFold(0, { a, b -> a + b })
+public inline fun <reified I : Iterator<Byte>> productByte(iter: I): Byte = iter.kmFold(1.toByte(), { a, b -> (a.toInt() * b.toInt()).toByte() })
 
-public fun <I : Iterator<Int>> productInt(iter: I): Int = iter.kmFold(1, { a, b -> a * b })
+public fun sumShort(items: List<Short>): Short = items.iterator().kmFold(0.toShort(), { a, b -> (a.toInt() + b.toInt()).toShort() })
 
-public fun <I : Iterator<Long>> sumLong(iter: I): Long = iter.kmFold(0L, { a, b -> a + b })
+public inline fun <reified I : Iterator<Short>> sumShort(iter: I): Short = iter.kmFold(0.toShort(), { a, b -> (a.toInt() + b.toInt()).toShort() })
 
-public fun <I : Iterator<Long>> productLong(iter: I): Long = iter.kmFold(1L, { a, b -> a * b })
+public fun productShort(items: List<Short>): Short = items.iterator().kmFold(1.toShort(), { a, b -> (a.toInt() * b.toInt()).toShort() })
 
-public fun <I : Iterator<I128>> sumI128(iter: I): I128 = iter.kmFold(I128.ZERO, { a, b -> a + b })
+public inline fun <reified I : Iterator<Short>> productShort(iter: I): Short = iter.kmFold(1.toShort(), { a, b -> (a.toInt() * b.toInt()).toShort() })
 
-public fun <I : Iterator<I128>> productI128(iter: I): I128 = iter.kmFold(I128.ONE, { a, b -> a * b })
+public fun sumInt(items: List<Int>): Int = items.iterator().kmFold(0, { a, b -> a + b })
 
-public fun <I : Iterator<UByte>> sumUByte(iter: I): UByte = iter.kmFold(0u.toUByte(), { a, b -> (a.toUInt() + b.toUInt()).toUByte() })
+public inline fun <reified I : Iterator<Int>> sumInt(iter: I): Int = iter.kmFold(0, { a, b -> a + b })
 
-public fun <I : Iterator<UByte>> productUByte(iter: I): UByte = iter.kmFold(1u.toUByte(), { a, b -> (a.toUInt() * b.toUInt()).toUByte() })
+public fun productInt(items: List<Int>): Int = items.iterator().kmFold(1, { a, b -> a * b })
 
-public fun <I : Iterator<UShort>> sumUShort(iter: I): UShort = iter.kmFold(0u.toUShort(), { a, b -> (a.toUInt() + b.toUInt()).toUShort() })
+public inline fun <reified I : Iterator<Int>> productInt(iter: I): Int = iter.kmFold(1, { a, b -> a * b })
 
-public fun <I : Iterator<UShort>> productUShort(iter: I): UShort = iter.kmFold(1u.toUShort(), { a, b -> (a.toUInt() * b.toUInt()).toUShort() })
+public fun sumLong(items: List<Long>): Long = items.iterator().kmFold(0L, { a, b -> a + b })
 
-public fun <I : Iterator<UInt>> sumUInt(iter: I): UInt = iter.kmFold(0u, { a, b -> a + b })
+public inline fun <reified I : Iterator<Long>> sumLong(iter: I): Long = iter.kmFold(0L, { a, b -> a + b })
 
-public fun <I : Iterator<UInt>> productUInt(iter: I): UInt = iter.kmFold(1u, { a, b -> a * b })
+public fun productLong(items: List<Long>): Long = items.iterator().kmFold(1L, { a, b -> a * b })
 
-public fun <I : Iterator<ULong>> sumULong(iter: I): ULong = iter.kmFold(0uL, { a, b -> a + b })
+public inline fun <reified I : Iterator<Long>> productLong(iter: I): Long = iter.kmFold(1L, { a, b -> a * b })
 
-public fun <I : Iterator<ULong>> productULong(iter: I): ULong = iter.kmFold(1uL, { a, b -> a * b })
+public fun sumI128(items: List<I128>): I128 = items.iterator().kmFold(I128.ZERO, { a, b -> a + b })
 
-public fun <I : Iterator<U128>> sumU128(iter: I): U128 = iter.kmFold(U128.ZERO, { a, b -> a + b })
+public inline fun <reified I : Iterator<I128>> sumI128(iter: I): I128 = iter.kmFold(I128.ZERO, { a, b -> a + b })
 
-public fun <I : Iterator<U128>> productU128(iter: I): U128 = iter.kmFold(U128.ONE, { a, b -> a * b })
+public fun productI128(items: List<I128>): I128 = items.iterator().kmFold(I128.ONE, { a, b -> a * b })
 
-public fun <I : Iterator<Wrapping<Byte>>> sumWrappingByte(iter: I): Wrapping<Byte> = iter.kmFold(Wrapping(0.toByte()), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+public inline fun <reified I : Iterator<I128>> productI128(iter: I): I128 = iter.kmFold(I128.ONE, { a, b -> a * b })
 
-public fun <I : Iterator<Wrapping<Byte>>> productWrappingByte(iter: I): Wrapping<Byte> = iter.kmFold(Wrapping(1.toByte()), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+public fun sumUByte(items: List<UByte>): UByte = items.iterator().kmFold(0u.toUByte(), { a, b -> (a.toUInt() + b.toUInt()).toUByte() })
 
-public fun <I : Iterator<Wrapping<Short>>> sumWrappingShort(iter: I): Wrapping<Short> = iter.kmFold(Wrapping(0.toShort()), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+public inline fun <reified I : Iterator<UByte>> sumUByte(iter: I): UByte = iter.kmFold(0u.toUByte(), { a, b -> (a.toUInt() + b.toUInt()).toUByte() })
 
-public fun <I : Iterator<Wrapping<Short>>> productWrappingShort(iter: I): Wrapping<Short> = iter.kmFold(Wrapping(1.toShort()), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+public fun productUByte(items: List<UByte>): UByte = items.iterator().kmFold(1u.toUByte(), { a, b -> (a.toUInt() * b.toUInt()).toUByte() })
 
-public fun <I : Iterator<Wrapping<Int>>> sumWrappingInt(iter: I): Wrapping<Int> = iter.kmFold(Wrapping(0), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+public inline fun <reified I : Iterator<UByte>> productUByte(iter: I): UByte = iter.kmFold(1u.toUByte(), { a, b -> (a.toUInt() * b.toUInt()).toUByte() })
 
-public fun <I : Iterator<Wrapping<Int>>> productWrappingInt(iter: I): Wrapping<Int> = iter.kmFold(Wrapping(1), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+public fun sumUShort(items: List<UShort>): UShort = items.iterator().kmFold(0u.toUShort(), { a, b -> (a.toUInt() + b.toUInt()).toUShort() })
 
-public fun <I : Iterator<Wrapping<Long>>> sumWrappingLong(iter: I): Wrapping<Long> = iter.kmFold(Wrapping(0L), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+public inline fun <reified I : Iterator<UShort>> sumUShort(iter: I): UShort = iter.kmFold(0u.toUShort(), { a, b -> (a.toUInt() + b.toUInt()).toUShort() })
 
-public fun <I : Iterator<Wrapping<Long>>> productWrappingLong(iter: I): Wrapping<Long> = iter.kmFold(Wrapping(1L), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+public fun productUShort(items: List<UShort>): UShort = items.iterator().kmFold(1u.toUShort(), { a, b -> (a.toUInt() * b.toUInt()).toUShort() })
 
-public fun <I : Iterator<Wrapping<I128>>> sumWrappingI128(iter: I): Wrapping<I128> = iter.kmFold(Wrapping(I128.ZERO), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+public inline fun <reified I : Iterator<UShort>> productUShort(iter: I): UShort = iter.kmFold(1u.toUShort(), { a, b -> (a.toUInt() * b.toUInt()).toUShort() })
 
-public fun <I : Iterator<Wrapping<I128>>> productWrappingI128(iter: I): Wrapping<I128> = iter.kmFold(Wrapping(I128.ONE), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+public fun sumUInt(items: List<UInt>): UInt = items.iterator().kmFold(0u, { a, b -> a + b })
 
-public fun <I : Iterator<Wrapping<UByte>>> sumWrappingUByte(iter: I): Wrapping<UByte> = iter.kmFold(Wrapping(0u.toUByte()), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+public inline fun <reified I : Iterator<UInt>> sumUInt(iter: I): UInt = iter.kmFold(0u, { a, b -> a + b })
 
-public fun <I : Iterator<Wrapping<UByte>>> productWrappingUByte(iter: I): Wrapping<UByte> = iter.kmFold(Wrapping(1u.toUByte()), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+public fun productUInt(items: List<UInt>): UInt = items.iterator().kmFold(1u, { a, b -> a * b })
 
-public fun <I : Iterator<Wrapping<UShort>>> sumWrappingUShort(iter: I): Wrapping<UShort> = iter.kmFold(Wrapping(0u.toUShort()), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+public inline fun <reified I : Iterator<UInt>> productUInt(iter: I): UInt = iter.kmFold(1u, { a, b -> a * b })
 
-public fun <I : Iterator<Wrapping<UShort>>> productWrappingUShort(iter: I): Wrapping<UShort> = iter.kmFold(Wrapping(1u.toUShort()), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+public fun sumULong(items: List<ULong>): ULong = items.iterator().kmFold(0uL, { a, b -> a + b })
 
-public fun <I : Iterator<Wrapping<UInt>>> sumWrappingUInt(iter: I): Wrapping<UInt> = iter.kmFold(Wrapping(0u), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+public inline fun <reified I : Iterator<ULong>> sumULong(iter: I): ULong = iter.kmFold(0uL, { a, b -> a + b })
 
-public fun <I : Iterator<Wrapping<UInt>>> productWrappingUInt(iter: I): Wrapping<UInt> = iter.kmFold(Wrapping(1u), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+public fun productULong(items: List<ULong>): ULong = items.iterator().kmFold(1uL, { a, b -> a * b })
 
-public fun <I : Iterator<Wrapping<ULong>>> sumWrappingULong(iter: I): Wrapping<ULong> = iter.kmFold(Wrapping(0uL), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+public inline fun <reified I : Iterator<ULong>> productULong(iter: I): ULong = iter.kmFold(1uL, { a, b -> a * b })
 
-public fun <I : Iterator<Wrapping<ULong>>> productWrappingULong(iter: I): Wrapping<ULong> = iter.kmFold(Wrapping(1uL), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+public fun sumU128(items: List<U128>): U128 = items.iterator().kmFold(U128.ZERO, { a, b -> a + b })
 
-public fun <I : Iterator<Wrapping<U128>>> sumWrappingU128(iter: I): Wrapping<U128> = iter.kmFold(Wrapping(U128.ZERO), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+public inline fun <reified I : Iterator<U128>> sumU128(iter: I): U128 = iter.kmFold(U128.ZERO, { a, b -> a + b })
 
-public fun <I : Iterator<Wrapping<U128>>> productWrappingU128(iter: I): Wrapping<U128> = iter.kmFold(Wrapping(U128.ONE), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+public fun productU128(items: List<U128>): U128 = items.iterator().kmFold(U128.ONE, { a, b -> a * b })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
-public fun <I : Iterator<Saturating<UByte>>> sumSaturatingUByte(iter: I): Saturating<UByte> = iter.kmFold(Saturating(0u.toUByte()), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
+public inline fun <reified I : Iterator<U128>> productU128(iter: I): U128 = iter.kmFold(U128.ONE, { a, b -> a * b })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
-public fun <I : Iterator<Saturating<UByte>>> productSaturatingUByte(iter: I): Saturating<UByte> = iter.kmFold(Saturating(1u.toUByte()), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
+public inline fun <reified I : Iterator<Wrapping<Byte>>> sumWrappingByte(iter: I): Wrapping<Byte> = iter.kmFold(Wrapping(0.toByte()), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
+public inline fun <reified I : Iterator<Wrapping<Byte>>> productWrappingByte(iter: I): Wrapping<Byte> = iter.kmFold(Wrapping(1.toByte()), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
+public inline fun <reified I : Iterator<Wrapping<Short>>> sumWrappingShort(iter: I): Wrapping<Short> = iter.kmFold(Wrapping(0.toShort()), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
-public fun <I : Iterator<Saturating<UShort>>> sumSaturatingUShort(iter: I): Saturating<UShort> = iter.kmFold(Saturating(0u.toUShort()), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
+public inline fun <reified I : Iterator<Wrapping<Short>>> productWrappingShort(iter: I): Wrapping<Short> = iter.kmFold(Wrapping(1.toShort()), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
-public fun <I : Iterator<Saturating<UShort>>> productSaturatingUShort(iter: I): Saturating<UShort> = iter.kmFold(Saturating(1u.toUShort()), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
+public inline fun <reified I : Iterator<Wrapping<Int>>> sumWrappingInt(iter: I): Wrapping<Int> = iter.kmFold(Wrapping(0), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
+public inline fun <reified I : Iterator<Wrapping<Int>>> productWrappingInt(iter: I): Wrapping<Int> = iter.kmFold(Wrapping(1), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
+public inline fun <reified I : Iterator<Wrapping<Long>>> sumWrappingLong(iter: I): Wrapping<Long> = iter.kmFold(Wrapping(0L), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
-public fun <I : Iterator<Saturating<UInt>>> sumSaturatingUInt(iter: I): Saturating<UInt> = iter.kmFold(Saturating(0u), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
+public inline fun <reified I : Iterator<Wrapping<Long>>> productWrappingLong(iter: I): Wrapping<Long> = iter.kmFold(Wrapping(1L), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
-public fun <I : Iterator<Saturating<UInt>>> productSaturatingUInt(iter: I): Saturating<UInt> = iter.kmFold(Saturating(1u), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
+public inline fun <reified I : Iterator<Wrapping<I128>>> sumWrappingI128(iter: I): Wrapping<I128> = iter.kmFold(Wrapping(I128.ZERO), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
+public inline fun <reified I : Iterator<Wrapping<I128>>> productWrappingI128(iter: I): Wrapping<I128> = iter.kmFold(Wrapping(I128.ONE), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<UByte>>> sumWrappingUByte(iter: I): Wrapping<UByte> = iter.kmFold(Wrapping(0u.toUByte()), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<UByte>>> productWrappingUByte(iter: I): Wrapping<UByte> = iter.kmFold(Wrapping(1u.toUByte()), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<UShort>>> sumWrappingUShort(iter: I): Wrapping<UShort> = iter.kmFold(Wrapping(0u.toUShort()), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<UShort>>> productWrappingUShort(iter: I): Wrapping<UShort> = iter.kmFold(Wrapping(1u.toUShort()), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<UInt>>> sumWrappingUInt(iter: I): Wrapping<UInt> = iter.kmFold(Wrapping(0u), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<UInt>>> productWrappingUInt(iter: I): Wrapping<UInt> = iter.kmFold(Wrapping(1u), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<ULong>>> sumWrappingULong(iter: I): Wrapping<ULong> = iter.kmFold(Wrapping(0uL), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<ULong>>> productWrappingULong(iter: I): Wrapping<ULong> = iter.kmFold(Wrapping(1uL), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<U128>>> sumWrappingU128(iter: I): Wrapping<U128> = iter.kmFold(Wrapping(U128.ZERO), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<U128>>> productWrappingU128(iter: I): Wrapping<U128> = iter.kmFold(Wrapping(U128.ONE), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
+public inline fun <reified I : Iterator<Saturating<UByte>>> sumSaturatingUByte(iter: I): Saturating<UByte> = iter.kmFold(Saturating(0u.toUByte()), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
-public fun <I : Iterator<Saturating<ULong>>> sumSaturatingULong(iter: I): Saturating<ULong> = iter.kmFold(Saturating(0uL), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
+public inline fun <reified I : Iterator<Saturating<UByte>>> productSaturatingUByte(iter: I): Saturating<UByte> = iter.kmFold(Saturating(1u.toUByte()), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
-public fun <I : Iterator<Saturating<ULong>>> productSaturatingULong(iter: I): Saturating<ULong> = iter.kmFold(Saturating(1uL), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
+public inline fun <reified I : Iterator<Saturating<UShort>>> sumSaturatingUShort(iter: I): Saturating<UShort> = iter.kmFold(Saturating(0u.toUShort()), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
+public inline fun <reified I : Iterator<Saturating<UShort>>> productSaturatingUShort(iter: I): Saturating<UShort> = iter.kmFold(Saturating(1u.toUShort()), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
+public inline fun <reified I : Iterator<Saturating<UInt>>> sumSaturatingUInt(iter: I): Saturating<UInt> = iter.kmFold(Saturating(0u), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
-public fun <I : Iterator<Saturating<U128>>> sumSaturatingU128(iter: I): Saturating<U128> = iter.kmFold(Saturating(U128.ZERO), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
+public inline fun <reified I : Iterator<Saturating<UInt>>> productSaturatingUInt(iter: I): Saturating<UInt> = iter.kmFold(Saturating(1u), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
-public fun <I : Iterator<Saturating<U128>>> productSaturatingU128(iter: I): Saturating<U128> = iter.kmFold(Saturating(U128.ONE), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
+public inline fun <reified I : Iterator<Saturating<ULong>>> sumSaturatingULong(iter: I): Saturating<ULong> = iter.kmFold(Saturating(0uL), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
+public inline fun <reified I : Iterator<Saturating<ULong>>> productSaturatingULong(iter: I): Saturating<ULong> = iter.kmFold(Saturating(1uL), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
+public inline fun <reified I : Iterator<Saturating<U128>>> sumSaturatingU128(iter: I): Saturating<U128> = iter.kmFold(Saturating(U128.ZERO), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
-public fun <I : Iterator<Saturating<Int>>> sumSaturatingInt(iter: I): Saturating<Int> = iter.kmFold(Saturating(0), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
+public inline fun <reified I : Iterator<Saturating<U128>>> productSaturatingU128(iter: I): Saturating<U128> = iter.kmFold(Saturating(U128.ONE), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
-public fun <I : Iterator<Saturating<Int>>> productSaturatingInt(iter: I): Saturating<Int> = iter.kmFold(Saturating(1), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
+public inline fun <reified I : Iterator<Saturating<Int>>> sumSaturatingInt(iter: I): Saturating<Int> = iter.kmFold(Saturating(0), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
+public inline fun <reified I : Iterator<Saturating<Int>>> productSaturatingInt(iter: I): Saturating<Int> = iter.kmFold(Saturating(1), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
 
-/**
- * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
- */
+public fun sumF16(items: List<F16>): F16 = items.iterator().kmFold(F16.NEG_ZERO, { a, b -> a + b })
 
-public fun <I : Iterator<F16>> sumF16(iter: I): F16 = iter.kmFold(F16.NEG_ZERO, { a, b -> a + b })
+public inline fun <reified I : Iterator<F16>> sumF16(iter: I): F16 = iter.kmFold(F16.NEG_ZERO, { a, b -> a + b })
 
-public fun <I : Iterator<F16>> productF16(iter: I): F16 = iter.kmFold(F16.ONE, { a, b -> a * b })
+public fun productF16(items: List<F16>): F16 = items.iterator().kmFold(F16.ONE, { a, b -> a * b })
 
-public fun <I : Iterator<Float>> sumFloat(iter: I): Float = iter.kmFold(-0.0f, { a, b -> a + b })
+public inline fun <reified I : Iterator<F16>> productF16(iter: I): F16 = iter.kmFold(F16.ONE, { a, b -> a * b })
 
-public fun <I : Iterator<Float>> productFloat(iter: I): Float = iter.kmFold(1.0f, { a, b -> a * b })
+public fun sumFloat(items: List<Float>): Float = items.iterator().kmFold(-0.0f, { a, b -> a + b })
 
-public fun <I : Iterator<Double>> sumDouble(iter: I): Double = iter.kmFold(-0.0, { a, b -> a + b })
+public inline fun <reified I : Iterator<Float>> sumFloat(iter: I): Float = iter.kmFold(-0.0f, { a, b -> a + b })
 
-public fun <I : Iterator<Double>> productDouble(iter: I): Double = iter.kmFold(1.0, { a, b -> a * b })
+public fun productFloat(items: List<Float>): Float = items.iterator().kmFold(1.0f, { a, b -> a * b })
 
-public fun <I : Iterator<F128>> sumF128(iter: I): F128 = iter.kmFold(F128.NEG_ZERO, { a, b -> a + b })
+public inline fun <reified I : Iterator<Float>> productFloat(iter: I): Float = iter.kmFold(1.0f, { a, b -> a * b })
 
-public fun <I : Iterator<F128>> productF128(iter: I): F128 = iter.kmFold(F128.ONE, { a, b -> a * b })
+public fun sumDouble(items: List<Double>): Double = items.iterator().kmFold(-0.0, { a, b -> a + b })
+
+public inline fun <reified I : Iterator<Double>> sumDouble(iter: I): Double = iter.kmFold(-0.0, { a, b -> a + b })
+
+public fun productDouble(items: List<Double>): Double = items.iterator().kmFold(1.0, { a, b -> a * b })
+
+public inline fun <reified I : Iterator<Double>> productDouble(iter: I): Double = iter.kmFold(1.0, { a, b -> a * b })
+
+public fun sumF128(items: List<F128>): F128 = items.iterator().kmFold(F128.NEG_ZERO, { a, b -> a + b })
+
+public inline fun <reified I : Iterator<F128>> sumF128(iter: I): F128 = iter.kmFold(F128.NEG_ZERO, { a, b -> a + b })
+
+public fun productF128(items: List<F128>): F128 = items.iterator().kmFold(F128.ONE, { a, b -> a * b })
+
+public inline fun <reified I : Iterator<F128>> productF128(iter: I): F128 = iter.kmFold(F128.ONE, { a, b -> a * b })
 
 /**
  * Takes each element in the [Iterator]: if it is an [Err], no further
@@ -289,7 +314,7 @@ public fun <I : Iterator<F128>> productF128(iter: I): F128 = iter.kmFold(F128.ON
  * check(res1 == Result.failure("Negative element found"))
  * ```
  */
-public fun <T, U, E, I> sumResultTE(
+public inline fun <T, U, E, reified I> sumResultTE(
     iter: I,
     sumImpl: Sum<U, T>,
 ): Result<T, E> where T : Sum<U, T>, I : Iterator<Result<U, E>> {
@@ -304,7 +329,7 @@ public fun <T, U, E, I> sumResultTE(
             }
         }
     }
-    return Result.Ok(sumImpl.sum(values.iterator()))
+    return Result.Ok(sumImpl.sum(values))
 }
 
 /**
@@ -326,7 +351,7 @@ public fun <T, U, E, I> sumResultTE(
  * check(total1.isErr())
  * ```
  */
-public fun <T, U, E, I> productResultTE(
+public inline fun <T, U, E, reified I> productResultTE(
     iter: I,
     productImpl: Product<U, T>,
 ): Result<T, E> where T : Product<U, T>, I : Iterator<Result<U, E>> {
@@ -341,7 +366,7 @@ public fun <T, U, E, I> productResultTE(
             }
         }
     }
-    return Result.Ok(productImpl.product(values.iterator()))
+    return Result.Ok(productImpl.product(values))
 }
 
 /**
@@ -363,7 +388,7 @@ public fun <T, U, E, I> productResultTE(
  * check(total1 == null)
  * ```
  */
-public fun <T, U, I> sumOptionT(
+public inline fun <T, U, reified I> sumOptionT(
     iter: I,
     sumImpl: Sum<U, T>,
 ): T? where T : Sum<U, T>, I : Iterator<U?> {
@@ -372,7 +397,7 @@ public fun <T, U, I> sumOptionT(
         val item = iter.next() ?: return null
         values.add(item)
     }
-    return sumImpl.sum(values.iterator())
+    return sumImpl.sum(values)
 }
 
 /**
@@ -394,7 +419,7 @@ public fun <T, U, I> sumOptionT(
  * check(total1 == null)
  * ```
  */
-public fun <T, U, I> productOptionT(
+public inline fun <T, U, reified I> productOptionT(
     iter: I,
     productImpl: Product<U, T>,
 ): T? where T : Product<U, T>, I : Iterator<U?> {
@@ -403,5 +428,5 @@ public fun <T, U, I> productOptionT(
         val item = iter.next() ?: return null
         values.add(item)
     }
-    return productImpl.product(values.iterator())
+    return productImpl.product(values)
 }

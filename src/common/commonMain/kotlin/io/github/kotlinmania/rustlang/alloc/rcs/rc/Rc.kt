@@ -1159,7 +1159,7 @@ public open class Rc<T, A : Allocator> internal constructor(
          * Constructs a new `Pin<Rc<T>>` in the provided allocator. If `T` does not implement `Unpin`, then
          * `value` will be pinned in memory and unable to be moved.
          */
-        public fun <T, A> pinIn(value: T, alloc: A): Pin<Rc<T, A>> where A : Allocator, A : StaticAllocator {
+        public fun <T, A : StaticAllocator> pinIn(value: T, alloc: A): Pin<Rc<T, A>> {
             // SAFETY: We own and create the pinned pointer.
             return Pin.newUnchecked(Rc.newIn(value, alloc))
         }
@@ -1592,7 +1592,7 @@ public open class Rc<T, A : Allocator> internal constructor(
          * val weakFive = Rc.downgrade(five)
          * ```
          */
-        public fun <T, A> downgrade(thisRef: Rc<T, A>): Weak<T, A> where A : Allocator, A : AllocatorClone {
+        public fun <T, A : AllocatorClone> downgrade(thisRef: Rc<T, A>): Weak<T, A> {
             RcInnerSlotTable.withLock {
                 val entry = RcInnerSlotTable.getUnlocked<T>(thisRef.ptr.rawAddress)
                 if (entry != null) {
@@ -1664,7 +1664,7 @@ public open class Rc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <A> incrementStrongCountIn(ptr: ConstPtr, alloc: A) where A : Allocator, A : AllocatorClone {
+        public fun <A : AllocatorClone> incrementStrongCountIn(ptr: ConstPtr, alloc: A) {
             // Retain Rc, but don't touch refcount by wrapping in ManuallyDrop
             // ignore-tidy-undocumented-unchecked
             val r: Rc<Any?, A> = Rc.fromRawIn(ptr, alloc)

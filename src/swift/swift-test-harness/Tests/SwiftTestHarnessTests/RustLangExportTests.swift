@@ -182,5 +182,16 @@ struct RustLangExportTests {
 
         let fmtErr = FmtPkg.Error.Companion.shared.default()
         #expect(fmtErr.clone() == fmtErr)
+
+        typealias AccumPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.iter.traits.accum
+        typealias TimeCore = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.time
+        #expect(AccumPkg.sumInt(items: [1, 2, 3, 4]) == 10)
+        #expect(AccumPkg.productInt(items: [2, 3, 4]) == 24)
+        let summedDur = TimeCore.Duration.Companion.shared.sum(items: [
+            TimeCore.Duration.Companion.shared.fromSecs(secs: 2),
+            TimeCore.Duration.Companion.shared.fromMillis(millis: 500)
+        ])
+        #expect(summedDur.asSecs() == 2)
+        #expect(summedDur.subsecMillis() == 500)
     }
 }

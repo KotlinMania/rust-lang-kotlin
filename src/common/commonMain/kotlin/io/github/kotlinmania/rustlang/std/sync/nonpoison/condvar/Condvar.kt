@@ -1,8 +1,8 @@
 // port-lint: source sync/nonpoison/condvar.rs
 package io.github.kotlinmania.rustlang.std.sync.nonpoison.condvar
 
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.task.wake.DebugStruct
 import io.github.kotlinmania.rustlang.core.time.Duration
 import io.github.kotlinmania.rustlang.std.sync.WaitTimeoutResult
 import io.github.kotlinmania.rustlang.std.sync.nonpoison.mutex.MutexGuard

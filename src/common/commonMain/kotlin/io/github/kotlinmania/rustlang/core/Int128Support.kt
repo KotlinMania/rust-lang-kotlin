@@ -15,7 +15,7 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Sub
 public class U128(
     public val high: ULong = 0uL,
     public val low: ULong = 0uL,
-) {
+) : Comparable<U128> {
     public infix fun shr(bitCount: Int): U128 {
         val out = kmU128Shr(low, high, (bitCount and 127).toUInt())
         return U128(out.hi, out.lo)
@@ -139,7 +139,7 @@ public class U128(
 
     public fun toNeBytes(): UByteArray = toLeBytes()
 
-    public operator fun compareTo(other: U128): Int {
+    public override operator fun compareTo(other: U128): Int {
         val hc = high.compareTo(other.high)
         return if (hc != 0) hc else low.compareTo(other.low)
     }
@@ -216,7 +216,7 @@ public class U128(
 public class I128(
     public val high: Long = 0L,
     public val low: ULong = 0uL,
-) {
+) : Comparable<I128> {
     public infix fun shr(bitCount: Int): I128 {
         val out = kmI128Shr(low, high.toULong(), (bitCount and 127).toUInt())
         return I128(out.hi.toLong(), out.lo)
@@ -317,7 +317,7 @@ public class I128(
         return acc
     }
 
-    public operator fun compareTo(other: I128): Int {
+    public override operator fun compareTo(other: I128): Int {
         val hc = high.compareTo(other.high)
         return if (hc != 0) hc else low.compareTo(other.low)
     }

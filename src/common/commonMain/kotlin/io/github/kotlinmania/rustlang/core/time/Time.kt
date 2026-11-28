@@ -119,7 +119,7 @@ public open class Duration(
 
     override fun hashCode(): Int = 31 * this.secs.hashCode() + this.nanos.asInner().hashCode()
 
-    public override fun <I : Iterator<Duration>> sum(iter: I): Duration = Duration.sum(iter)
+    public override fun sum(items: List<Duration>): Duration = Duration.sum(items)
 
     /**
      * Returns true if this `Duration` spans no time.
@@ -1396,30 +1396,16 @@ public open class Duration(
                 }
             }
 
-        public fun <I : Iterator<Duration>> sum(iter: I): Duration =
-            run {
-                var totalSecs: ULong = 0uL
-                var totalNanos: ULong = 0uL
-                for (entry in iter) {
-                    totalSecs = (totalSecs.checkedAdd(entry.secs) ?: error("sum over duration iterator should not overflow u64::MAX"))
-                    totalNanos =
-                        when (val matchVal = totalNanos.checkedAdd(entry.nanos.asInner().toULong())) {
-                            null -> {
-                                totalSecs = (totalSecs.checkedAdd(totalNanos / NANOS_PER_SEC.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
-                                (totalNanos % NANOS_PER_SEC.toULong()) + entry.nanos.asInner().toULong()
-                            }
-                            else -> {
-                                val n = matchVal
-                                n
-                            }
-                        }
-                }
-                totalSecs = (totalSecs.checkedAdd(totalNanos / NANOS_PER_SEC.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
-                totalNanos %= NANOS_PER_SEC.toULong()
-                Duration.new(totalSecs, totalNanos.toUInt())
-            }
+        public fun sum(items: List<Duration>): Duration = sumDurationIterator(items.iterator())
 
-        public fun <I : Iterator<Duration>> sumDuration(iter: I): Duration =
+        public inline fun <reified I : Iterator<Duration>> sum(iter: I): Duration = sumDurationIterator(iter)
+
+        public fun sumDuration(items: List<Duration>): Duration = sumDurationIterator(items.iterator())
+
+        public inline fun <reified I : Iterator<Duration>> sumDuration(iter: I): Duration = sumDurationIterator(iter)
+
+        @PublishedApi
+        internal fun sumDurationIterator(iter: Iterator<Duration>): Duration =
             run {
                 var totalSecs: ULong = 0uL
                 var totalNanos: ULong = 0uL

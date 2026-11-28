@@ -44,7 +44,7 @@ public open class ThreadId internal constructor(
 
     public var field0: NonZero<ULong, NonZeroU64Inner>
         get() = value
-        set(v) {
+        internal set(v) {
             value = v
         }
 

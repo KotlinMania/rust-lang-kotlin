@@ -1,8 +1,8 @@
 // port-lint: source sync/once.rs
 package io.github.kotlinmania.rustlang.std.sync.once
 
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.task.wake.DebugStruct
 
 /**
  * A low-level synchronization primitive for one-time global execution.
