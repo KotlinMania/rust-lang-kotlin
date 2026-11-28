@@ -8,7 +8,6 @@ import io.github.kotlinmania.rustlang.alloc.alloc.handleAllocError
 import io.github.kotlinmania.rustlang.alloc.borrow.Cow
 import io.github.kotlinmania.rustlang.alloc.borrow.ToOwned
 import io.github.kotlinmania.rustlang.alloc.boxed.Box
-import io.github.kotlinmania.rustlang.alloc.rcs.rc.MarkerEq
 import io.github.kotlinmania.rustlang.alloc.rcs.rc.isDangling
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.core.RustAny
@@ -18,82 +17,63 @@ import io.github.kotlinmania.rustlang.core.alloc.AllocatorClone
 import io.github.kotlinmania.rustlang.core.alloc.AllocatorNightly
 import io.github.kotlinmania.rustlang.core.alloc.StaticAllocator
 import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
+import io.github.kotlinmania.rustlang.core.borrow.Borrow
 import io.github.kotlinmania.rustlang.core.borrow.BorrowMut
+import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.clone.CloneToUninit
 import io.github.kotlinmania.rustlang.core.clone.Share
 import io.github.kotlinmania.rustlang.core.clone.UseCloned
-import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
+import io.github.kotlinmania.rustlang.core.convert.AsMut
+import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.error.Error
+import io.github.kotlinmania.rustlang.core.error.Request
 import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
-import io.github.kotlinmania.rustlang.core.fmt.Error
+import io.github.kotlinmania.rustlang.core.intrinsics.KmForgettableResource
+import io.github.kotlinmania.rustlang.core.intrinsics.KmResourceCleaner
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAbort
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAtomicCxchgU32
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAtomicStoreU32
+import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
 import io.github.kotlinmania.rustlang.core.intrinsics.kmSpinLoopHint
-import io.github.kotlinmania.rustlang.core.iter
-import io.github.kotlinmania.rustlang.core.mem.AlignedTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU32
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU64
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.addrOfMut
 import io.github.kotlinmania.rustlang.core.mem.alignOf
 import io.github.kotlinmania.rustlang.core.mem.alignment.Alignment
-import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
-import io.github.kotlinmania.rustlang.core.mem.forget
-import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
+import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
+import io.github.kotlinmania.rustlang.core.mem.kmPartialCompareValues
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
-import io.github.kotlinmania.rustlang.core.mem.sizeOfVal
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
+import io.github.kotlinmania.rustlang.core.ops.deref.Deref
+import io.github.kotlinmania.rustlang.core.ops.deref.DerefMut
 import io.github.kotlinmania.rustlang.core.ops.deref.DerefPure
-import io.github.kotlinmania.rustlang.core.ops.trytrait.Residual
-import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
+import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.pin.Pin
 import io.github.kotlinmania.rustlang.core.pin.PinSafePointer
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.addrEq
-import io.github.kotlinmania.rustlang.core.ptr.constptr.add
-import io.github.kotlinmania.rustlang.core.ptr.constptr.asRef
-import io.github.kotlinmania.rustlang.core.ptr.constptr.byteAdd
-import io.github.kotlinmania.rustlang.core.ptr.constptr.byteSub
-import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
-import io.github.kotlinmania.rustlang.core.ptr.constptr.castSlice
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.constptr.read
-import io.github.kotlinmania.rustlang.core.ptr.constptr.withMetadataOf
-import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
-import io.github.kotlinmania.rustlang.core.ptr.dropInPlace
-import io.github.kotlinmania.rustlang.core.ptr.eq
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.byteAdd
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.byteSub
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.castSlice
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.withMetadataOf
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
-import io.github.kotlinmania.rustlang.core.ptr.read
-import io.github.kotlinmania.rustlang.core.ptr.withoutProvenance
-import io.github.kotlinmania.rustlang.core.ptr.write
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.asPtr
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicUsize
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Acquire
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Relaxed
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Release
-import io.github.kotlinmania.rustlang.core.sync.atomic.asPtr
 import io.github.kotlinmania.rustlang.core.sync.atomic.compareExchange
 import io.github.kotlinmania.rustlang.core.sync.atomic.compareExchangeWeak
 import io.github.kotlinmania.rustlang.core.sync.atomic.fetchAdd
 import io.github.kotlinmania.rustlang.core.sync.atomic.fetchSub
+import io.github.kotlinmania.rustlang.core.sync.atomic.fromPtr
 import io.github.kotlinmania.rustlang.core.sync.atomic.load
 import io.github.kotlinmania.rustlang.core.sync.atomic.store
+import io.github.kotlinmania.rustlang.core.sync.atomic.tryUpdate
 
 /**
  * A soft limit on the amount of references that may be made to an `Arc`.
@@ -106,7 +86,7 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.store
  *
  * See comment in `Arc.clone`.
  */
-public val MAX_REFCOUNT: Int = (Int.MAX_VALUE)
+public val MAX_REFCOUNT: Int = Int.MAX_VALUE / 2
 
 public fun panicArcOverflow(): Nothing {
     error("Arc counter overflow")
@@ -283,39 +263,362 @@ public fun panicArcOverflow(): Nothing {
  * See the [`rc` documentation][rcExamples] for more examples of reference
  * counting in general.
  */
+internal const val ARC_HEADER_BYTES: Int = 16
+private const val ARC_DANGLING_ADDR: Long = Int.MAX_VALUE.toLong()
+private val ARC_HEADER_LAYOUT: Layout = Layout.fromSizeAlignUnchecked(ARC_HEADER_BYTES, 8)
+
+private fun arcOrderingFromCmpInt(cmp: Int): Ordering =
+    when {
+        cmp < 0 -> Ordering.Less
+        cmp > 0 -> Ordering.Greater
+        else -> Ordering.Equal
+    }
+
+@Suppress("UNCHECKED_CAST")
+private fun <A : Allocator> kmCloneAlloc(alloc: A): A =
+    when (alloc) {
+        is Global -> Global() as A
+        is Clone<*> -> alloc.clone() as A
+        else -> alloc
+    }
+
+@Suppress("UNCHECKED_CAST")
+private fun <T, U> hasMatchingConcreteArcLayout(a: TypeLayout<T>, b: TypeLayout<U>): Boolean =
+    a !is UnresolvedTypeLayout &&
+        b !is UnresolvedTypeLayout &&
+        sizeOf(typeLayoutT = a) == sizeOf(typeLayoutT = b) &&
+        alignOf(typeLayoutT = a) == alignOf(typeLayoutT = b)
+
+private fun <T> safeArcValueLayout(typeLayout: TypeLayout<T>): Layout =
+    if (typeLayout !is UnresolvedTypeLayout) {
+        Layout.new(typeLayoutT = typeLayout)
+    } else {
+        Layout.fromSizeAlignUnchecked(0, 1)
+    }
+
+@Suppress("UNCHECKED_CAST")
+private fun <T> kmCloneValue(value: T): T =
+    when (value) {
+        is Clone<*> -> value.clone() as T
+        is List<*> -> value.toMutableList() as T
+        else -> value
+    }
+
+internal class ArcSlotEntry<T>(
+    val baseAddr: Long,
+    val allocLayout: Layout,
+    val dataOffset: Int,
+    val inner: ArcInner<T>,
+    var typeLayout: TypeLayout<T>,
+    var sliceLen: Int? = null,
+    val isStatic: Boolean = false,
+) {
+    fun dataAddr(): Long = baseAddr + dataOffset.toLong()
+}
+
+internal object ArcInnerSlotTable {
+    private val lockAddr: Long = kmAlloc(4L, 4L).also { kmStoreU32(it, 0u) }
+    private val slots: MutableMap<Long, ArcSlotEntry<*>> = linkedMapOf()
+
+    inline fun <R> withLock(block: () -> R): R {
+        while (!kmAtomicCxchgU32(lockAddr, 0u, 1u, 2, 0).succeeded) {
+            kmSpinLoopHint()
+        }
+        try {
+            return block()
+        } finally {
+            kmAtomicStoreU32(lockAddr, 0u, 1)
+        }
+    }
+
+    fun <T> put(entry: ArcSlotEntry<T>) {
+        withLock {
+            slots[entry.baseAddr] = entry
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T> getUnlocked(baseAddr: Long): ArcSlotEntry<T>? = slots[baseAddr] as ArcSlotEntry<T>?
+
+    fun removeUnlocked(baseAddr: Long): ArcSlotEntry<*>? = slots.remove(baseAddr)
+
+    fun <T> get(baseAddr: Long): ArcSlotEntry<T>? = withLock { getUnlocked(baseAddr) }
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T> replaceData(
+        baseAddr: Long,
+        newData: T,
+        newTypeLayout: TypeLayout<T>? = null,
+        sliceLen: Int? = null,
+    ): ArcSlotEntry<T>? =
+        withLock {
+            val old = slots[baseAddr] ?: return@withLock null
+            val updated =
+                ArcSlotEntry(
+                    baseAddr = old.baseAddr,
+                    allocLayout = old.allocLayout,
+                    dataOffset = old.dataOffset,
+                    inner = ArcInner(strong = old.inner.strong, weak = old.inner.weak, data = newData),
+                    typeLayout = newTypeLayout ?: (old.typeLayout as TypeLayout<T>),
+                    sliceLen = sliceLen ?: old.sliceLen,
+                    isStatic = old.isStatic,
+                )
+            slots[baseAddr] = updated
+            updated
+        }
+
+    fun resolveBaseAddr(ptr: ConstPtr): Long =
+        withLock {
+            val addr = ptr.rawAddress
+            if (slots.containsKey(addr)) {
+                return@withLock addr
+            }
+            val directCandidate = addr - ARC_HEADER_BYTES.toLong()
+            if (slots.containsKey(directCandidate)) {
+                return@withLock directCandidate
+            }
+            for ((base, entry) in slots) {
+                if (entry.dataAddr() == addr) {
+                    return@withLock base
+                }
+            }
+            addr - dataOffset(ptr).toLong()
+        }
+}
+
+internal enum class ArcHandleKind {
+    STRONG,
+    WEAK,
+    UNIQUE,
+    UNIQUE_UNINIT,
+}
+
+internal class ArcHandleState<A : Allocator>(
+    var baseAddr: Long,
+    var alloc: A?,
+    val kind: ArcHandleKind,
+    var armed: Boolean = true,
+    var fallbackLayout: Layout? = null,
+) {
+    fun release() {
+        if (!armed) return
+        armed = false
+        val currentAlloc = alloc ?: return
+        when (kind) {
+            ArcHandleKind.STRONG -> releaseStrongRef(baseAddr, currentAlloc)
+            ArcHandleKind.WEAK -> releaseWeakRef(baseAddr, currentAlloc)
+            ArcHandleKind.UNIQUE -> releaseUniqueRef(baseAddr, currentAlloc)
+            ArcHandleKind.UNIQUE_UNINIT -> releaseUniqueUninitRef(baseAddr, currentAlloc, fallbackLayout)
+        }
+    }
+}
+
+private fun <T> dropValueIfNeeded(value: T) {
+    if (value is Drop) {
+        value.drop()
+    }
+}
+
+internal fun <A : Allocator> releaseWeakRef(baseAddr: Long, alloc: A) {
+    if (baseAddr == 0L || baseAddr == ARC_DANGLING_ADDR) return
+    val entry = ArcInnerSlotTable.get<Any?>(baseAddr) ?: return
+    if (entry.inner.weak.fetchSub(1, Release) == 1) {
+        entry.inner.weak.load(Acquire)
+        check(!entry.isStatic) {
+            "Arc/Weaks backed by a static should never be deallocated. Likely decrement_strong_count or from_raw were called too many times."
+        }
+        val removed = ArcInnerSlotTable.withLock { ArcInnerSlotTable.removeUnlocked(baseAddr) }
+        val layoutToFree = removed?.allocLayout ?: entry.allocLayout
+        alloc.deallocate(NonNull.newUnchecked(MutPtr(baseAddr)), layoutToFree)
+    }
+}
+
+internal fun <A : Allocator> releaseStrongRef(baseAddr: Long, alloc: A) {
+    if (baseAddr == 0L || baseAddr == ARC_DANGLING_ADDR) return
+    val entry = ArcInnerSlotTable.get<Any?>(baseAddr) ?: return
+    if (entry.inner.strong.fetchSub(1, Release) != 1) {
+        return
+    }
+    entry.inner.strong.load(Acquire)
+    check(!entry.isStatic) {
+        "Arcs backed by a static should never reach a strong count of 0. Likely decrement_strong_count or from_raw were called too many times."
+    }
+    try {
+        dropValueIfNeeded(entry.inner.data)
+    } finally {
+        releaseWeakRef(baseAddr, alloc)
+    }
+}
+
+internal fun <A : Allocator> releaseUniqueRef(baseAddr: Long, alloc: A) {
+    if (baseAddr == 0L || baseAddr == ARC_DANGLING_ADDR) return
+    val entry = ArcInnerSlotTable.get<Any?>(baseAddr)
+    try {
+        if (entry != null) {
+            dropValueIfNeeded(entry.inner.data)
+        }
+    } finally {
+        releaseWeakRef(baseAddr, alloc)
+    }
+}
+
+internal fun <A : Allocator> releaseUniqueUninitRef(baseAddr: Long, alloc: A, fallbackLayout: Layout?) {
+    if (baseAddr == 0L || baseAddr == ARC_DANGLING_ADDR) return
+    val removed = ArcInnerSlotTable.withLock { ArcInnerSlotTable.removeUnlocked(baseAddr) }
+    val layout = removed?.allocLayout ?: fallbackLayout ?: ARC_HEADER_LAYOUT
+    alloc.deallocate(NonNull.newUnchecked(MutPtr(baseAddr)), layout)
+}
+
+internal fun <T, A : Allocator> allocateArcInnerEntry(
+    alloc: A,
+    valueLayout: Layout = Layout.fromSizeAlignUnchecked(0, 1),
+    zeroed: Boolean = false,
+    strongInit: Int = 1,
+    weakInit: Int = 1,
+    dataInit: () -> T,
+    typeLayout: TypeLayout<T> = UnresolvedTypeLayout(),
+    sliceLen: Int? = null,
+): Result<ArcSlotEntry<T>, AllocError> {
+    val totalLayout = arcinnerLayoutForValueLayout(valueLayout)
+    val memResult = if (zeroed) alloc.allocateZeroed(totalLayout) else alloc.allocate(totalLayout)
+    val nonNull =
+        when (memResult) {
+            is Result.Ok<*, *> -> memResult.okValue()
+            is Result.Err<*, *> -> return Result.Err(memResult.errValue())
+        }
+    val baseAddr = nonNull.asPtr().rawAddress
+    val dataOff = dataOffsetAlignment(valueLayout.alignment())
+    kmStoreU64(baseAddr, strongInit.toULong())
+    kmStoreU64(baseAddr + 8L, weakInit.toULong())
+    val value =
+        try {
+            dataInit()
+        } catch (t: Throwable) {
+            alloc.deallocate(nonNull, totalLayout)
+            throw t
+        }
+    val inner =
+        ArcInner(
+            strong = AtomicUsize.fromPtr(MutPtr(baseAddr)),
+            weak = AtomicUsize.fromPtr(MutPtr(baseAddr + 8L)),
+            data = value,
+        )
+    val entry =
+        ArcSlotEntry(
+            baseAddr = baseAddr,
+            allocLayout = totalLayout,
+            dataOffset = dataOff,
+            inner = inner,
+            typeLayout = typeLayout,
+            sliceLen = sliceLen,
+            isStatic = false,
+        )
+    ArcInnerSlotTable.put(entry)
+    return Result.Ok(entry)
+}
+
+private fun <T> allocatePinnedStaticArcEntry(data: T, fixedBaseAddr: Long? = null): Long {
+    val addr =
+        fixedBaseAddr ?: kmAlloc(32L, 16L).also {
+            kmStoreU64(it, 1uL)
+            kmStoreU64(it + 8L, 1uL)
+            kmStoreU32(it + 16L, 0u)
+        }
+    val entry =
+        ArcSlotEntry(
+            baseAddr = addr,
+            allocLayout = ARC_HEADER_LAYOUT,
+            dataOffset = ARC_HEADER_BYTES,
+            inner =
+                ArcInner(
+                    strong = AtomicUsize.fromPtr(MutPtr(addr)),
+                    weak = AtomicUsize.fromPtr(MutPtr(addr + 8L)),
+                    data = data,
+                ),
+            typeLayout = UnresolvedTypeLayout(),
+            isStatic = true,
+        )
+    ArcInnerSlotTable.put(entry)
+    return addr
+}
+
 public open class Arc<T, A : Allocator> internal constructor(
     ptrCtorArg: NonNull,
     public var phantom: Unit,
     public var alloc: A,
-) : UseCloned, Share, PinSafePointer, DerefPure, ArcEqIdent<T, A>, AsRef<T>, AutoCloseable {
+) : UseCloned<Arc<T, A>>,
+    Share<Arc<T, A>>,
+    Clone<Arc<T, A>>,
+    Deref<T>,
+    Borrow<T>,
+    AsRef<T>,
+    PinSafePointer,
+    DerefPure,
+    ArcEqIdent<T, A>,
+    Drop,
+    KmForgettableResource {
     public var ptr: NonNull = ptrCtorArg
         internal set
+
+    internal var handleState: ArcHandleState<A> =
+        ArcHandleState(
+            baseAddr = ptrCtorArg.asPtr().rawAddress,
+            alloc = alloc,
+            kind = ArcHandleKind.STRONG,
+            armed = ptrCtorArg.asPtr().rawAddress != 0L && ptrCtorArg.asPtr().rawAddress != ARC_DANGLING_ADDR,
+        )
+
+    private var resourceCleaner: KmResourceCleaner =
+        handleState.let { state ->
+            kmRegisterResourceCleaner(this) { state.release() }
+        }
+
+    public override fun disarmCleaner() {
+        handleState.armed = false
+        resourceCleaner.disarmCleaner()
+    }
+
+    internal fun rebindHandle(newPtr: NonNull, newAlloc: A, releaseOldAsWeak: Boolean) {
+        val oldBase = this.ptr.asPtr().rawAddress
+        val oldAlloc = this.alloc
+        this.disarmCleaner()
+        this.ptr = newPtr
+        this.alloc = newAlloc
+        val newState =
+            ArcHandleState(
+                baseAddr = newPtr.asPtr().rawAddress,
+                alloc = newAlloc,
+                kind = ArcHandleKind.STRONG,
+                armed = true,
+            )
+        this.handleState = newState
+        this.resourceCleaner = kmRegisterResourceCleaner(this) { newState.release() }
+        if (releaseOldAsWeak) {
+            releaseWeakRef(oldBase, oldAlloc)
+        } else {
+            releaseStrongRef(oldBase, oldAlloc)
+        }
+    }
 
     override fun close() {
         this.drop()
     }
 
     public open fun inner(): ArcInner<T> {
-        // SAFETY: While this arc is alive we're guaranteed
-        // that the inner pointer is valid. Furthermore, we know that the
-        // `ArcInner` structure itself is `Sync` if the inner data is
-        // `Sync` as well, so we're ok loaning out an immutable pointer to these
-        // contents.
-        return this.ptr.asRef()
+        val baseAddr = this.ptr.asPtr().rawAddress
+        return ArcInnerSlotTable.get<T>(baseAddr)?.inner
+            ?: error("Arc points to unregistered or freed allocation at 0x${baseAddr.toString(16)}")
     }
 
     // Non-inlined part of `drop`.
     public open fun dropSlow() {
-        // Drop the weak ref collectively held by all strong references when this
-        // variable goes out of scope. This ensures that the memory is deallocated
-        // even if the destructor of `T` panics.
-        // Take a reference to `self.alloc` instead of cloning because 1. it'll last long
-        // enough, and 2. you should be able to drop `Arc`s with unclonable allocators
-        // Destroy the data at this time, even though we must not free the box
-        // allocation itself (there might still be weak pointers lying around).
-        // We cannot use `getMutUnchecked` here, because `self.alloc` is borrowed.
-        // ignore-tidy-undocumented-unchecked
-        dropInPlace(this.ptr.asPtr().data)
+        val baseAddr = this.ptr.asPtr().rawAddress
+        val entry = ArcInnerSlotTable.get<T>(baseAddr) ?: return
+        try {
+            dropValueIfNeeded(entry.inner.data)
+        } finally {
+            releaseWeakRef(baseAddr, this.alloc)
+        }
     }
 
     /**
@@ -331,45 +634,18 @@ public open class Arc<T, A : Allocator> internal constructor(
      * five
      * ```
      */
-    public open fun clone(): Arc<T, A> {
-        // Using a relaxed ordering is alright here, as knowledge of the
-        // original reference prevents other threads from erroneously deleting
-        // the object.
-        //
-        // As explained in the [Boost documentation][1], Increasing the
-        // reference counter can always be done with memoryOrderRelaxed: New
-        // references to an object can only be formed from an existing
-        // reference, and passing an existing reference from one thread to
-        // another must already provide any required synchronization.
-        //
-        // [1]: (www.boost.org/doc/libs/1_55_0/doc/html/atomic/usageExamples.html)
+    public override fun clone(): Arc<T, A> {
         val oldSize = this.inner().strong.fetchAdd(1, Relaxed)
-        // However we need to guard against massive refcounts in case someone is `mem.forget`ing
-        // Arcs. If we don't do this the count can overflow and users will use-after free. This
-        // branch will never be taken in any realistic program. We abort because such a program is
-        // incredibly degenerate, and we don't care to support it.
-        //
-        // This check is not 100% water-proof: we error when the refcount grows beyond `Long.MAX`.
-        // But we do that check *after* having done the increment, so there is a chance here that
-        // the worst already happened and we actually do overflow the `Int` counter. However, that
-        // requires the counter to grow from `Long.MAX` to `Int.MAX` between the increment
-        // above and the `abort` below, which seems exceedingly unlikely.
-        //
-        // This is a global invariant, and also applies when using a compare-exchange loop to increment
-        // counters in other methods.
-        // Otherwise, the counter could be brought to an almost-overflow using a compare-exchange loop,
-        // and then overflow using a few `fetchAdd`s.
-        if (oldSize > MAX_REFCOUNT) {
+        if (oldSize > MAX_REFCOUNT || oldSize < 0) {
             kmAbort()
         }
-        // SAFETY: Pointer is valid & allocator corresponds to the one used to allocate it.
-        return Arc.fromInnerIn(this.ptr, this.alloc.clone())
+        return Arc.fromInnerIn(this.ptr, kmCloneAlloc(this.alloc))
     }
 
-    public open fun deref(): T = this.inner().data
+    public override fun deref(): T = this.inner().data
 
     // The API of this pointer type enforces that if the `T` is pinned, then *all*
-    // clones of this `Arc<T>` are wrapped as `Pin<Arc<T >>`. Since an `Arc<T>`
+    // clones of this `Arc<T>` are wrapped as `Pin<Arc<T>>`. Since an `Arc<T>`
     // could be used to obtain an `Arc<T>` that is not wrapped in `Pin` (and later
     // used with `Arc.getMut`), this means that this type treats `Arc<T>` as
     // evidence that the `T` is not pinned. The implementations of various traits
@@ -400,26 +676,24 @@ public open class Arc<T, A : Allocator> internal constructor(
      * // Prints "dropped!"
      * ```
      */
-    public open fun drop() {
-        // Because `fetchSub` is already atomic, we do not need to synchronize
-        // with other threads unless we are going to delete the object. This
-        // same logic applies to the below `fetchSub` to the `weak` count.
-        if (this.inner().strong.fetchSub(1, Release) != 1) {
+    public override fun drop() {
+        if (!handleState.armed) return
+        this.disarmCleaner()
+        val baseAddr = this.ptr.asPtr().rawAddress
+        val entry = ArcInnerSlotTable.get<T>(baseAddr) ?: return
+        if (entry.inner.strong.fetchSub(1, Release) != 1) {
             return
         }
-        this.inner().strong.load(Acquire)
-        // Make sure we aren't trying to "drop" the shared static for empty slices
-        // used by Default.default.
-        check(!addrEq((this.ptr.asPtr()).asConstPtr(), STATIC_INNER_SLICE.inner)) { "Arcs backed by a static should never reach a strong count of 0. Likely decrement_strong_count or from_raw were called too many times." }
-        // ignore-tidy-undocumented-unchecked
-        run {
-            this.dropSlow()
+        entry.inner.strong.load(Acquire)
+        check(!entry.isStatic) {
+            "Arcs backed by a static should never reach a strong count of 0. Likely decrement_strong_count or from_raw were called too many times."
         }
+        this.dropSlow()
     }
 
-    public override fun eq(other: Arc<T, A>): Boolean = this == other
+    public override fun eq(other: Arc<T, A>): Boolean = this.deref() == other.deref()
 
-    public override fun ne(other: Arc<T, A>): Boolean = this != other
+    public override fun ne(other: Arc<T, A>): Boolean = !this.eq(other)
 
     /**
      * Equality for two `Arc`s.
@@ -470,7 +744,8 @@ public open class Arc<T, A : Allocator> internal constructor(
      * check(Ordering.Less == five.partialCmp(6))
      * ```
      */
-    public open fun partialCmp(other: Arc<T, A>): Ordering? = this.partialCmp(other)
+    public open fun partialCmp(other: Arc<T, A>): Ordering? =
+        kmPartialCompareValues(this.deref(), other.deref())?.let { arcOrderingFromCmpInt(it) }
 
     /**
      * Less-than comparison for two `Arc`s.
@@ -484,7 +759,7 @@ public open class Arc<T, A : Allocator> internal constructor(
      * check(five < 6)
      * ```
      */
-    public open fun lt(other: Arc<T, A>): Boolean = this < other
+    public open fun lt(other: Arc<T, A>): Boolean = (this.partialCmp(other))?.isLt() == true
 
     /**
      * Less than or equal to' comparison for two `Arc`s.
@@ -498,7 +773,7 @@ public open class Arc<T, A : Allocator> internal constructor(
      * check(five <= 5)
      * ```
      */
-    public open fun le(other: Arc<T, A>): Boolean = this <= other
+    public open fun le(other: Arc<T, A>): Boolean = (this.partialCmp(other))?.isLe() == true
 
     /**
      * Greater-than comparison for two `Arc`s.
@@ -512,7 +787,7 @@ public open class Arc<T, A : Allocator> internal constructor(
      * check(five > 4)
      * ```
      */
-    public open fun gt(other: Arc<T, A>): Boolean = this > other
+    public open fun gt(other: Arc<T, A>): Boolean = (this.partialCmp(other))?.isGt() == true
 
     /**
      * Greater than or equal to' comparison for two `Arc`s.
@@ -526,7 +801,7 @@ public open class Arc<T, A : Allocator> internal constructor(
      * check(five >= 5)
      * ```
      */
-    public open fun ge(other: Arc<T, A>): Boolean = this >= other
+    public open fun ge(other: Arc<T, A>): Boolean = (this.partialCmp(other))?.isGe() == true
 
     /**
      * Comparison for two `Arc`s.
@@ -542,47 +817,63 @@ public open class Arc<T, A : Allocator> internal constructor(
      * check(Ordering.Less == five.cmp(6))
      * ```
      */
-    public open fun cmp(other: Arc<T, A>): Ordering = this.cmp(other)
+    public open fun cmp(other: Arc<T, A>): Ordering =
+        arcOrderingFromCmpInt(kmCompareValues(this.deref(), other.deref()))
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
-
-    public open fun fmtDebug(f: StringBuilder): Result<Unit, Error> = run { f.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
-
-    public open fun fmtPointer(f: StringBuilder): Result<Unit, Error> = run { f.append(((this)).toString()); Result.Ok<Unit, Error>(Unit) }
-
-    public override fun hashCode(): Int {
-        var state = 0
-        state = 31 * state + (this).hashCode()
-        return state
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
+        f.append(this.deref().toString())
+        return Result.Ok(Unit)
     }
 
-    public open fun borrow(): T = this
+    public open fun fmtDebug(f: StringBuilder): Result<Unit, Unit> {
+        f.append(this.deref().toString())
+        return Result.Ok(Unit)
+    }
 
-    public open fun asRef(): T = this
+    public open fun fmtPointer(f: StringBuilder): Result<Unit, Unit> {
+        f.append(
+            this.ptr
+                .asPtr()
+                .rawAddress
+                .toString(16),
+        )
+        return Result.Ok(Unit)
+    }
+
+    public override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Arc<*, *>) return false
+        return this.deref() == other.deref()
+    }
+
+    public override fun hashCode(): Int = this.deref()?.hashCode() ?: 0
+
+    public override fun borrow(): T = this.deref()
+
+    public override fun asRef(): T = this.deref()
 
     public companion object {
         public operator fun <T, A : Allocator> invoke(
             ptr: NonNull,
             phantom: Unit,
             alloc: A,
-        ): Arc<T, A> = Arc<T, A>(
-            ptrCtorArg = ptr,
-            phantom = phantom,
-            alloc = alloc,
-        )
+        ): Arc<T, A> =
+            Arc<T, A>(
+                ptrCtorArg = ptr,
+                phantom = phantom,
+                alloc = alloc,
+            )
 
         public fun <T, A : Allocator> intoInnerWithAllocator(thisRef: Arc<T, A>): Pair<NonNull, A> {
-            val thisRef1 = thisRef
-            // SAFETY: Pointer is valid for reads.
-            return Pair(thisRef1.ptr, read(thisRef1.alloc))
+            val ptr = thisRef.ptr
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
+            return Pair(ptr, alloc)
         }
 
         public fun <T, A : Allocator> fromInnerIn(ptr: NonNull, alloc: A): Arc<T, A> = Arc(ptr = ptr, phantom = Unit, alloc = alloc)
 
-        public fun <T, A : Allocator> fromPtrIn(ptr: MutPtr, alloc: A): Arc<T, A> {
-            // SAFETY: Upheld by caller.
-            return Arc.fromInnerIn(NonNull.newUnchecked(ptr), alloc)
-        }
+        public fun <T, A : Allocator> fromPtrIn(ptr: MutPtr, alloc: A): Arc<T, A> = Arc.fromInnerIn(NonNull.newUnchecked(ptr), alloc)
 
         /**
          * Constructs a new `Arc<T>` in the provided allocator.
@@ -598,14 +889,23 @@ public open class Arc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <T, A : Allocator> newIn(data: T, alloc: A): Arc<T, A> {
-            // Start the weak pointer count as 1 which is the weak pointer that's
-            // held by all the strong pointers (kinda), see std/rc.rs for more info
-            val x = Box.newIn(ArcInner(strong = AtomicUsize.new(1), weak = AtomicUsize.new(1), data = data), alloc)
-            val (ptr, alloc1) = Box.intoNonNullWithAllocator(x)
-            // SAFETY: Pointer is valid.
-            return Arc.fromInnerIn(ptr, alloc1)
-        }
+        public fun <T, A : Allocator> newIn(
+            data: T,
+            alloc: A,
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+        ): Arc<T, A> =
+            when (val r = tryNewIn(data, alloc, typeLayoutT)) {
+                is Result.Ok<*, *> -> r.okValue()
+                is Result.Err<*, *> -> {
+                    val layout =
+                        if (typeLayoutT !is UnresolvedTypeLayout) {
+                            arcinnerLayoutForValueLayout(Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt()))
+                        } else {
+                            ARC_HEADER_LAYOUT
+                        }
+                    handleAllocError(layout)
+                }
+            }
 
         /**
          * Constructs a new `Arc` with uninitialized contents in the provided allocator.
@@ -628,10 +928,11 @@ public open class Arc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <T, A : Allocator> newUninitIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<MaybeUninit<T>, A> {
-            // ignore-tidy-undocumented-unchecked
-            return Arc.fromPtrIn(Arc.allocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> alloc.allocate(layout) }, MutPtr.cast), alloc)
-        }
+        public fun <T, A : Allocator> newUninitIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<MaybeUninit<T>, A> =
+            when (val r = tryNewUninitIn(alloc, typeLayoutT)) {
+                is Result.Ok<*, *> -> r.okValue()
+                is Result.Err<*, *> -> handleAllocError(ARC_HEADER_LAYOUT)
+            }
 
         /**
          * Constructs a new `Arc` with uninitialized contents, with the memory
@@ -655,10 +956,11 @@ public open class Arc<T, A : Allocator> internal constructor(
          *
          * [zeroed]: mem.MaybeUninit.zeroed
          */
-        public fun <T, A : Allocator> newZeroedIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<MaybeUninit<T>, A> {
-            // ignore-tidy-undocumented-unchecked
-            return Arc.fromPtrIn(Arc.allocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> alloc.allocateZeroed(layout) }, MutPtr.cast), alloc)
-        }
+        public fun <T, A : Allocator> newZeroedIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<MaybeUninit<T>, A> =
+            when (val r = tryNewZeroedIn(alloc, typeLayoutT)) {
+                is Result.Ok<*, *> -> r.okValue()
+                is Result.Err<*, *> -> handleAllocError(ARC_HEADER_LAYOUT)
+            }
 
         /**
          * Constructs a new `Arc<T, A>` in the given allocator while giving you a `Weak<T, A>` to the allocation,
@@ -692,63 +994,60 @@ public open class Arc<T, A : Allocator> internal constructor(
          * [upgrade]: Weak.upgrade
          */
         public fun <T, A : Allocator> newCyclicIn(dataFn: (Weak<T, A>) -> T, alloc: A): Arc<T, A> {
-            // Construct the inner in the "uninitialized" state with a single
-            // weak reference.
-            val (uninitPtr, alloc1) = Box.intoNonNullWithAllocator(Box.newIn(ArcInner(strong = AtomicUsize.new(0), weak = AtomicUsize.new(1), data = MaybeUninit.uninit(UnresolvedTypeLayout<T>())), alloc))
-            val initPtr: NonNull = uninitPtr.cast()
-            val weak = Weak(ptr = initPtr, alloc = alloc1)
-            // It's important we don't give up ownership of the weak pointer, or
-            // else the memory might be freed by the time `dataFn` returns. If
-            // we really wanted to pass ownership, we could create an additional
-            // weak pointer for ourselves, but this would result in additional
-            // updates to the weak reference count which might not be necessary
-            // otherwise.
-            val data = dataFn(weak)
-            // Now we can properly initialize the inner value and turn our weak
-            // reference into a strong reference.
-            val inner = initPtr.asPtr()
-            // ignore-tidy-undocumented-unchecked
-            return run {
-                write(addrOfMut(inner.data), data, typeLayoutT = UnresolvedTypeLayout<T>())
-                // The above write to the data field must be visible to any threads which
-                // observe a non-zero strong count. Therefore we need at least "Release" ordering
-                // in order to synchronize with the `compareExchangeWeak` in `Weak.upgrade`.
-                //
-                // "Acquire" ordering is not required. When considering the possible behaviors
-                // of `dataFn` we only need to look at what it could do with a reference to a
-                // non-upgradeable `Weak`:
-                // - It can *clone* the `Weak`, increasing the weak reference count.
-                // - It can drop those clones, decreasing the weak reference count (but never to zero).
-                //
-                // These side effects do not impact us in any way, and no other side effects are
-                // possible with safe code alone.
-                val prevValue = inner.strong.fetchAdd(1, Release)
-                check(prevValue == 0)
-                // Strong references should collectively own a shared weak reference,
-                // so don't run the destructor for our old weak reference.
-                // Calling intoRawWithAllocator has the double effect of giving us back the allocator,
-                // and forgetting the weak reference.
-                val alloc2 = weak.intoRawWithAllocator().second
-                Arc.fromInnerIn(initPtr, alloc2)
-            }
+            val entryResult =
+                allocateArcInnerEntry<MaybeUninit<T>, A>(
+                    alloc = alloc,
+                    valueLayout = Layout.fromSizeAlignUnchecked(0, 1),
+                    zeroed = false,
+                    strongInit = 0,
+                    weakInit = 1,
+                    dataInit = { MaybeUninit.uninit(UnresolvedTypeLayout()) },
+                )
+            val entry =
+                when (entryResult) {
+                    is Result.Ok<*, *> -> entryResult.okValue()
+                    is Result.Err<*, *> -> handleAllocError(ARC_HEADER_LAYOUT)
+                }
+            val baseAddr = entry.baseAddr
+            val initPtr = NonNull.newUnchecked(MutPtr(baseAddr))
+            val weak = Weak<T, A>(ptr = initPtr, alloc = kmCloneAlloc(alloc))
+            weak.disarmCleaner()
+            val data =
+                try {
+                    dataFn(weak)
+                } catch (t: Throwable) {
+                    releaseWeakRef(baseAddr, alloc)
+                    throw t
+                }
+            ArcInnerSlotTable.replaceData(baseAddr, data)
+            val prevValue = entry.inner.strong.fetchAdd(1, Release)
+            check(prevValue == 0)
+            return Arc.fromInnerIn(initPtr, alloc)
         }
 
         /**
-         * Constructs a new `Pin<Arc<T, A >>` in the provided allocator. If `T` does not implement `Unpin`,
+         * Constructs a new `Pin<Arc<T, A>>` in the provided allocator. If `T` does not implement `Unpin`,
          * then `data` will be pinned in memory and unable to be moved.
          */
-        public fun <T, A : Allocator> pinIn(data: T, alloc: A): Pin<Arc<T, A>> where A : StaticAllocator {
+        public fun <T, A> pinIn(data: T, alloc: A): Pin<Arc<T, A>> where A : Allocator, A : StaticAllocator {
             // SAFETY: We own and create the pinned pointer.
             return Pin.newUnchecked(Arc.newIn(data, alloc))
         }
 
         /**
-         * Constructs a new `Pin<Arc<T, A >>` in the provided allocator, return an error if allocation
+         * Constructs a new `Pin<Arc<T, A>>` in the provided allocator, return an error if allocation
          * fails.
          */
-        public fun <T, A : Allocator> tryPinIn(data: T, alloc: A): Result<Pin<Arc<T, A>>, AllocError> where A : StaticAllocator {
+        public fun <T, A> tryPinIn(data: T, alloc: A): Result<Pin<Arc<T, A>>, AllocError> where A : Allocator, A : StaticAllocator {
             // SAFETY: We own and create the pinned pointer.
-            return Result.Ok<Pin<Arc<T, A>>, AllocError>(Pin.newUnchecked(when (val tryResult = Arc.tryNewIn(data, alloc)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pin<Arc<T, A>>, AllocError>(tryResult.errValue()) }))
+            return Result.Ok<Pin<Arc<T, A>>, AllocError>(
+                Pin.newUnchecked(
+                    when (val tryResult = Arc.tryNewIn(data, alloc)) {
+                        is Result.Ok<*, *> -> tryResult.okValue()
+                        is Result.Err<*, *> -> return Result.Err<Pin<Arc<T, A>>, AllocError>(tryResult.errValue())
+                    },
+                ),
+            )
         }
 
         /**
@@ -766,13 +1065,33 @@ public open class Arc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <T, A : Allocator> tryNewIn(data: T, alloc: A): Result<Arc<T, A>, AllocError> {
-            // Start the weak pointer count as 1 which is the weak pointer that's
-            // held by all the strong pointers (kinda), see std/rc.rs for more info
-            val x = when (val tryResult = Box.tryNewIn(ArcInner(strong = AtomicUsize.new(1), weak = AtomicUsize.new(1), data = data), alloc)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Arc<T, A>, AllocError>(tryResult.errValue()) }
-            val (ptr, alloc1) = Box.intoNonNullWithAllocator(x)
-            // SAFETY: Pointer is valid since we created it.
-            return Result.Ok<Arc<T, A>, AllocError>(Arc.fromInnerIn(ptr, alloc1))
+        public fun <T, A : Allocator> tryNewIn(
+            data: T,
+            alloc: A,
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+        ): Result<Arc<T, A>, AllocError> {
+            val valueLayout =
+                if (typeLayoutT !is UnresolvedTypeLayout) {
+                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                } else {
+                    Layout.fromSizeAlignUnchecked(0, 1)
+                }
+            val entryResult =
+                allocateArcInnerEntry(
+                    alloc = alloc,
+                    valueLayout = valueLayout,
+                    zeroed = false,
+                    strongInit = 1,
+                    weakInit = 1,
+                    dataInit = { data },
+                    typeLayout = typeLayoutT,
+                )
+            val entry =
+                when (entryResult) {
+                    is Result.Ok<*, *> -> entryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err(entryResult.errValue())
+                }
+            return Result.Ok(Arc.fromInnerIn(NonNull.newUnchecked(MutPtr(entry.baseAddr)), alloc))
         }
 
         /**
@@ -799,8 +1118,27 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> tryNewUninitIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Arc<MaybeUninit<T>, A>, AllocError> {
-            // ignore-tidy-undocumented-unchecked
-            return Result.Ok<Arc<MaybeUninit<T>, A>, AllocError>(Arc.fromPtrIn(when (val tryResult = Arc.tryAllocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> alloc.allocate(layout) }, MutPtr.cast)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Arc<MaybeUninit<T>, A>, AllocError>(tryResult.errValue()) }, alloc))
+            val valueLayout =
+                if (typeLayoutT !is UnresolvedTypeLayout) {
+                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                } else {
+                    Layout.fromSizeAlignUnchecked(0, 1)
+                }
+            val entryResult =
+                allocateArcInnerEntry<MaybeUninit<T>, A>(
+                    alloc = alloc,
+                    valueLayout = valueLayout,
+                    zeroed = false,
+                    strongInit = 1,
+                    weakInit = 1,
+                    dataInit = { MaybeUninit.uninit(UnresolvedTypeLayout()) },
+                )
+            val entry =
+                when (entryResult) {
+                    is Result.Ok<*, *> -> entryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err(entryResult.errValue())
+                }
+            return Result.Ok(Arc.fromPtrIn(MutPtr(entry.baseAddr), alloc))
         }
 
         /**
@@ -828,8 +1166,27 @@ public open class Arc<T, A : Allocator> internal constructor(
          * [zeroed]: mem.MaybeUninit.zeroed
          */
         public fun <T, A : Allocator> tryNewZeroedIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Arc<MaybeUninit<T>, A>, AllocError> {
-            // ignore-tidy-undocumented-unchecked
-            return Result.Ok<Arc<MaybeUninit<T>, A>, AllocError>(Arc.fromPtrIn(when (val tryResult = Arc.tryAllocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> alloc.allocateZeroed(layout) }, MutPtr.cast)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Arc<MaybeUninit<T>, A>, AllocError>(tryResult.errValue()) }, alloc))
+            val valueLayout =
+                if (typeLayoutT !is UnresolvedTypeLayout) {
+                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                } else {
+                    Layout.fromSizeAlignUnchecked(0, 1)
+                }
+            val entryResult =
+                allocateArcInnerEntry<MaybeUninit<T>, A>(
+                    alloc = alloc,
+                    valueLayout = valueLayout,
+                    zeroed = true,
+                    strongInit = 1,
+                    weakInit = 1,
+                    dataInit = { MaybeUninit.uninit(UnresolvedTypeLayout()) },
+                )
+            val entry =
+                when (entryResult) {
+                    is Result.Ok<*, *> -> entryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err(entryResult.errValue())
+                }
+            return Result.Ok(Arc.fromPtrIn(MutPtr(entry.baseAddr), alloc))
         }
 
         /**
@@ -865,19 +1222,24 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> tryUnwrap(thisRef: Arc<T, A>): Result<T, Arc<T, A>> {
-            if (thisRef.inner().strong.compareExchange(1, 0, Relaxed, Relaxed).isErr()) {
-                return Result.Err<T, Arc<T, A>>(thisRef)
+            val baseAddr = thisRef.ptr.asPtr().rawAddress
+            val entry =
+                ArcInnerSlotTable.get<T>(baseAddr)
+                    ?: error("Arc points to unregistered or freed allocation at 0x${baseAddr.toString(16)}")
+            if (entry.inner.strong
+                    .compareExchange(1, 0, Acquire, Relaxed)
+                    .isErr()
+            ) {
+                return Result.Err(thisRef)
             }
-            thisRef.inner().strong.load(Acquire)
-            val thisRef1 = thisRef
-            // SAFETY: Pointer is valid for reads, contains initialised memory,
-            // and not dropped multiple times (we return it).
-            val elem: T = read(thisRef1.ptr.asRef().data)
-            // SAFETY: As above, but we explicitly drop the allocator only once
-            // upon creating and dropping a weak pointer.
-            // copy the allocator
-            // Make a weak pointer to clean up the implicit strong-weak reference
-            return Result.Ok<T, Arc<T, A>>(elem)
+            check(!entry.isStatic) {
+                "Arcs backed by a static should never reach a strong count of 0."
+            }
+            val elem = entry.inner.data
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
+            releaseWeakRef(baseAddr, alloc)
+            return Result.Ok(elem)
         }
 
         /**
@@ -979,24 +1341,20 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> intoInner(thisRef: Arc<T, A>): T? {
-            // Make sure that the ordinary `Drop` implementation isn’t called as well
-            val thisRef1 = thisRef
-            // Following the implementation of `drop` and `dropSlow`
-            if (thisRef1.inner().strong.fetchSub(1, Release) != 1) {
+            val baseAddr = thisRef.ptr.asPtr().rawAddress
+            val entry = ArcInnerSlotTable.get<T>(baseAddr) ?: return null
+            if (entry.inner.strong.fetchSub(1, Release) != 1) {
+                thisRef.disarmCleaner()
                 return null
             }
-            thisRef1.inner().strong.load(Acquire)
-            // SAFETY: This mirrors the line
-            //
-            // unchecked ( ptr.dropInPlace(Self.getMutUnchecked(self)) );
-            //
-            // in `dropSlow`. Instead of dropping the value behind the pointer,
-            // it is read and eventually returned; `ptr.read` has the same
-            // safety conditions as `ptr.dropInPlace`.
-            val inner = read(Arc.getMutUnchecked(thisRef1))
-            // SAFETY: Pointer is valid for reads.
-            val alloc = read(thisRef1.alloc)
-            (Weak(ptr = thisRef1.ptr, alloc = alloc)).let { }
+            entry.inner.strong.load(Acquire)
+            check(!entry.isStatic) {
+                "Arcs backed by a static should never reach a strong count of 0."
+            }
+            val inner = entry.inner.data
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
+            releaseWeakRef(baseAddr, alloc)
             return inner
         }
 
@@ -1018,23 +1376,28 @@ public open class Arc<T, A : Allocator> internal constructor(
          * check(new == 14)
          * ```
          */
-        public fun <T, A : Allocator, U> map(thisRef: Arc<T, A>, f: (T) -> U, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): Arc<U, A> =
-            if (sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<U>(typeLayoutT = typeLayoutU) && alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<U>(typeLayoutT = typeLayoutU) && Arc.isUnique(thisRef)) {
-                // ignore-tidy-undocumented-unchecked
-                run {
-                    val (ptr, alloc) = Arc.intoRawWithAllocator(thisRef)
-                    val value = ptr.read(typeLayoutT)
-                    val allocation = Arc.fromRawIn(ptr.cast(), alloc)
-                    Arc.getMutUnchecked(allocation).write(f(value))
-                    allocation.assumeInit()
-                }
-            } else {
-                val output = f(thisRef)
-                val (ptr1, alloc1) = Arc.intoRawWithAllocator(thisRef)
-                // ignore-tidy-undocumented-unchecked
-                Arc.decrementStrongCountIn(ptr1, alloc1)
-                Arc.newIn(output, alloc1)
+        public fun <T, A : Allocator, U> map(
+            thisRef: Arc<T, A>,
+            f: (T) -> U,
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+            typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout(),
+        ): Arc<U, A> {
+            val baseAddr = thisRef.ptr.asPtr().rawAddress
+            val slot = ArcInnerSlotTable.get<T>(baseAddr)
+            if (slot != null &&
+                hasMatchingConcreteArcLayout(typeLayoutT, typeLayoutU) &&
+                Arc.isUnique(thisRef)
+            ) {
+                val (ptr, alloc) = Arc.intoInnerWithAllocator(thisRef)
+                val mapped = f(slot.inner.data)
+                ArcInnerSlotTable.replaceData(baseAddr, mapped, typeLayoutU)
+                return Arc.fromInnerIn(ptr, alloc)
             }
+            val output = f(thisRef.deref())
+            val alloc1 = kmCloneAlloc(thisRef.alloc)
+            thisRef.drop()
+            return Arc.newIn(output, alloc1, typeLayoutU)
+        }
 
         /**
          * Attempts to map the value in an `Arc`, reusing the allocation if possible.
@@ -1057,23 +1420,41 @@ public open class Arc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <Output, Residual, T, A : Allocator, R> tryMap(thisRef: Arc<T, A>, f: (T) -> R, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): TryType where R : Try<Output, Residual> {
-            return if (sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<Output>(typeLayoutT = UnresolvedTypeLayout<Output>()) && alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<Output>(typeLayoutT = UnresolvedTypeLayout<Output>()) && Arc.isUnique(thisRef)) {
-                // ignore-tidy-undocumented-unchecked
-                run {
-                    val (ptr, alloc) = Arc.intoRawWithAllocator(thisRef)
-                    val value = ptr.read(typeLayoutT)
-                    val allocation = Arc.fromRawIn(ptr.cast(), alloc)
-                    Arc.getMutUnchecked(allocation).write(when (val tryResult = f(value)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") })
-                    allocation.assumeInit()
-                }
-            } else {
-                val output = when (val tryResult = f(thisRef)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
-                val (ptr1, alloc1) = Arc.intoRawWithAllocator(thisRef)
-                // ignore-tidy-undocumented-unchecked
-                Arc.decrementStrongCountIn(ptr1, alloc1)
-                Arc.newIn(output, alloc1)
+        public fun <Output, Residual, T, A : Allocator> tryMap(
+            thisRef: Arc<T, A>,
+            f: (T) -> Result<Output, Residual>,
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+            typeLayoutOutput: TypeLayout<Output> = UnresolvedTypeLayout(),
+        ): Result<Arc<Output, A>, Residual> {
+            val baseAddr = thisRef.ptr.asPtr().rawAddress
+            val slot = ArcInnerSlotTable.get<T>(baseAddr)
+            if (slot != null &&
+                hasMatchingConcreteArcLayout(typeLayoutT, typeLayoutOutput) &&
+                Arc.isUnique(thisRef)
+            ) {
+                val mapped: Output =
+                    when (val tryResult = f(slot.inner.data)) {
+                        is Result.Ok -> tryResult.value
+                        is Result.Err -> {
+                            thisRef.drop()
+                            return Result.Err(tryResult.value)
+                        }
+                    }
+                val (ptr, alloc) = Arc.intoInnerWithAllocator(thisRef)
+                ArcInnerSlotTable.replaceData(baseAddr, mapped, typeLayoutOutput)
+                return Result.Ok(Arc.fromInnerIn(ptr, alloc))
             }
+            val output: Output =
+                when (val tryResult = f(thisRef.deref())) {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> {
+                        thisRef.drop()
+                        return Result.Err(tryResult.value)
+                    }
+                }
+            val alloc1 = kmCloneAlloc(thisRef.alloc)
+            thisRef.drop()
+            return Result.Ok(Arc.newIn(output, alloc1, typeLayoutOutput))
         }
 
         // @unstable(feature = "allocatorExt", issue = "163177", impliedBy = "allocatorApi")
@@ -1094,15 +1475,16 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> cloneFromRefIn(value: T, alloc: A): Arc<T, A> {
-            // `inProgress` drops the allocation if we panic before finishing initializing it.
             val inProgress: UniqueArcUninit<T, A> = UniqueArcUninit.new(value, alloc)
-            // Initialize with clone of value.
-            // ignore-tidy-undocumented-unchecked
-            return run {
-                // Clone. If the clone panics, `inProgress` will be dropped and clean up.
-                value.cloneToUninit(inProgress.dataPtr().cast())
-                // Cast type of pointer, now that it is initialized.
+            return try {
+                if (value is CloneToUninit) {
+                    value.cloneToUninit(inProgress.dataPtr().cast())
+                }
+                ArcInnerSlotTable.replaceData(inProgress.ptr.asPtr().rawAddress, kmCloneValue(value))
                 inProgress.intoArc()
+            } catch (t: Throwable) {
+                inProgress.drop()
+                throw t
             }
         }
 
@@ -1125,18 +1507,23 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> tryCloneFromRefIn(value: T, alloc: A): Result<Arc<T, A>, AllocError> {
-            // `inProgress` drops the allocation if we panic before finishing initializing it.
-            val inProgress: UniqueArcUninit<T, A> = when (val tryResult = UniqueArcUninit.tryNew(value, alloc)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Arc<T, A>, AllocError>(tryResult.errValue()) }
-            // Initialize with clone of value.
-            // ignore-tidy-undocumented-unchecked
-            val initializedClone =
-                run {
-                    // Clone. If the clone panics, `inProgress` will be dropped and clean up.
-                    value.cloneToUninit(inProgress.dataPtr().cast())
-                    // Cast type of pointer, now that it is initialized.
-                    inProgress.intoArc()
+            val inProgress: UniqueArcUninit<T, A> =
+                when (val tryResult = UniqueArcUninit.tryNew(value, alloc)) {
+                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err(tryResult.errValue())
                 }
-            return Result.Ok<Arc<T, A>, AllocError>(initializedClone)
+            val initializedClone =
+                try {
+                    if (value is CloneToUninit) {
+                        value.cloneToUninit(inProgress.dataPtr().cast())
+                    }
+                    ArcInnerSlotTable.replaceData(inProgress.ptr.asPtr().rawAddress, kmCloneValue(value))
+                    inProgress.intoArc()
+                } catch (t: Throwable) {
+                    inProgress.drop()
+                    throw t
+                }
+            return Result.Ok(initializedClone)
         }
 
         /**
@@ -1170,10 +1557,9 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> intoRawWithAllocator(thisRef: Arc<T, A>): Pair<ConstPtr, A> {
-            val thisRef1 = thisRef
-            val ptr = Arc.asPtr(thisRef1)
-            // SAFETY: `this` is ManuallyDrop so the allocator will not be double-dropped
-            val alloc = read(thisRef1.alloc)
+            val ptr = Arc.asPtr(thisRef)
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
             return Pair(ptr, alloc)
         }
 
@@ -1194,11 +1580,9 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> asPtr(thisRef: Arc<T, A>): ConstPtr {
-            val ptr: MutPtr = NonNull.asPtr(thisRef.ptr)
-            // SAFETY: This cannot go through Deref.deref or ArcInnerPtr.inner because
-            // this is required to retain raw/mut provenance such that e.g. `getMut` can
-            // write through the pointer after the Arc is recovered through `fromRaw`.
-            return addrOfMut((UnresolvedTypeLayout<ArcInner<T>>()).readNative((ptr).rawAddress).data)
+            val baseAddr = thisRef.ptr.asPtr().rawAddress
+            val entry = ArcInnerSlotTable.get<T>(baseAddr)
+            return ConstPtr(entry?.dataAddr() ?: (baseAddr + ARC_HEADER_BYTES.toLong()), thisRef.ptr.asPtr().rawMeta)
         }
 
         /**
@@ -1257,6 +1641,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```kotlin
          * @file:OptIn(ExperimentalUnsignedTypes.cls)
          *
+         * import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
          * import std.alloc.System
          *
          * @feature(allocatorExt)
@@ -1264,20 +1649,15 @@ public open class Arc<T, A : Allocator> internal constructor(
          *     val x: List<UInt> = Arc.newIn(listOf(1, 2, 3), System)
          *     val xPtr: ConstPtr = Arc.intoRawWithAllocator(x).first
          *     run {
-         *         val x1: UIntArray = Arc.fromRawIn(xPtr.cast(), System)
+         *         val x1: UIntArray = Arc.fromRawIn(ConstPtr((xPtr).rawAddress), System)
          *         check(x1 == listOf(1, 2, 3))
          *     }
          * }
          * ```
          */
         public fun <T, A : Allocator> fromRawIn(ptr: ConstPtr, alloc: A): Arc<T, A> {
-            // SAFETY: Upheld by caller.
-            return run {
-                val offset = dataOffset(ptr)
-                // Reverse the offset to find the original ArcInner.
-                val arcPtr = (ptr.byteSub(offset)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
-                Arc.fromPtrIn(arcPtr, alloc)
-            }
+            val baseAddr = ArcInnerSlotTable.resolveBaseAddr(ptr)
+            return Arc.fromPtrIn(MutPtr(baseAddr, ptr.rawMeta), alloc)
         }
 
         /**
@@ -1290,37 +1670,25 @@ public open class Arc<T, A : Allocator> internal constructor(
          * val weakFive = Arc.downgrade(five)
          * ```
          */
-        public fun <T, A : Allocator> downgrade(thisRef: Arc<T, A>): Weak<T, A> where A : AllocatorClone {
-            // This Relaxed is OK because we're checking the value in the CAS
-            // below.
+        public fun <T, A> downgrade(thisRef: Arc<T, A>): Weak<T, A> where A : Allocator, A : AllocatorClone {
             var cur = thisRef.inner().weak.load(Relaxed)
             while (true) {
-                // check if the weak counter is currently "locked"; if so, spin.
                 if (cur == Int.MAX_VALUE) {
                     kmSpinLoopHint()
                     cur = thisRef.inner().weak.load(Relaxed)
                     continue
                 }
-                // We can't allow the refcount to increase much past `MAX_REFCOUNT`.
-                if (cur > MAX_REFCOUNT) {
+                if (cur > MAX_REFCOUNT || cur < 0) {
                     panicArcOverflow()
                 }
-                // NOTE: this code currently ignores the possibility of overflow
-                // into usize.Max; in general both Rc and Arc need to be adjusted
-                // to deal with overflow.
-                // Unlike with Clone(), we need this to be an Acquire read to
-                // synchronize with the write coming from `isUnique`, so that the
-                // events prior to that write happen before this read.
-                run {
-                    val matchVal = thisRef.inner().weak.compareExchangeWeak(cur, cur + 1, Acquire, Relaxed)
-                    when (matchVal) { is Result.Ok<*, *> -> {
-                        // Make sure we do not create a dangling Weak
+                when (val matchVal = thisRef.inner().weak.compareExchangeWeak(cur, cur + 1, Acquire, Relaxed)) {
+                    is Result.Ok<*, *> -> {
                         check(!isDangling((thisRef.ptr.asPtr()).asConstPtr()))
-                        return Weak(ptr = thisRef.ptr, alloc = thisRef.alloc.clone())
-                    }; is Result.Err<*, *> -> {
-                        val old = matchVal.errValue()
-                        cur = old
-                    } }
+                        return Weak(ptr = thisRef.ptr, alloc = kmCloneAlloc(thisRef.alloc))
+                    }
+                    is Result.Err<*, *> -> {
+                        cur = matchVal.errValue()
+                    }
                 }
             }
         }
@@ -1409,10 +1777,11 @@ public open class Arc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <A : Allocator> incrementStrongCountIn(ptr: ConstPtr, alloc: A) where A : AllocatorClone {
-            // Retain Arc, but don't touch refcount by wrapping in ManuallyDrop
-            // SAFETY: Upheld by caller.
-            // Now increase refcount, but don't drop new refcount either
+        public fun <A> incrementStrongCountIn(ptr: ConstPtr, alloc: A) where A : Allocator, A : AllocatorClone {
+            val temp = Arc.fromRawIn<Any?, A>(ptr, alloc)
+            val cloned = temp.clone()
+            temp.disarmCleaner()
+            cloned.disarmCleaner()
         }
 
         /**
@@ -1453,8 +1822,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <A : Allocator> decrementStrongCountIn(ptr: ConstPtr, alloc: A) {
-            // SAFETY: Upheld by caller.
-            (Arc.fromRawIn(ptr, alloc)).let { }
+            Arc.fromRawIn<Any?, A>(ptr, alloc).drop()
         }
 
         /**
@@ -1476,25 +1844,17 @@ public open class Arc<T, A : Allocator> internal constructor(
         /**
          * Allocates an `ArcInner<T>` with sufficient space for an unsized inner value.
          */
-        public fun <A : Allocator> allocateForPtrIn(ptr: ConstPtr, alloc: A): MutPtr {
-            // Allocate for the `ArcInner<T>` using the given value.
-            // ignore-tidy-undocumented-unchecked
-            return Arc.allocateForLayout(Layout.forValueRaw(ptr), { layout -> alloc.allocate(layout) }, { mem -> mem.withMetadataOf(ConstPtr(ptr.rawAddress, ptr.rawMeta)) })
-        }
+        public fun <A : Allocator> allocateForPtrIn(ptr: ConstPtr, alloc: A): MutPtr = Arc.allocateForLayout(Layout.forValueRaw(ptr), { layout -> alloc.allocate(layout) }, { mem -> mem })
 
-        public fun <T, A : Allocator> fromBoxIn(src: T): Arc<T, A> {
-            // ignore-tidy-undocumented-unchecked
-            return run {
-                val valueSize = sizeOfVal(src)
-                val ptr = Arc.allocateForPtrIn(src, Box.allocator(src))
-                // Copy value as bytes
-                copyNonoverlapping(((src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, ((addrOfMut((UnresolvedTypeLayout<ArcInner<T>>()).readNative((ptr).rawAddress).data))).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, valueSize, typeLayoutT = PrimitiveLayouts.U8)
-                // Free the allocation without dropping its contents
-                val (bptr, alloc) = Box.intoRawWithAllocator(src)
-                val src1 = Box.fromRawIn(mutPtrFromRustCast(bptr), alloc)
-                (src1).let { }
-                Arc.fromPtrIn(ptr, alloc)
+        public fun <T, A : Allocator> fromBoxIn(src: Box<T, A>): Arc<T, A> {
+            val value = src.deref()
+            val layout = src.allocState.layout
+            val typeLayout = src.typeLayout
+            val (bptr, alloc) = Box.intoRawWithAllocator(src)
+            if (layout.size() > 0 && bptr.rawAddress != 0L) {
+                alloc.deallocate(NonNull.newUnchecked(bptr), layout)
             }
+            return Arc.newIn(value, alloc, typeLayout)
         }
 
         /**
@@ -1546,68 +1906,76 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> makeMut(thisRef: Arc<T, A>): T {
-            var thisRef1 = thisRef
-            val sizeOfVal = sizeOfVal<T>(thisRef1, typeLayoutT = UnresolvedTypeLayout<T>())
-            // Note that we hold both a strong reference and a weak reference.
-            // Thus, releasing our strong reference only will not, by itself, cause
-            // the memory to be deallocated.
-            //
-            // Use Acquire to ensure that we see any writes to `weak` that happen
-            // before release writes (i.e., decrements) to `strong`. Since we hold a
-            // weak count, there's no chance the ArcInner itself could be
-            // deallocated.
-            if (thisRef1.inner().strong.compareExchange(1, 0, Acquire, Relaxed).isErr()) {
-                // Another strong pointer exists, so we must clone.
-                thisRef1 = Arc.cloneFromRefIn(thisRef1, thisRef1.alloc.clone())
-            } else if (thisRef1.inner().weak.load(Relaxed) != 1) {
-                // Relaxed suffices in the above because this is fundamentally an
-                // optimization: we are always racing with weak pointers being
-                // dropped. Worst case, we end up allocated a new Arc unnecessarily.
-                // We removed the last strong ref, but there are additional weak
-                // refs remaining. We'll move the contents to a new Arc, and
-                // invalidate the other weak refs.
-                // Note that it is not possible for the read of `weak` to yield
-                // usize.Max (i.e., locked), since the weak count can only be
-                // locked by a thread with a strong reference.
-                // Guard against panics while using the allocator.
-                // If we unwind before the Arc is overwritten, we expose a strong
-                // count of 0, resulting in a UAF (#155746, #157203).
-                // Until the new Arc is written, the old Arc must remain valid
-                open class Guard<T>(
-                    public var inner: ArcInner<T>,
-                ) {
-                    public open fun drop() {
-                        this.inner.strong.store(1, Release)
+            val baseAddr = thisRef.ptr.asPtr().rawAddress
+            val existingEntry =
+                ArcInnerSlotTable.get<T>(baseAddr)
+                    ?: error("Arc points to unregistered or freed allocation at 0x${baseAddr.toString(16)}")
+            if (existingEntry.inner.strong
+                    .compareExchange(1, 0, Acquire, Relaxed)
+                    .isErr()
+            ) {
+                val clonedAlloc = kmCloneAlloc(thisRef.alloc)
+                val clonedValue = kmCloneValue(existingEntry.inner.data)
+                val valueLayout =
+                    if (existingEntry.allocLayout.size() > existingEntry.dataOffset) {
+                        Layout.fromSizeAlignUnchecked(existingEntry.allocLayout.size() - existingEntry.dataOffset, existingEntry.allocLayout.align())
+                    } else {
+                        Layout.fromSizeAlignUnchecked(0, 1)
                     }
-                }
-                val guard = Guard(inner = thisRef1.inner())
-                // Can just steal the data, all that's left is Weaks
-                // Note that this can panic in two ways:
-                // - The allocation can fail
-                // - The allocator clone can fail
-                val inProgress: UniqueArcUninit<T, A> = UniqueArcUninit.new(thisRef1, thisRef1.alloc.clone())
-                // ignore-tidy-undocumented-unchecked
-                run {
-                    // Initialize `inProgress` with move of **this.
-                    // We have to express this in terms of bytes because `T: ? Sized`; there is no
-                    // operation that just copies a value based on its `sizeOfVal()`.
-                    copyNonoverlapping(thisRef1.cast(), inProgress.dataPtr().cast(), sizeOfVal, typeLayoutT = PrimitiveLayouts.U8)
-                    // We are now safe from panics.
-                    forget(guard)
-                    // Materialize our own implicit weak pointer, so that it can clean
-                    // up the ArcInner as needed.
-                    // Make sure the allocator is not leaked when the Arc is overwritten.
-                    // Only drop at the end of the scope to avoid panics.
-                    write(thisRef1, inProgress.intoArc())
-                }
+                val newEntryResult =
+                    allocateArcInnerEntry(
+                        alloc = clonedAlloc,
+                        valueLayout = valueLayout,
+                        zeroed = false,
+                        strongInit = 1,
+                        weakInit = 1,
+                        dataInit = { clonedValue },
+                        typeLayout = existingEntry.typeLayout,
+                        sliceLen = existingEntry.sliceLen,
+                    )
+                val newEntry =
+                    when (newEntryResult) {
+                        is Result.Ok<*, *> -> newEntryResult.okValue()
+                        is Result.Err<*, *> -> handleAllocError(arcinnerLayoutForValueLayout(valueLayout))
+                    }
+                thisRef.rebindHandle(NonNull.newUnchecked(MutPtr(newEntry.baseAddr)), clonedAlloc, releaseOldAsWeak = false)
+            } else if (existingEntry.inner.weak.load(Relaxed) != 1) {
+                val movedValue = existingEntry.inner.data
+                val valueLayout =
+                    if (existingEntry.allocLayout.size() > existingEntry.dataOffset) {
+                        Layout.fromSizeAlignUnchecked(existingEntry.allocLayout.size() - existingEntry.dataOffset, existingEntry.allocLayout.align())
+                    } else {
+                        Layout.fromSizeAlignUnchecked(0, 1)
+                    }
+                val newEntry =
+                    try {
+                        val clonedAlloc = kmCloneAlloc(thisRef.alloc)
+                        val res =
+                            allocateArcInnerEntry(
+                                alloc = clonedAlloc,
+                                valueLayout = valueLayout,
+                                zeroed = false,
+                                strongInit = 1,
+                                weakInit = 1,
+                                dataInit = { movedValue },
+                                typeLayout = existingEntry.typeLayout,
+                                sliceLen = existingEntry.sliceLen,
+                            )
+                        val e =
+                            when (res) {
+                                is Result.Ok<*, *> -> res.okValue()
+                                is Result.Err<*, *> -> handleAllocError(arcinnerLayoutForValueLayout(valueLayout))
+                            }
+                        Pair(e, clonedAlloc)
+                    } catch (t: Throwable) {
+                        existingEntry.inner.strong.store(1, Release)
+                        throw t
+                    }
+                thisRef.rebindHandle(NonNull.newUnchecked(MutPtr(newEntry.first.baseAddr)), newEntry.second, releaseOldAsWeak = true)
             } else {
-                // We were the sole reference of either kind; bump back up the
-                // strong ref count.
-                thisRef1.inner().strong.store(1, Release)
+                existingEntry.inner.strong.store(1, Release)
             }
-            // SAFETY: As with `getMut()`, our reference was
-            // either unique to begin with, or became one upon cloning the contents.
-            return Arc.getMutUnchecked(thisRef1)
+            return Arc.getMutUnchecked(thisRef)
         }
 
         /**
@@ -1637,7 +2005,12 @@ public open class Arc<T, A : Allocator> internal constructor(
          * check(eq(ptr, inner3.asPtr()))
          * ```
          */
-        public fun <T, A : Allocator> unwrapOrClone(thisRef: Arc<T, A>): T = Arc.tryUnwrap(thisRef).unwrapOrElse({ arc -> arc.clone() })
+        public fun <T, A : Allocator> unwrapOrClone(thisRef: Arc<T, A>): T =
+            Arc.tryUnwrap(thisRef).unwrapOrElse({ arc ->
+                val cloned = kmCloneValue(arc.deref())
+                arc.drop()
+                cloned
+            })
 
         /**
          * Returns a mutable reference into the given `Arc`, if there are
@@ -1734,12 +2107,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <T, A : Allocator> getMutUnchecked(thisRef: Arc<T, A>): T {
-            // We are careful to *not* create a reference covering the "count" fields, as
-            // this would alias with concurrent access to the reference counts (e.g. by `Weak`).
-            // ignore-tidy-undocumented-unchecked
-            return thisRef.ptr.asPtr().data
-        }
+        public fun <T, A : Allocator> getMutUnchecked(thisRef: Arc<T, A>): T = thisRef.inner().data
 
         /**
          * Determine whether this is the unique reference to the underlying data.
@@ -1775,6 +2143,9 @@ public open class Arc<T, A : Allocator> internal constructor(
          * following code is valid:
          *
          * ```kotlin
+         * import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+         * import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
+         *
          * val arc = 5
          * val pointer: ConstPtr = arc
          * check(Arc.isUnique(arc))
@@ -1798,29 +2169,19 @@ public open class Arc<T, A : Allocator> internal constructor(
          *
          * [getMutUnchecked]: Self.getMutUnchecked
          */
-        public fun <T, A : Allocator> isUnique(thisRef: Arc<T, A>): Boolean {
-            // lock the weak pointer count if we appear to be the sole weak pointer
-            // holder.
-            //
-            // The acquire label here ensures a happens-before relationship with any
-            // writes to `strong` (in particular in `Weak.upgrade`) prior to decrements
-            // of the `weak` count (via `Weak.drop`, which uses release). If the upgraded
-            // weak ref was never dropped, the CAS here will fail so we do not care to synchronize.
-            return if (thisRef.inner().weak.compareExchange(1, Int.MAX_VALUE, Acquire, Relaxed).isOk()) {
-                // This needs to be an `Acquire` to synchronize with the decrement of the `strong`
-                // counter in `drop` -- the only access that happens when any but the last reference
-                // is being dropped.
+        public fun <T, A : Allocator> isUnique(thisRef: Arc<T, A>): Boolean =
+            if (thisRef
+                    .inner()
+                    .weak
+                    .compareExchange(1, Int.MAX_VALUE, Acquire, Relaxed)
+                    .isOk()
+            ) {
                 val unique = thisRef.inner().strong.load(Acquire) == 1
-                // The release write here synchronizes with a read in `downgrade`,
-                // effectively preventing the above read of `strong` from happening
-                // after the write.
                 thisRef.inner().weak.store(1, Release)
-                // release the lock
                 unique
             } else {
                 false
             }
-        }
 
         /**
          * Move a boxed object to a new, reference-counted allocation.
@@ -1833,7 +2194,7 @@ public open class Arc<T, A : Allocator> internal constructor(
          * check("eggplant" == shared)
          * ```
          */
-        public fun <T, A : Allocator> from(v: T): Arc<T, A> = Arc.fromBoxIn(v)
+        public fun <T, A : Allocator> from(v: Box<T, A>): Arc<T, A> = Arc.fromBoxIn(v)
     }
 }
 
@@ -1876,7 +2237,10 @@ public fun <T> Arc.Companion.fromPtr(ptr: MutPtr): Arc<T, Global> {
 public open class Weak<T, A : Allocator> internal constructor(
     ptrCtorArg: NonNull,
     public var alloc: A,
-) : UseCloned, AutoCloseable {
+) : UseCloned<Weak<T, A>>,
+    Clone<Weak<T, A>>,
+    Drop,
+    KmForgettableResource {
     // This is a `NonNull` to allow optimizing the size of this type in enums,
     // but it is not necessarily a valid pointer.
     // `Weak.new` sets this to `Int.MAX` so that it doesn’t need
@@ -1885,11 +2249,33 @@ public open class Weak<T, A : Allocator> internal constructor(
     public var ptr: NonNull = ptrCtorArg
         internal set
 
+    internal val handleState: ArcHandleState<A> =
+        ArcHandleState(
+            baseAddr = ptrCtorArg.asPtr().rawAddress,
+            alloc = alloc,
+            kind = ArcHandleKind.WEAK,
+            armed = ptrCtorArg.asPtr().rawAddress != 0L && ptrCtorArg.asPtr().rawAddress != ARC_DANGLING_ADDR,
+        )
+
+    private val resourceCleaner: KmResourceCleaner =
+        handleState.let { state ->
+            kmRegisterResourceCleaner(this) { state.release() }
+        }
+
+    public override fun disarmCleaner() {
+        handleState.armed = false
+        resourceCleaner.disarmCleaner()
+    }
+
     override fun close() {
         this.drop()
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append("(Weak)"); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append("(Weak)")
+            Result.Ok(Unit)
+        }
 
     /**
      * Returns a reference to the underlying allocator.
@@ -1920,16 +2306,13 @@ public open class Weak<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun asPtr(): ConstPtr {
-        val ptr: MutPtr = NonNull.asPtr(this.ptr)
+        val ptr: MutPtr = this.ptr.asPtr()
         return if (isDangling((ptr).asConstPtr())) {
-            // If the pointer is dangling, we return the sentinel directly. This cannot be
-            // a valid payload address, as the payload is at least as aligned as ArcInner (Int).
             ConstPtr(ptr.rawAddress, ptr.rawMeta)
         } else {
-            // SAFETY: if isDangling returns false, then the pointer is dereferenceable.
-            // The payload may be dropped at this point, and we have to maintain provenance,
-            // so use raw pointer manipulation.
-            addrOfMut((UnresolvedTypeLayout<ArcInner<T>>()).readNative((ptr).rawAddress).data)
+            val baseAddr = ptr.rawAddress
+            val entry = ArcInnerSlotTable.get<T>(baseAddr)
+            ConstPtr(entry?.dataAddr() ?: (baseAddr + ARC_HEADER_BYTES.toLong()), ptr.rawMeta)
         }
     }
 
@@ -1965,10 +2348,9 @@ public open class Weak<T, A : Allocator> internal constructor(
      * [asPtr]: Weak.asPtr
      */
     public open fun intoRawWithAllocator(): Pair<ConstPtr, A> {
-        val thisRef = this
-        val result = thisRef.asPtr()
-        // SAFETY: `this` is ManuallyDrop so the allocator will not be double-dropped
-        val alloc = read(thisRef.alloc)
+        val result = this.asPtr()
+        val alloc = this.alloc
+        this.disarmCleaner()
         return Pair(result, alloc)
     }
 
@@ -1999,27 +2381,16 @@ public open class Weak<T, A : Allocator> internal constructor(
      */
     public open fun upgrade(): Arc<T, A>? {
         fun checkedIncrement(n: Int): Int? {
-            // Any write of 0 we can observe leaves the field in permanently zero state.
             if (n == 0) {
                 return null
             }
-            // See comments in `Arc.clone` for why we do this (for `mem.forget`).
-            if (n > MAX_REFCOUNT) {
+            if (n > MAX_REFCOUNT || n < 0) {
                 panicArcOverflow()
             }
             return n + 1
         }
-        // We use a CAS loop to increment the strong count instead of a
-        // fetchAdd as this function should never take the reference count
-        // from zero to one.
-        //
-        // Relaxed is fine for the failure case because we don't have any expectations about the new state.
-        // Acquire is necessary for the success case to synchronise with `Arc.newCyclic`, when the inner
-        // value can be initialized after `Weak` references have already been created. In that case, we
-        // expect to observe the fully initialized value.
         return if ((this.inner() ?: return null).strong.tryUpdate(Acquire, Relaxed, ::checkedIncrement).isOk()) {
-            // SAFETY: pointer is not null, verified in checkedIncrement
-            Arc.fromInnerIn(this.ptr, this.alloc.clone())
+            Arc.fromInnerIn(this.ptr, kmCloneAlloc(this.alloc))
         } else {
             null
         }
@@ -2066,11 +2437,6 @@ public open class Weak<T, A : Allocator> internal constructor(
                 if (strong == 0) {
                     0
                 } else {
-                    // Since we observed that there was at least one strong pointer
-                    // after reading the weak count, we know that the implicit weak
-                    // reference (present whenever any strong references are alive)
-                    // was still around when we observed the weak count, and can
-                    // therefore safely subtract it.
                     weak - 1
                 }
             }
@@ -2085,11 +2451,8 @@ public open class Weak<T, A : Allocator> internal constructor(
         return if (isDangling((ptr).asConstPtr())) {
             null
         } else {
-            // We are careful to *not* create a reference covering the "data" field, as
-            // the field may be mutated concurrently (for example, if the last `Arc`
-            // is dropped, the data field will be dropped in-place).
-            // ignore-tidy-undocumented-unchecked
-            WeakInner(strong = ptr.strong, weak = ptr.weak)
+            val inner = ArcInnerSlotTable.get<T>(ptr.rawAddress)?.inner ?: return null
+            WeakInner(weak = inner.weak, strong = inner.strong)
         }
     }
 
@@ -2142,23 +2505,15 @@ public open class Weak<T, A : Allocator> internal constructor(
      * Weak.clone(weakFive)
      * ```
      */
-    public open fun clone(): Weak<T, A> {
-        when (val matchVal = this.inner()) {
-            null -> {}
-            else -> {
-                val inner = matchVal
-                // See comments in Arc.clone() for why this is relaxed. This can use a
-                // fetchAdd (ignoring the lock) because the weak count is only locked
-                // where are *no other* weak pointers in existence. (So we can't be
-                // running this code in that case).
-                val oldSize = inner.weak.fetchAdd(1, Relaxed)
-                // See comments in Arc.clone() for why we do this (for mem.forget).
-                if (oldSize > MAX_REFCOUNT) {
-                    kmAbort()
-                }
+    public override fun clone(): Weak<T, A> {
+        val inner = this.inner()
+        if (inner != null) {
+            val oldSize = inner.weak.fetchAdd(1, Relaxed)
+            if (oldSize > MAX_REFCOUNT || oldSize < 0) {
+                kmAbort()
             }
         }
-        return Weak(ptr = this.ptr, alloc = this.alloc.clone())
+        return Weak(ptr = this.ptr, alloc = kmCloneAlloc(this.alloc))
     }
 
     /**
@@ -2184,43 +2539,21 @@ public open class Weak<T, A : Allocator> internal constructor(
      * check(otherWeakFoo.upgrade() == null)
      * ```
      */
-    public open fun drop() {
-        // If we find out that we were the last weak pointer, then its time to
-        // deallocate the data entirely. See the discussion in Arc.drop() about
-        // the memory orderings
-        //
-        // It's not necessary to check for the locked state here, because the
-        // weak count can only be locked if there was precisely one weak ref,
-        // meaning that drop could only subsequently run ON that remaining weak
-        // ref, which can only happen after the lock is released.
-        val inner1 =
-            when (val matchVal = this.inner()) {
-                null -> {
-                    return
-                }
-                else -> {
-                    val inner = matchVal
-                    inner
-                }
-            }
-        if (inner1.weak.fetchSub(1, Release) == 1) {
-            inner1.weak.load(Acquire)
-            // Make sure we aren't trying to "deallocate" the shared static for empty slices
-            // used by Default.default.
-            check(!addrEq((this.ptr.asPtr()).asConstPtr(), STATIC_INNER_SLICE.inner)) { "Arc/Weaks backed by a static should never be deallocated. Likely decrement_strong_count or from_raw were called too many times." }
-            // ignore-tidy-undocumented-unchecked
-            this.alloc.deallocate(this.ptr.cast(), Layout.forValueRaw((this.ptr.asPtr()).asConstPtr()))
-        }
+    public override fun drop() {
+        if (!handleState.armed) return
+        this.disarmCleaner()
+        releaseWeakRef(this.ptr.asPtr().rawAddress, this.alloc)
     }
 
     public companion object {
         public operator fun <T, A : Allocator> invoke(
             ptr: NonNull,
             alloc: A,
-        ): Weak<T, A> = Weak<T, A>(
-            ptrCtorArg = ptr,
-            alloc = alloc,
-        )
+        ): Weak<T, A> =
+            Weak<T, A>(
+                ptrCtorArg = ptr,
+                alloc = alloc,
+            )
 
         /**
          * Constructs a new `Weak<T, A>`, without allocating any memory, technically in the provided
@@ -2242,7 +2575,7 @@ public open class Weak<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <T, A : Allocator> newIn(alloc: A): Weak<T, A> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize.MAX), alloc = alloc)
+        public fun <T, A : Allocator> newIn(alloc: A): Weak<T, A> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize(Int.MAX_VALUE)), alloc = alloc)
 
         /**
          * Converts a raw pointer previously created by [intoRaw] back into `Weak<T>` in the provided
@@ -2284,20 +2617,12 @@ public open class Weak<T, A : Allocator> internal constructor(
          * [upgrade]: Weak.upgrade
          */
         public fun <T, A : Allocator> fromRawIn(ptr: ConstPtr, alloc: A): Weak<T, A> {
-            // See Weak.asPtr for context on how the input pointer is derived.
             val ptr1 =
                 if (isDangling(ptr)) {
-                    // This is a dangling Weak.
                     MutPtr(ptr.rawAddress, ptr.rawMeta)
                 } else {
-                    // Otherwise, we're guaranteed the pointer came from a nondangling Weak.
-                    // SAFETY: dataOffset is safe to call, as ptr references a real (potentially dropped) T.
-                    val offset = dataOffset(ptr)
-                    // Thus, we reverse the offset to get the whole ArcInner.
-                    // SAFETY: the pointer originated from a Weak, so this offset is safe.
-                    (ptr.byteSub(offset)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
+                    MutPtr(ArcInnerSlotTable.resolveBaseAddr(ptr), ptr.rawMeta)
                 }
-            // SAFETY: we now have recovered the original Weak pointer, so can create the Weak.
             return Weak(ptr = NonNull.newUnchecked(ptr1), alloc = alloc)
         }
     }
@@ -2312,7 +2637,7 @@ public open class Weak<T, A : Allocator> internal constructor(
 // have the alignment same as its size, but we use it for consistency and clarity.
 public open class ArcInner<T>(
     public var strong: AtomicUsize,
-    // the value usize.Max acts as a sentinel for temporarily "locking" the
+    // the value Int.MAX_VALUE acts as a sentinel for temporarily "locking" the
     // weak count, preventing `Arc.downgrade` from racing to create new
     // `Weak` references. `Arc.isUnique` (which backs `Arc.getMut`)
     // needs to observe both the strong and weak counts as indicating
@@ -2328,13 +2653,12 @@ public open class ArcInner<T>(
 /**
  * Calculate layout for `ArcInner<T>` using the inner value's layout
  */
-public fun arcinnerLayoutForValueLayout(layout: Layout): Layout {
-    // Calculate layout using the given value layout.
-    // Previously, layout was calculated on the expression
-    // `* (ptr as * const ArcInner<T>)`, but this created a misaligned
-    // reference (see #54908).
-    return Layout.new<ArcInner<Unit>>(typeLayoutT = UnresolvedTypeLayout<ArcInner<Unit>>()).extend(layout).unwrapOrElse({ error("capacity overflow") }).first.padToAlign()
-}
+public fun arcinnerLayoutForValueLayout(layout: Layout): Layout =
+    ARC_HEADER_LAYOUT
+        .extend(layout)
+        .unwrapOrElse({ error("capacity overflow") })
+        .first
+        .padToAlign()
 
 /**
  * Constructs a new `Arc<T>`.
@@ -2345,13 +2669,7 @@ public fun arcinnerLayoutForValueLayout(layout: Layout): Layout {
  * val five = 5
  * ```
  */
-public fun <T> Arc.Companion.new(data: T): Arc<T, Global> {
-    // Start the weak pointer count as 1 which is the weak pointer that's
-    // held by all the strong pointers (kinda), see std/rc.rs for more info
-    val x: Box = ArcInner(strong = AtomicUsize.new(1), weak = AtomicUsize.new(1), data = data)
-    // SAFETY: Pointer is valid.
-    return Arc.fromInner(Box.intoNonNull(x))
-}
+public fun <T> Arc.Companion.new(data: T): Arc<T, Global> = Arc.newIn(data, Global())
 
 /**
  * Constructs a new `Arc<T>` while giving you a `Weak<T>` to the allocation,
@@ -2420,10 +2738,8 @@ public fun <T> Arc.Companion.newCyclic(dataFn: (Weak<T, Global>) -> T): Arc<T, G
  * check(five1 == 5)
  * ```
  */
-public fun <T> Arc.Companion.newUninit(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<MaybeUninit<T>, Global> {
-    // ignore-tidy-undocumented-unchecked
-    return Arc.fromPtr(Arc.allocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> Global().allocate(layout) }, MutPtr.cast))
-}
+public fun <T> Arc.Companion.newUninit(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<MaybeUninit<T>, Global> =
+    Arc.newUninitIn(Global(), typeLayoutT = typeLayoutT)
 
 /**
  * Constructs a new `Arc` with uninitialized contents, with the memory
@@ -2442,13 +2758,11 @@ public fun <T> Arc.Companion.newUninit(typeLayoutT: TypeLayout<T> = UnresolvedTy
  *
  * [zeroed]: mem.MaybeUninit.zeroed
  */
-public fun <T> Arc.Companion.newZeroed(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<MaybeUninit<T>, Global> {
-    // ignore-tidy-undocumented-unchecked
-    return Arc.fromPtr(Arc.allocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> Global().allocateZeroed(layout) }, MutPtr.cast))
-}
+public fun <T> Arc.Companion.newZeroed(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<MaybeUninit<T>, Global> =
+    Arc.newZeroedIn(Global(), typeLayoutT = typeLayoutT)
 
 /**
- * Constructs a new `Pin<Arc<T >>`. If `T` does not implement `Unpin`, then
+ * Constructs a new `Pin<Arc<T>>`. If `T` does not implement `Unpin`, then
  * `data` will be pinned in memory and unable to be moved.
  */
 public fun <T> Arc.Companion.pin(data: T): Pin<Arc<T, Global>> {
@@ -2457,11 +2771,18 @@ public fun <T> Arc.Companion.pin(data: T): Pin<Arc<T, Global>> {
 }
 
 /**
- * Constructs a new `Pin<Arc<T >>`, return an error if allocation fails.
+ * Constructs a new `Pin<Arc<T>>`, return an error if allocation fails.
  */
 public fun <T> Arc.Companion.tryPin(data: T): Result<Pin<Arc<T, Global>>, AllocError> {
     // SAFETY: We own and create the pinned pointer.
-    return Result.Ok<Pin<Arc<T, Global>>, AllocError>(Pin.newUnchecked(when (val tryResult = Arc.tryNew(data)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Pin<Arc<T, Global>>, AllocError>(tryResult.errValue()) }))
+    return Result.Ok<Pin<Arc<T, Global>>, AllocError>(
+        Pin.newUnchecked(
+            when (val tryResult = Arc.tryNew(data)) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Pin<Arc<T, Global>>, AllocError>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 /**
@@ -2477,13 +2798,7 @@ public fun <T> Arc.Companion.tryPin(data: T): Result<Pin<Arc<T, Global>>, AllocE
  * }
  * ```
  */
-public fun <T> Arc.Companion.tryNew(data: T): Result<Arc<T, Global>, AllocError> {
-    // Start the weak pointer count as 1 which is the weak pointer that's
-    // held by all the strong pointers (kinda), see std/rc.rs for more info
-    val x: Box = when (val tryResult = Box.tryNew(ArcInner(strong = AtomicUsize.new(1), weak = AtomicUsize.new(1), data = data))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Arc<T, Global>, AllocError>(tryResult.errValue()) }
-    // SAFETY: Pointer is valid.
-    return Result.Ok<Arc<T, Global>, AllocError>(Arc.fromInner(Box.intoNonNull(x)))
-}
+public fun <T> Arc.Companion.tryNew(data: T): Result<Arc<T, Global>, AllocError> = Arc.tryNewIn(data, Global())
 
 /**
  * Constructs a new `Arc` with uninitialized contents, returning an error
@@ -2503,10 +2818,8 @@ public fun <T> Arc.Companion.tryNew(data: T): Result<Arc<T, Global>, AllocError>
  * }
  * ```
  */
-public fun <T> Arc.Companion.tryNewUninit(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Arc<MaybeUninit<T>, Global>, AllocError> {
-    // ignore-tidy-undocumented-unchecked
-    return Result.Ok<Arc<MaybeUninit<T>, Global>, AllocError>(Arc.fromPtr(when (val tryResult = Arc.tryAllocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> Global().allocate(layout) }, MutPtr.cast)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Arc<MaybeUninit<T>, Global>, AllocError>(tryResult.errValue()) }))
-}
+public fun <T> Arc.Companion.tryNewUninit(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Arc<MaybeUninit<T>, Global>, AllocError> =
+    Arc.tryNewUninitIn(Global(), typeLayoutT = typeLayoutT)
 
 /**
  * Constructs a new `Arc` with uninitialized contents, with the memory
@@ -2529,10 +2842,8 @@ public fun <T> Arc.Companion.tryNewUninit(typeLayoutT: TypeLayout<T> = Unresolve
  *
  * [zeroed]: mem.MaybeUninit.zeroed
  */
-public fun <T> Arc.Companion.tryNewZeroed(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Arc<MaybeUninit<T>, Global>, AllocError> {
-    // ignore-tidy-undocumented-unchecked
-    return Result.Ok<Arc<MaybeUninit<T>, Global>, AllocError>(Arc.fromPtr(when (val tryResult = Arc.tryAllocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> Global().allocateZeroed(layout) }, MutPtr.cast)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Arc<MaybeUninit<T>, Global>, AllocError>(tryResult.errValue()) }))
-}
+public fun <T> Arc.Companion.tryNewZeroed(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Arc<MaybeUninit<T>, Global>, AllocError> =
+    Arc.tryNewZeroedIn(Global(), typeLayoutT = typeLayoutT)
 
 /**
  * Constructs a new atomically reference-counted slice with uninitialized contents.
@@ -2550,10 +2861,8 @@ public fun <T> Arc.Companion.tryNewZeroed(typeLayoutT: TypeLayout<T> = Unresolve
  * check(values1 == listOf(1, 2, 3))
  * ```
  */
-public fun <T> Arc.Companion.newUninitSlice(len: Int): Arc<List<MaybeUninit<T>>, Global> {
-    // ignore-tidy-undocumented-unchecked
-    return Arc.fromPtr(Arc.allocateForSlice(len))
-}
+public fun <T> Arc.Companion.newUninitSlice(len: Int): Arc<List<MaybeUninit<T>>, Global> =
+    Arc.newUninitSliceIn(len, Global())
 
 /**
  * Constructs a new atomically reference-counted slice with uninitialized contents, with the memory being
@@ -2572,10 +2881,8 @@ public fun <T> Arc.Companion.newUninitSlice(len: Int): Arc<List<MaybeUninit<T>>,
  *
  * [zeroed]: mem.MaybeUninit.zeroed
  */
-public fun <T> Arc.Companion.newZeroedSlice(len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<List<MaybeUninit<T>>, Global> {
-    // ignore-tidy-undocumented-unchecked
-    return Arc.fromPtr(Arc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> Global().allocateZeroed(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) }))
-}
+public fun <T> Arc.Companion.newZeroedSlice(len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<List<MaybeUninit<T>>, Global> =
+    Arc.newZeroedSliceIn(len, Global(), typeLayoutT = typeLayoutT)
 
 /**
  * Constructs a new atomically reference-counted slice with uninitialized contents in the
@@ -2601,9 +2908,15 @@ public fun <T> Arc.Companion.newZeroedSlice(len: Int, typeLayoutT: TypeLayout<T>
  * }
  * ```
  */
-public fun <T, A : Allocator> Arc.Companion.newUninitSliceIn(len: Int, alloc: A): Arc<List<MaybeUninit<T>>, A> {
-    // ignore-tidy-undocumented-unchecked
-    return Arc.fromPtrIn(Arc.allocateForSliceIn(len, alloc), alloc)
+public fun <T, A : Allocator> Arc.Companion.newUninitSliceIn(
+    len: Int,
+    alloc: A,
+    typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+): Arc<List<MaybeUninit<T>>, A> {
+    val ptr = Arc.allocateForSliceIn<T, A>(len, alloc, typeLayoutT = typeLayoutT)
+    val initial: MutableList<MaybeUninit<T>> = MutableList(len) { MaybeUninit.uninit(UnresolvedTypeLayout()) }
+    ArcInnerSlotTable.replaceData(ptr.rawAddress, initial, UnresolvedTypeLayout(), sliceLen = len)
+    return Arc.fromPtrIn(ptr, alloc)
 }
 
 /**
@@ -2628,9 +2941,28 @@ public fun <T, A : Allocator> Arc.Companion.newUninitSliceIn(len: Int, alloc: A)
  *
  * [zeroed]: mem.MaybeUninit.zeroed
  */
-public fun <T, A : Allocator> Arc.Companion.newZeroedSliceIn(len: Int, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<List<MaybeUninit<T>>, A> {
-    // ignore-tidy-undocumented-unchecked
-    return Arc.fromPtrIn(Arc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> alloc.allocateZeroed(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) }), alloc)
+public fun <T, A : Allocator> Arc.Companion.newZeroedSliceIn(
+    len: Int,
+    alloc: A,
+    typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+): Arc<List<MaybeUninit<T>>, A> {
+    val valueLayout = Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap()
+    val entryResult =
+        allocateArcInnerEntry<List<MaybeUninit<T>>, A>(
+            alloc = alloc,
+            valueLayout = valueLayout,
+            zeroed = true,
+            strongInit = 1,
+            weakInit = 1,
+            dataInit = { MutableList(len) { MaybeUninit.uninit(UnresolvedTypeLayout()) } },
+            sliceLen = len,
+        )
+    val entry =
+        when (entryResult) {
+            is Result.Ok<*, *> -> entryResult.okValue()
+            is Result.Err<*, *> -> handleAllocError(arcinnerLayoutForValueLayout(valueLayout))
+        }
+    return Arc.fromPtrIn(MutPtr(entry.baseAddr), alloc)
 }
 
 /**
@@ -2653,14 +2985,12 @@ public fun <T, A : Allocator> Arc.Companion.newZeroedSliceIn(len: Int, alloc: A,
  * ```
  */
 public fun <T, A : Allocator> Arc<List<T>, A>.intoArray(n: Int = 0): Result<Arc<List<T>, A>, Arc<List<T>, A>> =
-    if (this.len() == n) {
-        val (ptr, alloc) = Arc.intoRawWithAllocator(this)
-        val ptr1 = ConstPtr(ptr.rawAddress, ptr.rawMeta)
-        // SAFETY: The underlying array of a slice has the exact same layout as an actual array `[T; N]` if `N` is equal to the slice's length.
-        val me = Arc.fromRawIn(ptr1, alloc)
-        Result.Ok<Arc<List<T>, A>, Arc<List<T>, A>>(me)
+    if (this.deref().size == n) {
+        val (ptr, alloc) = Arc.intoInnerWithAllocator(this)
+        val me = Arc.fromInnerIn<List<T>, A>(ptr, alloc)
+        Result.Ok(me)
     } else {
-        Result.Err<Arc<List<T>, A>, Arc<List<T>, A>>(this)
+        Result.Err(this)
     }
 
 /**
@@ -2687,9 +3017,29 @@ public fun <T, A : Allocator> Arc<List<T>, A>.intoArray(n: Int = 0): Result<Arc<
  * ```
  */
 public fun <T, A : Allocator> Arc<MaybeUninit<T>, A>.assumeInit(): Arc<T, A> {
+    val baseAddr = this.ptr.asPtr().rawAddress
+    val entry = ArcInnerSlotTable.get<MaybeUninit<T>>(baseAddr)
+    if (entry != null) {
+        val initialized = entry.inner.data.assumeInit()
+        ArcInnerSlotTable.replaceData(baseAddr, initialized)
+    }
     val (ptr, alloc) = Arc.intoInnerWithAllocator(this)
-    // ignore-tidy-undocumented-unchecked
-    return Arc.fromInnerIn(ptr.cast(), alloc)
+    return Arc.fromInnerIn(ptr, alloc)
+}
+
+@kotlin.jvm.JvmName("assumeInitSlice")
+public fun <T, A : Allocator> Arc<List<MaybeUninit<T>>, A>.assumeInit(): Arc<List<T>, A> {
+    val baseAddr = this.ptr.asPtr().rawAddress
+    val entry = ArcInnerSlotTable.get<List<MaybeUninit<T>>>(baseAddr)
+    if (entry != null) {
+        val initialized =
+            entry.inner.data
+                .map { it.assumeInit() }
+                .toMutableList()
+        ArcInnerSlotTable.replaceData(baseAddr, initialized, sliceLen = initialized.size)
+    }
+    val (ptr, alloc) = Arc.intoInnerWithAllocator(this)
+    return Arc.fromInnerIn(ptr, alloc)
 }
 
 /**
@@ -2774,11 +3124,13 @@ public fun <T : CloneToUninit> Arc.Companion.tryCloneFromRef(value: T): Result<A
  * ```kotlin
  * @file:OptIn(ExperimentalUnsignedTypes.cls)
  *
+ * import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
+ *
  * public fun doctestEntry() {
  *     val x: List<UInt> = listOf(1u, 2u, 3u)
  *     val xPtr: ConstPtr = Arc.intoRaw(x)
  *     run {
- *         val x1: UIntArray = Arc.fromRaw(xPtr.cast())
+ *         val x1: UIntArray = Arc.fromRaw(ConstPtr((xPtr).rawAddress))
  *         check(x1 == listOf(1, 2, 3))
  *     }
  * }
@@ -2804,8 +3156,9 @@ public fun <T> Arc.Companion.fromRaw(ptr: ConstPtr): Arc<T, Global> {
  * ```
  */
 public fun <T> Arc.Companion.intoRaw(thisRef: Arc<T, Global>): ConstPtr {
-    val thisRef1 = thisRef
-    return Arc.asPtr(thisRef1)
+    val rawPtr = Arc.asPtr(thisRef)
+    thisRef.disarmCleaner()
+    return rawPtr
 }
 
 /**
@@ -2873,8 +3226,7 @@ public fun Arc.Companion.incrementStrongCount(ptr: ConstPtr) {
  * }
  * ```
  */
-public fun Arc.Companion.decrementStrongCount(ptr: ConstPtr) {
-    // SAFETY: Upheld by caller.
+public fun <T> Arc.Companion.decrementStrongCount(ptr: ConstPtr) {
     Arc.decrementStrongCountIn(ptr, Global())
 }
 
@@ -2917,14 +3269,13 @@ public fun Arc.Companion.decrementStrongCount(ptr: ConstPtr) {
  * ```
  */
 public fun <T> Arc.Companion.strongCountFromRaw(ptr: ConstPtr): Int {
-    // SAFETY: Upheld by caller.
-    val offset = dataOffset(ptr)
-    // Reverse the offset to find the original ArcInner.
-    // SAFETY: Caller ensures this pointer was to an `Arc` allocation,
-    // so offsetting must be inbounds.
-    val arcPtr = (ptr.byteSub(offset)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
-    // SAFETY: Per the above, an `ArcInner` is stored here.
-    return (UnresolvedTypeLayout<ArcInner<T>>()).readNative((arcPtr).rawAddress).strong.load(Relaxed)
+    if (isDangling(ptr)) return 0
+    val baseAddr = ArcInnerSlotTable.resolveBaseAddr(ptr)
+    return ArcInnerSlotTable
+        .get<T>(baseAddr)
+        ?.inner
+        ?.strong
+        ?.load(Relaxed) ?: 0
 }
 
 /**
@@ -2936,9 +3287,7 @@ public fun <T> Arc.Companion.strongCountFromRaw(ptr: ConstPtr): Int {
  */
 public fun Arc.Companion.allocateForLayout(valueLayout: Layout, allocate: (Layout) -> Result<NonNull, AllocError>, memToArcinner: (MutPtr) -> MutPtr): MutPtr {
     val layout = arcinnerLayoutForValueLayout(valueLayout)
-    val ptr = allocate(layout).unwrapOrElse({ handleAllocError(layout) })
-    // ignore-tidy-undocumented-unchecked
-    return Arc.initializeArcinner(ptr, layout, memToArcinner)
+    return Arc.tryAllocateForLayout<Any?>(valueLayout, allocate, memToArcinner).unwrapOrElse({ handleAllocError(layout) })
 }
 
 /**
@@ -2949,33 +3298,46 @@ public fun Arc.Companion.allocateForLayout(valueLayout: Layout, allocate: (Layou
  * The function `memToArcinner` is called with the data pointer
  * and must return back a (potentially fat)-pointer for the `ArcInner<T>`.
  */
-public fun Arc.Companion.tryAllocateForLayout(valueLayout: Layout, allocate: (Layout) -> Result<NonNull, AllocError>, memToArcinner: (MutPtr) -> MutPtr): Result<MutPtr, AllocError> {
+public fun <T> Arc.Companion.tryAllocateForLayout(valueLayout: Layout, allocate: (Layout) -> Result<NonNull, AllocError>, memToArcinner: (MutPtr) -> MutPtr): Result<MutPtr, AllocError> {
     val layout = arcinnerLayoutForValueLayout(valueLayout)
-    val ptr = when (val tryResult = allocate(layout)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<MutPtr, AllocError>(tryResult.errValue()) }
-    // ignore-tidy-undocumented-unchecked
-    val inner = Arc.initializeArcinner(ptr, layout, memToArcinner)
-    return Result.Ok<MutPtr, AllocError>(inner)
+    val ptr =
+        when (val tryResult = allocate(layout)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err(tryResult.errValue())
+        }
+    val inner = Arc.initializeArcinner<T>(ptr, valueLayout, memToArcinner)
+    return Result.Ok(inner)
 }
 
-public fun <T> Arc.Companion.initializeArcinner(ptr: NonNull, layout: Layout, memToArcinner: (MutPtr) -> MutPtr): MutPtr {
-    val inner = memToArcinner(ptr.asNonNullPtr().asPtr())
-    // SAFETY: Upheld by caller.
-    check(Layout.forValueRaw((inner).asConstPtr()) == layout)
-    // ignore-tidy-undocumented-unchecked
-    run {
-        (addrOfMut((UnresolvedTypeLayout<ArcInner<T>>()).readNative((inner).rawAddress).strong)).write(AtomicUsize.new(1), UnresolvedTypeLayout<AtomicUsize>())
-        (addrOfMut((UnresolvedTypeLayout<ArcInner<T>>()).readNative((inner).rawAddress).weak)).write(AtomicUsize.new(1), UnresolvedTypeLayout<AtomicUsize>())
-    }
-    return inner
+public fun <T> Arc.Companion.initializeArcinner(ptr: NonNull, valueLayout: Layout, memToArcinner: (MutPtr) -> MutPtr): MutPtr {
+    val innerPtr = memToArcinner(ptr.asPtr())
+    val baseAddr = innerPtr.rawAddress
+    kmStoreU64(baseAddr, 1uL)
+    kmStoreU64(baseAddr + 8L, 1uL)
+    val totalLayout = arcinnerLayoutForValueLayout(valueLayout)
+    val dataOff = dataOffsetAlignment(valueLayout.alignment())
+    val entry =
+        ArcSlotEntry<Any?>(
+            baseAddr = baseAddr,
+            allocLayout = totalLayout,
+            dataOffset = dataOff,
+            inner =
+                ArcInner(
+                    strong = AtomicUsize.fromPtr(MutPtr(baseAddr)),
+                    weak = AtomicUsize.fromPtr(MutPtr(baseAddr + 8L)),
+                    data = null,
+                ),
+            typeLayout = UnresolvedTypeLayout(),
+        )
+    ArcInnerSlotTable.put(entry)
+    return innerPtr
 }
 
 /**
  * Allocates an `ArcInner<[T]>` with the given length.
  */
-public fun <T> Arc.Companion.allocateForSlice(len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr {
-    // ignore-tidy-undocumented-unchecked
-    return Arc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> Global().allocate(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) })
-}
+public fun <T> Arc.Companion.allocateForSlice(len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr =
+    Arc.allocateForSliceIn(len, Global(), typeLayoutT = typeLayoutT)
 
 /**
  * Copy elements from slice into newly allocated `Arc<[T]>`
@@ -2984,12 +3346,10 @@ public fun <T> Arc.Companion.allocateForSlice(len: Int, typeLayoutT: TypeLayout<
  * bind `T: TrivialClone`.
  */
 public fun <T> Arc.Companion.copyFromSlice(v: List<T>): Arc<List<T>, Global> {
-    // ignore-tidy-undocumented-unchecked
-    return run {
-        val ptr = Arc.allocateForSlice(v.size)
-        copyNonoverlapping(v.asPtr(), mutPtrFromRustCast((addrOfMut(ptr.data))), v.size, typeLayoutT = UnresolvedTypeLayout<T>())
-        Arc.fromPtr(ptr)
-    }
+    val ptr = Arc.allocateForSlice<T>(v.size)
+    val copied = v.toList()
+    ArcInnerSlotTable.replaceData(ptr.rawAddress, copied, sliceLen = copied.size)
+    return Arc.fromPtr(ptr)
 }
 
 /**
@@ -2997,49 +3357,26 @@ public fun <T> Arc.Companion.copyFromSlice(v: List<T>): Arc<List<T>, Global> {
  *
  * Behavior is undefined should the size be wrong.
  */
-public fun <T> Arc.Companion.fromIterExact(iter: Any, len: Int): Arc<List<T>, Global> {
-    // Panic guard while cloning T elements.
-    // In the event of a panic, elements that have been written
-    // into the new ArcInner will be dropped, then the memory freed.
-    open class Guard<T>(
-        public var mem: NonNull,
-        public var elems: MutPtr,
-        public var layout: Layout,
-        public var nElems: Int,
-    ) {
-        public open fun drop() {
-            // ignore-tidy-undocumented-unchecked
-            run {
-                val slice = linearMutSliceView(this.elems, this.nElems.toInt(), PrimitiveLayouts.U8)
-                dropInPlace(slice)
-                Global().deallocate(this.mem, this.layout)
-            }
-        }
+public fun <T> Arc.Companion.fromIterExact(iter: Iterator<T>, len: Int): Arc<List<T>, Global> {
+    val items = ArrayList<T>(len)
+    for (item in iter) {
+        if (items.size >= len) break
+        items.add(item)
     }
-    // ignore-tidy-undocumented-unchecked
-    return run {
-        val ptr = Arc.allocateForSlice(len)
-        val mem = (mutPtrFromRustCast(ptr)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
-        val layout = Layout.forValueRaw(ptr)
-        // Pointer to first element
-        val elems = mutPtrFromRustCast((addrOfMut(ptr.data)))
-        val guard = Guard(mem = NonNull.newUnchecked(mem), elems = elems, layout = layout, nElems = 0)
-        for ((i, item) in iter.mapIndexed { index, item -> Pair(index, item) }) {
-            write(elems.add(i.toInt(), UnresolvedTypeLayout<T>()), item, typeLayoutT = UnresolvedTypeLayout<T>())
-            guard.nElems += 1
-        }
-        // All clear. Forget the guard so it doesn't free the new ArcInner.
-        forget(guard)
-        Arc.fromPtr(ptr)
-    }
+    val ptr = Arc.allocateForSlice<T>(items.size)
+    val copied = items.toList()
+    ArcInnerSlotTable.replaceData(ptr.rawAddress, copied, sliceLen = copied.size)
+    return Arc.fromPtr(ptr)
 }
 
 /**
  * Allocates an `ArcInner<[T]>` with the given length.
  */
 public fun <T, A : Allocator> Arc.Companion.allocateForSliceIn(len: Int, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr {
-    // ignore-tidy-undocumented-unchecked
-    return Arc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> alloc.allocate(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) })
+    val elemLayout = Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap()
+    val ptr = Arc.allocateForLayout(elemLayout, { layout -> alloc.allocate(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) })
+    ArcInnerSlotTable.replaceData<List<T>>(ptr.rawAddress, emptyList(), sliceLen = len)
+    return ptr
 }
 
 /**
@@ -3049,10 +3386,7 @@ public interface ArcFromSlice<T, SelfType> {
     public fun fromSlice(slice: List<T>): SelfType
 }
 
-public fun <T> arcFromSliceFromSliceArcTSlice(v: List<T>): Arc<List<T>, Global> {
-    // ignore-tidy-undocumented-unchecked
-    return Arc.fromIterExact(v.iter().cloned(), v.size)
-}
+public fun <T> arcFromSliceFromSliceArcTSlice(v: List<T>): Arc<List<T>, Global> = Arc.copyFromSlice(v)
 
 /**
  * Attempts to downcast the `Arc<dynamic Any + ThreadSafe>` to a concrete type.
@@ -3074,15 +3408,24 @@ public fun <T> arcFromSliceFromSliceArcTSlice(v: List<T>): Arc<List<T>, Global> 
  * printIfString(0)
  * ```
  */
-public fun <A : Allocator, T> Arc<RustAny, A>.downcast(): Result<Arc<T, A>, Arc<RustAny, A>> =
-    if (this.isMatch<T>()) {
-        // SAFETY: Check ensures the typecast is okay.
-        run {
-            val (ptr, alloc) = Arc.intoInnerWithAllocator(this)
-            Result.Ok<Arc<T, A>, Arc<RustAny, A>>(Arc.fromInnerIn(ptr.cast(), alloc))
-        }
+@PublishedApi
+@Suppress("UNCHECKED_CAST")
+internal fun <A : Allocator, T> Arc<RustAny, A>.downcastChecked(castValue: T): Arc<T, A> {
+    val baseAddr = this.ptr.asPtr().rawAddress
+    val entry = ArcInnerSlotTable.get<RustAny>(baseAddr)
+    if (entry != null) {
+        ArcInnerSlotTable.replaceData(baseAddr, castValue)
+    }
+    val (ptr, alloc) = Arc.intoInnerWithAllocator(this)
+    return Arc.fromInnerIn(ptr, alloc)
+}
+
+@Suppress("UNCHECKED_CAST")
+public inline fun <A : Allocator, reified T> Arc<RustAny, A>.downcast(): Result<Arc<T, A>, Arc<RustAny, A>> =
+    if (this.deref().isType<T>()) {
+        Result.Ok(this.downcastChecked(this.deref().rawValue as T))
     } else {
-        Result.Err<Arc<T, A>, Arc<RustAny, A>>(this)
+        Result.Err(this)
     }
 
 /**
@@ -3109,12 +3452,15 @@ public fun <A : Allocator, T> Arc<RustAny, A>.downcast(): Result<Arc<T, A>, Arc<
  *
  * [downcast]: Self.downcast
  */
+@Suppress("UNCHECKED_CAST")
 public fun <A : Allocator, T> Arc<RustAny, A>.downcastUnchecked(): Arc<T, A> {
-    // SAFETY: Upheld by caller.
-    return run {
-        val (ptr, alloc) = Arc.intoInnerWithAllocator(this)
-        Arc.fromInnerIn(ptr.cast(), alloc)
+    val baseAddr = this.ptr.asPtr().rawAddress
+    val entry = ArcInnerSlotTable.get<RustAny>(baseAddr)
+    if (entry != null) {
+        ArcInnerSlotTable.replaceData(baseAddr, entry.inner.data.rawValue as T)
     }
+    val (ptr, alloc) = Arc.intoInnerWithAllocator(this)
+    return Arc.fromInnerIn(ptr, alloc)
 }
 
 /**
@@ -3132,7 +3478,7 @@ public fun <A : Allocator, T> Arc<RustAny, A>.downcastUnchecked(): Arc<T, A> {
  * check(empty.upgrade() == null)
  * ```
  */
-public fun <T> Weak.Companion.new(): Weak<T, Global> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize.MAX), alloc = Global())
+public fun <T> Weak.Companion.new(): Weak<T, Global> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize(Int.MAX_VALUE)), alloc = Global())
 
 /**
  * Helper type to allow accessing the reference counts without
@@ -3215,7 +3561,11 @@ public fun <T> Weak.Companion.fromRaw(ptr: ConstPtr): Weak<T, Global> {
  * [fromRaw]: Weak.fromRaw
  * [asPtr]: Weak.asPtr
  */
-public fun <T> Weak<T, Global>.intoRaw(): ConstPtr = this.asPtr()
+public fun <T> Weak<T, Global>.intoRaw(): ConstPtr {
+    val rawPtr = this.asPtr()
+    this.disarmCleaner()
+    return rawPtr
+}
 
 /**
  * Constructs a new `Weak<T>`, without allocating memory.
@@ -3250,9 +3600,7 @@ public interface ArcEqIdent<T, A : Allocator> {
  *
  * We can only do this when `T: Eq` as a `PartialEq` might be deliberately irreflexive.
  */
-public fun <T : MarkerEq, A : Allocator> Arc<T, A>.eq(other: Arc<T, A>): Boolean = io.github.kotlinmania.rustlang.core.ptr.eq((this.ptr.asPtr()).asConstPtr(), (other.ptr.asPtr()).asConstPtr()) || this == other
-
-public fun <T : MarkerEq, A : Allocator> Arc<T, A>.ne(other: Arc<T, A>): Boolean = !eq((this.ptr.asPtr()).asConstPtr(), (other.ptr.asPtr()).asConstPtr()) && this != other
+// Ptr-equality MarkerEq extension intentionally omitted because Arc implements ArcEqIdent<T, A> directly.
 
 /**
  * Creates a new `Arc<T>`, with the `Default` value for `T`.
@@ -3264,10 +3612,7 @@ public fun <T : MarkerEq, A : Allocator> Arc<T, A>.ne(other: Arc<T, A>): Boolean
  * check(x == 0)
  * ```
  */
-public fun <T> defaultArcT(defaultTFn: () -> T): Arc<T, Global> {
-    // ignore-tidy-undocumented-unchecked
-    return Arc.fromInner(Box.intoNonNull(Box.write(Box.newUninit(), ArcInner(strong = AtomicUsize.new(1), weak = AtomicUsize.new(1), data = defaultTFn()))))
-}
+public fun <T> defaultArcT(defaultTFn: () -> T): Arc<T, Global> = Arc.new(defaultTFn())
 
 /**
  * Struct to hold the static `ArcInner` used for empty `Arc<String / CStr / [T]>` as
@@ -3280,26 +3625,29 @@ public fun <T> defaultArcT(defaultTFn: () -> T): Arc<T, Global> {
  */
 public open class SliceArcInnerForStatic internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<ArcInner<UByteArray>> = UnresolvedTypeLayout(),
 ) {
-    public var inner: ArcInner<UByteArray>
-        get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        internal set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
-
-    internal constructor(inner: ArcInner<UByteArray>, fieldLayout: TypeLayout<ArcInner<UByteArray>> = UnresolvedTypeLayout()) : this(allocateNativeCell(inner, AlignedTypeLayout(fieldLayout, 16L)), AlignedTypeLayout(fieldLayout, 16L))
-
-    public fun pointerLayout(): TypeLayout<SliceArcInnerForStatic> = TransparentTypeLayout(fieldLayout, { ptr, layout -> SliceArcInnerForStatic(ptr, layout) }, { it.inner })
-
-    public companion object {
-        public operator fun invoke(inner: ArcInner<UByteArray>, fieldLayout: TypeLayout<ArcInner<UByteArray>> = UnresolvedTypeLayout()): SliceArcInnerForStatic = SliceArcInnerForStatic(inner, fieldLayout)
-
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<ArcInner<UByteArray>> = UnresolvedTypeLayout()): SliceArcInnerForStatic = SliceArcInnerForStatic(fieldStorage, fieldLayout)
-    }
+    public val inner: NonNull
+        get() = NonNull.newUnchecked(MutPtr(fieldStorage.rawAddress))
 }
 
 public val MAX_STATIC_INNER_SLICE_ALIGNMENT: Int = 16
 
-public var STATIC_INNER_SLICE: SliceArcInnerForStatic = SliceArcInnerForStatic(inner = ArcInner(strong = AtomicUsize.new(1), weak = AtomicUsize.new(1), data = listOf(0)), fieldLayout = UnresolvedTypeLayout<ArcInner<UByteArray>>())
+private val STATIC_INNER_SLICE_ADDR: Long =
+    kmAlloc(32L, 16L).also { addr ->
+        kmStoreU64(addr, 1uL)
+        kmStoreU64(addr + 8L, 1uL)
+        kmStoreU32(addr + 16L, 0u)
+    }
+
+private val STATIC_EMPTY_STRING_ADDR: Long = allocatePinnedStaticArcEntry("")
+
+private val STATIC_EMPTY_CSTR_ADDR: Long = allocatePinnedStaticArcEntry(CStr.default())
+
+private val STATIC_EMPTY_SLICE_ADDR: Long =
+    allocatePinnedStaticArcEntry<List<Any?>>(emptyList(), fixedBaseAddr = STATIC_INNER_SLICE_ADDR)
+
+public var STATIC_INNER_SLICE: SliceArcInnerForStatic =
+    SliceArcInnerForStatic(fieldStorage = MutPtr(STATIC_EMPTY_SLICE_ADDR))
 
 /**
  * Creates an empty str inside an Arc
@@ -3307,11 +3655,10 @@ public var STATIC_INNER_SLICE: SliceArcInnerForStatic = SliceArcInnerForStatic(i
  * This may or may not share an allocation with other Arcs.
  */
 public fun defaultArcString(): Arc<String, Global> {
-    val arc: Arc<List<UByte>, Global> = Arc.default()
-    check(String.fromUtf8(arc).isOk())
-    val (ptr, alloc) = Arc.intoInnerWithAllocator(arc)
-    // ignore-tidy-undocumented-unchecked
-    return Arc.fromPtrIn(mutPtrFromRustCast(ptr.asPtr()), alloc)
+    val staticPtr = NonNull.newUnchecked(MutPtr(STATIC_EMPTY_STRING_ADDR))
+    val thisRef = Arc.fromInner<String>(staticPtr)
+    thisRef.disarmCleaner()
+    return thisRef.clone()
 }
 
 /**
@@ -3320,10 +3667,9 @@ public fun defaultArcString(): Arc<String, Global> {
  * This may or may not share an allocation with other Arcs.
  */
 public fun defaultArcCStr(): Arc<CStr, Global> {
-    val inner: NonNull = NonNull.from(STATIC_INNER_SLICE.inner)
-    val inner1: NonNull = NonNull.new(mutPtrFromRustCast(inner.asPtr()))!!
-    // `this` semantically is the Arc "owned" by the static, so make sure not to drop it.
-    val thisRef: Arc<CStr, Global> = Arc.fromInner(inner1)
+    val staticPtr = NonNull.newUnchecked(MutPtr(STATIC_EMPTY_CSTR_ADDR))
+    val thisRef = Arc.fromInner<CStr>(staticPtr)
+    thisRef.disarmCleaner()
     return thisRef.clone()
 }
 
@@ -3333,25 +3679,19 @@ public fun defaultArcCStr(): Arc<CStr, Global> {
  * This may or may not share an allocation with other Arcs.
  */
 public fun <T> defaultArcTSlice(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<List<T>, Global> {
-    if (alignOf<T>(typeLayoutT = typeLayoutT) <= MAX_STATIC_INNER_SLICE_ALIGNMENT) {
-        // We take a reference to the whole struct instead of the ArcInner<[u8; 1]> inside it so
-        // we don't shrink the range of bytes the ptr is allowed to access under Stacked Borrows.
-        // (Miri complains on 32-bit targets with Arc<[Align16]> otherwise.)
-        // (Note that NonNull.from(&STATIC_INNER_SLICE.inner) is fine under Tree Borrows.)
-        val inner: NonNull = NonNull.from(STATIC_INNER_SLICE)
-        val inner1: NonNull = inner.cast()
-        // `this` semantically is the Arc "owned" by the static, so make sure not to drop it.
-        val thisRef: Arc<List<T>, Global> = Arc.fromInner(inner1)
+    if (typeLayoutT is UnresolvedTypeLayout || alignOf<T>(typeLayoutT = typeLayoutT) <= MAX_STATIC_INNER_SLICE_ALIGNMENT) {
+        val staticPtr = NonNull.newUnchecked(MutPtr(STATIC_EMPTY_SLICE_ADDR))
+        val thisRef = Arc.fromInner<List<T>>(staticPtr)
+        thisRef.disarmCleaner()
         return thisRef.clone()
     }
-    // If T's alignment is too large for the static, make a new unique allocation.
     val arr: List<T> = listOf()
-    return Arc.from(arr)
+    return Arc.copyFromSlice(arr)
 }
 
-public fun <T> defaultPinArcT(): Pin<Arc<T, Global>> {
+public fun <T> defaultPinArcT(defaultTFn: () -> T): Pin<Arc<T, Global>> {
     // SAFETY: We own and create the pinned pointer.
-    return Pin.newUnchecked(Arc.default())
+    return Pin.newUnchecked(Arc.new(defaultTFn()))
 }
 
 /**
@@ -3383,7 +3723,7 @@ public fun <T> fromArcT(t: T): Arc<T, Global> = Arc.new(t)
  * check(listOf(1, 2, 3) == shared)
  * ```
  */
-public fun <T> fromArcTSlice(v: List<T>, n: Int = 0): Arc<List<T>, Global> = Arc.from(v, n)
+public fun <T> fromArcTSlice(v: List<T>, n: Int = 0): Arc<List<T>, Global> = Arc.copyFromSlice(v)
 
 /**
  * Allocates a reference-counted slice and fills it by cloning `v`s items.
@@ -3396,7 +3736,7 @@ public fun <T> fromArcTSlice(v: List<T>, n: Int = 0): Arc<List<T>, Global> = Arc
  * check(listOf(1, 2, 3) == shared)
  * ```
  */
-public fun <T> fromArcTSlice(v: List<T>): Arc<List<T>, Global> = Arc.fromSlice(v)
+public fun <T> fromArcTSlice(v: List<T>): Arc<List<T>, Global> = Arc.copyFromSlice(v)
 
 /**
  * Allocates a reference-counted slice and fills it by cloning `v`s items.
@@ -3410,7 +3750,8 @@ public fun <T> fromArcTSlice(v: List<T>): Arc<List<T>, Global> = Arc.fromSlice(v
  * check(listOf(1, 2, 3) == shared)
  * ```
  */
-public fun <T> fromArcTSlice(v: MutableList<T>): Arc<List<T>, Global> = Arc.from(v)
+@kotlin.jvm.JvmName("fromArcTSliceMut")
+public fun <T> fromArcTSlice(v: MutableList<T>): Arc<List<T>, Global> = Arc.copyFromSlice(v.toList())
 
 /**
  * Allocates a reference-counted `String` and copies `v` into it.
@@ -3422,11 +3763,7 @@ public fun <T> fromArcTSlice(v: MutableList<T>): Arc<List<T>, Global> = Arc.from
  * check("eggplant" == shared)
  * ```
  */
-public fun fromArcString(v: String): Arc<String, Global> {
-    val arc = Arc.from(v.encodeToByteArray().map { it.toUByte() })
-    // ignore-tidy-undocumented-unchecked
-    return Arc.fromRaw(constPtrFromRustCast(Arc.intoRaw(arc)))
-}
+public fun fromArcString(v: String): Arc<String, Global> = Arc.new(v)
 
 /**
  * Allocates a reference-counted slice and moves `v`s items into it.
@@ -3439,17 +3776,18 @@ public fun fromArcString(v: String): Arc<String, Global> {
  * check(listOf(1, 2, 3) == shared)
  * ```
  */
-public fun <T, A : AllocatorNightly> fromArcTSliceA(v: List<T>): Arc<List<T>, A> {
-    // ignore-tidy-undocumented-unchecked
-    return run {
-        val (vecPtr, len, cap, alloc) = v.intoRawPartsWithAllocator()
-        val rcPtr = Arc.allocateForSliceIn(len, alloc)
-        copyNonoverlapping(vecPtr, mutPtrFromRustCast((addrOfMut(rcPtr.data))), len)
-        // Create a `List<T, A>` with length 0, to deallocate the buffer
-        // without dropping its contents or the allocator
-        Vec.fromRawPartsIn(vecPtr, 0, cap, alloc)
-        Arc.fromPtrIn(rcPtr, alloc)
-    }
+@Suppress("UNCHECKED_CAST")
+public fun <T, A : AllocatorNightly> fromArcTSliceA(v: Vec<T, A>): Arc<List<T>, A> {
+    val items = v.asSlice().toList()
+    val parts = v.intoRawPartsWithAllocator()
+    val vecPtr = parts[0] as MutPtr
+    val len = parts[1] as Int
+    val cap = parts[2] as Int
+    val alloc = parts[3] as A
+    val rcPtr = Arc.allocateForSliceIn<T, A>(len, alloc)
+    ArcInnerSlotTable.replaceData(rcPtr.rawAddress, items, sliceLen = items.size)
+    Vec.fromRawPartsIn<T, A>(vecPtr, 0, cap, kmCloneAlloc(alloc)).drop()
+    return Arc.fromPtrIn(rcPtr, alloc)
 }
 
 /**
@@ -3464,16 +3802,15 @@ public fun <T, A : AllocatorNightly> fromArcTSliceA(v: List<T>): Arc<List<T>, A>
  * check("eggplant" == shared)
  * ```
  */
-public fun <Owned, B> fromArcB(cow: B): Arc<B, Global> where B : ToOwned<Owned> =
+@Suppress("UNCHECKED_CAST")
+public fun <Owned, B> fromArcB(cow: Cow<B, Owned>): Arc<B, Global> where B : ToOwned<Owned> =
     when (cow) {
-        is Cow.Borrowed<*, *> -> {
-            val (s) = cow
-            Arc.from(s)
-        }
-        is Cow.Owned<*, *> -> {
-            val (s1) = cow
-            Arc.from(s1)
-        }
+        is Cow.Borrowed -> Arc.new(cow.value)
+        is Cow.Owned ->
+            when (val owned = cow.value) {
+                is Vec<*, *> -> Arc.copyFromSlice(owned.asSlice()) as Arc<B, Global>
+                else -> Arc.new(owned as B)
+            }
     }
 
 /**
@@ -3488,17 +3825,18 @@ public fun <Owned, B> fromArcB(cow: B): Arc<B, Global> where B : ToOwned<Owned> 
  * ```
  */
 public fun fromArcUByteSlice(rc: Arc<String, Global>): Arc<List<UByte>, Global> {
-    // SAFETY: `String` has the same layout as `[UByte]`.
-    return Arc.fromRaw(constPtrFromRustCast(Arc.intoRaw(rc)))
+    val bytes = rc.deref().encodeToByteArray().map { it.toUByte() }
+    val (ptr, alloc) = Arc.intoInnerWithAllocator(rc)
+    ArcInnerSlotTable.replaceData(ptr.asPtr().rawAddress, bytes)
+    return Arc.fromInnerIn(ptr, alloc)
 }
 
 public fun <T, A : Allocator> tryFromArcTArraynA(boxedSlice: Arc<List<T>, A>, n: Int = 0): Result<Arc<List<T>, A>, Arc<List<T>, A>> =
-    if (boxedSlice.len() == n) {
+    if (boxedSlice.deref().size == n) {
         val (ptr, alloc) = Arc.intoInnerWithAllocator(boxedSlice)
-        // ignore-tidy-undocumented-unchecked
-        Result.Ok<Arc<List<T>, A>, Arc<List<T>, A>>(Arc.fromInnerIn(ptr.cast(), alloc))
+        Result.Ok(Arc.fromInnerIn(ptr, alloc))
     } else {
-        Result.Err<Arc<List<T>, A>, Arc<List<T>, A>>(boxedSlice)
+        Result.Err(boxedSlice)
     }
 
 /**
@@ -3527,7 +3865,7 @@ public fun <T, A : Allocator> tryFromArcTArraynA(boxedSlice: Arc<List<T>, A>, n:
  *
  * ## Iterators of known length
  *
- * When your `Iterator` implements `TrustedLen` and is of an exact size,
+ * When your `Iterator` has a known exact size,
  * a single allocation will be made for the `Arc<[T]>`. For example:
  *
  * ```kotlin
@@ -3542,28 +3880,11 @@ public fun <T, I : Iterable<T>> fromIteratorFromIterArcTSlice(iter: I): Arc<List
  */
 public interface ToArcSlice<T> : Iterator<T> {
     public fun toArcSlice(): Arc<List<T>, Global>
-
-    public fun next(): T?
 }
 
-public fun <T, I : Iterator<T>> I.toArcSlice(): Arc<List<T>, Global> = this.toMutableList().into()
+public fun <T, I : Iterator<T>> I.toArcSlice(): Arc<List<T>, Global> = Arc.copyFromSlice(this.asSequence().toList())
 
-public fun <T, I : TrustedLen<T>> I.toArcSliceT(): Arc<List<T>, Global> {
-    // This is the case for a `TrustedLen` iterator.
-    val (low, high) = this.sizeHint()
-    return if (high != null) {
-        val high1 = high
-        check(low == high1)
-        // SAFETY: We need to ensure that the iterator has an exact length and we have.
-        Arc.fromIterExact(this, low)
-    } else {
-        // TrustedLen contract guarantees that `upperBound == None` implies an iterator
-        // length exceeding `Int.MAX`.
-        // The default implementation would collect into a vec which would panic.
-        // Thus we panic here immediately without invoking `List` code.
-        error("capacity overflow")
-    }
-}
+public fun <T, I : Iterator<T>> I.toArcSliceT(): Arc<List<T>, Global> = this.toArcSlice()
 
 /**
  * Gets the offset within an `ArcInner` for the payload behind a pointer.
@@ -3583,10 +3904,7 @@ public fun dataOffset(ptr: ConstPtr): Int {
     return dataOffsetAlignment(Alignment.ofValRaw(ptr))
 }
 
-public fun dataOffsetAlignment(alignment: Alignment): Int {
-    val layout = Layout.new<ArcInner<Unit>>(typeLayoutT = UnresolvedTypeLayout<ArcInner<Unit>>())
-    return layout.size() + layout.paddingNeededFor(alignment)
-}
+public fun dataOffsetAlignment(alignment: Alignment): Int = ARC_HEADER_LAYOUT.size() + ARC_HEADER_LAYOUT.paddingNeededFor(alignment)
 
 /**
  * A unique owning pointer to an [ArcInner] **that does not imply the contents are initialized,**
@@ -3598,9 +3916,29 @@ public open class UniqueArcUninit<T, A : Allocator> internal constructor(
     ptrCtorArg: NonNull,
     public var layoutForValue: Layout,
     public var alloc: A?,
-) : AutoCloseable {
+) : Drop,
+    KmForgettableResource {
     public var ptr: NonNull = ptrCtorArg
         internal set
+
+    internal val handleState: ArcHandleState<A> =
+        ArcHandleState(
+            baseAddr = ptrCtorArg.asPtr().rawAddress,
+            alloc = alloc,
+            kind = ArcHandleKind.UNIQUE_UNINIT,
+            armed = alloc != null && ptrCtorArg.asPtr().rawAddress != 0L,
+            fallbackLayout = arcinnerLayoutForValueLayout(layoutForValue),
+        )
+
+    private val resourceCleaner: KmResourceCleaner =
+        handleState.let { state ->
+            kmRegisterResourceCleaner(this) { state.release() }
+        }
+
+    public override fun disarmCleaner() {
+        handleState.armed = false
+        resourceCleaner.disarmCleaner()
+    }
 
     override fun close() {
         this.drop()
@@ -3610,9 +3948,13 @@ public open class UniqueArcUninit<T, A : Allocator> internal constructor(
      * Returns the pointer to be written into to initialize the [Arc].
      */
     public open fun dataPtr(): MutPtr {
+        val baseAddr = this.ptr.asPtr().rawAddress
+        val entry = ArcInnerSlotTable.get<Any?>(baseAddr)
+        if (entry != null) {
+            return MutPtr(entry.dataAddr())
+        }
         val offset = dataOffsetAlignment(this.layoutForValue.alignment())
-        // ignore-tidy-undocumented-unchecked
-        return mutPtrFromRustCast(this.ptr.asPtr().byteAdd(offset))
+        return MutPtr(baseAddr + offset.toLong())
     }
 
     /**
@@ -3623,20 +3965,27 @@ public open class UniqueArcUninit<T, A : Allocator> internal constructor(
      * The data must have been initialized (by writing to [Self.dataPtr]).
      */
     public open fun intoArc(): Arc<T, A> {
-        val thisRef = this
-        val ptr = thisRef.ptr.asPtr()
-        val alloc = thisRef.alloc.take()!!
-        // SAFETY: The pointer is valid as per `UniqueArcUninit.new`, and the caller is responsible
-        // for having initialized the data.
+        val ptr = this.ptr.asPtr()
+        val alloc = this.alloc.also { this.alloc = null }!!
+        this.disarmCleaner()
+        val baseAddr = ptr.rawAddress
+        ArcInnerSlotTable
+            .get<Any?>(baseAddr)
+            ?.inner
+            ?.strong
+            ?.store(1, Release)
         return Arc.fromPtrIn(ptr, alloc)
     }
 
-    public open fun drop() {
-        // SAFETY:
-        // * new() produced a pointer safe to deallocate.
-        // * We own the pointer unless intoArc() was called, which forgets us.
-        run {
-            (this.alloc.also { this.alloc = null })!!.deallocate(this.ptr.cast(), arcinnerLayoutForValueLayout(this.layoutForValue))
+    public override fun drop() {
+        val allocToFree = this.alloc.also { this.alloc = null }
+        this.disarmCleaner()
+        if (allocToFree != null) {
+            releaseUniqueUninitRef(
+                this.ptr.asPtr().rawAddress,
+                allocToFree,
+                arcinnerLayoutForValueLayout(this.layoutForValue),
+            )
         }
     }
 
@@ -3645,41 +3994,60 @@ public open class UniqueArcUninit<T, A : Allocator> internal constructor(
             ptr: NonNull,
             layoutForValue: Layout,
             alloc: A?,
-        ): UniqueArcUninit<T, A> = UniqueArcUninit<T, A>(
-            ptrCtorArg = ptr,
-            layoutForValue = layoutForValue,
-            alloc = alloc,
-        )
+        ): UniqueArcUninit<T, A> =
+            UniqueArcUninit<T, A>(
+                ptrCtorArg = ptr,
+                layoutForValue = layoutForValue,
+                alloc = alloc,
+            )
 
         /**
          * Allocates an ArcInner with layout suitable to contain `forValue` or a clone of it.
          */
-        public fun <T, A : Allocator> new(forValue: T, alloc: A): UniqueArcUninit<T, A> {
-            val layout = Layout.forValue(forValue)
-            // ignore-tidy-undocumented-unchecked
-            val ptr = Arc.allocateForLayout(layout, { layoutForArcinner -> alloc.allocate(layoutForArcinner) }, { mem -> mem.withMetadataOf(constPtrFromRustCast(forValue)) })
-            return UniqueArcUninit(ptr = NonNull.new(ptr)!!, layoutForValue = layout, alloc = alloc)
-        }
+        public fun <T, A : Allocator> new(forValue: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): UniqueArcUninit<T, A> =
+            when (val r = tryNew(forValue, alloc, typeLayoutT)) {
+                is Result.Ok<*, *> -> r.okValue()
+                is Result.Err<*, *> -> handleAllocError(arcinnerLayoutForValueLayout(safeArcValueLayout(typeLayoutT)))
+            }
 
         /**
          * Allocates an ArcInner with layout suitable to contain `forValue` or a clone of it,
          * returning an error if allocation fails.
          */
-        public fun <T, A : Allocator> tryNew(forValue: T, alloc: A): Result<UniqueArcUninit<T, A>, AllocError> {
-            val layout = Layout.forValue(forValue)
-            // ignore-tidy-undocumented-unchecked
-            val ptr = when (val tryResult = Arc.tryAllocateForLayout(layout, { layoutForArcinner -> alloc.allocate(layoutForArcinner) }, { mem -> mem.withMetadataOf(constPtrFromRustCast(forValue)) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<UniqueArcUninit<T, A>, AllocError>(tryResult.errValue()) }
-            return Result.Ok<UniqueArcUninit<T, A>, AllocError>(UniqueArcUninit(ptr = NonNull.new(ptr)!!, layoutForValue = layout, alloc = alloc))
+        @Suppress("UNUSED_PARAMETER")
+        public fun <T, A : Allocator> tryNew(forValue: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<UniqueArcUninit<T, A>, AllocError> {
+            val layout = safeArcValueLayout(typeLayoutT)
+            val entryResult =
+                allocateArcInnerEntry(
+                    alloc = alloc,
+                    valueLayout = layout,
+                    zeroed = false,
+                    strongInit = 0,
+                    weakInit = 1,
+                    dataInit = { MaybeUninit.uninit<T>(UnresolvedTypeLayout()) },
+                )
+            val entry =
+                when (entryResult) {
+                    is Result.Ok<*, *> -> entryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err(entryResult.errValue())
+                }
+            return Result.Ok(
+                UniqueArcUninit(
+                    ptr = NonNull.newUnchecked(MutPtr(entry.baseAddr)),
+                    layoutForValue = layout,
+                    alloc = alloc,
+                ),
+            )
         }
     }
 }
 
-public fun <T> Arc<T, Global>.cause(): Any? = Error.cause(this)
+public fun <T : Error> Arc<T, Global>.cause(): Error? = this.deref().cause()
 
-public fun <T> Arc<T, Global>.source(): Any? = Error.source(this)
+public fun <T : Error> Arc<T, Global>.source(): Error? = this.deref().source()
 
-public fun <T> Arc<T, Global>.provide(req: Request) {
-    Error.provide(this, req)
+public fun <T : Error> Arc<T, Global>.provide(req: Request) {
+    this.deref().provide(req)
 }
 
 /**
@@ -3724,27 +4092,68 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
     // references exist, we already have a form of shared mutability!
     public var marker2: Unit,
     public var alloc: A,
-) : BorrowMut<T>, AsRef<T>, AsMut<T>, PinSafePointer, DerefPure, AutoCloseable {
+) : Deref<T>,
+    DerefMut<T>,
+    Borrow<T>,
+    BorrowMut<T>,
+    AsRef<T>,
+    AsMut<T>,
+    PinSafePointer,
+    DerefPure,
+    Drop,
+    KmForgettableResource {
     public var ptr: NonNull = ptrCtorArg
         internal set
+
+    internal val handleState: ArcHandleState<A> =
+        ArcHandleState(
+            baseAddr = ptrCtorArg.asPtr().rawAddress,
+            alloc = alloc,
+            kind = ArcHandleKind.UNIQUE,
+            armed = ptrCtorArg.asPtr().rawAddress != 0L && ptrCtorArg.asPtr().rawAddress != ARC_DANGLING_ADDR,
+        )
+
+    private val resourceCleaner: KmResourceCleaner =
+        handleState.let { state ->
+            kmRegisterResourceCleaner(this) { state.release() }
+        }
+
+    public override fun disarmCleaner() {
+        handleState.armed = false
+        resourceCleaner.disarmCleaner()
+    }
 
     override fun close() {
         this.drop()
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
+        f.append(this.deref().toString())
+        return Result.Ok(Unit)
+    }
 
-    public open fun fmtDebug(f: StringBuilder): Result<Unit, Error> = run { f.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtDebug(f: StringBuilder): Result<Unit, Unit> {
+        f.append(this.deref().toString())
+        return Result.Ok(Unit)
+    }
 
-    public open fun fmtPointer(f: StringBuilder): Result<Unit, Error> = run { f.append(((this)).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtPointer(f: StringBuilder): Result<Unit, Unit> {
+        f.append(
+            this.ptr
+                .asPtr()
+                .rawAddress
+                .toString(16),
+        )
+        return Result.Ok(Unit)
+    }
 
-    public open fun borrow(): T = this
+    public override fun borrow(): T = this.deref()
 
-    public open fun borrowMut(): T = this
+    public override fun borrowMut(): T = this.derefMut()
 
-    public open fun asRef(): T = this
+    public override fun asRef(): T = this.deref()
 
-    public open fun asMut(): T = this
+    public override fun asMut(): T = this.derefMut()
 
     /**
      * Equality for two `UniqueArc`s.
@@ -3763,7 +4172,9 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun eq(other: UniqueArc<T, A>): Boolean = PartialEq.eq(this, other)
+    public open fun eq(other: UniqueArc<T, A>): Boolean = this.deref() == other.deref()
+
+    public open fun ne(other: UniqueArc<T, A>): Boolean = !this.eq(other)
 
     /**
      * Partial comparison for two `UniqueArc`s.
@@ -3783,7 +4194,8 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun partialCmp(other: UniqueArc<T, A>): Ordering? = this.partialCmp(other)
+    public open fun partialCmp(other: UniqueArc<T, A>): Ordering? =
+        kmPartialCompareValues(this.deref(), other.deref())?.let { arcOrderingFromCmpInt(it) }
 
     /**
      * Less-than comparison for two `UniqueArc`s.
@@ -3802,7 +4214,7 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun lt(other: UniqueArc<T, A>): Boolean = this < other
+    public open fun lt(other: UniqueArc<T, A>): Boolean = (this.partialCmp(other))?.isLt() == true
 
     /**
      * Less than or equal to' comparison for two `UniqueArc`s.
@@ -3821,7 +4233,7 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun le(other: UniqueArc<T, A>): Boolean = this <= other
+    public open fun le(other: UniqueArc<T, A>): Boolean = (this.partialCmp(other))?.isLe() == true
 
     /**
      * Greater-than comparison for two `UniqueArc`s.
@@ -3840,7 +4252,7 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun gt(other: UniqueArc<T, A>): Boolean = this > other
+    public open fun gt(other: UniqueArc<T, A>): Boolean = (this.partialCmp(other))?.isGt() == true
 
     /**
      * Greater than or equal to' comparison for two `UniqueArc`s.
@@ -3859,7 +4271,7 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun ge(other: UniqueArc<T, A>): Boolean = this >= other
+    public open fun ge(other: UniqueArc<T, A>): Boolean = (this.partialCmp(other))?.isGe() == true
 
     /**
      * Comparison for two `UniqueArc`s.
@@ -3879,43 +4291,35 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun cmp(other: UniqueArc<T, A>): Ordering = this.cmp(other)
+    public open fun cmp(other: UniqueArc<T, A>): Ordering =
+        arcOrderingFromCmpInt(kmCompareValues(this.deref(), other.deref()))
 
-    public override fun hashCode(): Int {
-        var state = 0
-        state = 31 * state + (this).hashCode()
-        return state
+    public override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is UniqueArc<*, *>) return false
+        return this.deref() == other.deref()
     }
+
+    public override fun hashCode(): Int = this.deref()?.hashCode() ?: 0
 
     public open fun inner(): ArcInner<T> {
-        // SAFETY: while this UniqueArc is alive we're guaranteed that the inner pointer is valid.
-        return this.ptr.asRef()
+        val baseAddr = this.ptr.asPtr().rawAddress
+        return ArcInnerSlotTable.get<T>(baseAddr)?.inner
+            ?: error("UniqueArc points to unregistered or freed allocation at 0x${baseAddr.toString(16)}")
     }
 
-    public open fun deref(): T {
-        // SAFETY: This pointer was allocated at creation time so we know it is valid.
-        return this.ptr.asRef().data
-    }
+    public override fun deref(): T = this.inner().data
 
     // @unstable(feature = "uniqueRcArc", issue = "112566")
 
-    public open fun derefMut(): T {
-        // SAFETY: This pointer was allocated at creation time so we know it is valid. We know we
-        // have unique ownership and therefore it's safe to make a mutable reference because
-        // `UniqueArc` owns the only strong reference to itself.
-        // We also need to be careful to only create a mutable reference to the `data` field,
-        // as a mutable reference to the entire `ArcInner` would assert uniqueness over the
-        // ref count fields too, invalidating any attempt by `Weak`s to access the ref count.
-        return this.ptr.asPtr().data
-    }
+    public override fun derefMut(): T = this.inner().data
 
     // @unstable(feature = "derefPureTrait", issue = "87121")
 
-    public open fun drop() {
-        // See `Arc.dropSlow` which drops an `Arc` with a strong count of 0.
-        // SAFETY: This pointer was allocated at creation time so we know it is valid.
-        // ignore-tidy-undocumented-unchecked
-        dropInPlace(this.ptr.asPtr().data)
+    public override fun drop() {
+        if (!handleState.armed) return
+        this.disarmCleaner()
+        releaseUniqueRef(this.ptr.asPtr().rawAddress, this.alloc)
     }
 
     public companion object {
@@ -3924,12 +4328,13 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
             marker: Unit,
             marker2: Unit,
             alloc: A,
-        ): UniqueArc<T, A> = UniqueArc<T, A>(
-            ptrCtorArg = ptr,
-            marker = marker,
-            marker2 = marker2,
-            alloc = alloc,
-        )
+        ): UniqueArc<T, A> =
+            UniqueArc<T, A>(
+                ptrCtorArg = ptr,
+                marker = marker,
+                marker2 = marker2,
+                alloc = alloc,
+            )
 
         // @unstable(feature = "allocatorApi", issue = "163177")
 
@@ -3941,10 +4346,23 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
          * After converting the `UniqueArc` into an [Arc], any weak references created beforehand will
          * point to the new [Arc].
          */
-        public fun <T, A : Allocator> newIn(data: T, alloc: A): UniqueArc<T, A> {
-            val (ptr, alloc1) = Box.intoNonNullWithAllocator(Box.newIn(ArcInner(strong = AtomicUsize.new(0), weak = AtomicUsize.new(1), data = data), alloc))
-            return UniqueArc(ptr = ptr, marker = Unit, marker2 = Unit, alloc = alloc1)
-        }
+        public fun <T, A : Allocator> newIn(
+            data: T,
+            alloc: A,
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+        ): UniqueArc<T, A> =
+            when (val r = tryNewIn(data, alloc, typeLayoutT)) {
+                is Result.Ok<*, *> -> r.okValue()
+                is Result.Err<*, *> -> {
+                    val layout =
+                        if (typeLayoutT !is UnresolvedTypeLayout) {
+                            arcinnerLayoutForValueLayout(Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt()))
+                        } else {
+                            ARC_HEADER_LAYOUT
+                        }
+                    handleAllocError(layout)
+                }
+            }
 
         // @unstable(feature = "allocatorApi", issue = "163177")
 
@@ -3952,9 +4370,33 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
          * Like [`newIn`](Self.newIn), but returns an error if the allocation
          * fails, instead of calling [handleAllocError].
          */
-        public fun <T, A : Allocator> tryNewIn(data: T, alloc: A): Result<UniqueArc<T, A>, AllocError> {
-            val (ptr, alloc1) = Box.intoNonNullWithAllocator(when (val tryResult = Box.tryNewIn(ArcInner(strong = AtomicUsize.new(0), weak = AtomicUsize.new(1), data = data), alloc)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<UniqueArc<T, A>, AllocError>(tryResult.errValue()) })
-            return Result.Ok<UniqueArc<T, A>, AllocError>(UniqueArc(ptr = ptr, marker = Unit, marker2 = Unit, alloc = alloc1))
+        public fun <T, A : Allocator> tryNewIn(
+            data: T,
+            alloc: A,
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+        ): Result<UniqueArc<T, A>, AllocError> {
+            val valueLayout =
+                if (typeLayoutT !is UnresolvedTypeLayout) {
+                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                } else {
+                    Layout.fromSizeAlignUnchecked(0, 1)
+                }
+            val entryResult =
+                allocateArcInnerEntry(
+                    alloc = alloc,
+                    valueLayout = valueLayout,
+                    zeroed = false,
+                    strongInit = 0,
+                    weakInit = 1,
+                    dataInit = { data },
+                    typeLayout = typeLayoutT,
+                )
+            val entry =
+                when (entryResult) {
+                    is Result.Ok<*, *> -> entryResult.okValue()
+                    is Result.Err<*, *> -> return Result.Err(entryResult.errValue())
+                }
+            return Result.Ok(UniqueArc(ptr = NonNull.newUnchecked(MutPtr(entry.baseAddr)), marker = Unit, marker2 = Unit, alloc = alloc))
         }
 
         // @unstable(feature = "allocatorApi", issue = "163177")
@@ -3963,13 +4405,14 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
          * Consumes the `UniqueArc`, returning its wrapped value and allocator.
          */
         public fun <T, A : Allocator> unwrapWithAllocator(thisRef: UniqueArc<T, A>): Pair<T, A> {
-            val innerPtr = thisRef.ptr
-            val (dataPtr, alloc) = UniqueArc.intoRawWithAllocator(thisRef)
-            // SAFETY: Conceptually moves out of the `UniqueRc`.
-            // We do not use the data inside ever again.
-            val value = dataPtr.read(UnresolvedTypeLayout<T>())
-            // Drop the strong-weak ref
-            (Weak(ptr = innerPtr, alloc = alloc)).let { }
+            val baseAddr = thisRef.ptr.asPtr().rawAddress
+            val entry =
+                ArcInnerSlotTable.get<T>(baseAddr)
+                    ?: error("UniqueArc points to unregistered or freed allocation at 0x${baseAddr.toString(16)}")
+            val value = entry.inner.data
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
+            releaseWeakRef(baseAddr, alloc)
             return Pair(value, alloc)
         }
 
@@ -4001,19 +4444,26 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <T, A : Allocator, U> map(thisRef: UniqueArc<T, A>, f: (T) -> U, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): UniqueArc<U, A> =
-            if (sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<U>(typeLayoutT = typeLayoutU) && alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<U>(typeLayoutT = typeLayoutU) && UniqueArc.weakCount(thisRef) == 0) {
-                // ignore-tidy-undocumented-unchecked
-                run {
-                    val (ptr, alloc) = UniqueArc.intoRawWithAllocator(thisRef)
-                    val value = ptr.read(typeLayoutT)
-                    val allocation = UniqueArc.fromRawWithAllocator(ptr.cast(), alloc)
-                    UniqueArc.write(allocation, f(value))
-                }
-            } else {
-                val (value, alloc1) = UniqueArc.unwrapWithAllocator(thisRef)
-                UniqueArc.newIn(f(value), alloc1)
+        public fun <T, A : Allocator, U> map(
+            thisRef: UniqueArc<T, A>,
+            f: (T) -> U,
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+            typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout(),
+        ): UniqueArc<U, A> {
+            val baseAddr = thisRef.ptr.asPtr().rawAddress
+            val slot = ArcInnerSlotTable.get<T>(baseAddr)
+            if (slot != null &&
+                hasMatchingConcreteArcLayout(typeLayoutT, typeLayoutU) &&
+                UniqueArc.weakCount(thisRef) == 0
+            ) {
+                val (ptr, alloc) = UniqueArc.intoInnerWithAllocator(thisRef)
+                val mapped = f(slot.inner.data)
+                ArcInnerSlotTable.replaceData(baseAddr, mapped, typeLayoutU)
+                return UniqueArc.fromInnerIn(ptr, alloc)
             }
+            val (value, alloc1) = UniqueArc.unwrapWithAllocator(thisRef)
+            return UniqueArc.newIn(f(value), alloc1, typeLayoutU)
+        }
 
         /**
          * Attempts to map the value in a `UniqueArc`, reusing the allocation if possible.
@@ -4039,34 +4489,49 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <Output, Residual, T, A : Allocator, R> tryMap(thisRef: UniqueArc<T, A>, f: (T) -> R, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): TryType where R : Try<Output, Residual> {
-            return if (sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<Output>(typeLayoutT = UnresolvedTypeLayout<Output>()) && alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<Output>(typeLayoutT = UnresolvedTypeLayout<Output>()) && UniqueArc.weakCount(thisRef) == 0) {
-                // ignore-tidy-undocumented-unchecked
-                run {
-                    val (ptr, alloc) = UniqueArc.intoRawWithAllocator(thisRef)
-                    val value = ptr.read(typeLayoutT)
-                    val allocation = UniqueArc.fromRawWithAllocator(ptr.cast(), alloc)
-                    UniqueArc.write(allocation, when (val tryResult = f(value)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") })
-                }
-            } else {
-                val (value, alloc1) = UniqueArc.unwrapWithAllocator(thisRef)
-                UniqueArc.newIn(when (val tryResult = f(value)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }, alloc1)
+        public fun <Output, Residual, T, A : Allocator> tryMap(
+            thisRef: UniqueArc<T, A>,
+            f: (T) -> Result<Output, Residual>,
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+            typeLayoutOutput: TypeLayout<Output> = UnresolvedTypeLayout(),
+        ): Result<UniqueArc<Output, A>, Residual> {
+            val baseAddr = thisRef.ptr.asPtr().rawAddress
+            val slot = ArcInnerSlotTable.get<T>(baseAddr)
+            if (slot != null &&
+                hasMatchingConcreteArcLayout(typeLayoutT, typeLayoutOutput) &&
+                UniqueArc.weakCount(thisRef) == 0
+            ) {
+                val (ptr, alloc) = UniqueArc.intoInnerWithAllocator(thisRef)
+                val mapped: Output =
+                    when (val tryResult = f(slot.inner.data)) {
+                        is Result.Ok -> tryResult.value
+                        is Result.Err -> {
+                            releaseWeakRef(baseAddr, alloc)
+                            return Result.Err(tryResult.value)
+                        }
+                    }
+                ArcInnerSlotTable.replaceData(baseAddr, mapped, typeLayoutOutput)
+                return Result.Ok(UniqueArc.fromInnerIn(ptr, alloc))
             }
+            val (value, alloc1) = UniqueArc.unwrapWithAllocator(thisRef)
+            val mapped: Output =
+                when (val tryResult = f(value)) {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> return Result.Err(tryResult.value)
+                }
+            return Result.Ok(UniqueArc.newIn(mapped, alloc1, typeLayoutOutput))
         }
 
         public fun <T, A : Allocator> fromRawWithAllocator(ptr: ConstPtr, alloc: A): UniqueArc<T, A> {
-            // SAFETY: Upheld by caller.
-            val offset = dataOffset(ptr)
-            // Reverse the offset to find the original ArcInner.
-            // SAFETY: Upheld by caller.
-            val rcPtr = (ptr.byteSub(offset)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
-            return UniqueArc(ptr = NonNull.newUnchecked(rcPtr), marker = Unit, marker2 = Unit, alloc = alloc)
+            val baseAddr = ArcInnerSlotTable.resolveBaseAddr(ptr)
+            return UniqueArc(ptr = NonNull.newUnchecked(MutPtr(baseAddr)), marker = Unit, marker2 = Unit, alloc = alloc)
         }
 
         public fun <T, A : Allocator> intoRawWithAllocator(thisRef: UniqueArc<T, A>): Pair<ConstPtr, A> {
-            val thisRef1 = thisRef
-            // SAFETY: The copy of the allocator stored in `this` is forgotten
-            return Pair(UniqueArc.asPtr(thisRef1), read(thisRef1.alloc))
+            val rawPtr = UniqueArc.asPtr(thisRef)
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
+            return Pair(rawPtr, alloc)
         }
 
         /**
@@ -4079,33 +4544,26 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
          * references.
          */
         public fun <T, A : Allocator> intoArc(thisRef: UniqueArc<T, A>): Arc<T, A> {
-            val thisRef1 = thisRef
-            // Move the allocator out.
-            // SAFETY: `this.alloc` will not be accessed again, nor dropped because it is in
-            // a `ManuallyDrop`.
-            val alloc: A = read(thisRef1.alloc)
-            // SAFETY: This pointer was allocated at creation time so we know it is valid.
-            return run {
-                // Convert our weak reference into a strong reference
-                thisRef1.ptr.asPtr().strong.store(1, Release)
-                Arc.fromInnerIn(thisRef1.ptr, alloc)
-            }
+            val ptr = thisRef.ptr
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
+            thisRef.inner().strong.store(1, Release)
+            return Arc.fromInnerIn(ptr, alloc)
         }
 
         public fun <T, A : Allocator> weakCount(thisRef: UniqueArc<T, A>): Int = thisRef.inner().weak.load(Acquire) - 1
 
         public fun <T, A : Allocator> asPtr(thisRef: UniqueArc<T, A>): ConstPtr {
-            val ptr: MutPtr = NonNull.asPtr(thisRef.ptr)
-            // SAFETY: This cannot go through Deref.deref or UniqueArc.inner because
-            // this is required to retain raw/mut provenance such that e.g. `getMut` can
-            // write through the pointer after the Rc is recovered through `fromRaw`.
-            return addrOfMut((UnresolvedTypeLayout<ArcInner<T>>()).readNative((ptr).rawAddress).data)
+            val baseAddr = thisRef.ptr.asPtr().rawAddress
+            val entry = ArcInnerSlotTable.get<T>(baseAddr)
+            return ConstPtr(entry?.dataAddr() ?: (baseAddr + ARC_HEADER_BYTES.toLong()), thisRef.ptr.asPtr().rawMeta)
         }
 
         public fun <T, A : Allocator> intoInnerWithAllocator(thisRef: UniqueArc<T, A>): Pair<NonNull, A> {
-            val thisRef1 = thisRef
-            // SAFETY: Pointer is valid for reads and only read once.
-            return Pair(thisRef1.ptr, read(thisRef1.alloc))
+            val ptr = thisRef.ptr
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
+            return Pair(ptr, alloc)
         }
 
         public fun <T, A : Allocator> fromInnerIn(ptr: NonNull, alloc: A): UniqueArc<T, A> = UniqueArc(ptr = ptr, marker = Unit, marker2 = Unit, alloc = alloc)
@@ -4117,21 +4575,11 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
          * to a [Arc] using [UniqueArc.intoArc].
          */
         public fun <T, A : Allocator> downgrade(thisRef: UniqueArc<T, A>): Weak<T, A> {
-            // Using a relaxed ordering is alright here, as knowledge of the
-            // original reference prevents other threads from erroneously deleting
-            // the object or converting the object to a normal `Arc<T, A>`.
-            //
-            // Note that we don't need to test if the weak counter is locked because there
-            // are no such operations like `Arc.getMut` or `Arc.makeMut` that will lock
-            // the weak counter.
-            //
-            // SAFETY: This pointer was allocated at creation time so we know it is valid.
-            val oldSize = thisRef.ptr.asPtr().weak.fetchAdd(1, Relaxed)
-            // See comments in Arc.clone() for why we do this (for mem.forget).
-            if (oldSize > MAX_REFCOUNT) {
+            val oldSize = thisRef.inner().weak.fetchAdd(1, Relaxed)
+            if (oldSize > MAX_REFCOUNT || oldSize < 0) {
                 kmAbort()
             }
-            return Weak(ptr = thisRef.ptr, alloc = thisRef.alloc.clone())
+            return Weak(ptr = thisRef.ptr, alloc = kmCloneAlloc(thisRef.alloc))
         }
     }
 }
@@ -4165,11 +4613,8 @@ public fun <T> UniqueArc.Companion.tryNew(value: T): Result<UniqueArc<T, Global>
  * writes `value` into it before conversion, thus guaranteeing safety.
  */
 public fun <T, A : Allocator> UniqueArc.Companion.write(thisRef: UniqueArc<MaybeUninit<T>, A>, value: T): UniqueArc<T, A> {
-    // SAFETY: Writing initialises the wrapped value.
-    return run {
-        thisRef.write(value)
-        thisRef.assumeInit()
-    }
+    thisRef.derefMut().write(value)
+    return thisRef.assumeInit()
 }
 
 /**
@@ -4185,35 +4630,34 @@ public fun <T, A : Allocator> UniqueArc.Companion.write(thisRef: UniqueArc<Maybe
  *
  * [MaybeUninit.assumeInit]: mem.MaybeUninit.assumeInit
  */
+@Suppress("UNCHECKED_CAST")
 public fun <T, A : Allocator> UniqueArc<MaybeUninit<T>, A>.assumeInit(): UniqueArc<T, A> {
+    val baseAddr = this.ptr.asPtr().rawAddress
+    val entry = ArcInnerSlotTable.get<MaybeUninit<T>>(baseAddr)
+    if (entry != null) {
+        val initialized = entry.inner.data.assumeInit()
+        ArcInnerSlotTable.replaceData(baseAddr, initialized)
+    }
     val (ptr, alloc) = UniqueArc.intoInnerWithAllocator(this)
-    // SAFETY: Upheld by caller.
-    return UniqueArc.fromInnerIn(ptr.cast(), alloc)
+    return UniqueArc.fromInnerIn(ptr, alloc)
 }
 
-public fun <T : Allocator, A : Allocator> Arc<T, A>.allocate(layout: Layout): Result<NonNull, AllocError> = this.allocate(layout)
+public fun <T : Allocator, A : Allocator> Arc<T, A>.allocate(layout: Layout): Result<NonNull, AllocError> = this.deref().allocate(layout)
 
-public fun <T : Allocator, A : Allocator> Arc<T, A>.allocateZeroed(layout: Layout): Result<NonNull, AllocError> = this.allocateZeroed(layout)
+public fun <T : Allocator, A : Allocator> Arc<T, A>.allocateZeroed(layout: Layout): Result<NonNull, AllocError> = this.deref().allocateZeroed(layout)
 
 public fun <T : Allocator, A : Allocator> Arc<T, A>.deallocate(ptr: NonNull, layout: Layout) {
-    // SAFETY: the safety contract must be upheld by the caller
-    this.deallocate(ptr, layout)
+    this.deref().deallocate(ptr, layout)
 }
 
-public fun <T : Allocator, A : Allocator> Arc<T, A>.grow(ptr: NonNull, oldLayout: Layout, newLayout: Layout): Result<NonNull, AllocError> {
-    // SAFETY: the safety contract must be upheld by the caller
-    return this.grow(ptr, oldLayout, newLayout)
-}
+public fun <T : Allocator, A : Allocator> Arc<T, A>.grow(ptr: NonNull, oldLayout: Layout, newLayout: Layout): Result<NonNull, AllocError> =
+    this.deref().grow(ptr, oldLayout, newLayout)
 
-public fun <T : Allocator, A : Allocator> Arc<T, A>.growZeroed(ptr: NonNull, oldLayout: Layout, newLayout: Layout): Result<NonNull, AllocError> {
-    // SAFETY: the safety contract must be upheld by the caller
-    return this.growZeroed(ptr, oldLayout, newLayout)
-}
+public fun <T : Allocator, A : Allocator> Arc<T, A>.growZeroed(ptr: NonNull, oldLayout: Layout, newLayout: Layout): Result<NonNull, AllocError> =
+    this.deref().growZeroed(ptr, oldLayout, newLayout)
 
-public fun <T : Allocator, A : Allocator> Arc<T, A>.shrink(ptr: NonNull, oldLayout: Layout, newLayout: Layout): Result<NonNull, AllocError> {
-    // SAFETY: the safety contract must be upheld by the caller
-    return this.shrink(ptr, oldLayout, newLayout)
-}
+public fun <T : Allocator, A : Allocator> Arc<T, A>.shrink(ptr: NonNull, oldLayout: Layout, newLayout: Layout): Result<NonNull, AllocError> =
+    this.deref().shrink(ptr, oldLayout, newLayout)
 
 /**
  * This trait impl is unstable and only usable on nightly with `feature(allocatorExt)`.

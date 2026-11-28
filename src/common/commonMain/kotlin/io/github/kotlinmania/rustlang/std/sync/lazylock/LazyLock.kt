@@ -3,12 +3,10 @@ package io.github.kotlinmania.rustlang.std.sync.lazylock
 
 import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
-import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.mem.manuallydrop.ManuallyDrop
+import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.std.sync.once.Once
 import io.github.kotlinmania.rustlang.std.sync.once.OnceExclusiveState
-import io.github.kotlinmania.rustlang.std.sys.pal.windows.c.setthreaddescription.read
 
 // We use the state of a Once as discriminant value. Upon creation, the state is
 // "incomplete" and `f` contains the initialization closure. In the first call to
@@ -74,7 +72,8 @@ public open class LazyLock<T, F> internal constructor(
     // Note(nonpoisonOnce): if possible, switch to nonpoison version once it is available
     public var once: Once,
     dataCtorArg: UnsafeCell<Data<T, F>>,
-) : AutoCloseable {
+) : Drop,
+    AutoCloseable {
     public var data: UnsafeCell<Data<T, F>> = dataCtorArg
         internal set
 
@@ -82,24 +81,30 @@ public open class LazyLock<T, F> internal constructor(
         this.drop()
     }
 
-    public open fun drop() {
+    public override fun drop() {
         when (this.once.state()) {
-            OnceExclusiveState.Incomplete -> ManuallyDrop.drop(this.data.getMut().f)
-            OnceExclusiveState.Complete -> ManuallyDrop.drop(this.data.getMut().value)
+            OnceExclusiveState.Incomplete -> {
+                this.data.value.f = null
+            }
+            OnceExclusiveState.Complete -> {
+                val v = this.data.value.value
+                this.data.value.value = null
+                if (v is Drop) {
+                    v.drop()
+                }
+            }
             OnceExclusiveState.Poisoned -> {}
         }
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> {
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
         val d = DebugTuple(f, "LazyLock")
         when (val matchVal = LazyLock.get(this)) {
             null -> d.field("<uninit>")
-            else -> {
-                val v = matchVal
-                d.field(v)
-            }
+            else -> d.field(matchVal)
         }
-        return run { d.finish(); Result.Ok<Unit, Error>(Unit) }
+        d.finish()
+        return Result.Ok(Unit)
     }
 
     // We never create a `F` from a `LazyLock<T, F>` so it is fine
@@ -111,10 +116,11 @@ public open class LazyLock<T, F> internal constructor(
         public operator fun <T, F> invoke(
             once: Once,
             data: UnsafeCell<Data<T, F>>,
-        ): LazyLock<T, F> = LazyLock<T, F>(
-            once = once,
-            dataCtorArg = data,
-        )
+        ): LazyLock<T, F> =
+            LazyLock<T, F>(
+                once = once,
+                dataCtorArg = data,
+            )
 
         /**
          * Creates a new lazy value with the given initializing function.
@@ -129,7 +135,8 @@ public open class LazyLock<T, F> internal constructor(
          * check(lazy == "HELLO, WORLD!")
          * ```
          */
-        public fun <T> new(f: () -> T): LazyLock<T, () -> T> = LazyLock(once = Once.new(), data = UnsafeCell.new(Data(f = f)))
+        public fun <T> new(f: () -> T): LazyLock<T, () -> T> =
+            LazyLock(once = Once.new(), data = UnsafeCell(Data(f = f)))
 
         /**
          * Consumes this `LazyLock` returning the stored value.
@@ -154,26 +161,13 @@ public open class LazyLock<T, F> internal constructor(
          * }
          * ```
          */
-        public fun <T> intoInner(thisRef: LazyLock<T, F>): Result<T, () -> T> {
-            val state = thisRef.once.state()
-            return when (state) {
+        @Suppress("UNCHECKED_CAST")
+        public fun <T, F> intoInner(thisRef: LazyLock<T, F>): Result<T, F> =
+            when (thisRef.once.state()) {
                 OnceExclusiveState.Poisoned -> panicPoisoned()
-                else -> {
-                    val state1 = state
-                    val thisRef1 = thisRef
-                    val data = read(thisRef1.data).intoInner()
-                    when (state1) {
-                        OnceExclusiveState.Incomplete -> {
-                            Result.Err<T, () -> T>(ManuallyDrop.intoInner(data.f))
-                        }
-                        OnceExclusiveState.Complete -> {
-                            Result.Ok<T, () -> T>(ManuallyDrop.intoInner(data.value))
-                        }
-                        OnceExclusiveState.Poisoned -> error("unreachable")
-                    }
-                }
+                OnceExclusiveState.Incomplete -> Result.Err(thisRef.data.value.f as F)
+                OnceExclusiveState.Complete -> Result.Ok(thisRef.data.value.value as T)
             }
-        }
 
         /**
          * Forces the evaluation of this lazy value and returns a mutable reference to
@@ -201,42 +195,23 @@ public open class LazyLock<T, F> internal constructor(
          * ```
          */
         public fun <T> forceMut(thisRef: LazyLock<T, () -> T>): T {
-            /**
-             * # Safety
-             * May only be called when the state is `Incomplete`.
-             */
-            fun <T> reallyInitMut(thisRef1: LazyLock<T, () -> T>): T {
-                open class PoisonOnPanic<T, F>(
-                    public var value: LazyLock<T, () -> T>,
-                ) {
-                    public var field0: LazyLock<T, () -> T>
-                        get() = value
-                        set(v) {
-                            value = v
-                        }
-
-                    public open fun drop() {
-                        this.value.once.setState(OnceExclusiveState.Poisoned)
+            fun reallyInitMut(thisRef1: LazyLock<T, () -> T>): T {
+                val f = thisRef1.data.value.f!!
+                thisRef1.data.value.f = null
+                val data =
+                    try {
+                        f()
+                    } catch (t: Throwable) {
+                        thisRef1.once.setState(OnceExclusiveState.Poisoned)
+                        throw t
                     }
-                }
-                // SAFETY: We always poison if the initializer panics (then we never check the data),
-                // or set the data on success.
-                val f = ManuallyDrop.take(thisRef1.data.getMut().f)
-                // INVARIANT: Initiated from mutable reference, don't drop because we read it.
-                val guard = PoisonOnPanic(thisRef1)
-                val data = f()
-                guard.first.data.getMut().value = data
-                guard.first.once.setState(OnceExclusiveState.Complete)
-                forget(guard)
-                // SAFETY: We put the value there above.
+                thisRef1.data.value.value = data
+                thisRef1.once.setState(OnceExclusiveState.Complete)
                 return LazyLock.getUncheckedMut(thisRef1)
             }
-            val state = thisRef.once.state()
-            return when (state) {
+            return when (thisRef.once.state()) {
                 OnceExclusiveState.Poisoned -> panicPoisoned()
-                // SAFETY: The `Once` states we completed the initialization.
                 OnceExclusiveState.Complete -> LazyLock.getUncheckedMut(thisRef)
-                // SAFETY: The state is `Incomplete`.
                 OnceExclusiveState.Incomplete -> reallyInitMut(thisRef)
             }
         }
@@ -268,23 +243,15 @@ public open class LazyLock<T, F> internal constructor(
          * ```
          */
         public fun <T> force(thisRef: LazyLock<T, () -> T>): T {
-            thisRef.once.callOnceForce({ state ->
+            thisRef.once.callOnceForce { state ->
                 if (state.isPoisoned()) {
                     panicPoisoned()
                 }
-                // SAFETY: `callOnce` only runs this closure once, ever.
-                val data = thisRef.data.get()
-                val f = ManuallyDrop.take(data.f)
-                val value = f()
-                data.value = value
-            })
-            // SAFETY:
-            // There are four possible scenarios:
-            // * the closure was called and initialized `value`.
-            // * the closure was called and panicked, so this point is never reached.
-            // * the closure was not called, but a previous call initialized `value`.
-            // * the closure was not called because the Once is poisoned, which we handled above.
-            // So `value` has definitely been initialized and will not be modified again.
+                val d = thisRef.data.value
+                val f = d.f!!
+                d.f = null
+                d.value = f()
+            }
             return LazyLock.getUnchecked(thisRef)
         }
 
@@ -363,9 +330,10 @@ public open class LazyLock<T, F> internal constructor(
          * }
          * ```
          */
+        @Suppress("UNCHECKED_CAST")
         public fun <T, F> getUnchecked(thisRef: LazyLock<T, F>): T {
             check(thisRef.once.isCompleted())
-            return thisRef.data.get().value
+            return thisRef.data.value.value as T
         }
 
         /**
@@ -392,16 +360,18 @@ public open class LazyLock<T, F> internal constructor(
          * }
          * ```
          */
+        @Suppress("UNCHECKED_CAST")
         public fun <T, F> getUncheckedMut(thisRef: LazyLock<T, F>): T {
             check(thisRef.once.isCompleted())
-            return thisRef.data.getMut().value
+            return thisRef.data.value.value as T
         }
 
         /**
          * Constructs a `LazyLock` that starts already initialized
          * with the provided value.
          */
-        public fun <T, F> from(value: T): LazyLock<T, F> = LazyLock(once = Once.newComplete(), data = UnsafeCell.new(Data(value = value)))
+        public fun <T, F> from(value: T): LazyLock<T, F> =
+            LazyLock(once = Once.newComplete(), data = UnsafeCell(Data(value = value)))
     }
 }
 
@@ -420,7 +390,7 @@ public open class LazyLock<T, F> internal constructor(
  * [new]: LazyLock.new
  * [force]: LazyLock.force
  */
-public fun <T> LazyLock<T, F>.deref(): T = LazyLock.force(this)
+public fun <T> LazyLock<T, () -> T>.deref(): T = LazyLock.force(this)
 
 /**
  * # Panics
@@ -432,7 +402,7 @@ public fun <T> LazyLock<T, F>.deref(): T = LazyLock.force(this)
  * [new]: LazyLock.new
  * [force]: LazyLock.force
  */
-public fun <T> LazyLock<T, F>.derefMut(): T = LazyLock.forceMut(this)
+public fun <T> LazyLock<T, () -> T>.derefMut(): T = LazyLock.forceMut(this)
 
 /**
  * Creates a new lazy value using `Default` as the initializing function.

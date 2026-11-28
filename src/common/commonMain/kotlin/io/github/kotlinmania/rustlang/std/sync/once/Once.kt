@@ -1,14 +1,8 @@
 // port-lint: source sync/once.rs
 package io.github.kotlinmania.rustlang.std.sync.once
 
-import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
-import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.result.Result
-
-// A "once initialization" primitive
-//
-// This primitive is meant to be used to run one-time initialization. An
-// example use case would be for initializing an FFI library.
+import io.github.kotlinmania.rustlang.core.task.wake.DebugStruct
 
 /**
  * A low-level synchronization primitive for one-time global execution.
@@ -95,8 +89,12 @@ public open class Once(
         if (this.inner.isCompleted()) {
             return
         }
-        var f1 = f
-        this.inner.call(false, { (f1.also { f1 = null })!!() })
+        var f1: (() -> Unit)? = f
+        this.inner.call(false) {
+            val fn = checkNotNull(f1)
+            f1 = null
+            fn()
+        }
     }
 
     /**
@@ -146,8 +144,12 @@ public open class Once(
         if (this.inner.isCompleted()) {
             return
         }
-        var f1 = f
-        this.inner.call(true, { p -> (f1.also { f1 = null })!!(p) })
+        var f1: ((OnceState) -> Unit)? = f
+        this.inner.call(true) { p ->
+            val fn = checkNotNull(f1)
+            f1 = null
+            fn(p)
+        }
     }
 
     /**
@@ -216,7 +218,8 @@ public open class Once(
      * panicked, this method will also panic. Use [`waitForce`](Self.waitForce)
      * if this behavior is not desired.
      */
-    public open fun wait() {
+    @kotlin.jvm.JvmName("rustWait")
+    public fun wait() {
         if (!this.inner.isCompleted()) {
             this.inner.wait(false)
         }
@@ -255,18 +258,32 @@ public open class Once(
         this.inner.setState(newState)
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Once").finishNonExhaustive(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            DebugStruct(f, "Once").finishNonExhaustive()
+            Result.Ok(Unit)
+        }
 
     public companion object {
         /**
          * Creates a new `Once` value.
          */
-        public fun new(): Once = Once(inner = io.github.kotlinmania.rustlang.std.sys.sync.once.new())
+        public fun new(): Once =
+            Once(
+                inner =
+                    io.github.kotlinmania.rustlang.std.sys.sync.once.futex.Once
+                        .new(),
+            )
 
         /**
          * Creates a new `Once` value that starts already completed.
          */
-        public fun newComplete(): Once = Once(inner = io.github.kotlinmania.rustlang.std.sys.sync.once.newComplete())
+        public fun newComplete(): Once =
+            Once(
+                inner =
+                    io.github.kotlinmania.rustlang.std.sys.sync.once.futex.Once
+                        .newComplete(),
+            )
 
         /**
          * Creates a new `Once` value, same as [Once.new].
@@ -327,7 +344,11 @@ public open class OnceState(
         this.inner.poison()
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "OnceState").field("poisoned", this.isPoisoned()).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            DebugStruct(f, "OnceState").field("poisoned", this.isPoisoned()).finish()
+            Result.Ok(Unit)
+        }
 
     public companion object
 }
@@ -343,9 +364,9 @@ public sealed class OnceExclusiveState {
 
     private fun kmDiscriminant(): Int =
         when (this) {
-        Incomplete -> 0
-        Poisoned -> 1
-        Complete -> 2
+            Incomplete -> 0
+            Poisoned -> 1
+            Complete -> 2
         }
 
     public fun toByte(): Byte = kmDiscriminant().toByte()

@@ -2,16 +2,22 @@
 package io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex
 
 import io.github.kotlinmania.rustlang.core.intrinsics.kmSpinLoopHint
-import io.github.kotlinmania.rustlang.core.num.wrappingSub
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Acquire
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Relaxed
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Release
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.Futex
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.Primitive
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.futexWait
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.futexWake
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.unix.futexWakeAll
+import io.github.kotlinmania.rustlang.core.sync.atomic.compareExchange
+import io.github.kotlinmania.rustlang.core.sync.atomic.compareExchangeWeak
+import io.github.kotlinmania.rustlang.core.sync.atomic.fetchAdd
+import io.github.kotlinmania.rustlang.core.sync.atomic.fetchSub
+import io.github.kotlinmania.rustlang.core.sync.atomic.load
+import io.github.kotlinmania.rustlang.core.sync.atomic.new
+import io.github.kotlinmania.rustlang.core.sync.atomic.tryUpdate
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.Futex
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.Primitive
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWait
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWake
+import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWakeAll
 
 public open class RwLock(
     // The state consists of a 30-bit reader counter, a readers waiting' flag, and a writers waiting' flag.
@@ -26,11 +32,12 @@ public open class RwLock(
     // Incremented on every signal.
     public var writerNotify: Futex,
 ) {
-    public open fun tryRead(): Boolean = this.state.tryUpdate(Acquire, Relaxed, { s -> isReadLockable(s).then({ s + READ_LOCKED }) }).isOk()
+    public open fun tryRead(): Boolean =
+        this.state.tryUpdate(Acquire, Relaxed, { s -> if (isReadLockable(s)) s + READ_LOCKED else null }).isOk()
 
     public open fun read() {
         val state = this.state.load(Relaxed)
-        if (!isReadLockable(state.toUInt()) || this.state.compareExchangeWeak(state, state + READ_LOCKED.toInt(), Acquire, Relaxed).isErr()) {
+        if (!isReadLockable(state) || this.state.compareExchangeWeak(state, state + READ_LOCKED, Acquire, Relaxed).isErr()) {
             this.readContended()
         }
     }
@@ -60,13 +67,16 @@ public open class RwLock(
             if ((hasSlept && isReadLockableAfterWakeup(state)) || isReadLockable(state)) {
                 run {
                     val matchVal = this.state.compareExchangeWeak(state, state + READ_LOCKED, Acquire, Relaxed)
-                    when (matchVal) { is Result.Ok<*, *> -> {
-                        return
-                    }; is Result.Err<*, *> -> {
-                        val s = matchVal.errValue()
-                        state = s
-                        continue
-                    } }
+                    when (matchVal) {
+                        is Result.Ok<*, *> -> {
+                            return
+                        }
+                        is Result.Err<*, *> -> {
+                            val s = matchVal.errValue()
+                            state = s
+                            continue
+                        }
+                    }
                 }
             }
             // Check for overflow.
@@ -90,10 +100,11 @@ public open class RwLock(
         }
     }
 
-    public open fun tryWrite(): Boolean = this.state.tryUpdate(Acquire, Relaxed, { s -> isUnlocked(s).then({ s + WRITE_LOCKED }) }).isOk()
+    public open fun tryWrite(): Boolean =
+        this.state.tryUpdate(Acquire, Relaxed, { s -> if (isUnlocked(s)) s + WRITE_LOCKED else null }).isOk()
 
     public open fun write() {
-        if (this.state.compareExchangeWeak(0, WRITE_LOCKED, Acquire, Relaxed).isErr()) {
+        if (this.state.compareExchangeWeak(0u, WRITE_LOCKED, Acquire, Relaxed).isErr()) {
             this.writeContended()
         }
     }
@@ -119,8 +130,8 @@ public open class RwLock(
     public open fun downgrade() {
         // Removes all write bits and adds a single read bit.
         val state = this.state.fetchAdd(DOWNGRADE, Release)
-        check(isWriteLocked(state.toUInt())) { "RwLock must be write locked to call `downgrade`" }
-        if (hasReadersWaiting(state.toUInt())) {
+        check(isWriteLocked(state)) { "RwLock must be write locked to call `downgrade`" }
+        if (hasReadersWaiting(state)) {
             // Since we had the exclusive lock, nobody else can unset this bit.
             this.state.fetchSub(READERS_WAITING, Relaxed)
             futexWakeAll(this.state)
@@ -129,19 +140,22 @@ public open class RwLock(
 
     public open fun writeContended() {
         var state = this.spinWrite()
-        var otherWritersWaiting = 0
+        var otherWritersWaiting = 0u
         while (true) {
             // If it's unlocked, we try to lock it.
             if (isUnlocked(state)) {
                 run {
                     val matchVal = this.state.compareExchangeWeak(state, state or WRITE_LOCKED or otherWritersWaiting, Acquire, Relaxed)
-                    when (matchVal) { is Result.Ok<*, *> -> {
-                        return
-                    }; is Result.Err<*, *> -> {
-                        val s = matchVal.errValue()
-                        state = s
-                        continue
-                    } }
+                    when (matchVal) {
+                        is Result.Ok<*, *> -> {
+                            return
+                        }
+                        is Result.Err<*, *> -> {
+                            val s = matchVal.errValue()
+                            state = s
+                            continue
+                        }
+                    }
                 }
             }
             // Set the waiting bit indicating that we're waiting on it.
@@ -194,15 +208,18 @@ public open class RwLock(
         // If only writers are waiting, wake one of them up.
         if (state1 == WRITERS_WAITING) {
             run {
-                val matchVal = this.state.compareExchange(state1, 0, Relaxed, Relaxed)
-                when (matchVal) { is Result.Ok<*, *> -> {
-                    this.wakeWriter()
-                    return
-                }; is Result.Err<*, *> -> {
-                    val s = matchVal.errValue()
-                    // Maybe some readers are now waiting too. So, continue to the next `if`.
-                    state1 = s
-                } }
+                val matchVal = this.state.compareExchange(state1, 0u, Relaxed, Relaxed)
+                when (matchVal) {
+                    is Result.Ok<*, *> -> {
+                        this.wakeWriter()
+                        return
+                    }
+                    is Result.Err<*, *> -> {
+                        val s = matchVal.errValue()
+                        // Maybe some readers are now waiting too. So, continue to the next `if`.
+                        state1 = s
+                    }
+                }
             }
         }
         // If both writers and readers are waiting, leave the readers waiting
@@ -221,7 +238,7 @@ public open class RwLock(
         }
         // If readers are waiting, wake them all up.
         if (state1 == READERS_WAITING) {
-            if (this.state.compareExchange(state1, 0, Relaxed, Relaxed).isOk()) {
+            if (this.state.compareExchange(state1, 0u, Relaxed, Relaxed).isOk()) {
                 futexWakeAll(this.state)
             }
         }
@@ -235,7 +252,7 @@ public open class RwLock(
      * writer that was about to go to sleep.
      */
     public open fun wakeWriter(): Boolean {
-        this.writerNotify.fetchAdd(1, Release)
+        this.writerNotify.fetchAdd(1u, Release)
         return futexWake(this.writerNotify)
         // Note that FreeBSD and DragonFlyBSD don't tell us whether they woke
         // up any threads or not, and always return `false` here. That still
@@ -252,7 +269,7 @@ public open class RwLock(
         while (true) {
             val state = this.state.load(Relaxed)
             if (f(state) || spin == 0) {
-                return state.toUInt()
+                return state
             }
             kmSpinLoopHint()
             spin -= 1
@@ -261,18 +278,18 @@ public open class RwLock(
 
     public open fun spinWrite(): Primitive {
         // Stop spinning when it's unlocked or when there's waiting writers, to keep things somewhat fair.
-        return this.spinUntil({ state -> isUnlocked(state.toUInt()) || hasWritersWaiting(state.toUInt()) })
+        return this.spinUntil({ state -> isUnlocked(state) || hasWritersWaiting(state) })
     }
 
     public open fun spinRead(): Primitive {
         // Stop spinning when it's unlocked or read locked, or when there's waiting threads.
         return this.spinUntil({ state ->
-            !isWriteLocked(state.toUInt()) || hasReadersWaiting(state.toUInt()) || hasWritersWaiting(state.toUInt())
+            !isWriteLocked(state) || hasReadersWaiting(state) || hasWritersWaiting(state)
         })
     }
 
     public companion object {
-        public fun new(): RwLock = RwLock(state = Futex.new(0), writerNotify = Futex.new(0))
+        public fun new(): RwLock = RwLock(state = Futex.new(0u), writerNotify = Futex.new(0u))
     }
 }
 
@@ -289,15 +306,15 @@ public val READERS_WAITING: Primitive = 1u shl 30
 
 public val WRITERS_WAITING: Primitive = 1u shl 31
 
-public val DOWNGRADE: Primitive = READ_LOCKED.wrappingSub(WRITE_LOCKED)
+public val DOWNGRADE: Primitive = (READ_LOCKED - WRITE_LOCKED)
 
-public fun isUnlocked(state: Primitive): Boolean = (state and MASK == 0u).toUByte()
+public fun isUnlocked(state: Primitive): Boolean = (state and MASK) == 0u
 
-public fun isWriteLocked(state: Primitive): Boolean = (state and MASK == WRITE_LOCKED).toUByte()
+public fun isWriteLocked(state: Primitive): Boolean = (state and MASK) == WRITE_LOCKED
 
-public fun hasReadersWaiting(state: Primitive): Boolean = (state and READERS_WAITING != 0u).toUByte()
+public fun hasReadersWaiting(state: Primitive): Boolean = (state and READERS_WAITING) != 0u
 
-public fun hasWritersWaiting(state: Primitive): Boolean = (state and WRITERS_WAITING != 0u).toUByte()
+public fun hasWritersWaiting(state: Primitive): Boolean = (state and WRITERS_WAITING) != 0u
 
 public fun isReadLockable(state: Primitive): Boolean {
     // This also returns false if the counter could overflow if we tried to read lock it.
@@ -306,7 +323,7 @@ public fun isReadLockable(state: Primitive): Boolean {
     // and there's no writers waiting. The only situation when this happens is after unlocking,
     // at which point the unlocking thread might be waking up writers, which have priority over readers.
     // The unlocking thread will clear the readers waiting bit and wake up readers, if necessary.
-    return (state and MASK < MAX_READERS && !hasReadersWaiting(state) && !hasWritersWaiting(state)).toUByte()
+    return (state and MASK) < MAX_READERS && !hasReadersWaiting(state) && !hasWritersWaiting(state)
 }
 
 public fun isReadLockableAfterWakeup(state: Primitive): Boolean {
@@ -320,7 +337,7 @@ public fun isReadLockableAfterWakeup(state: Primitive): Boolean {
     // implies that the caller wants other readers to read the value protected by the lock. If we
     // did not allow readers to acquire the lock before writers after a `downgrade`, then only the
     // original writer would be able to read the value, thus defeating the purpose of `downgrade`.
-    return (state and MASK < MAX_READERS && !hasReadersWaiting(state) && !isWriteLocked(state) && !isUnlocked(state)).toUByte()
+    return (state and MASK) < MAX_READERS && !hasReadersWaiting(state) && !isWriteLocked(state) && !isUnlocked(state)
 }
 
-public fun hasReachedMaxReaders(state: Primitive): Boolean = (state and MASK == MAX_READERS).toUByte()
+public fun hasReachedMaxReaders(state: Primitive): Boolean = (state and MASK) == MAX_READERS

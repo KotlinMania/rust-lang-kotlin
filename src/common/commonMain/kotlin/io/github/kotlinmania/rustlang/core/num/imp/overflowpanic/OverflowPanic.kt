@@ -5,38 +5,20 @@ package io.github.kotlinmania.rustlang.core.num.imp.overflowpanic
 //
 // In particular, these are used by the `strict_` methods on integers.
 
-public fun add(): Nothing {
-    error("attempt to add with overflow")
-}
+internal fun add(): Nothing = error("attempt to add with overflow")
 
-public fun sub(): Nothing {
-    error("attempt to subtract with overflow")
-}
+internal fun sub(): Nothing = error("attempt to subtract with overflow")
 
-public fun mul(): Nothing {
-    error("attempt to multiply with overflow")
-}
+internal fun mul(): Nothing = error("attempt to multiply with overflow")
 
-public fun rem(): Nothing {
-    error("attempt to calculate the remainder with overflow")
-}
+internal fun rem(): Nothing = error("attempt to calculate the remainder with overflow")
 
-public fun neg(): Nothing {
-    error("attempt to negate with overflow")
-}
+internal fun neg(): Nothing = error("attempt to negate with overflow")
 
-public fun shr(): Nothing {
-    error("attempt to shift right with overflow")
-}
+internal fun shr(): Nothing = error("attempt to shift right with overflow")
 
-public fun shl(): Nothing {
-    error("attempt to shift left with overflow")
-}
+internal fun shl(): Nothing = error("attempt to shift left with overflow")
 
-public fun pow(): Nothing {
-    error("attempt to exponentiate with overflow")
-}
+internal fun pow(): Nothing = error("attempt to exponentiate with overflow")
 
-public fun castInteger(): Nothing {
-    error("attempt to cast integer with overflow")
-}
+internal fun castInteger(): Nothing = error("attempt to cast integer with overflow")

@@ -14,73 +14,55 @@ import io.github.kotlinmania.rustlang.core.alloc.AllocatorClone
 import io.github.kotlinmania.rustlang.core.alloc.AllocatorNightly
 import io.github.kotlinmania.rustlang.core.alloc.StaticAllocator
 import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
+import io.github.kotlinmania.rustlang.core.borrow.Borrow
 import io.github.kotlinmania.rustlang.core.borrow.BorrowMut
 import io.github.kotlinmania.rustlang.core.cell.Cell
+import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.clone.CloneToUninit
 import io.github.kotlinmania.rustlang.core.clone.Share
 import io.github.kotlinmania.rustlang.core.clone.UseCloned
-import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
-import io.github.kotlinmania.rustlang.core.fmt.Error
+import io.github.kotlinmania.rustlang.core.convert.AsMut
+import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.hint.assertUnchecked
+import io.github.kotlinmania.rustlang.core.intrinsics.KmForgettableResource
+import io.github.kotlinmania.rustlang.core.intrinsics.KmResourceCleaner
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAbort
-import io.github.kotlinmania.rustlang.core.iter
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAtomicCxchgU32
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAtomicStoreU32
+import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
+import io.github.kotlinmania.rustlang.core.intrinsics.kmSpinLoopHint
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU32
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU64
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.addrOfMut
 import io.github.kotlinmania.rustlang.core.mem.alignOf
 import io.github.kotlinmania.rustlang.core.mem.alignment.Alignment
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.forget
-import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
+import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
+import io.github.kotlinmania.rustlang.core.mem.kmPartialCompareValues
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
-import io.github.kotlinmania.rustlang.core.mem.sizeOfVal
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
+import io.github.kotlinmania.rustlang.core.ops.deref.Deref
+import io.github.kotlinmania.rustlang.core.ops.deref.DerefMut
 import io.github.kotlinmania.rustlang.core.ops.deref.DerefPure
-import io.github.kotlinmania.rustlang.core.ops.trytrait.Residual
-import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
+import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.pin.Pin
 import io.github.kotlinmania.rustlang.core.pin.PinSafePointer
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.addrEq
-import io.github.kotlinmania.rustlang.core.ptr.constptr.add
-import io.github.kotlinmania.rustlang.core.ptr.constptr.addr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.asRef
-import io.github.kotlinmania.rustlang.core.ptr.constptr.byteAdd
-import io.github.kotlinmania.rustlang.core.ptr.constptr.byteSub
-import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
-import io.github.kotlinmania.rustlang.core.ptr.constptr.castSlice
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.constptr.read
-import io.github.kotlinmania.rustlang.core.ptr.constptr.withMetadataOf
-import io.github.kotlinmania.rustlang.core.ptr.constptr.wrappingAdd
-import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
 import io.github.kotlinmania.rustlang.core.ptr.dropInPlace
-import io.github.kotlinmania.rustlang.core.ptr.eq
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.addr
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asMut
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.byteAdd
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.byteSub
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.castSlice
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.withMetadataOf
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.wrappingAdd
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
-import io.github.kotlinmania.rustlang.core.ptr.read
-import io.github.kotlinmania.rustlang.core.ptr.withoutProvenance
-import io.github.kotlinmania.rustlang.core.ptr.write
+import io.github.kotlinmania.rustlang.core.ptr.nonnull.asNonNullPtr
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.asPtr
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 // Single-threaded reference-counting pointers. `Rc` stands for Reference
 // Counted'.
@@ -235,7 +217,7 @@ import io.github.kotlinmania.rustlang.core.str.len
 //     for (gadgetWeak in gadgetOwner.gadgets.borrow().iter()) {
 //         // `gadgetWeak` is a `Weak<Gadget>`. Since `Weak` pointers can't
 //         // guarantee the allocation still exists, we need to call
-//         // `upgrade`, which returns an `Option<Rc<Gadget >>`.
+//         // `upgrade`, which returns an `Option<Rc<Gadget>>`.
 //         //
 //         // In this case we know the allocation still exists, so we simply
 //         // `unwrap` the `Option`. In a more complicated program, you might
@@ -260,6 +242,242 @@ import io.github.kotlinmania.rustlang.core.str.len
 // inner types.
 // repr(align(2)) (forcing alignment to at least 2) is required because Int
 // has 1-byte alignment on AVR.
+internal const val RC_HEADER_BYTES: Int = 16
+private const val RC_DANGLING_ADDR: Long = Int.MAX_VALUE.toLong()
+private val RC_HEADER_LAYOUT: Layout = Layout.fromSizeAlignUnchecked(RC_HEADER_BYTES, RC_HEADER_BYTES)
+
+private fun rcOrderingFromCmpInt(cmp: Int): Ordering =
+    when {
+        cmp < 0 -> Ordering.Less
+        cmp > 0 -> Ordering.Greater
+        else -> Ordering.Equal
+    }
+
+private fun <A : Allocator> kmCloneAlloc(alloc: A): A =
+    when (alloc) {
+        is Global -> {
+            @Suppress("UNCHECKED_CAST")
+            (alloc.clone() as A)
+        }
+        is Clone<*> -> {
+            @Suppress("UNCHECKED_CAST")
+            (alloc as Clone<A>).clone()
+        }
+        else -> alloc
+    }
+
+private fun <T, U> hasMatchingConcreteLayout(a: TypeLayout<T>, b: TypeLayout<U>): Boolean =
+    a !is UnresolvedTypeLayout &&
+        b !is UnresolvedTypeLayout &&
+        sizeOf(typeLayoutT = a) == sizeOf(typeLayoutT = b) &&
+        alignOf(typeLayoutT = a) == alignOf(typeLayoutT = b)
+
+private fun <T> safeValueLayout(typeLayout: TypeLayout<T>): Layout =
+    if (typeLayout !is UnresolvedTypeLayout) {
+        Layout.new(typeLayoutT = typeLayout)
+    } else {
+        Layout.fromSizeAlignUnchecked(0, 1)
+    }
+
+internal class RcSlotEntry<T>(
+    val baseAddr: Long,
+    val allocLayout: Layout,
+    val dataOffset: Int,
+    val inner: RcInner<T>,
+    var typeLayout: TypeLayout<T>,
+    var sliceLen: Int? = null,
+) {
+    fun syncCountsToNative() {
+        if (baseAddr != 0L && baseAddr != RC_DANGLING_ADDR) {
+            kmStoreU64(baseAddr, inner.strong().toULong())
+            kmStoreU64(baseAddr + 8L, inner.weak().toULong())
+        }
+    }
+
+    fun dataAddr(): Long = baseAddr + dataOffset.toLong()
+}
+
+internal object RcInnerSlotTable {
+    private val lockAddr: Long = kmAlloc(4L, 4L).also { kmStoreU32(it, 0u) }
+    private val slots: MutableMap<Long, RcSlotEntry<*>> = linkedMapOf()
+
+    inline fun <R> withLock(block: () -> R): R {
+        while (!kmAtomicCxchgU32(lockAddr, 0u, 1u, 2, 0).succeeded) {
+            kmSpinLoopHint()
+        }
+        try {
+            return block()
+        } finally {
+            kmAtomicStoreU32(lockAddr, 0u, 1)
+        }
+    }
+
+    fun <T> put(entry: RcSlotEntry<T>) {
+        withLock {
+            slots[entry.baseAddr] = entry
+            entry.syncCountsToNative()
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T> getUnlocked(baseAddr: Long): RcSlotEntry<T>? = slots[baseAddr] as RcSlotEntry<T>?
+
+    fun removeUnlocked(baseAddr: Long): RcSlotEntry<*>? = slots.remove(baseAddr)
+
+    fun <T> get(baseAddr: Long): RcSlotEntry<T>? = withLock { getUnlocked(baseAddr) }
+
+    fun resolveBaseAddr(ptr: ConstPtr): Long =
+        withLock {
+            val addr = ptr.rawAddress
+            if (slots.containsKey(addr)) {
+                return@withLock addr
+            }
+            val directCandidate = addr - RC_HEADER_BYTES.toLong()
+            if (slots.containsKey(directCandidate)) {
+                return@withLock directCandidate
+            }
+            for ((base, entry) in slots) {
+                if (entry.dataAddr() == addr) {
+                    return@withLock base
+                }
+            }
+            addr - dataOffset(ptr).toLong()
+        }
+}
+
+internal enum class RcHandleKind {
+    STRONG,
+    WEAK,
+    UNIQUE,
+    UNIQUE_UNINIT,
+}
+
+internal class RcHandleState<A : Allocator>(
+    var baseAddr: Long,
+    var alloc: A?,
+    val kind: RcHandleKind,
+    var armed: Boolean = true,
+    var fallbackLayout: Layout? = null,
+) {
+    fun release() {
+        if (!armed) return
+        armed = false
+        val currentAlloc = alloc ?: return
+        when (kind) {
+            RcHandleKind.STRONG -> releaseStrongRef(baseAddr, currentAlloc)
+            RcHandleKind.WEAK -> releaseWeakRef(baseAddr, currentAlloc)
+            RcHandleKind.UNIQUE -> releaseUniqueRef(baseAddr, currentAlloc)
+            RcHandleKind.UNIQUE_UNINIT -> releaseUniqueUninitRef(baseAddr, currentAlloc, fallbackLayout)
+        }
+    }
+}
+
+private fun <T> dropValueIfNeeded(value: T) {
+    if (value is Drop) {
+        value.drop()
+    }
+}
+
+internal fun <A : Allocator> releaseWeakRef(baseAddr: Long, alloc: A) {
+    if (baseAddr == 0L || baseAddr == RC_DANGLING_ADDR) return
+    val deallocTarget =
+        RcInnerSlotTable.withLock {
+            val entry = RcInnerSlotTable.getUnlocked<Any?>(baseAddr) ?: return@withLock null
+            entry.inner.decWeak()
+            entry.syncCountsToNative()
+            if (entry.inner.weak() == 0) {
+                RcInnerSlotTable.removeUnlocked(baseAddr)
+                Pair(entry.baseAddr, entry.allocLayout)
+            } else {
+                null
+            }
+        }
+    if (deallocTarget != null && deallocTarget.first != 0L && deallocTarget.second.size() > 0) {
+        alloc.deallocate(NonNull.newUnchecked(MutPtr(deallocTarget.first)), deallocTarget.second)
+    }
+}
+
+internal fun <A : Allocator> releaseStrongRef(baseAddr: Long, alloc: A) {
+    if (baseAddr == 0L || baseAddr == RC_DANGLING_ADDR) return
+    var shouldDrop = false
+    var valueToDrop: Any? = null
+    RcInnerSlotTable.withLock {
+        val entry = RcInnerSlotTable.getUnlocked<Any?>(baseAddr) ?: return@withLock
+        entry.inner.decStrong()
+        entry.syncCountsToNative()
+        if (entry.inner.strong() == 0) {
+            shouldDrop = true
+            valueToDrop = entry.inner.value
+        }
+    }
+    if (shouldDrop) {
+        try {
+            dropValueIfNeeded(valueToDrop)
+        } finally {
+            releaseWeakRef(baseAddr, alloc)
+        }
+    }
+}
+
+internal fun <A : Allocator> releaseUniqueRef(baseAddr: Long, alloc: A) {
+    if (baseAddr == 0L || baseAddr == RC_DANGLING_ADDR) return
+    val valueToDrop =
+        RcInnerSlotTable.withLock {
+            val entry = RcInnerSlotTable.getUnlocked<Any?>(baseAddr) ?: return@withLock null
+            entry.inner.value
+        }
+    try {
+        dropValueIfNeeded(valueToDrop)
+    } finally {
+        releaseWeakRef(baseAddr, alloc)
+    }
+}
+
+internal fun <A : Allocator> releaseUniqueUninitRef(baseAddr: Long, alloc: A, fallbackLayout: Layout?) {
+    if (baseAddr == 0L || baseAddr == RC_DANGLING_ADDR) return
+    val removed =
+        RcInnerSlotTable.withLock {
+            RcInnerSlotTable.removeUnlocked(baseAddr)
+        }
+    val layout = removed?.allocLayout ?: fallbackLayout
+    if (layout != null && layout.size() > 0) {
+        alloc.deallocate(NonNull.newUnchecked(MutPtr(baseAddr)), layout)
+    }
+}
+
+internal fun <T, A : Allocator> allocateRcInnerEntry(
+    strong: Int,
+    weak: Int,
+    value: T,
+    alloc: A,
+    valueLayout: Layout = Layout.fromSizeAlignUnchecked(0, 1),
+    typeLayout: TypeLayout<T> = UnresolvedTypeLayout(),
+    sliceLen: Int? = null,
+): Result<Pair<NonNull, A>, AllocError> {
+    val (allocLayout, dataOffset) = rcInnerLayoutAndOffsetForValueLayout(valueLayout)
+    val nonNull =
+        when (val tryResult = alloc.allocate(allocLayout)) {
+            is Result.Ok -> tryResult.value
+            is Result.Err -> return Result.Err(tryResult.value)
+        }
+    val baseAddr = nonNull.rawAddress
+    if (typeLayout !is UnresolvedTypeLayout && valueLayout.size() > 0) {
+        typeLayout.writeNative(baseAddr + dataOffset.toLong(), value)
+    }
+    val inner = RcInner(strong = Cell.new(strong), weak = Cell.new(weak), value = value)
+    RcInnerSlotTable.put(
+        RcSlotEntry(
+            baseAddr = baseAddr,
+            allocLayout = allocLayout,
+            dataOffset = dataOffset,
+            inner = inner,
+            typeLayout = typeLayout,
+            sliceLen = sliceLen,
+        ),
+    )
+    return Result.Ok(Pair(nonNull, alloc))
+}
+
 public open class RcInner<T> internal constructor(
     strongCtorArg: Cell<Int>,
     weakCtorArg: Cell<Int>,
@@ -280,24 +498,24 @@ public open class RcInner<T> internal constructor(
             strong: Cell<Int>,
             weak: Cell<Int>,
             value: T,
-        ): RcInner<T> = RcInner<T>(
-            strongCtorArg = strong,
-            weakCtorArg = weak,
-            value = value,
-        )
+        ): RcInner<T> =
+            RcInner<T>(
+                strongCtorArg = strong,
+                weakCtorArg = weak,
+                value = value,
+            )
     }
+}
+
+public fun rcInnerLayoutAndOffsetForValueLayout(layout: Layout): Pair<Layout, Int> {
+    val (combined, offset) = RC_HEADER_LAYOUT.extend(layout).unwrapOrElse({ error("capacity overflow") })
+    return Pair(combined.padToAlign(), offset)
 }
 
 /**
  * Calculate layout for `RcInner<T>` using the inner value's layout
  */
-public fun rcInnerLayoutForValueLayout(layout: Layout): Layout {
-    // Calculate layout using the given value layout.
-    // Previously, layout was calculated on the expression
-    // `* (ptr as * const RcInner<T>)`, but this created a misaligned
-    // reference (see #54908).
-    return Layout.new<RcInner<Unit>>(typeLayoutT = UnresolvedTypeLayout<RcInner<Unit>>()).extend(layout).unwrapOrElse({ error("capacity overflow") }).first.padToAlign()
-}
+public fun rcInnerLayoutForValueLayout(layout: Layout): Layout = rcInnerLayoutAndOffsetForValueLayout(layout).first
 
 // Note: When stabilizing this parameter, the `AllocatorNightly`
 // bound on the `From<Holder>` impl *must* be weaked to `Allocator`,
@@ -319,12 +537,39 @@ public open class Rc<T, A : Allocator> internal constructor(
     ptrCtorArg: NonNull,
     public var phantom: Unit,
     public var alloc: A,
-) : PinSafePointer, DerefPure, UseCloned, Share, RcEqIdent<T, A>, AsRef<T>, AutoCloseable {
+) : Deref<T>,
+    PinSafePointer,
+    DerefPure,
+    UseCloned<Rc<T, A>>,
+    Share<Rc<T, A>>,
+    RcEqIdent<T, A>,
+    Borrow<T>,
+    AsRef<T>,
+    Drop,
+    KmForgettableResource {
     public var ptr: NonNull = ptrCtorArg
         internal set
 
-    override fun close() {
+    internal val handleState: RcHandleState<A> =
+        RcHandleState(
+            baseAddr = ptrCtorArg.rawAddress,
+            alloc = alloc,
+            kind = RcHandleKind.STRONG,
+            armed = ptrCtorArg.rawAddress != 0L && ptrCtorArg.rawAddress != RC_DANGLING_ADDR,
+        )
+
+    private val cleaner: KmResourceCleaner =
+        handleState.let { state ->
+            kmRegisterResourceCleaner(this) { state.release() }
+        }
+
+    public override fun close() {
         this.drop()
+    }
+
+    public override fun disarmCleaner() {
+        this.handleState.armed = false
+        this.cleaner.disarm()
     }
 
     // Note that this negative impl isn't strictly necessary for correctness,
@@ -336,6 +581,10 @@ public open class Rc<T, A : Allocator> internal constructor(
     public open fun inner(): RcInner<T> {
         // SAFETY: While this Rc is alive we're guaranteed
         // that the inner pointer is valid.
+        val entry = RcInnerSlotTable.get<T>(this.ptr.rawAddress)
+        if (entry != null) {
+            return entry.inner
+        }
         return this.ptr.asRef()
     }
 
@@ -347,15 +596,31 @@ public open class Rc<T, A : Allocator> internal constructor(
         // Destroy the contained object.
         // We cannot use `getMutUnchecked` here, because `self.alloc` is borrowed.
         // SAFETY: `self.ptr` is *not* borrowed.
-        run {
-            dropInPlace(this.ptr.asPtr().value)
+        val entry = RcInnerSlotTable.get<T>(this.ptr.rawAddress)
+        try {
+            if (entry != null) {
+                dropValueIfNeeded(entry.inner.value)
+            } else {
+                dropInPlace<T>(this.ptr.asPtr())
+            }
+        } finally {
+            releaseWeakRef(this.ptr.rawAddress, this.alloc)
         }
     }
 
-    public open fun deref(): T = this.inner().value
+    public override fun deref(): T {
+        val entry = RcInnerSlotTable.get<T>(this.ptr.rawAddress)
+        if (entry != null) {
+            if (entry.typeLayout !is UnresolvedTypeLayout && entry.allocLayout.size() > RC_HEADER_BYTES) {
+                return entry.typeLayout.readNative(entry.dataAddr())
+            }
+            return entry.inner.value
+        }
+        return this.ptr.asRef<RcInner<T>>().value
+    }
 
     // The API of this pointer type enforces that if the `T` is pinned, then *all*
-    // clones of this `Rc<T>` are wrapped as `Pin<Rc<T >>`. Since an `Rc<T>` could
+    // clones of this `Rc<T>` are wrapped as `Pin<Rc<T>>`. Since an `Rc<T>` could
     // be used to obtain an `Rc<T>` that is not wrapped in `Pin` (and later used
     // with `Rc.getMut`), this means that this type treats `Rc<T>` as evidence
     // that the `T` is not pinned. The implementations of various traits are written
@@ -385,14 +650,10 @@ public open class Rc<T, A : Allocator> internal constructor(
      * // Prints "dropped!"
      * ```
      */
-    public open fun drop() {
-        // ignore-tidy-undocumented-unchecked
-        run {
-            this.inner().decStrong()
-            if (this.inner().strong() == 0) {
-                this.dropSlow()
-            }
-        }
+    public override fun drop() {
+        if (!this.handleState.armed) return
+        this.disarmCleaner()
+        releaseStrongRef(this.ptr.rawAddress, this.alloc)
     }
 
     /**
@@ -408,17 +669,25 @@ public open class Rc<T, A : Allocator> internal constructor(
      * five
      * ```
      */
-    public open fun clone(): Rc<T, A> {
+    public override fun clone(): Rc<T, A> {
         // ignore-tidy-undocumented-unchecked
         return run {
-            this.inner().incStrong()
-            Rc.fromInnerIn(this.ptr, this.alloc.clone())
+            RcInnerSlotTable.withLock {
+                val entry = RcInnerSlotTable.getUnlocked<T>(this.ptr.rawAddress)
+                if (entry != null) {
+                    entry.inner.incStrong()
+                    entry.syncCountsToNative()
+                } else {
+                    this.inner().incStrong()
+                }
+            }
+            Rc.fromInnerIn(this.ptr, kmCloneAlloc(this.alloc))
         }
     }
 
-    public override fun eq(other: Rc<T, A>): Boolean = this == other
+    public override fun eq(other: Rc<T, A>): Boolean = this.deref() == other.deref()
 
-    public override fun ne(other: Rc<T, A>): Boolean = this != other
+    public override fun ne(other: Rc<T, A>): Boolean = this.deref() != other.deref()
 
     /**
      * Equality for two `Rc`s.
@@ -471,7 +740,8 @@ public open class Rc<T, A : Allocator> internal constructor(
      * check(Ordering.Less == five.partialCmp(6))
      * ```
      */
-    public open fun partialCmp(other: Rc<T, A>): Ordering? = this.partialCmp(other)
+    public open fun partialCmp(other: Rc<T, A>): Ordering? =
+        kmPartialCompareValues(this.deref(), other.deref())?.let(::rcOrderingFromCmpInt)
 
     /**
      * Less-than comparison for two `Rc`s.
@@ -485,7 +755,7 @@ public open class Rc<T, A : Allocator> internal constructor(
      * check(five < 6)
      * ```
      */
-    public open fun lt(other: Rc<T, A>): Boolean = this < other
+    public open fun lt(other: Rc<T, A>): Boolean = this.partialCmp(other) == Ordering.Less
 
     /**
      * Less than or equal to' comparison for two `Rc`s.
@@ -499,7 +769,11 @@ public open class Rc<T, A : Allocator> internal constructor(
      * check(five <= 5)
      * ```
      */
-    public open fun le(other: Rc<T, A>): Boolean = this <= other
+    public open fun le(other: Rc<T, A>): Boolean =
+        when (this.partialCmp(other)) {
+            Ordering.Less, Ordering.Equal -> true
+            else -> false
+        }
 
     /**
      * Greater-than comparison for two `Rc`s.
@@ -513,7 +787,7 @@ public open class Rc<T, A : Allocator> internal constructor(
      * check(five > 4)
      * ```
      */
-    public open fun gt(other: Rc<T, A>): Boolean = this > other
+    public open fun gt(other: Rc<T, A>): Boolean = this.partialCmp(other) == Ordering.Greater
 
     /**
      * Greater than or equal to' comparison for two `Rc`s.
@@ -527,7 +801,11 @@ public open class Rc<T, A : Allocator> internal constructor(
      * check(five >= 5)
      * ```
      */
-    public open fun ge(other: Rc<T, A>): Boolean = this >= other
+    public open fun ge(other: Rc<T, A>): Boolean =
+        when (this.partialCmp(other)) {
+            Ordering.Greater, Ordering.Equal -> true
+            else -> false
+        }
 
     /**
      * Comparison for two `Rc`s.
@@ -543,39 +821,53 @@ public open class Rc<T, A : Allocator> internal constructor(
      * check(Ordering.Less == five.cmp(6))
      * ```
      */
-    public open fun cmp(other: Rc<T, A>): Ordering = this.cmp(other)
+    public open fun cmp(other: Rc<T, A>): Ordering =
+        rcOrderingFromCmpInt(kmCompareValues(this.deref(), other.deref()))
 
-    public override fun hashCode(): Int {
-        var state = 0
-        state = 31 * state + (this).hashCode()
-        return state
-    }
+    public override fun equals(other: Any?): Boolean =
+        other is Rc<*, *> && this.deref() == other.deref()
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public override fun hashCode(): Int = this.deref()?.hashCode() ?: 0
 
-    public open fun fmtDebug(f: StringBuilder): Result<Unit, Error> = run { f.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun fmtPointer(f: StringBuilder): Result<Unit, Error> = run { f.append(((this)).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtDebug(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun borrow(): T = this
+    public open fun fmtPointer(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(Rc.asPtr(this).toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun asRef(): T = this
+    public override fun borrow(): T = this.deref()
+
+    public override fun asRef(): T = this.deref()
 
     public companion object {
         public operator fun <T, A : Allocator> invoke(
             ptr: NonNull,
             phantom: Unit,
             alloc: A,
-        ): Rc<T, A> = Rc<T, A>(
-            ptrCtorArg = ptr,
-            phantom = phantom,
-            alloc = alloc,
-        )
+        ): Rc<T, A> =
+            Rc<T, A>(
+                ptrCtorArg = ptr,
+                phantom = phantom,
+                alloc = alloc,
+            )
 
         public fun <T, A : Allocator> intoInnerWithAllocator(thisRef: Rc<T, A>): Pair<NonNull, A> {
-            val thisRef1 = thisRef
-            // SAFETY: Pulling out the allocator we already own.
-            return Pair(thisRef1.ptr, read(thisRef1.alloc))
+            val ptr = thisRef.ptr
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
+            return Pair(ptr, alloc)
         }
 
         public fun <T, A : Allocator> fromInnerIn(ptr: NonNull, alloc: A): Rc<T, A> = Rc(ptr = ptr, phantom = Unit, alloc = alloc)
@@ -602,14 +894,17 @@ public open class Rc<T, A : Allocator> internal constructor(
         public fun <T, A : Allocator> newIn(value: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<T, A> {
             // NOTE: Prefer match over unwrapOrElse since closure sometimes not inlineable.
             // That would make code size bigger.
-            return run {
-                val matchVal = Rc.tryNewIn(value, alloc)
-                when (matchVal) { is Result.Ok<*, *> -> {
-                    val m = matchVal.okValue()
-                    m
-                }; is Result.Err<*, *> -> {
-                    handleAllocError(Layout.new<RcInner<T>>(typeLayoutT = UnresolvedTypeLayout<RcInner<T>>()))
-                } }
+            return when (val matchVal = Rc.tryNewIn(value, alloc, typeLayoutT)) {
+                is Result.Ok -> matchVal.value
+                is Result.Err -> {
+                    val layout =
+                        if (typeLayoutT !is UnresolvedTypeLayout) {
+                            rcInnerLayoutForValueLayout(Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt()))
+                        } else {
+                            RC_HEADER_LAYOUT
+                        }
+                    handleAllocError(layout)
+                }
             }
         }
 
@@ -636,7 +931,11 @@ public open class Rc<T, A : Allocator> internal constructor(
          */
         public fun <T, A : Allocator> newUninitIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<MaybeUninit<T>, A> {
             // ignore-tidy-undocumented-unchecked
-            return Rc.fromPtrIn(Rc.allocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> alloc.allocate(layout) }, MutPtr.cast), alloc)
+            val ptr = Rc.allocateForLayout(safeValueLayout(typeLayoutT), { layout -> alloc.allocate(layout) }, { mem -> mem.cast() })
+            RcInnerSlotTable.withLock {
+                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.uninit(typeLayoutT)
+            }
+            return Rc.fromPtrIn(ptr, alloc)
         }
 
         /**
@@ -663,7 +962,11 @@ public open class Rc<T, A : Allocator> internal constructor(
          */
         public fun <T, A : Allocator> newZeroedIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<MaybeUninit<T>, A> {
             // ignore-tidy-undocumented-unchecked
-            return Rc.fromPtrIn(Rc.allocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> alloc.allocateZeroed(layout) }, MutPtr.cast), alloc)
+            val ptr = Rc.allocateForLayout(safeValueLayout(typeLayoutT), { layout -> alloc.allocateZeroed(layout) }, { mem -> mem.cast() })
+            RcInnerSlotTable.withLock {
+                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.zeroed(typeLayoutT)
+            }
+            return Rc.fromPtrIn(ptr, alloc)
         }
 
         /**
@@ -700,23 +1003,41 @@ public open class Rc<T, A : Allocator> internal constructor(
         public fun <T, A : Allocator> newCyclicIn(dataFn: (Weak<T, A>) -> T, alloc: A): Rc<T, A> {
             // Construct the inner in the "uninitialized" state with a single
             // weak reference.
-            val (uninitPtr, alloc1) = Box.intoNonNullWithAllocator(Box.newIn(RcInner(strong = Cell.new(0), weak = Cell.new(1), value = MaybeUninit.uninit(UnresolvedTypeLayout<T>())), alloc))
+            val (uninitPtr, alloc1) =
+                when (
+                    val res =
+                        allocateRcInnerEntry(
+                            strong = 0,
+                            weak = 1,
+                            value = MaybeUninit.uninit<T>(UnresolvedTypeLayout()),
+                            alloc = alloc,
+                        )
+                ) {
+                    is Result.Ok -> res.value
+                    is Result.Err -> handleAllocError(RC_HEADER_LAYOUT)
+                }
             val initPtr: NonNull = uninitPtr.cast()
-            val weak = Weak(ptr = initPtr, alloc = alloc1)
-            // It's important we don't give up ownership of the weak pointer, or
-            // else the memory might be freed by the time `dataFn` returns. If
-            // we really wanted to pass ownership, we could create an additional
-            // weak pointer for ourselves, but this would result in additional
-            // updates to the weak reference count which might not be necessary
-            // otherwise.
-            val data = dataFn(weak)
+            val weak = Weak<T, A>(ptr = initPtr, alloc = alloc1)
+            val data =
+                try {
+                    dataFn(weak)
+                } catch (t: Throwable) {
+                    weak.drop()
+                    throw t
+                }
             // ignore-tidy-undocumented-unchecked
             return run {
-                val inner = initPtr.asPtr()
-                write(addrOfMut(inner.value), data, typeLayoutT = UnresolvedTypeLayout<T>())
-                val prevValue = inner.strong.get()
-                check(prevValue == 0)
-                inner.strong.set(1)
+                RcInnerSlotTable.withLock {
+                    @Suppress("UNCHECKED_CAST")
+                    val entry = RcInnerSlotTable.getUnlocked<Any?>(initPtr.rawAddress) as RcSlotEntry<T>?
+                    if (entry != null) {
+                        entry.inner.value = data
+                        val prevValue = entry.inner.strong.get()
+                        check(prevValue == 0)
+                        entry.inner.strong.set(1)
+                        entry.syncCountsToNative()
+                    }
+                }
                 // Strong references should collectively own a shared weak reference,
                 // so don't run the destructor for our old weak reference.
                 // Calling intoRawWithAllocator has the double effect of giving us back the allocator,
@@ -741,14 +1062,24 @@ public open class Rc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <T, A : Allocator> tryNewIn(value: T, alloc: A): Result<Rc<T, A>, AllocError> {
+        public fun <T, A : Allocator> tryNewIn(value: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Rc<T, A>, AllocError> {
             // There is an implicit weak pointer owned by all the strong
             // pointers, which ensures that the weak destructor never frees
             // the allocation while the strong destructor is running, even
             // if the weak pointer is stored inside the strong one.
-            val (ptr, alloc1) = Box.intoNonNullWithAllocator(when (val tryResult = Box.tryNewIn(RcInner(strong = Cell.new(1), weak = Cell.new(1), value = value), alloc)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Rc<T, A>, AllocError>(tryResult.errValue()) })
+            val valueLayout =
+                if (typeLayoutT !is UnresolvedTypeLayout) {
+                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                } else {
+                    Layout.fromSizeAlignUnchecked(0, 1)
+                }
+            val (ptr, alloc1) =
+                when (val tryResult = allocateRcInnerEntry(strong = 1, weak = 1, value = value, alloc = alloc, valueLayout = valueLayout, typeLayout = typeLayoutT)) {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> return Result.Err(tryResult.value)
+                }
             // SAFETY: Pointer is valid.
-            return Result.Ok<Rc<T, A>, AllocError>(Rc.fromInnerIn(ptr, alloc1))
+            return Result.Ok(Rc.fromInnerIn(ptr, alloc1))
         }
 
         /**
@@ -776,7 +1107,15 @@ public open class Rc<T, A : Allocator> internal constructor(
          */
         public fun <T, A : Allocator> tryNewUninitIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Rc<MaybeUninit<T>, A>, AllocError> {
             // ignore-tidy-undocumented-unchecked
-            return Result.Ok<Rc<MaybeUninit<T>, A>, AllocError>(Rc.fromPtrIn(when (val tryResult = Rc.tryAllocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> alloc.allocate(layout) }, MutPtr.cast)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Rc<MaybeUninit<T>, A>, AllocError>(tryResult.errValue()) }, alloc))
+            val ptr =
+                when (val tryResult = Rc.tryAllocateForLayout<MaybeUninit<T>>(safeValueLayout(typeLayoutT), { layout -> alloc.allocate(layout) }, { mem -> mem.cast() })) {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> return Result.Err(tryResult.value)
+                }
+            RcInnerSlotTable.withLock {
+                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.uninit(typeLayoutT)
+            }
+            return Result.Ok(Rc.fromPtrIn(ptr, alloc))
         }
 
         /**
@@ -805,14 +1144,22 @@ public open class Rc<T, A : Allocator> internal constructor(
          */
         public fun <T, A : Allocator> tryNewZeroedIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Rc<MaybeUninit<T>, A>, AllocError> {
             // ignore-tidy-undocumented-unchecked
-            return Result.Ok<Rc<MaybeUninit<T>, A>, AllocError>(Rc.fromPtrIn(when (val tryResult = Rc.tryAllocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> alloc.allocateZeroed(layout) }, MutPtr.cast)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Rc<MaybeUninit<T>, A>, AllocError>(tryResult.errValue()) }, alloc))
+            val ptr =
+                when (val tryResult = Rc.tryAllocateForLayout<MaybeUninit<T>>(safeValueLayout(typeLayoutT), { layout -> alloc.allocateZeroed(layout) }, { mem -> mem.cast() })) {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> return Result.Err(tryResult.value)
+                }
+            RcInnerSlotTable.withLock {
+                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.zeroed(typeLayoutT)
+            }
+            return Result.Ok(Rc.fromPtrIn(ptr, alloc))
         }
 
         /**
-         * Constructs a new `Pin<Rc<T >>` in the provided allocator. If `T` does not implement `Unpin`, then
+         * Constructs a new `Pin<Rc<T>>` in the provided allocator. If `T` does not implement `Unpin`, then
          * `value` will be pinned in memory and unable to be moved.
          */
-        public fun <T, A : Allocator> pinIn(value: T, alloc: A): Pin<Rc<T, A>> where A : StaticAllocator {
+        public fun <T, A> pinIn(value: T, alloc: A): Pin<Rc<T, A>> where A : Allocator, A : StaticAllocator {
             // SAFETY: We own and create the pinned pointer.
             return Pin.newUnchecked(Rc.newIn(value, alloc))
         }
@@ -837,20 +1184,21 @@ public open class Rc<T, A : Allocator> internal constructor(
          */
         public fun <T, A : Allocator> tryUnwrap(thisRef: Rc<T, A>): Result<T, Rc<T, A>> =
             if (Rc.strongCount(thisRef) == 1) {
-                val thisRef1 = thisRef
-                // ignore-tidy-undocumented-unchecked
-                val value: T = read(thisRef1)
-                // copy the contained object
-                // ignore-tidy-undocumented-unchecked
-                // copy the allocator
-                // Indicate to Weaks that they can't be promoted by decrementing
-                // the strong count, and then remove the implicit "strong weak"
-                // pointer while also handling drop logic by just crafting a
-                // fake Weak.
-                thisRef1.inner().decStrong()
-                Result.Ok<T, Rc<T, A>>(value)
+                val value: T = thisRef.deref()
+                val baseAddr = thisRef.ptr.rawAddress
+                val alloc = thisRef.alloc
+                thisRef.disarmCleaner()
+                RcInnerSlotTable.withLock {
+                    val entry = RcInnerSlotTable.getUnlocked<T>(baseAddr)
+                    if (entry != null) {
+                        entry.inner.decStrong()
+                        entry.syncCountsToNative()
+                    }
+                }
+                releaseWeakRef(baseAddr, alloc)
+                Result.Ok(value)
             } else {
-                Result.Err<T, Rc<T, A>>(thisRef)
+                Result.Err(thisRef)
             }
 
         /**
@@ -881,7 +1229,14 @@ public open class Rc<T, A : Allocator> internal constructor(
          * check(Rc.intoInner(x1) == 4)
          * ```
          */
-        public fun <T, A : Allocator> intoInner(thisRef: Rc<T, A>): T? = Rc.tryUnwrap(thisRef).ok()
+        public fun <T, A : Allocator> intoInner(thisRef: Rc<T, A>): T? =
+            when (val res = Rc.tryUnwrap(thisRef)) {
+                is Result.Ok -> res.value
+                is Result.Err -> {
+                    res.value.drop()
+                    null
+                }
+            }
 
         /**
          * Maps the value in an `Rc`, reusing the allocation if possible.
@@ -902,21 +1257,31 @@ public open class Rc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator, U> map(thisRef: Rc<T, A>, f: (T) -> U, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): Rc<U, A> =
-            if (sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<U>(typeLayoutT = typeLayoutU) && alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<U>(typeLayoutT = typeLayoutU) && Rc.isUnique(thisRef)) {
+            if (hasMatchingConcreteLayout(typeLayoutT, typeLayoutU) && Rc.isUnique(thisRef)) {
                 // ignore-tidy-undocumented-unchecked
                 run {
-                    val (ptr, alloc) = Rc.intoRawWithAllocator(thisRef)
-                    val value = ptr.read(typeLayoutT)
-                    val allocation = Rc.fromRawIn(ptr.cast(), alloc)
-                    Rc.getMutUnchecked(allocation).write(f(value))
-                    allocation.assumeInit()
+                    val value = thisRef.deref()
+                    val mapped = f(value)
+                    val (ptr, alloc) = Rc.intoInnerWithAllocator(thisRef)
+                    RcInnerSlotTable.withLock {
+                        @Suppress("UNCHECKED_CAST")
+                        val slot = RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress) as RcSlotEntry<U>?
+                        if (slot != null) {
+                            slot.inner.value = mapped
+                            slot.typeLayout = typeLayoutU
+                            if (typeLayoutU !is UnresolvedTypeLayout && slot.allocLayout.size() > slot.dataOffset) {
+                                typeLayoutU.writeNative(slot.dataAddr(), mapped)
+                            }
+                        }
+                    }
+                    Rc.fromInnerIn(ptr, alloc)
                 }
             } else {
-                val output = f(thisRef)
+                val output = f(thisRef.deref())
                 val (ptr1, alloc1) = Rc.intoRawWithAllocator(thisRef)
                 // ignore-tidy-undocumented-unchecked
                 Rc.decrementStrongCountIn(ptr1, alloc1)
-                Rc.newIn(output, alloc1)
+                Rc.newIn(output, alloc1, typeLayoutU)
             }
 
         /**
@@ -940,22 +1305,38 @@ public open class Rc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <Output, Residual, T, A : Allocator, R> tryMap(thisRef: Rc<T, A>, f: (T) -> R, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): TryType where R : Try<Output, Residual> {
-            return if (sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<Output>(typeLayoutT = UnresolvedTypeLayout<Output>()) && alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<Output>(typeLayoutT = UnresolvedTypeLayout<Output>()) && Rc.isUnique(thisRef)) {
-                // ignore-tidy-undocumented-unchecked
-                run {
-                    val (ptr, alloc) = Rc.intoRawWithAllocator(thisRef)
-                    val value = ptr.read(typeLayoutT)
-                    val allocation = Rc.fromRawIn(ptr.cast(), alloc)
-                    Rc.getMutUnchecked(allocation).write(when (val tryResult = f(value)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") })
-                    allocation.assumeInit()
+        @Suppress("UNCHECKED_CAST")
+        public fun <Output, Residual, T, A : Allocator> tryMap(
+            thisRef: Rc<T, A>,
+            f: (T) -> Result<Output, Residual>,
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+            typeLayoutOutput: TypeLayout<Output> = UnresolvedTypeLayout(),
+        ): Result<Rc<Output, A>, Residual> {
+            val mapped: Output =
+                when (val tryResult = f(thisRef.deref())) {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> {
+                        thisRef.drop()
+                        return Result.Err(tryResult.value)
+                    }
                 }
+            return if (hasMatchingConcreteLayout(typeLayoutT, typeLayoutOutput) && Rc.isUnique(thisRef)) {
+                val (ptr, alloc) = Rc.intoInnerWithAllocator(thisRef)
+                RcInnerSlotTable.withLock {
+                    val slot = RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress) as RcSlotEntry<Output>?
+                    if (slot != null) {
+                        slot.inner.value = mapped
+                        slot.typeLayout = typeLayoutOutput
+                        if (typeLayoutOutput !is UnresolvedTypeLayout && slot.allocLayout.size() > slot.dataOffset) {
+                            typeLayoutOutput.writeNative(slot.dataAddr(), mapped)
+                        }
+                    }
+                }
+                Result.Ok(Rc.fromInnerIn(ptr, alloc))
             } else {
-                val output = when (val tryResult = f(thisRef)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
                 val (ptr1, alloc1) = Rc.intoRawWithAllocator(thisRef)
-                // ignore-tidy-undocumented-unchecked
                 Rc.decrementStrongCountIn(ptr1, alloc1)
-                Rc.newIn(output, alloc1)
+                Result.Ok(Rc.newIn(mapped, alloc1, typeLayoutOutput))
             }
         }
 
@@ -983,7 +1364,25 @@ public open class Rc<T, A : Allocator> internal constructor(
             // ignore-tidy-undocumented-unchecked
             return run {
                 // Clone. If the clone panics, `inProgress` will be dropped and clean up.
-                value.cloneToUninit(inProgress.dataPtr().cast())
+                if (value is CloneToUninit) {
+                    value.cloneToUninit(inProgress.dataPtr().cast())
+                }
+                val clonedValue: T =
+                    when (value) {
+                        is Clone<*> -> {
+                            @Suppress("UNCHECKED_CAST")
+                            (value as Clone<T>).clone()
+                        }
+                        is List<*> -> {
+                            @Suppress("UNCHECKED_CAST")
+                            value.toList() as T
+                        }
+                        else -> value
+                    }
+                RcInnerSlotTable.withLock {
+                    @Suppress("UNCHECKED_CAST")
+                    (RcInnerSlotTable.getUnlocked<Any?>(inProgress.ptr.rawAddress) as RcSlotEntry<T>?)?.inner?.value = clonedValue
+                }
                 // Cast type of pointer, now that it is initialized.
                 inProgress.intoRc()
             }
@@ -1009,17 +1408,39 @@ public open class Rc<T, A : Allocator> internal constructor(
          */
         public fun <T, A : Allocator> tryCloneFromRefIn(value: T, alloc: A): Result<Rc<T, A>, AllocError> {
             // `inProgress` drops the allocation if we panic before finishing initializing it.
-            val inProgress: UniqueRcUninit<T, A> = when (val tryResult = UniqueRcUninit.tryNew(value, alloc)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Rc<T, A>, AllocError>(tryResult.errValue()) }
+            val inProgress: UniqueRcUninit<T, A> =
+                when (val tryResult = UniqueRcUninit.tryNew(value, alloc)) {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> return Result.Err(tryResult.value)
+                }
             // Initialize with clone of value.
             // ignore-tidy-undocumented-unchecked
             val initializedClone =
                 run {
                     // Clone. If the clone panics, `inProgress` will be dropped and clean up.
-                    value.cloneToUninit(inProgress.dataPtr().cast())
+                    if (value is CloneToUninit) {
+                        value.cloneToUninit(inProgress.dataPtr().cast())
+                    }
+                    val clonedValue: T =
+                        when (value) {
+                            is Clone<*> -> {
+                                @Suppress("UNCHECKED_CAST")
+                                (value as Clone<T>).clone()
+                            }
+                            is List<*> -> {
+                                @Suppress("UNCHECKED_CAST")
+                                value.toList() as T
+                            }
+                            else -> value
+                        }
+                    RcInnerSlotTable.withLock {
+                        @Suppress("UNCHECKED_CAST")
+                        (RcInnerSlotTable.getUnlocked<Any?>(inProgress.ptr.rawAddress) as RcSlotEntry<T>?)?.inner?.value = clonedValue
+                    }
                     // Cast type of pointer, now that it is initialized.
                     inProgress.intoRc()
                 }
-            return Result.Ok<Rc<T, A>, AllocError>(initializedClone)
+            return Result.Ok(initializedClone)
         }
 
         /**
@@ -1053,10 +1474,9 @@ public open class Rc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> intoRawWithAllocator(thisRef: Rc<T, A>): Pair<ConstPtr, A> {
-            val thisRef1 = thisRef
-            val ptr = Rc.asPtr(thisRef1)
-            // SAFETY: `this` is ManuallyDrop so the allocator will not be double-dropped
-            val alloc = read(thisRef1.alloc)
+            val ptr = Rc.asPtr(thisRef)
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
             return Pair(ptr, alloc)
         }
 
@@ -1077,11 +1497,11 @@ public open class Rc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> asPtr(thisRef: Rc<T, A>): ConstPtr {
-            val ptr: MutPtr = NonNull.asPtr(thisRef.ptr)
-            // SAFETY: This cannot go through Deref.deref or Rc.inner because
-            // this is required to retain raw/mut provenance such that e.g. `getMut` can
-            // write through the pointer after the Rc is recovered through `fromRaw`.
-            return addrOfMut((UnresolvedTypeLayout<RcInner<T>>()).readNative((ptr).rawAddress).value)
+            val entry = RcInnerSlotTable.get<T>(thisRef.ptr.rawAddress)
+            if (entry != null) {
+                return ConstPtr(entry.dataAddr(), thisRef.ptr.rawMeta)
+            }
+            return ConstPtr(thisRef.ptr.rawAddress + RC_HEADER_BYTES.toLong(), thisRef.ptr.rawMeta)
         }
 
         /**
@@ -1140,6 +1560,7 @@ public open class Rc<T, A : Allocator> internal constructor(
          * ```kotlin
          * @file:OptIn(ExperimentalUnsignedTypes.cls)
          *
+         * import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
          * import std.alloc.System
          *
          * @feature(allocatorExt)
@@ -1147,7 +1568,7 @@ public open class Rc<T, A : Allocator> internal constructor(
          *     val x: List<UInt> = Rc.newIn(listOf(1, 2, 3), System)
          *     val xPtr: ConstPtr = Rc.intoRawWithAllocator(x).first
          *     run {
-         *         val x1: UIntArray = Rc.fromRawIn(xPtr.cast(), System)
+         *         val x1: UIntArray = Rc.fromRawIn(ConstPtr((xPtr).rawAddress), System)
          *         check(x1 == listOf(1, 2, 3))
          *     }
          * }
@@ -1155,10 +1576,8 @@ public open class Rc<T, A : Allocator> internal constructor(
          */
         public fun <T, A : Allocator> fromRawIn(ptr: ConstPtr, alloc: A): Rc<T, A> {
             // ignore-tidy-undocumented-unchecked
-            val offset = dataOffset(ptr)
-            // Reverse the offset to find the original RcInner.
-            // ignore-tidy-undocumented-unchecked
-            val rcPtr = (ptr.byteSub(offset)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
+            val baseAddr = RcInnerSlotTable.resolveBaseAddr(ptr)
+            val rcPtr = MutPtr(baseAddr, ptr.rawMeta)
             // ignore-tidy-undocumented-unchecked
             return Rc.fromPtrIn(rcPtr, alloc)
         }
@@ -1173,11 +1592,19 @@ public open class Rc<T, A : Allocator> internal constructor(
          * val weakFive = Rc.downgrade(five)
          * ```
          */
-        public fun <T, A : Allocator> downgrade(thisRef: Rc<T, A>): Weak<T, A> where A : AllocatorClone {
-            thisRef.inner().incWeak()
+        public fun <T, A> downgrade(thisRef: Rc<T, A>): Weak<T, A> where A : Allocator, A : AllocatorClone {
+            RcInnerSlotTable.withLock {
+                val entry = RcInnerSlotTable.getUnlocked<T>(thisRef.ptr.rawAddress)
+                if (entry != null) {
+                    entry.inner.incWeak()
+                    entry.syncCountsToNative()
+                } else {
+                    thisRef.inner().incWeak()
+                }
+            }
             // Make sure we do not create a dangling Weak
-            check(!isDangling((thisRef.ptr.asPtr()).asConstPtr()))
-            return Weak(ptr = thisRef.ptr, alloc = thisRef.alloc.clone())
+            check(!isDangling(thisRef.ptr.asPtr().asConstPtr()))
+            return Weak(ptr = thisRef.ptr, alloc = kmCloneAlloc(thisRef.alloc))
         }
 
         /**
@@ -1237,10 +1664,13 @@ public open class Rc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <A : Allocator> incrementStrongCountIn(ptr: ConstPtr, alloc: A) where A : AllocatorClone {
+        public fun <A> incrementStrongCountIn(ptr: ConstPtr, alloc: A) where A : Allocator, A : AllocatorClone {
             // Retain Rc, but don't touch refcount by wrapping in ManuallyDrop
             // ignore-tidy-undocumented-unchecked
-            // Now increase refcount, but don't drop new refcount either
+            val r: Rc<Any?, A> = Rc.fromRawIn(ptr, alloc)
+            val clone = r.clone()
+            forget(r)
+            forget(clone)
         }
 
         /**
@@ -1279,7 +1709,7 @@ public open class Rc<T, A : Allocator> internal constructor(
          */
         public fun <A : Allocator> decrementStrongCountIn(ptr: ConstPtr, alloc: A) {
             // SAFETY: Upheld by caller.
-            (Rc.fromRawIn(ptr, alloc)).let { }
+            Rc.fromRawIn<Any?, A>(ptr, alloc).drop()
         }
 
         /**
@@ -1316,6 +1746,9 @@ public open class Rc<T, A : Allocator> internal constructor(
          * following code is valid:
          *
          * ```kotlin
+         * import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+         * import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
+         *
          * val rc = 5
          * val pointer: ConstPtr = rc
          * check(Rc.isUnique(rc))
@@ -1428,7 +1861,7 @@ public open class Rc<T, A : Allocator> internal constructor(
             // We are careful to *not* create a reference covering the "count" fields, as
             // this would conflict with accesses to the reference counts (e.g. by `Weak`).
             // ignore-tidy-undocumented-unchecked
-            return thisRef.ptr.asPtr().value
+            return thisRef.deref()
         }
 
         /**
@@ -1445,7 +1878,7 @@ public open class Rc<T, A : Allocator> internal constructor(
          * check(!Rc.ptrEq(five, otherFive))
          * ```
          */
-        public fun <T, A : Allocator> ptrEq(thisRef: Rc<T, A>, other: Rc<T, A>): Boolean = addrEq((thisRef.ptr.asPtr()).asConstPtr(), (other.ptr.asPtr()).asConstPtr())
+        public fun <T, A : Allocator> ptrEq(thisRef: Rc<T, A>, other: Rc<T, A>): Boolean = addrEq(thisRef.ptr.asPtr().asConstPtr(), other.ptr.asPtr().asConstPtr())
 
         /**
          * Makes a mutable reference into the given `Rc`.
@@ -1496,38 +1929,62 @@ public open class Rc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> makeMut(thisRef: Rc<T, A>): T {
-            var thisRef1 = thisRef
-            val sizeOfVal = sizeOfVal<T>(thisRef1, typeLayoutT = UnresolvedTypeLayout<T>())
-            if (Rc.strongCount(thisRef1) != 1) {
+            if (Rc.strongCount(thisRef) != 1) {
                 // Gotta clone the data, there are other Rcs.
-                thisRef1 = Rc.cloneFromRefIn(thisRef1, thisRef1.alloc.clone())
-            } else if (Rc.weakCount(thisRef1) != 0) {
+                val oldAddr = thisRef.ptr.rawAddress
+                val oldAlloc = thisRef.alloc
+                val cloned = Rc.cloneFromRefIn(thisRef.deref(), kmCloneAlloc(oldAlloc))
+                val newPtr = cloned.ptr
+                val newAlloc = cloned.alloc
+                cloned.disarmCleaner()
+                thisRef.ptr = newPtr
+                thisRef.alloc = newAlloc
+                thisRef.handleState.baseAddr = newPtr.rawAddress
+                thisRef.handleState.alloc = newAlloc
+                releaseStrongRef(oldAddr, oldAlloc)
+            } else if (Rc.weakCount(thisRef) != 0) {
                 // Can just steal the data, all that's left is Weaks
-                val inProgress: UniqueRcUninit<T, A> = UniqueRcUninit.new(thisRef1, thisRef1.alloc.clone())
-                // ignore-tidy-undocumented-unchecked
-                run {
-                    // Initialize `inProgress` with move of **this.
-                    // We have to express this in terms of bytes because `T: ? Sized`; there is no
-                    // operation that just copies a value based on its `sizeOfVal()`.
-                    copyNonoverlapping(thisRef1.cast(), inProgress.dataPtr().cast(), sizeOfVal, typeLayoutT = PrimitiveLayouts.U8)
-                    // This leaves us with 0 strong refs, so the data has
-                    // effectively been moved to the new rc.
-                    thisRef1.inner().decStrong()
-                    // Remove implicit strong-weak ref (no need to craft a fake
-                    // Weak here -- we know other Weaks can clean up for us)
-                    thisRef1.inner().decWeak()
-                    // Last chance to not accidentally forget the allocator.
-                    // Only drop at the end of the scope to avoid panics.
-                    // Replace `this` with newly constructed Rc that has the moved data.
-                    write(thisRef1, inProgress.intoRc())
+                val oldAddr = thisRef.ptr.rawAddress
+                val oldAlloc = thisRef.alloc
+                val existingEntry = RcInnerSlotTable.get<T>(oldAddr)
+                val movedValue = thisRef.deref()
+                val valueLayout = existingEntry?.allocLayout ?: RC_HEADER_LAYOUT
+                val innerLayout =
+                    if (valueLayout.size() > RC_HEADER_BYTES) {
+                        Layout.fromSizeAlignUnchecked(valueLayout.size() - RC_HEADER_BYTES, valueLayout.align())
+                    } else {
+                        Layout.fromSizeAlignUnchecked(0, 1)
+                    }
+                val (newPtr, newAlloc) =
+                    when (
+                        val res =
+                            allocateRcInnerEntry(
+                                strong = 1,
+                                weak = 1,
+                                value = movedValue,
+                                alloc = kmCloneAlloc(oldAlloc),
+                                valueLayout = innerLayout,
+                                typeLayout = existingEntry?.typeLayout ?: UnresolvedTypeLayout(),
+                                sliceLen = existingEntry?.sliceLen,
+                            )
+                    ) {
+                        is Result.Ok -> res.value
+                        is Result.Err -> handleAllocError(RC_HEADER_LAYOUT)
+                    }
+                RcInnerSlotTable.withLock {
+                    val oldSlot = RcInnerSlotTable.getUnlocked<T>(oldAddr)
+                    if (oldSlot != null) {
+                        oldSlot.inner.decStrong()
+                        oldSlot.syncCountsToNative()
+                    }
                 }
+                releaseWeakRef(oldAddr, oldAlloc)
+                thisRef.ptr = newPtr
+                thisRef.alloc = newAlloc
+                thisRef.handleState.baseAddr = newPtr.rawAddress
+                thisRef.handleState.alloc = newAlloc
             }
-            // SAFETY: We're guaranteed that the pointer
-            // returned is the *only* pointer that will ever be returned to T. Our
-            // reference count is guaranteed to be 1 at this point, and we required
-            // the `Rc<T>` itself to be , so we're returning the only possible
-            // reference to the allocation.
-            return thisRef1.ptr.asMut().value
+            return thisRef.deref()
         }
 
         /**
@@ -1557,7 +2014,27 @@ public open class Rc<T, A : Allocator> internal constructor(
          * check(eq(ptr, inner3.asPtr()))
          * ```
          */
-        public fun <T, A : Allocator> unwrapOrClone(thisRef: Rc<T, A>): T = Rc.tryUnwrap(thisRef).unwrapOrElse({ rc -> rc.clone() })
+        public fun <T, A : Allocator> unwrapOrClone(thisRef: Rc<T, A>): T =
+            when (val res = Rc.tryUnwrap(thisRef)) {
+                is Result.Ok -> res.value
+                is Result.Err -> {
+                    val value = res.value.deref()
+                    val cloned: T =
+                        when (value) {
+                            is Clone<*> -> {
+                                @Suppress("UNCHECKED_CAST")
+                                (value as Clone<T>).clone()
+                            }
+                            is List<*> -> {
+                                @Suppress("UNCHECKED_CAST")
+                                value.toList() as T
+                            }
+                            else -> value
+                        }
+                    res.value.drop()
+                    cloned
+                }
+            }
 
         /**
          * Allocates an `RcInner<T>` with sufficient space for an unsized inner value
@@ -1568,19 +2045,15 @@ public open class Rc<T, A : Allocator> internal constructor(
             return Rc.allocateForLayout(Layout.forValueRaw(ptr), { layout -> alloc.allocate(layout) }, { mem -> mem.withMetadataOf(ConstPtr(ptr.rawAddress, ptr.rawMeta)) })
         }
 
-        public fun <T, A : Allocator> fromBoxIn(src: T): Rc<T, A> {
-            val valueSize = sizeOfVal(src)
-            // ignore-tidy-undocumented-unchecked
-            return run {
-                val ptr = Rc.allocateForPtrIn(src, Box.allocator(src))
-                // Copy value as bytes
-                copyNonoverlapping(((src)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, ((addrOfMut((UnresolvedTypeLayout<RcInner<T>>()).readNative((ptr).rawAddress).value))).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, valueSize, typeLayoutT = PrimitiveLayouts.U8)
-                // Free the allocation without dropping its contents
-                val (bptr, alloc) = Box.intoRawWithAllocator(src)
-                val src1 = Box.fromRawIn(mutPtrFromRustCast(bptr), alloc)
-                (src1).let { }
-                Rc.fromPtrIn(ptr, alloc)
+        public fun <T, A : Allocator> fromBoxIn(src: Box<T, A>): Rc<T, A> {
+            val value = src.deref()
+            val layout = src.allocState.layout
+            val typeLayout = src.typeLayout
+            val (bptr, alloc) = Box.intoRawWithAllocator(src)
+            if (layout.size() > 0 && bptr.rawAddress != 0L) {
+                alloc.deallocate(NonNull.newUnchecked(bptr), layout)
             }
+            return Rc.newIn(value, alloc, typeLayout)
         }
 
         /**
@@ -1594,7 +2067,7 @@ public open class Rc<T, A : Allocator> internal constructor(
          * check(1 == shared)
          * ```
          */
-        public fun <T, A : Allocator> from(v: T): Rc<T, A> = Rc.fromBoxIn(v)
+        public fun <T, A : Allocator> from(v: Box<T, A>): Rc<T, A> = Rc.fromBoxIn(v)
     }
 }
 
@@ -1619,12 +2092,12 @@ public fun <T> Rc.Companion.fromPtr(ptr: MutPtr): Rc<T, Global> {
  * val five = 5
  * ```
  */
-public fun <T> Rc.Companion.new(value: T): Rc<T, Global> {
+public fun <T> Rc.Companion.new(value: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<T, Global> {
     // SAFETY: There is an implicit weak pointer owned by all the strong
     // pointers, which ensures that the weak destructor never frees
     // the allocation while the strong destructor is running, even
     // if the weak pointer is stored inside the strong one.
-    return Rc.fromInner(Box.intoNonNull(RcInner(strong = Cell.new(1), weak = Cell.new(1), value = value)))
+    return Rc.newIn(value, Global(), typeLayoutT)
 }
 
 /**
@@ -1694,10 +2167,8 @@ public fun <T> Rc.Companion.newCyclic(dataFn: (Weak<T, Global>) -> T): Rc<T, Glo
  * check(five1 == 5)
  * ```
  */
-public fun <T> Rc.Companion.newUninit(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<MaybeUninit<T>, Global> {
-    // ignore-tidy-undocumented-unchecked
-    return Rc.fromPtr(Rc.allocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> Global().allocate(layout) }, MutPtr.cast))
-}
+public fun <T> Rc.Companion.newUninit(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<MaybeUninit<T>, Global> =
+    Rc.newUninitIn(Global(), typeLayoutT)
 
 /**
  * Constructs a new `Rc` with uninitialized contents, with the memory
@@ -1716,10 +2187,8 @@ public fun <T> Rc.Companion.newUninit(typeLayoutT: TypeLayout<T> = UnresolvedTyp
  *
  * [zeroed]: mem.MaybeUninit.zeroed
  */
-public fun <T> Rc.Companion.newZeroed(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<MaybeUninit<T>, Global> {
-    // ignore-tidy-undocumented-unchecked
-    return Rc.fromPtr(Rc.allocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> Global().allocateZeroed(layout) }, MutPtr.cast))
-}
+public fun <T> Rc.Companion.newZeroed(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<MaybeUninit<T>, Global> =
+    Rc.newZeroedIn(Global(), typeLayoutT)
 
 /**
  * Constructs a new `Rc<T>`, returning an error if the allocation fails
@@ -1733,13 +2202,8 @@ public fun <T> Rc.Companion.newZeroed(typeLayoutT: TypeLayout<T> = UnresolvedTyp
  * }
  * ```
  */
-public fun <T> Rc.Companion.tryNew(value: T): Result<Rc<T, Global>, AllocError> {
-    // SAFETY: There is an implicit weak pointer owned by all the strong
-    // pointers, which ensures that the weak destructor never frees
-    // the allocation while the strong destructor is running, even
-    // if the weak pointer is stored inside the strong one.
-    return Result.Ok<Rc<T, Global>, AllocError>(Rc.fromInner(Box.intoNonNull(when (val tryResult = Box.tryNew(RcInner(strong = Cell.new(1), weak = Cell.new(1), value = value))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Rc<T, Global>, AllocError>(tryResult.errValue()) })))
-}
+public fun <T> Rc.Companion.tryNew(value: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Rc<T, Global>, AllocError> =
+    Rc.tryNewIn(value, Global(), typeLayoutT)
 
 /**
  * Constructs a new `Rc` with uninitialized contents, returning an error if the allocation fails
@@ -1758,10 +2222,8 @@ public fun <T> Rc.Companion.tryNew(value: T): Result<Rc<T, Global>, AllocError> 
  * }
  * ```
  */
-public fun <T> Rc.Companion.tryNewUninit(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Rc<MaybeUninit<T>, Global>, AllocError> {
-    // ignore-tidy-undocumented-unchecked
-    return Result.Ok<Rc<MaybeUninit<T>, Global>, AllocError>(Rc.fromPtr(when (val tryResult = Rc.tryAllocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> Global().allocate(layout) }, MutPtr.cast)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Rc<MaybeUninit<T>, Global>, AllocError>(tryResult.errValue()) }))
-}
+public fun <T> Rc.Companion.tryNewUninit(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Rc<MaybeUninit<T>, Global>, AllocError> =
+    Rc.tryNewUninitIn(Global(), typeLayoutT)
 
 /**
  * Constructs a new `Rc` with uninitialized contents, with the memory
@@ -1784,13 +2246,11 @@ public fun <T> Rc.Companion.tryNewUninit(typeLayoutT: TypeLayout<T> = Unresolved
  *
  * [zeroed]: mem.MaybeUninit.zeroed
  */
-public fun <T> Rc.Companion.tryNewZeroed(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Rc<MaybeUninit<T>, Global>, AllocError> {
-    // ignore-tidy-undocumented-unchecked
-    return Result.Ok<Rc<MaybeUninit<T>, Global>, AllocError>(Rc.fromPtr(when (val tryResult = Rc.tryAllocateForLayout(Layout.new<T>(typeLayoutT = typeLayoutT), { layout -> Global().allocateZeroed(layout) }, MutPtr.cast)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Rc<MaybeUninit<T>, Global>, AllocError>(tryResult.errValue()) }))
-}
+public fun <T> Rc.Companion.tryNewZeroed(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Rc<MaybeUninit<T>, Global>, AllocError> =
+    Rc.tryNewZeroedIn(Global(), typeLayoutT)
 
 /**
- * Constructs a new `Pin<Rc<T >>`. If `T` does not implement `Unpin`, then
+ * Constructs a new `Pin<Rc<T>>`. If `T` does not implement `Unpin`, then
  * `value` will be pinned in memory and unable to be moved.
  */
 public fun <T> Rc.Companion.pin(value: T): Pin<Rc<T, Global>> {
@@ -1814,10 +2274,8 @@ public fun <T> Rc.Companion.pin(value: T): Pin<Rc<T, Global>> {
  * check(values1 == listOf(1, 2, 3))
  * ```
  */
-public fun <T> Rc.Companion.newUninitSlice(len: Int): Rc<List<MaybeUninit<T>>, Global> {
-    // ignore-tidy-undocumented-unchecked
-    return Rc.fromPtr(Rc.allocateForSlice(len))
-}
+public fun <T> Rc.Companion.newUninitSlice(len: Int): Rc<List<MaybeUninit<T>>, Global> =
+    Rc.newUninitSliceIn(len, Global())
 
 /**
  * Constructs a new reference-counted slice with uninitialized contents, with the memory being
@@ -1836,10 +2294,8 @@ public fun <T> Rc.Companion.newUninitSlice(len: Int): Rc<List<MaybeUninit<T>>, G
  *
  * [zeroed]: mem.MaybeUninit.zeroed
  */
-public fun <T> Rc.Companion.newZeroedSlice(len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<List<MaybeUninit<T>>, Global> {
-    // ignore-tidy-undocumented-unchecked
-    return Rc.fromPtr(Rc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> Global().allocateZeroed(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) }))
-}
+public fun <T> Rc.Companion.newZeroedSlice(len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<List<MaybeUninit<T>>, Global> =
+    Rc.newZeroedSliceIn(len, Global(), typeLayoutT)
 
 /**
  * Constructs a new reference-counted slice with uninitialized contents.
@@ -1866,7 +2322,13 @@ public fun <T> Rc.Companion.newZeroedSlice(len: Int, typeLayoutT: TypeLayout<T> 
  */
 public fun <T, A : Allocator> Rc.Companion.newUninitSliceIn(len: Int, alloc: A): Rc<List<MaybeUninit<T>>, A> {
     // ignore-tidy-undocumented-unchecked
-    return Rc.fromPtrIn(Rc.allocateForSliceIn(len, alloc), alloc)
+    val ptr = Rc.allocateForSliceIn<MaybeUninit<T>, A>(len, alloc)
+    val initial = MutableList(len) { MaybeUninit.uninit<T>(UnresolvedTypeLayout()) }
+    RcInnerSlotTable.withLock {
+        @Suppress("UNCHECKED_CAST")
+        (RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress) as RcSlotEntry<List<MaybeUninit<T>>>?)?.inner?.value = initial
+    }
+    return Rc.fromPtrIn(ptr, alloc)
 }
 
 /**
@@ -1893,7 +2355,17 @@ public fun <T, A : Allocator> Rc.Companion.newUninitSliceIn(len: Int, alloc: A):
  */
 public fun <T, A : Allocator> Rc.Companion.newZeroedSliceIn(len: Int, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<List<MaybeUninit<T>>, A> {
     // ignore-tidy-undocumented-unchecked
-    return Rc.fromPtrIn(Rc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> alloc.allocateZeroed(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) }), alloc)
+    val ptr = Rc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> alloc.allocateZeroed(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) })
+    val initial = MutableList(len) { MaybeUninit.zeroed<T>(typeLayoutT) }
+    RcInnerSlotTable.withLock {
+        @Suppress("UNCHECKED_CAST")
+        val slot = RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress) as RcSlotEntry<List<MaybeUninit<T>>>?
+        if (slot != null) {
+            slot.inner.value = initial
+            slot.sliceLen = len
+        }
+    }
+    return Rc.fromPtrIn(ptr, alloc)
 }
 
 /**
@@ -1916,14 +2388,13 @@ public fun <T, A : Allocator> Rc.Companion.newZeroedSliceIn(len: Int, alloc: A, 
  * ```
  */
 public fun <T, A : Allocator> Rc<List<T>, A>.intoArray(n: Int = 0): Result<Rc<List<T>, A>, Rc<List<T>, A>> =
-    if (this.len() == n) {
-        val (ptr, alloc) = Rc.intoRawWithAllocator(this)
-        val ptr1 = ConstPtr(ptr.rawAddress, ptr.rawMeta)
+    if (this.deref().size == n) {
+        val (ptr, alloc) = Rc.intoInnerWithAllocator(this)
         // SAFETY: The underlying array of a slice has the exact same layout as an actual array `[T; N]` if `N` is equal to the slice's length.
-        val me = Rc.fromRawIn(ptr1, alloc)
-        Result.Ok<Rc<List<T>, A>, Rc<List<T>, A>>(me)
+        val me = Rc.fromInnerIn<List<T>, A>(ptr, alloc)
+        Result.Ok(me)
     } else {
-        Result.Err<Rc<List<T>, A>, Rc<List<T>, A>>(this)
+        Result.Err(this)
     }
 
 /**
@@ -1951,7 +2422,28 @@ public fun <T, A : Allocator> Rc<List<T>, A>.intoArray(n: Int = 0): Result<Rc<Li
  */
 public fun <T, A : Allocator> Rc<MaybeUninit<T>, A>.assumeInit(): Rc<T, A> {
     val (ptr, alloc) = Rc.intoInnerWithAllocator(this)
+    RcInnerSlotTable.withLock {
+        val slot = RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress)
+        val innerValue = slot?.inner?.value
+        if (slot != null && innerValue is MaybeUninit<*>) {
+            slot.inner.value = innerValue.assumeInit()
+        }
+    }
     // ignore-tidy-undocumented-unchecked
+    return Rc.fromInnerIn(ptr.cast(), alloc)
+}
+
+@kotlin.jvm.JvmName("assumeInitSlice")
+public fun <T, A : Allocator> Rc<List<MaybeUninit<T>>, A>.assumeInit(): Rc<List<T>, A> {
+    val (ptr, alloc) = Rc.intoInnerWithAllocator(this)
+    RcInnerSlotTable.withLock {
+        val slot = RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress)
+        val innerValue = slot?.inner?.value
+        if (slot != null && innerValue is List<*>) {
+            val items = innerValue.map { elem -> (elem as MaybeUninit<*>).assumeInit() }
+            slot.inner.value = items
+        }
+    }
     return Rc.fromInnerIn(ptr.cast(), alloc)
 }
 
@@ -2037,11 +2529,13 @@ public fun <T : CloneToUninit> Rc.Companion.tryCloneFromRef(value: T): Result<Rc
  * ```kotlin
  * @file:OptIn(ExperimentalUnsignedTypes.cls)
  *
+ * import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
+ *
  * public fun doctestEntry() {
  *     val x: List<UInt> = listOf(1u, 2u, 3u)
  *     val xPtr: ConstPtr = Rc.intoRaw(x)
  *     run {
- *         val x1: UIntArray = Rc.fromRaw(xPtr.cast())
+ *         val x1: UIntArray = Rc.fromRaw(ConstPtr((xPtr).rawAddress))
  *         check(x1 == listOf(1, 2, 3))
  *     }
  * }
@@ -2066,10 +2560,8 @@ public fun <T> Rc.Companion.fromRaw(ptr: ConstPtr): Rc<T, Global> {
  * check(xPtr == "hello")
  * ```
  */
-public fun <T> Rc.Companion.intoRaw(thisRef: Rc<T, Global>): ConstPtr {
-    val thisRef1 = thisRef
-    return Rc.asPtr(thisRef1)
-}
+public fun <T> Rc.Companion.intoRaw(thisRef: Rc<T, Global>): ConstPtr =
+    Rc.intoRawWithAllocator(thisRef).first
 
 /**
  * Increments the strong reference count on the `Rc<T>` associated with the
@@ -2167,13 +2659,12 @@ public fun Rc.Companion.decrementStrongCount(ptr: ConstPtr) {
  */
 public fun <T> Rc.Companion.strongCountFromRaw(ptr: ConstPtr): Int {
     // SAFETY: Upheld by caller.
-    val offset = dataOffset(ptr)
-    // Reverse the offset to find the original RcInner.
-    // SAFETY: Caller ensures this pointer was to an `Rc` allocation,
-    // so offsetting must be inbounds.
-    val rcPtr = (ptr.byteSub(offset)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
-    // SAFETY: Per the above, an `RcInner` is stored here.
-    return (UnresolvedTypeLayout<RcInner<T>>()).readNative((rcPtr).rawAddress).strong.get()
+    val baseAddr = RcInnerSlotTable.resolveBaseAddr(ptr)
+    val entry = RcInnerSlotTable.get<T>(baseAddr)
+    if (entry != null) {
+        return entry.inner.strong()
+    }
+    return 0
 }
 
 /**
@@ -2196,15 +2687,25 @@ public fun <T> Rc.Companion.strongCountFromRaw(ptr: ConstPtr): Int {
  * printIfString(0)
  * ```
  */
-public fun <A : Allocator, T> Rc<RustAny, A>.downcast(): Result<Rc<T, A>, Rc<RustAny, A>> =
-    if (this.isMatch<T>()) {
-        // SAFETY: Check ensures typecast is corrext.
-        run {
-            val (ptr, alloc) = Rc.intoInnerWithAllocator(this)
-            Result.Ok<Rc<T, A>, Rc<RustAny, A>>(Rc.fromInnerIn(ptr.cast(), alloc))
-        }
+@PublishedApi
+@Suppress("UNCHECKED_CAST")
+internal fun <A : Allocator, T> Rc<RustAny, A>.downcastChecked(castValue: T): Rc<T, A> {
+    val (ptr, alloc) = Rc.intoInnerWithAllocator(this)
+    val entry = RcInnerSlotTable.get<RustAny>(ptr.rawAddress)
+    if (entry != null) {
+        val typedSlot = entry as RcSlotEntry<T>
+        typedSlot.inner.value = castValue
+    }
+    return Rc.fromInnerIn(ptr.cast(), alloc)
+}
+
+@Suppress("UNCHECKED_CAST")
+public inline fun <A : Allocator, reified T> Rc<RustAny, A>.downcast(): Result<Rc<T, A>, Rc<RustAny, A>> =
+    if (this.deref().isType<T>()) {
+        // SAFETY: Check ensures typecast is correct.
+        Result.Ok(this.downcastChecked(this.deref().rawValue as T))
     } else {
-        Result.Err<Rc<T, A>, Rc<RustAny, A>>(this)
+        Result.Err(this)
     }
 
 /**
@@ -2235,6 +2736,15 @@ public fun <A : Allocator, T> Rc<RustAny, A>.downcastUnchecked(): Rc<T, A> {
     // SAFETY: Caller ensures typecast is correct.
     return run {
         val (ptr, alloc) = Rc.intoInnerWithAllocator(this)
+        val entry = RcInnerSlotTable.get<RustAny>(ptr.rawAddress)
+        if (entry != null) {
+            @Suppress("UNCHECKED_CAST")
+            val rawVal = entry.inner.value.rawValue as T
+
+            @Suppress("UNCHECKED_CAST")
+            val typedSlot = entry as RcSlotEntry<T>
+            typedSlot.inner.value = rawVal
+        }
         Rc.fromInnerIn(ptr.cast(), alloc)
     }
 }
@@ -2249,7 +2759,7 @@ public fun <A : Allocator, T> Rc<RustAny, A>.downcastUnchecked(): Rc<T, A> {
 public fun Rc.Companion.allocateForLayout(valueLayout: Layout, allocate: (Layout) -> Result<NonNull, AllocError>, memToRcInner: (MutPtr) -> MutPtr): MutPtr {
     val layout = rcInnerLayoutForValueLayout(valueLayout)
     // ignore-tidy-undocumented-unchecked
-    return Rc.tryAllocateForLayout(valueLayout, allocate, memToRcInner).unwrapOrElse({ handleAllocError(layout) })
+    return Rc.tryAllocateForLayout<Any?>(valueLayout, allocate, memToRcInner).unwrapOrElse({ handleAllocError(layout) })
 }
 
 /**
@@ -2261,18 +2771,29 @@ public fun Rc.Companion.allocateForLayout(valueLayout: Layout, allocate: (Layout
  * and must return back a (potentially fat)-pointer for the `RcInner<T>`.
  */
 public fun <T> Rc.Companion.tryAllocateForLayout(valueLayout: Layout, allocate: (Layout) -> Result<NonNull, AllocError>, memToRcInner: (MutPtr) -> MutPtr): Result<MutPtr, AllocError> {
-    val layout = rcInnerLayoutForValueLayout(valueLayout)
+    val (layout, dataOffset) = rcInnerLayoutAndOffsetForValueLayout(valueLayout)
     // Allocate for the layout.
-    val ptr = when (val tryResult = allocate(layout)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<MutPtr, AllocError>(tryResult.errValue()) }
+    val ptr =
+        when (val tryResult = allocate(layout)) {
+            is Result.Ok -> tryResult.value
+            is Result.Err -> return Result.Err(tryResult.value)
+        }
     // Initialize the RcInner
     val inner = memToRcInner(ptr.asNonNullPtr().asPtr())
+
     // ignore-tidy-undocumented-unchecked
-    run {
-        check(Layout.forValueRaw((inner).asConstPtr()) == layout)
-        (addrOfMut((UnresolvedTypeLayout<RcInner<T>>()).readNative((inner).rawAddress).strong)).write(Cell.new(1), UnresolvedTypeLayout<Cell<Int>>())
-        (addrOfMut((UnresolvedTypeLayout<RcInner<T>>()).readNative((inner).rawAddress).weak)).write(Cell.new(1), UnresolvedTypeLayout<Cell<Int>>())
-    }
-    return Result.Ok<MutPtr, AllocError>(inner)
+    @Suppress("UNCHECKED_CAST")
+    val emptyValue = null as T
+    RcInnerSlotTable.put(
+        RcSlotEntry(
+            baseAddr = inner.rawAddress,
+            allocLayout = layout,
+            dataOffset = dataOffset,
+            inner = RcInner(strong = Cell.new(1), weak = Cell.new(1), value = emptyValue),
+            typeLayout = UnresolvedTypeLayout(),
+        ),
+    )
+    return Result.Ok(inner)
 }
 
 /**
@@ -2280,7 +2801,11 @@ public fun <T> Rc.Companion.tryAllocateForLayout(valueLayout: Layout, allocate: 
  */
 public fun <T> Rc.Companion.allocateForSlice(len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr {
     // ignore-tidy-undocumented-unchecked
-    return Rc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> Global().allocate(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) })
+    val ptr = Rc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> Global().allocate(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) })
+    RcInnerSlotTable.withLock {
+        RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress)?.sliceLen = len
+    }
+    return ptr
 }
 
 /**
@@ -2292,8 +2817,12 @@ public fun <T> Rc.Companion.allocateForSlice(len: Int, typeLayoutT: TypeLayout<T
 public fun <T> Rc.Companion.copyFromSlice(v: List<T>): Rc<List<T>, Global> {
     // ignore-tidy-undocumented-unchecked
     return run {
-        val ptr = Rc.allocateForSlice(v.size)
-        copyNonoverlapping(v.asPtr(), mutPtrFromRustCast((addrOfMut(ptr.value))), v.size, typeLayoutT = UnresolvedTypeLayout<T>())
+        val ptr = Rc.allocateForSlice<T>(v.size)
+        val copied = v.toList()
+        RcInnerSlotTable.withLock {
+            @Suppress("UNCHECKED_CAST")
+            (RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress) as RcSlotEntry<List<T>>?)?.inner?.value = copied
+        }
         Rc.fromPtr(ptr)
     }
 }
@@ -2303,41 +2832,19 @@ public fun <T> Rc.Companion.copyFromSlice(v: List<T>): Rc<List<T>, Global> {
  *
  * Behavior is undefined should the size be wrong.
  */
-public fun <T> Rc.Companion.fromIterExact(iter: Any, len: Int): Rc<List<T>, Global> {
+public fun <T> Rc.Companion.fromIterExact(iter: Iterator<T>, len: Int): Rc<List<T>, Global> {
     // Panic guard while cloning T elements.
-    // In the event of a panic, elements that have been written
-    // into the new RcInner will be dropped, then the memory freed.
-    open class Guard<T>(
-        public var mem: NonNull,
-        public var elems: MutPtr,
-        public var layout: Layout,
-        public var nElems: Int,
-    ) {
-        public open fun drop() {
-            // ignore-tidy-undocumented-unchecked
-            run {
-                val slice = linearMutSliceView(this.elems, this.nElems.toInt(), UnresolvedTypeLayout<T>())
-                dropInPlace(slice)
-                Global().deallocate(this.mem, this.layout)
-            }
-        }
+    val items = ArrayList<T>(len)
+    for (item in iter) {
+        if (items.size >= len) break
+        items.add(item)
     }
-    // ignore-tidy-undocumented-unchecked
-    return run {
-        val ptr = Rc.allocateForSlice(len)
-        val mem = (mutPtrFromRustCast(ptr)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
-        val layout = Layout.forValueRaw(ptr)
-        // Pointer to first element
-        val elems = mutPtrFromRustCast((addrOfMut(ptr.value)))
-        val guard = Guard(mem = NonNull.newUnchecked(mem), elems = elems, layout = layout, nElems = 0)
-        for ((i, item) in iter.mapIndexed { index, item -> Pair(index, item) }) {
-            write(elems.add(i.toInt(), UnresolvedTypeLayout<T>()), item, typeLayoutT = UnresolvedTypeLayout<T>())
-            guard.nElems += 1
-        }
-        // All clear. Forget the guard so it doesn't free the new RcInner.
-        forget(guard)
-        Rc.fromPtr(ptr)
+    val ptr = Rc.allocateForSlice<T>(items.size)
+    RcInnerSlotTable.withLock {
+        @Suppress("UNCHECKED_CAST")
+        (RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress) as RcSlotEntry<List<T>>?)?.inner?.value = items.toList()
     }
+    return Rc.fromPtr(ptr)
 }
 
 /**
@@ -2345,7 +2852,11 @@ public fun <T> Rc.Companion.fromIterExact(iter: Any, len: Int): Rc<List<T>, Glob
  */
 public fun <T, A : Allocator> Rc.Companion.allocateForSliceIn(len: Int, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr {
     // ignore-tidy-undocumented-unchecked
-    return Rc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> alloc.allocate(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) })
+    val ptr = Rc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> alloc.allocate(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) })
+    RcInnerSlotTable.withLock {
+        RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress)?.sliceLen = len
+    }
+    return ptr
 }
 
 /**
@@ -2357,7 +2868,7 @@ public interface RcFromSlice<T, SelfType> {
 
 public fun <T> rcFromSliceFromSliceRcTSlice(v: List<T>): Rc<List<T>, Global> {
     // ignore-tidy-undocumented-unchecked
-    return Rc.fromIterExact(v.iter().cloned(), v.size)
+    return Rc.fromIterExact(v.iterator(), v.size)
 }
 
 /**
@@ -2372,7 +2883,7 @@ public fun <T> rcFromSliceFromSliceRcTSlice(v: List<T>): Rc<List<T>, Global> {
  */
 public fun <T> defaultRcT(defaultTFn: () -> T): Rc<T, Global> {
     // ignore-tidy-undocumented-unchecked
-    return Rc.fromInner(Box.intoNonNull(Box.write(Box.newUninit(), RcInner(strong = Cell.new(1), weak = Cell.new(1), value = defaultTFn()))))
+    return Rc.new(defaultTFn())
 }
 
 /**
@@ -2380,11 +2891,7 @@ public fun <T> defaultRcT(defaultTFn: () -> T): Rc<T, Global> {
  *
  * This may or may not share an allocation with other Rcs on the same thread.
  */
-public fun defaultRcString(): Rc<String, Global> {
-    val rc: Rc<String, Global> = Rc.default()
-    // SAFETY: `[UByte]` has the same layout as `String`.
-    return Rc.fromRaw(constPtrFromRustCast(Rc.intoRaw(rc)))
-}
+public fun defaultRcString(): Rc<String, Global> = Rc.new("")
 
 /**
  * Creates an empty `[T]` inside an `Rc`.
@@ -2393,12 +2900,12 @@ public fun defaultRcString(): Rc<String, Global> {
  */
 public fun <T> defaultRcTSlice(): Rc<List<T>, Global> {
     val arr: List<T> = listOf()
-    return Rc.from(arr)
+    return Rc.copyFromSlice(arr)
 }
 
-public fun <T> defaultPinRcT(): Pin<Rc<T, Global>> {
+public fun <T> defaultPinRcT(defaultTFn: () -> T): Pin<Rc<T, Global>> {
     // SAFETY: We own and create the pinned pointer.
-    return Pin.newUnchecked(Rc.default())
+    return Pin.newUnchecked(Rc.new(defaultTFn()))
 }
 
 public interface RcEqIdent<T, A : Allocator> {
@@ -2409,19 +2916,6 @@ public interface RcEqIdent<T, A : Allocator> {
 
 // Note to allow specializing on `Eq` even though `Eq` has a method.
 public interface MarkerEq
-
-/**
- * We're doing this specialization here, and not as a more general optimization on `T`, because it
- * would otherwise add a cost to all equality checks on refs. We assume that `Rc`s are used to
- * store large values, that are slow to clone, but also heavy to check for equality, causing this
- * cost to pay off more easily. It's also more likely to have two `Rc` clones, that point to
- * the same value, than two `T`s.
- *
- * We can only do this when `T: Eq` as a `PartialEq` might be deliberately irreflexive.
- */
-public fun <T : MarkerEq, A : Allocator> Rc<T, A>.eq(other: Rc<T, A>): Boolean = io.github.kotlinmania.rustlang.core.ptr.eq((this.ptr.asPtr()).asConstPtr(), (other.ptr.asPtr()).asConstPtr()) || this == other
-
-public fun <T : MarkerEq, A : Allocator> Rc<T, A>.ne(other: Rc<T, A>): Boolean = !eq((this.ptr.asPtr()).asConstPtr(), (other.ptr.asPtr()).asConstPtr()) && this != other
 
 /**
  * Converts a generic type `T` into an `Rc<T>`
@@ -2451,7 +2945,7 @@ public fun <T> fromRcT(t: T): Rc<T, Global> = Rc.new(t)
  * check(listOf(1, 2, 3) == shared)
  * ```
  */
-public fun <T> fromRcTSlice(v: List<T>, n: Int = 0): Rc<List<T>, Global> = Rc.from(v, n)
+public fun <T> fromRcTSlice(v: List<T>, n: Int = 0): Rc<List<T>, Global> = Rc.copyFromSlice(v)
 
 /**
  * Allocates a reference-counted slice and fills it by cloning `v`s items.
@@ -2464,7 +2958,7 @@ public fun <T> fromRcTSlice(v: List<T>, n: Int = 0): Rc<List<T>, Global> = Rc.fr
  * check(listOf(1, 2, 3) == shared)
  * ```
  */
-public fun <T> fromRcTSlice(v: List<T>): Rc<List<T>, Global> = Rc.fromSlice(v)
+public fun <T> fromRcTSlice(v: List<T>): Rc<List<T>, Global> = Rc.copyFromSlice(v)
 
 /**
  * Allocates a reference-counted slice and fills it by cloning `v`s items.
@@ -2478,7 +2972,8 @@ public fun <T> fromRcTSlice(v: List<T>): Rc<List<T>, Global> = Rc.fromSlice(v)
  * check(listOf(1, 2, 3) == shared)
  * ```
  */
-public fun <T> fromRcTSlice(v: MutableList<T>): Rc<List<T>, Global> = Rc.from(v)
+@kotlin.jvm.JvmName("fromRcTSliceMut")
+public fun <T> fromRcTSlice(v: MutableList<T>): Rc<List<T>, Global> = Rc.copyFromSlice(v.toList())
 
 /**
  * Allocates a reference-counted string slice and copies `v` into it.
@@ -2490,11 +2985,7 @@ public fun <T> fromRcTSlice(v: MutableList<T>): Rc<List<T>, Global> = Rc.from(v)
  * check("statue" == shared)
  * ```
  */
-public fun fromRcString(v: String): Rc<String, Global> {
-    val rc = Rc.from(v.encodeToByteArray().map { it.toUByte() })
-    // ignore-tidy-undocumented-unchecked
-    return Rc.fromRaw(constPtrFromRustCast(Rc.intoRaw(rc)))
-}
+public fun fromRcString(v: String): Rc<String, Global> = Rc.new(v)
 
 /**
  * Allocates a reference-counted slice and moves `v`s items into it.
@@ -2507,17 +2998,21 @@ public fun fromRcString(v: String): Rc<String, Global> {
  * check(listOf(1, 2, 3) == shared)
  * ```
  */
-public fun <T, A : AllocatorNightly> fromRcTSliceA(v: List<T>): Rc<List<T>, A> {
+@Suppress("UNCHECKED_CAST")
+public fun <T, A : AllocatorNightly> fromRcTSliceA(v: Vec<T, A>): Rc<List<T>, A> {
     // ignore-tidy-undocumented-unchecked
-    return run {
-        val (vecPtr, len, cap, alloc) = v.intoRawPartsWithAllocator()
-        val rcPtr = Rc.allocateForSliceIn(len, alloc)
-        copyNonoverlapping(vecPtr, mutPtrFromRustCast((addrOfMut(rcPtr.value))), len)
-        // Create a `List<T, A>` with length 0, to deallocate the buffer
-        // without dropping its contents or the allocator
-        Vec.fromRawPartsIn(vecPtr, 0, cap, alloc)
-        Rc.fromPtrIn(rcPtr, alloc)
+    val items = v.asSlice().toList()
+    val parts = v.intoRawPartsWithAllocator()
+    val vecPtr = parts[0] as MutPtr
+    val len = parts[1] as Int
+    val cap = parts[2] as Int
+    val alloc = parts[3] as A
+    val rcPtr = Rc.allocateForSliceIn<T, A>(len, alloc)
+    RcInnerSlotTable.withLock {
+        (RcInnerSlotTable.getUnlocked<Any?>(rcPtr.rawAddress) as RcSlotEntry<List<T>>?)?.inner?.value = items
     }
+    Vec.fromRawPartsIn<T, A>(vecPtr, 0, cap, alloc).drop()
+    return Rc.fromPtrIn(rcPtr, alloc)
 }
 
 /**
@@ -2532,16 +3027,15 @@ public fun <T, A : AllocatorNightly> fromRcTSliceA(v: List<T>): Rc<List<T>, A> {
  * check("eggplant" == shared)
  * ```
  */
-public fun <Owned, B> fromRcB(cow: B): Rc<B, Global> where B : ToOwned<Owned> =
+@Suppress("UNCHECKED_CAST")
+public fun <Owned, B> fromRcB(cow: Cow<B, Owned>): Rc<B, Global> where B : ToOwned<Owned> =
     when (cow) {
-        is Cow.Borrowed<*, *> -> {
-            val (s) = cow
-            Rc.from(s)
-        }
-        is Cow.Owned<*, *> -> {
-            val (s1) = cow
-            Rc.from(s1)
-        }
+        is Cow.Borrowed -> Rc.new(cow.value)
+        is Cow.Owned ->
+            when (val owned = cow.value) {
+                is Vec<*, *> -> Rc.copyFromSlice(owned.asSlice()) as Rc<B, Global>
+                else -> Rc.new(owned as B)
+            }
     }
 
 /**
@@ -2555,18 +3049,16 @@ public fun <Owned, B> fromRcB(cow: B): Rc<B, Global> where B : ToOwned<Owned> =
  * check("eggplant".encodeToByteArray().map { it.toUByte() } == bytes)
  * ```
  */
-public fun fromRcUByteSlice(rc: Rc<String, Global>): Rc<List<UByte>, Global> {
-    // SAFETY: `String` has the same layout as `[UByte]`.
-    return Rc.fromRaw(constPtrFromRustCast(Rc.intoRaw(rc)))
-}
+public fun fromRcUByteSlice(rc: Rc<String, Global>): Rc<List<UByte>, Global> =
+    Rc.copyFromSlice(rc.deref().encodeToByteArray().map { it.toUByte() })
 
 public fun <T, A : Allocator> tryFromRcTArraynA(boxedSlice: Rc<List<T>, A>, n: Int = 0): Result<Rc<List<T>, A>, Rc<List<T>, A>> =
-    if (boxedSlice.len() == n) {
+    if (boxedSlice.deref().size == n) {
         val (ptr, alloc) = Rc.intoInnerWithAllocator(boxedSlice)
         // ignore-tidy-undocumented-unchecked
-        Result.Ok<Rc<List<T>, A>, Rc<List<T>, A>>(Rc.fromInnerIn(ptr.cast(), alloc))
+        Result.Ok(Rc.fromInnerIn(ptr.cast(), alloc))
     } else {
-        Result.Err<Rc<List<T>, A>, Rc<List<T>, A>>(boxedSlice)
+        Result.Err(boxedSlice)
     }
 
 /**
@@ -2610,28 +3102,11 @@ public fun <T, I : Iterable<T>> fromIteratorFromIterRcTSlice(iter: I): Rc<List<T
  */
 public interface ToRcSlice<T> : Iterator<T> {
     public fun toRcSlice(): Rc<List<T>, Global>
-
-    public fun next(): T?
 }
 
-public fun <T, I : Iterator<T>> I.toRcSlice(): Rc<List<T>, Global> = this.toMutableList().into()
+public fun <T, I : Iterator<T>> I.toRcSlice(): Rc<List<T>, Global> = Rc.copyFromSlice(this.asSequence().toList())
 
-public fun <T, I : TrustedLen<T>> I.toRcSliceT(): Rc<List<T>, Global> {
-    // This is the case for a `TrustedLen` iterator.
-    val (low, high) = this.sizeHint()
-    return if (high != null) {
-        val high1 = high
-        check(low == high1)
-        // SAFETY: We need to ensure that the iterator has an exact length and we have.
-        Rc.fromIterExact(this, low)
-    } else {
-        // TrustedLen contract guarantees that `upperBound == None` implies an iterator
-        // length exceeding `Int.MAX`.
-        // The default implementation would collect into a vec which would panic.
-        // Thus we panic here immediately without invoking `List` code.
-        error("capacity overflow")
-    }
-}
+public fun <T, I : Iterator<T>> I.toRcSliceT(): Rc<List<T>, Global> = this.toRcSlice()
 
 /**
  * `Weak` is a version of [Rc] that holds a non-owning reference to the
@@ -2660,7 +3135,9 @@ public fun <T, I : TrustedLen<T>> I.toRcSliceT(): Rc<List<T>, Global> {
 public open class Weak<T, A : Allocator> internal constructor(
     ptrCtorArg: NonNull,
     public var alloc: A,
-) : UseCloned, AutoCloseable {
+) : UseCloned<Weak<T, A>>,
+    Drop,
+    KmForgettableResource {
     // This is a `NonNull` to allow optimizing the size of this type in enums,
     // but it is not necessarily a valid pointer.
     // `Weak.new` sets this to `Int.MAX` so that it doesn’t need
@@ -2669,8 +3146,26 @@ public open class Weak<T, A : Allocator> internal constructor(
     public var ptr: NonNull = ptrCtorArg
         internal set
 
-    override fun close() {
+    internal val handleState: RcHandleState<A> =
+        RcHandleState(
+            baseAddr = ptrCtorArg.rawAddress,
+            alloc = alloc,
+            kind = RcHandleKind.WEAK,
+            armed = !isDangling(ptrCtorArg.asPtr().asConstPtr()) && ptrCtorArg.rawAddress != 0L,
+        )
+
+    private val cleaner: KmResourceCleaner =
+        handleState.let { state ->
+            kmRegisterResourceCleaner(this) { state.release() }
+        }
+
+    public override fun close() {
         this.drop()
+    }
+
+    public override fun disarmCleaner() {
+        this.handleState.armed = false
+        this.cleaner.disarm()
     }
 
     /**
@@ -2704,16 +3199,18 @@ public open class Weak<T, A : Allocator> internal constructor(
      * [nullVal]: ptr.nullVal
      */
     public open fun asPtr(): ConstPtr {
-        val ptr: MutPtr = NonNull.asPtr(this.ptr)
-        return if (isDangling((ptr).asConstPtr())) {
+        val ptr: MutPtr = this.ptr.asPtr()
+        return if (isDangling(ptr.asConstPtr())) {
             // If the pointer is dangling, we return the sentinel directly. This cannot be
             // a valid payload address, as the payload is at least as aligned as RcInner (Int).
             ConstPtr(ptr.rawAddress, ptr.rawMeta)
         } else {
-            // SAFETY: if isDangling returns false, then the pointer is dereferenceable.
-            // The payload may be dropped at this point, and we have to maintain provenance,
-            // so use raw pointer manipulation.
-            addrOfMut((UnresolvedTypeLayout<RcInner<T>>()).readNative((ptr).rawAddress).value)
+            val entry = RcInnerSlotTable.get<T>(ptr.rawAddress)
+            if (entry != null) {
+                ConstPtr(entry.dataAddr(), ptr.rawMeta)
+            } else {
+                ConstPtr(ptr.rawAddress + RC_HEADER_BYTES.toLong(), ptr.rawMeta)
+            }
         }
     }
 
@@ -2749,10 +3246,9 @@ public open class Weak<T, A : Allocator> internal constructor(
      * [asPtr]: Weak.asPtr
      */
     public open fun intoRawWithAllocator(): Pair<ConstPtr, A> {
-        val thisRef = this
-        val result = thisRef.asPtr()
-        // SAFETY: `this` is ManuallyDrop so the allocator will not be double-dropped
-        val alloc = read(thisRef.alloc)
+        val result = this.asPtr()
+        val alloc = this.alloc
+        this.disarmCleaner()
         return Pair(result, alloc)
     }
 
@@ -2782,14 +3278,29 @@ public open class Weak<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun upgrade(): Rc<T, A>? {
-        val inner = (this.inner() ?: return null)
-        return if (inner.strong() == 0) {
-            null
+        if (isDangling(this.ptr.asPtr().asConstPtr())) {
+            return null
+        }
+        val upgraded =
+            RcInnerSlotTable.withLock {
+                val slot = RcInnerSlotTable.getUnlocked<T>(this.ptr.rawAddress) ?: return@withLock false
+                if (slot.inner.strong() == 0) {
+                    false
+                } else {
+                    slot.inner.incStrong()
+                    slot.syncCountsToNative()
+                    true
+                }
+            }
+        return if (upgraded) {
+            Rc.fromInnerIn(this.ptr, kmCloneAlloc(this.alloc))
         } else {
-            // ignore-tidy-undocumented-unchecked
-            run {
+            val inner = this.inner() ?: return null
+            if (inner.strong() == 0) {
+                null
+            } else {
                 inner.incStrong()
-                Rc.fromInnerIn(this.ptr, this.alloc.clone())
+                Rc.fromInnerIn(this.ptr, kmCloneAlloc(this.alloc))
             }
         }
     }
@@ -2805,8 +3316,7 @@ public open class Weak<T, A : Allocator> internal constructor(
                 0
             }
             else -> {
-                val inner = matchVal
-                inner.strong()
+                matchVal.strong()
             }
         }
 
@@ -2821,9 +3331,8 @@ public open class Weak<T, A : Allocator> internal constructor(
                 0
             }
             else -> {
-                val inner = matchVal
-                if (inner.strong() > 0) {
-                    inner.weak() - 1
+                if (matchVal.strong() > 0) {
+                    matchVal.weak() - 1
                     // subtract the implicit weak ptr
                 } else {
                     0
@@ -2836,16 +3345,14 @@ public open class Weak<T, A : Allocator> internal constructor(
      * (i.e., when this `Weak` was created by `Weak.new`).
      */
     public open fun inner(): WeakInner? =
-        if (isDangling((this.ptr.asPtr()).asConstPtr())) {
+        if (isDangling(this.ptr.asPtr().asConstPtr())) {
             null
         } else {
-            // We are careful to *not* create a reference covering the "data" field, as
-            // the field may be mutated concurrently (for example, if the last `Rc`
-            // is dropped, the data field will be dropped in-place).
-            // ignore-tidy-undocumented-unchecked
-            run {
-                val ptr = this.ptr.asPtr()
-                WeakInner(strong = ptr.strong, weak = ptr.weak)
+            val slot = RcInnerSlotTable.get<T>(this.ptr.rawAddress)
+            if (slot != null) {
+                WeakInner(strong = slot.inner.strong, weak = slot.inner.weak)
+            } else {
+                null
             }
         }
 
@@ -2884,7 +3391,7 @@ public open class Weak<T, A : Allocator> internal constructor(
      * check(!first.ptrEq(third))
      * ```
      */
-    public open fun ptrEq(other: Weak<T, A>): Boolean = addrEq((this.ptr.asPtr()).asConstPtr(), (other.ptr.asPtr()).asConstPtr())
+    public open fun ptrEq(other: Weak<T, A>): Boolean = addrEq(this.ptr.asPtr().asConstPtr(), other.ptr.asPtr().asConstPtr())
 
     /**
      * Drops the `Weak` pointer.
@@ -2909,26 +3416,10 @@ public open class Weak<T, A : Allocator> internal constructor(
      * check(otherWeakFoo.upgrade() == null)
      * ```
      */
-    public open fun drop() {
-        val inner1 =
-            when (val matchVal = this.inner()) {
-                null -> {
-                    return
-                }
-                else -> {
-                    val inner = matchVal
-                    inner
-                }
-            }
-        inner1.decWeak()
-        // the weak count starts at 1, and will only go to zero if all
-        // the strong pointers have disappeared.
-        if (inner1.weak() == 0) {
-            // ignore-tidy-undocumented-unchecked
-            run {
-                this.alloc.deallocate(this.ptr.cast(), Layout.forValueRaw((this.ptr.asPtr()).asConstPtr()))
-            }
-        }
+    public override fun drop() {
+        if (!this.handleState.armed) return
+        this.disarmCleaner()
+        releaseWeakRef(this.ptr.rawAddress, this.alloc)
     }
 
     /**
@@ -2943,27 +3434,34 @@ public open class Weak<T, A : Allocator> internal constructor(
      * Weak.clone(weakFive)
      * ```
      */
-    public open fun clone(): Weak<T, A> {
-        when (val matchVal = this.inner()) {
-            null -> {}
-            else -> {
-                val inner = matchVal
-                inner.incWeak()
+    public override fun clone(): Weak<T, A> {
+        if (!isDangling(this.ptr.asPtr().asConstPtr())) {
+            RcInnerSlotTable.withLock {
+                val slot = RcInnerSlotTable.getUnlocked<T>(this.ptr.rawAddress)
+                if (slot != null) {
+                    slot.inner.incWeak()
+                    slot.syncCountsToNative()
+                }
             }
         }
-        return Weak(ptr = this.ptr, alloc = this.alloc.clone())
+        return Weak(ptr = this.ptr, alloc = kmCloneAlloc(this.alloc))
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append("(Weak)"); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append("(Weak)")
+            Result.Ok(Unit)
+        }
 
     public companion object {
         public operator fun <T, A : Allocator> invoke(
             ptr: NonNull,
             alloc: A,
-        ): Weak<T, A> = Weak<T, A>(
-            ptrCtorArg = ptr,
-            alloc = alloc,
-        )
+        ): Weak<T, A> =
+            Weak<T, A>(
+                ptrCtorArg = ptr,
+                alloc = alloc,
+            )
 
         /**
          * Constructs a new `Weak<T>`, without allocating any memory, technically in the provided
@@ -2981,7 +3479,7 @@ public open class Weak<T, A : Allocator> internal constructor(
          * check(empty.upgrade() == null)
          * ```
          */
-        public fun <T, A : Allocator> newIn(alloc: A): Weak<T, A> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize.MAX), alloc = alloc)
+        public fun <T, A : Allocator> newIn(alloc: A): Weak<T, A> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize(Int.MAX_VALUE)), alloc = alloc)
 
         /**
          * Converts a raw pointer previously created by [intoRaw] back into `Weak<T>`.
@@ -3029,12 +3527,7 @@ public open class Weak<T, A : Allocator> internal constructor(
                     // This is a dangling Weak.
                     MutPtr(ptr.rawAddress, ptr.rawMeta)
                 } else {
-                    // Otherwise, we're guaranteed the pointer came from a nondangling Weak.
-                    // SAFETY: dataOffset is safe to call, as ptr references a real (potentially dropped) T.
-                    val offset = dataOffset(ptr)
-                    // Thus, we reverse the offset to get the whole RcInner.
-                    // SAFETY: the pointer originated from a Weak, so this offset is safe.
-                    (ptr.byteSub(offset)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
+                    MutPtr(RcInnerSlotTable.resolveBaseAddr(ptr), ptr.rawMeta)
                 }
             // SAFETY: we now have recovered the original Weak pointer, so can create the Weak.
             return Weak(ptr = NonNull.newUnchecked(ptr1), alloc = alloc)
@@ -3059,9 +3552,9 @@ public open class Weak<T, A : Allocator> internal constructor(
  * check(empty.upgrade() == null)
  * ```
  */
-public fun <T> Weak.Companion.new(): Weak<T, Global> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize.MAX), alloc = Global())
+public fun <T> Weak.Companion.new(): Weak<T, Global> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize(Int.MAX_VALUE)), alloc = Global())
 
-public fun isDangling(ptr: ConstPtr): Boolean = (ptr.cast()).addr() == Int.MAX_VALUE
+public fun isDangling(ptr: ConstPtr): Boolean = ptr.rawAddress == RC_DANGLING_ADDR || ptr.rawAddress.toInt() == Int.MAX_VALUE
 
 /**
  * Helper type to allow accessing the reference counts without
@@ -3085,10 +3578,11 @@ public open class WeakInner internal constructor(
         public operator fun invoke(
             weak: Cell<Int>,
             strong: Cell<Int>,
-        ): WeakInner = WeakInner(
-            weakCtorArg = weak,
-            strongCtorArg = strong,
-        )
+        ): WeakInner =
+            WeakInner(
+                weakCtorArg = weak,
+                strongCtorArg = strong,
+            )
     }
 }
 
@@ -3163,7 +3657,7 @@ public fun <T> Weak.Companion.fromRaw(ptr: ConstPtr): Weak<T, Global> {
  * [fromRaw]: Weak.fromRaw
  * [asPtr]: Weak.asPtr
  */
-public fun <T> Weak<T, Global>.intoRaw(): ConstPtr = this.asPtr()
+public fun <T> Weak<T, Global>.intoRaw(): ConstPtr = this.intoRawWithAllocator().first
 
 /**
  * Constructs a new `Weak<T>`, without allocating any memory.
@@ -3206,7 +3700,7 @@ public interface RcInnerPtr {
         run {
             assertUnchecked(strong != 0)
         }
-        val strong1 = strong.wrappingAdd(1)
+        val strong1 = strong + 1
         this.strongRef().set(strong1)
         // We want to abort on overflow instead of dropping the value.
         // Checking for overflow after the store instead of before
@@ -3231,7 +3725,7 @@ public interface RcInnerPtr {
         run {
             assertUnchecked(weak != 0)
         }
-        val weak1 = weak.wrappingAdd(1)
+        val weak1 = weak + 1
         this.weakRef().set(weak1)
         // We want to abort on overflow instead of dropping the value.
         // Checking for overflow after the store instead of before
@@ -3264,10 +3758,7 @@ public fun dataOffset(ptr: ConstPtr): Int {
     return dataOffsetAlignment(Alignment.ofValRaw(ptr))
 }
 
-public fun dataOffsetAlignment(alignment: Alignment): Int {
-    val layout = Layout.new<RcInner<Unit>>(typeLayoutT = UnresolvedTypeLayout<RcInner<Unit>>())
-    return layout.size() + layout.paddingNeededFor(alignment)
-}
+public fun dataOffsetAlignment(alignment: Alignment): Int = RC_HEADER_LAYOUT.size() + RC_HEADER_LAYOUT.paddingNeededFor(alignment)
 
 /**
  * A uniquely owned [Rc].
@@ -3311,12 +3802,37 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
     // references exist, we already have a form of shared mutability!
     public var marker2: Unit,
     public var alloc: A,
-) : PinSafePointer, DerefPure, BorrowMut<T>, AsRef<T>, AsMut<T>, AutoCloseable {
+) : DerefMut<T>,
+    PinSafePointer,
+    DerefPure,
+    BorrowMut<T>,
+    AsRef<T>,
+    AsMut<T>,
+    Drop,
+    KmForgettableResource {
     public var ptr: NonNull = ptrCtorArg
         internal set
 
-    override fun close() {
+    internal val handleState: RcHandleState<A> =
+        RcHandleState(
+            baseAddr = ptrCtorArg.rawAddress,
+            alloc = alloc,
+            kind = RcHandleKind.UNIQUE,
+            armed = ptrCtorArg.rawAddress != 0L && ptrCtorArg.rawAddress != RC_DANGLING_ADDR,
+        )
+
+    private val cleaner: KmResourceCleaner =
+        handleState.let { state ->
+            kmRegisterResourceCleaner(this) { state.release() }
+        }
+
+    public override fun close() {
         this.drop()
+    }
+
+    public override fun disarmCleaner() {
+        this.handleState.armed = false
+        this.cleaner.disarm()
     }
 
     // @unstable(feature = "uniqueRcArc", issue = "112566")
@@ -3331,19 +3847,31 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
     // but having an explicit negative impl is nice for documentation purposes
     // and results in nicer error messages.
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun fmtDebug(f: StringBuilder): Result<Unit, Error> = run { f.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtDebug(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun fmtPointer(f: StringBuilder): Result<Unit, Error> = run { f.append(((this)).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtPointer(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(UniqueRc.asPtr(this).toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun borrow(): T = this
+    public override fun borrow(): T = this.deref()
 
-    public open fun borrowMut(): T = this
+    public override fun borrowMut(): T = this.derefMut()
 
-    public open fun asRef(): T = this
+    public override fun asRef(): T = this.deref()
 
-    public open fun asMut(): T = this
+    public override fun asMut(): T = this.derefMut()
 
     /**
      * Equality for two `UniqueRc`s.
@@ -3362,7 +3890,7 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun eq(other: UniqueRc<T, A>): Boolean = PartialEq.eq(this, other)
+    public open fun eq(other: UniqueRc<T, A>): Boolean = this.deref() == other.deref()
 
     /**
      * Inequality for two `UniqueRc`s.
@@ -3381,7 +3909,7 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun ne(other: UniqueRc<T, A>): Boolean = PartialEq.ne(this, other)
+    public open fun ne(other: UniqueRc<T, A>): Boolean = this.deref() != other.deref()
 
     /**
      * Partial comparison for two `UniqueRc`s.
@@ -3401,7 +3929,8 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun partialCmp(other: UniqueRc<T, A>): Ordering? = this.partialCmp(other)
+    public open fun partialCmp(other: UniqueRc<T, A>): Ordering? =
+        kmPartialCompareValues(this.deref(), other.deref())?.let(::rcOrderingFromCmpInt)
 
     /**
      * Less-than comparison for two `UniqueRc`s.
@@ -3420,7 +3949,7 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun lt(other: UniqueRc<T, A>): Boolean = this < other
+    public open fun lt(other: UniqueRc<T, A>): Boolean = this.partialCmp(other) == Ordering.Less
 
     /**
      * Less than or equal to' comparison for two `UniqueRc`s.
@@ -3439,7 +3968,11 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun le(other: UniqueRc<T, A>): Boolean = this <= other
+    public open fun le(other: UniqueRc<T, A>): Boolean =
+        when (this.partialCmp(other)) {
+            Ordering.Less, Ordering.Equal -> true
+            else -> false
+        }
 
     /**
      * Greater-than comparison for two `UniqueRc`s.
@@ -3458,7 +3991,7 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun gt(other: UniqueRc<T, A>): Boolean = this > other
+    public open fun gt(other: UniqueRc<T, A>): Boolean = this.partialCmp(other) == Ordering.Greater
 
     /**
      * Greater than or equal to' comparison for two `UniqueRc`s.
@@ -3477,7 +4010,11 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun ge(other: UniqueRc<T, A>): Boolean = this >= other
+    public open fun ge(other: UniqueRc<T, A>): Boolean =
+        when (this.partialCmp(other)) {
+            Ordering.Greater, Ordering.Equal -> true
+            else -> false
+        }
 
     /**
      * Comparison for two `UniqueRc`s.
@@ -3497,42 +4034,47 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun cmp(other: UniqueRc<T, A>): Ordering = this.cmp(other)
+    public open fun cmp(other: UniqueRc<T, A>): Ordering =
+        rcOrderingFromCmpInt(kmCompareValues(this.deref(), other.deref()))
 
-    public override fun hashCode(): Int {
-        var state = 0
-        state = 31 * state + (this).hashCode()
-        return state
-    }
+    public override fun equals(other: Any?): Boolean =
+        other is UniqueRc<*, *> && this.deref() == other.deref()
+
+    public override fun hashCode(): Int = this.deref()?.hashCode() ?: 0
 
     public open fun inner(): RcInner<T> {
         // SAFETY: while this UniqueRc is alive we're guaranteed that the inner pointer is valid.
+        val entry = RcInnerSlotTable.get<T>(this.ptr.rawAddress)
+        if (entry != null) {
+            return entry.inner
+        }
         return this.ptr.asRef()
     }
 
-    public open fun deref(): T {
+    public override fun deref(): T {
         // SAFETY: This pointer was allocated at creation time so we know it is valid.
-        return this.ptr.asRef().value
+        val entry = RcInnerSlotTable.get<T>(this.ptr.rawAddress)
+        if (entry != null) {
+            if (entry.typeLayout !is UnresolvedTypeLayout && entry.allocLayout.size() > RC_HEADER_BYTES) {
+                return entry.typeLayout.readNative(entry.dataAddr())
+            }
+            return entry.inner.value
+        }
+        return this.ptr.asRef<RcInner<T>>().value
     }
 
-    public open fun derefMut(): T {
+    public override fun derefMut(): T {
         // SAFETY: This pointer was allocated at creation time so we know it is valid. We know we
         // have unique ownership and therefore it's safe to make a mutable reference because
         // `UniqueRc` owns the only strong reference to itself.
-        return this.ptr.asPtr().value
+        return this.deref()
     }
 
-    public open fun drop() {
+    public override fun drop() {
         // ignore-tidy-undocumented-unchecked
-        run {
-            // destroy the contained object
-            dropInPlace(DerefMut.derefMut(this))
-            // remove the implicit "strong weak" pointer now that we've destroyed the contents.
-            this.ptr.asRef().decWeak()
-            if (this.ptr.asRef().weak() == 0) {
-                this.alloc.deallocate(this.ptr.cast(), Layout.forValueRaw((this.ptr.asPtr()).asConstPtr()))
-            }
-        }
+        if (!this.handleState.armed) return
+        this.disarmCleaner()
+        releaseUniqueRef(this.ptr.rawAddress, this.alloc)
     }
 
     public companion object {
@@ -3541,12 +4083,13 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
             marker: Unit,
             marker2: Unit,
             alloc: A,
-        ): UniqueRc<T, A> = UniqueRc<T, A>(
-            ptrCtorArg = ptr,
-            marker = marker,
-            marker2 = marker2,
-            alloc = alloc,
-        )
+        ): UniqueRc<T, A> =
+            UniqueRc<T, A>(
+                ptrCtorArg = ptr,
+                marker = marker,
+                marker2 = marker2,
+                alloc = alloc,
+            )
 
         // @unstable(feature = "allocatorApi", issue = "163177")
 
@@ -3558,10 +4101,11 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
          * After converting the `UniqueRc` into an [Rc], any weak references created beforehand will
          * point to the new [Rc].
          */
-        public fun <T, A : Allocator> newIn(value: T, alloc: A): UniqueRc<T, A> {
-            val (ptr, alloc1) = Box.intoNonNullWithAllocator(Box.newIn(RcInner(strong = Cell.new(0), weak = Cell.new(1), value = value), alloc))
-            return UniqueRc(ptr = ptr, marker = Unit, marker2 = Unit, alloc = alloc1)
-        }
+        public fun <T, A : Allocator> newIn(value: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): UniqueRc<T, A> =
+            when (val res = UniqueRc.tryNewIn(value, alloc, typeLayoutT)) {
+                is Result.Ok -> res.value
+                is Result.Err -> handleAllocError(RC_HEADER_LAYOUT)
+            }
 
         // @unstable(feature = "allocatorApi", issue = "163177")
 
@@ -3569,9 +4113,19 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
          * Like [`newIn`](Self.newIn), but returns an error if the allocation
          * fails, instead of calling [handleAllocError].
          */
-        public fun <T, A : Allocator> tryNewIn(value: T, alloc: A): Result<UniqueRc<T, A>, AllocError> {
-            val (ptr, alloc1) = Box.intoNonNullWithAllocator(when (val tryResult = Box.tryNewIn(RcInner(strong = Cell.new(0), weak = Cell.new(1), value = value), alloc)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<UniqueRc<T, A>, AllocError>(tryResult.errValue()) })
-            return Result.Ok<UniqueRc<T, A>, AllocError>(UniqueRc(ptr = ptr, marker = Unit, marker2 = Unit, alloc = alloc1))
+        public fun <T, A : Allocator> tryNewIn(value: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<UniqueRc<T, A>, AllocError> {
+            val valueLayout =
+                if (typeLayoutT !is UnresolvedTypeLayout) {
+                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                } else {
+                    Layout.fromSizeAlignUnchecked(0, 1)
+                }
+            val (ptr, alloc1) =
+                when (val tryResult = allocateRcInnerEntry(strong = 0, weak = 1, value = value, alloc = alloc, valueLayout = valueLayout, typeLayout = typeLayoutT)) {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> return Result.Err(tryResult.value)
+                }
+            return Result.Ok(UniqueRc(ptr = ptr, marker = Unit, marker2 = Unit, alloc = alloc1))
         }
 
         // @unstable(feature = "allocatorApi", issue = "163177")
@@ -3580,13 +4134,11 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
          * Consumes the `UniqueRc`, returning its wrapped value and allocator.
          */
         public fun <T, A : Allocator> unwrapWithAllocator(thisRef: UniqueRc<T, A>): Pair<T, A> {
-            val innerPtr = thisRef.ptr
-            val (dataPtr, alloc) = UniqueRc.intoRawWithAllocator(thisRef)
-            // SAFETY: Conceptually moves out of the `UniqueRc`.
-            // We do not use the data inside ever again.
-            val value = dataPtr.read(UnresolvedTypeLayout<T>())
-            // Drop the strong-weak ref
-            (Weak(ptr = innerPtr, alloc = alloc)).let { }
+            val value = thisRef.deref()
+            val baseAddr = thisRef.ptr.rawAddress
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
+            releaseWeakRef(baseAddr, alloc)
             return Pair(value, alloc)
         }
 
@@ -3619,17 +4171,27 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator, U> map(thisRef: UniqueRc<T, A>, f: (T) -> U, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): UniqueRc<U, A> =
-            if (sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<U>(typeLayoutT = typeLayoutU) && alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<U>(typeLayoutT = typeLayoutU) && UniqueRc.weakCount(thisRef) == 0) {
+            if (hasMatchingConcreteLayout(typeLayoutT, typeLayoutU) && UniqueRc.weakCount(thisRef) == 0) {
                 // ignore-tidy-undocumented-unchecked
                 run {
-                    val (ptr, alloc) = UniqueRc.intoRawWithAllocator(thisRef)
-                    val value = ptr.read(typeLayoutT)
-                    val allocation = UniqueRc.fromRawWithAllocator(ptr.cast(), alloc)
-                    UniqueRc.write(allocation, f(value))
+                    val mapped = f(thisRef.deref())
+                    val (ptr, alloc) = UniqueRc.intoInnerWithAllocator(thisRef)
+                    RcInnerSlotTable.withLock {
+                        @Suppress("UNCHECKED_CAST")
+                        val slot = RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress) as RcSlotEntry<U>?
+                        if (slot != null) {
+                            slot.inner.value = mapped
+                            slot.typeLayout = typeLayoutU
+                            if (typeLayoutU !is UnresolvedTypeLayout && slot.allocLayout.size() > slot.dataOffset) {
+                                typeLayoutU.writeNative(slot.dataAddr(), mapped)
+                            }
+                        }
+                    }
+                    UniqueRc.fromInnerIn(ptr.cast(), alloc)
                 }
             } else {
                 val (value, alloc1) = UniqueRc.unwrapWithAllocator(thisRef)
-                UniqueRc.newIn(f(value), alloc1)
+                UniqueRc.newIn(f(value), alloc1, typeLayoutU)
             }
 
         /**
@@ -3656,34 +4218,52 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <Output, Residual, T, A : Allocator, R> tryMap(thisRef: UniqueRc<T, A>, f: (T) -> R, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): TryType where R : Try<Output, Residual> {
-            return if (sizeOf<T>(typeLayoutT = typeLayoutT) == sizeOf<Output>(typeLayoutT = UnresolvedTypeLayout<Output>()) && alignOf<T>(typeLayoutT = typeLayoutT) == alignOf<Output>(typeLayoutT = UnresolvedTypeLayout<Output>()) && UniqueRc.weakCount(thisRef) == 0) {
-                // ignore-tidy-undocumented-unchecked
-                run {
-                    val (ptr, alloc) = UniqueRc.intoRawWithAllocator(thisRef)
-                    val value = ptr.read(typeLayoutT)
-                    val allocation = UniqueRc.fromRawWithAllocator(ptr.cast(), alloc)
-                    UniqueRc.write(allocation, when (val tryResult = f(value)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") })
+        @Suppress("UNCHECKED_CAST")
+        public fun <Output, Residual, T, A : Allocator> tryMap(
+            thisRef: UniqueRc<T, A>,
+            f: (T) -> Result<Output, Residual>,
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+            typeLayoutOutput: TypeLayout<Output> = UnresolvedTypeLayout(),
+        ): Result<UniqueRc<Output, A>, Residual> {
+            val mapped: Output =
+                when (val tryResult = f(thisRef.deref())) {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> {
+                        thisRef.drop()
+                        return Result.Err(tryResult.value)
+                    }
                 }
+            return if (hasMatchingConcreteLayout(typeLayoutT, typeLayoutOutput) && UniqueRc.weakCount(thisRef) == 0) {
+                val (ptr, alloc) = UniqueRc.intoInnerWithAllocator(thisRef)
+                RcInnerSlotTable.withLock {
+                    val slot = RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress) as RcSlotEntry<Output>?
+                    if (slot != null) {
+                        slot.inner.value = mapped
+                        slot.typeLayout = typeLayoutOutput
+                        if (typeLayoutOutput !is UnresolvedTypeLayout && slot.allocLayout.size() > slot.dataOffset) {
+                            typeLayoutOutput.writeNative(slot.dataAddr(), mapped)
+                        }
+                    }
+                }
+                Result.Ok(UniqueRc.fromInnerIn(ptr.cast(), alloc))
             } else {
-                val (value, alloc1) = UniqueRc.unwrapWithAllocator(thisRef)
-                UniqueRc.newIn(when (val tryResult = f(value)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }, alloc1)
+                val (_, alloc1) = UniqueRc.unwrapWithAllocator(thisRef)
+                Result.Ok(UniqueRc.newIn(mapped, alloc1, typeLayoutOutput))
             }
         }
 
         public fun <T, A : Allocator> fromRawWithAllocator(ptr: ConstPtr, alloc: A): UniqueRc<T, A> {
             // SAFETY: Upheld by caller
-            val offset = dataOffset(ptr)
-            // Reverse the offset to find the original RcInner.
-            // SAFETY: As above.
-            val rcPtr = (ptr.byteSub(offset)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
+            val baseAddr = RcInnerSlotTable.resolveBaseAddr(ptr)
+            val rcPtr = MutPtr(baseAddr, ptr.rawMeta)
             return UniqueRc(ptr = NonNull.newUnchecked(rcPtr), marker = Unit, marker2 = Unit, alloc = alloc)
         }
 
         public fun <T, A : Allocator> intoRawWithAllocator(thisRef: UniqueRc<T, A>): Pair<ConstPtr, A> {
-            val thisRef1 = thisRef
-            // SAFETY: The copy of the allocator stored in `this` is forgotten
-            return Pair(UniqueRc.asPtr(thisRef1), read(thisRef1.alloc))
+            val rawPtr = UniqueRc.asPtr(thisRef)
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
+            return Pair(rawPtr, alloc)
         }
 
         /**
@@ -3696,33 +4276,35 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
          * references.
          */
         public fun <T, A : Allocator> intoRc(thisRef: UniqueRc<T, A>): Rc<T, A> {
-            val thisRef1 = thisRef
-            // Move the allocator out.
-            // SAFETY: `this.alloc` will not be accessed again, nor dropped because it is in
-            // a `ManuallyDrop`.
-            val alloc: A = read(thisRef1.alloc)
+            val alloc: A = thisRef.alloc
+            val ptr = thisRef.ptr
+            thisRef.disarmCleaner()
             // SAFETY: This pointer was allocated at creation time so we know it is valid.
-            return run {
-                // Convert our weak reference into a strong reference
-                thisRef1.ptr.asMut().strong.set(1)
-                Rc.fromInnerIn(thisRef1.ptr, alloc)
+            RcInnerSlotTable.withLock {
+                val slot = RcInnerSlotTable.getUnlocked<T>(ptr.rawAddress)
+                if (slot != null) {
+                    slot.inner.strong.set(1)
+                    slot.syncCountsToNative()
+                }
             }
+            return Rc.fromInnerIn(ptr, alloc)
         }
 
         public fun <T, A : Allocator> weakCount(thisRef: UniqueRc<T, A>): Int = thisRef.inner().weak() - 1
 
         public fun <T, A : Allocator> asPtr(thisRef: UniqueRc<T, A>): ConstPtr {
-            val ptr: MutPtr = NonNull.asPtr(thisRef.ptr)
-            // SAFETY: This cannot go through Deref.deref or UniqueRc.inner because
-            // this is required to retain raw/mut provenance such that e.g. `getMut` can
-            // write through the pointer after the Rc is recovered through `fromRaw`.
-            return addrOfMut((UnresolvedTypeLayout<RcInner<T>>()).readNative((ptr).rawAddress).value)
+            val entry = RcInnerSlotTable.get<T>(thisRef.ptr.rawAddress)
+            if (entry != null) {
+                return ConstPtr(entry.dataAddr(), thisRef.ptr.rawMeta)
+            }
+            return ConstPtr(thisRef.ptr.rawAddress + RC_HEADER_BYTES.toLong(), thisRef.ptr.rawMeta)
         }
 
         public fun <T, A : Allocator> intoInnerWithAllocator(thisRef: UniqueRc<T, A>): Pair<NonNull, A> {
-            val thisRef1 = thisRef
-            // SAFETY: Pointer is valid for reads.
-            return Pair(thisRef1.ptr, read(thisRef1.alloc))
+            val ptr = thisRef.ptr
+            val alloc = thisRef.alloc
+            thisRef.disarmCleaner()
+            return Pair(ptr, alloc)
         }
 
         public fun <T, A : Allocator> fromInnerIn(ptr: NonNull, alloc: A): UniqueRc<T, A> = UniqueRc(ptr = ptr, marker = Unit, marker2 = Unit, alloc = alloc)
@@ -3736,10 +4318,14 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
         public fun <T, A : Allocator> downgrade(thisRef: UniqueRc<T, A>): Weak<T, A> {
             // SAFETY: This pointer was allocated at creation time and we guarantee that we only have
             // one strong reference before converting to a regular Rc.
-            run {
-                thisRef.ptr.asRef().incWeak()
+            RcInnerSlotTable.withLock {
+                val slot = RcInnerSlotTable.getUnlocked<T>(thisRef.ptr.rawAddress)
+                if (slot != null) {
+                    slot.inner.incWeak()
+                    slot.syncCountsToNative()
+                }
             }
-            return Weak(ptr = thisRef.ptr, alloc = thisRef.alloc.clone())
+            return Weak(ptr = thisRef.ptr, alloc = kmCloneAlloc(thisRef.alloc))
         }
     }
 }
@@ -3774,10 +4360,8 @@ public fun <T> UniqueRc.Companion.tryNew(value: T): Result<UniqueRc<T, Global>, 
  */
 public fun <T, A : Allocator> UniqueRc.Companion.write(thisRef: UniqueRc<MaybeUninit<T>, A>, value: T): UniqueRc<T, A> {
     // SAFETY: Writing initialises the wrapped value.
-    return run {
-        thisRef.write(value)
-        thisRef.assumeInit()
-    }
+    thisRef.derefMut().write(value)
+    return thisRef.assumeInit()
 }
 
 /**
@@ -3795,6 +4379,13 @@ public fun <T, A : Allocator> UniqueRc.Companion.write(thisRef: UniqueRc<MaybeUn
  */
 public fun <T, A : Allocator> UniqueRc<MaybeUninit<T>, A>.assumeInit(): UniqueRc<T, A> {
     val (ptr, alloc) = UniqueRc.intoInnerWithAllocator(this)
+    RcInnerSlotTable.withLock {
+        val slot = RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress)
+        val innerValue = slot?.inner?.value
+        if (slot != null && innerValue is MaybeUninit<*>) {
+            slot.inner.value = innerValue.assumeInit()
+        }
+    }
     // SAFETY: Upheld by caller.
     return UniqueRc.fromInnerIn(ptr.cast(), alloc)
 }
@@ -3811,18 +4402,42 @@ public open class UniqueRcUninit<T, A : Allocator> internal constructor(
     ptrCtorArg: NonNull,
     public var layoutForValue: Layout,
     public var alloc: A?,
-) : AutoCloseable {
+) : Drop,
+    KmForgettableResource {
     public var ptr: NonNull = ptrCtorArg
         internal set
 
-    override fun close() {
+    internal val handleState: RcHandleState<A> =
+        RcHandleState(
+            baseAddr = ptrCtorArg.rawAddress,
+            alloc = alloc,
+            kind = RcHandleKind.UNIQUE_UNINIT,
+            armed = alloc != null && ptrCtorArg.rawAddress != 0L,
+            fallbackLayout = rcInnerLayoutForValueLayout(layoutForValue),
+        )
+
+    private val cleaner: KmResourceCleaner =
+        handleState.let { state ->
+            kmRegisterResourceCleaner(this) { state.release() }
+        }
+
+    public override fun close() {
         this.drop()
+    }
+
+    public override fun disarmCleaner() {
+        this.handleState.armed = false
+        this.cleaner.disarm()
     }
 
     /**
      * Returns the pointer to be written into to initialize the [Rc].
      */
     public open fun dataPtr(): MutPtr {
+        val entry = RcInnerSlotTable.get<T>(this.ptr.rawAddress)
+        if (entry != null) {
+            return MutPtr(entry.dataAddr(), this.ptr.rawMeta)
+        }
         val offset = dataOffsetAlignment(this.layoutForValue.alignment())
         // ignore-tidy-undocumented-unchecked
         return mutPtrFromRustCast(this.ptr.asPtr().byteAdd(offset))
@@ -3836,21 +4451,22 @@ public open class UniqueRcUninit<T, A : Allocator> internal constructor(
      * The data must have been initialized (by writing to [Self.dataPtr]).
      */
     public open fun intoRc(): Rc<T, A> {
-        val thisRef = this
-        val ptr = thisRef.ptr
-        val alloc = thisRef.alloc.take()!!
+        val ptr = this.ptr
+        val alloc = (this.alloc.also { this.alloc = null })!!
+        this.disarmCleaner()
         // SAFETY: The pointer is valid as per `UniqueRcUninit.new`, and the caller is responsible
         // for having initialized the data.
         return Rc.fromPtrIn(ptr.asPtr(), alloc)
     }
 
-    public open fun drop() {
+    public override fun drop() {
         // SAFETY:
         // * new() produced a pointer safe to deallocate.
         // * We own the pointer unless intoRc() was called, which forgets us.
-        run {
-            (this.alloc.also { this.alloc = null })!!.deallocate(this.ptr.cast(), rcInnerLayoutForValueLayout(this.layoutForValue))
-        }
+        if (!this.handleState.armed) return
+        this.disarmCleaner()
+        val currentAlloc = this.alloc.also { this.alloc = null } ?: return
+        releaseUniqueUninitRef(this.ptr.rawAddress, currentAlloc, rcInnerLayoutForValueLayout(this.layoutForValue))
     }
 
     public companion object {
@@ -3858,19 +4474,20 @@ public open class UniqueRcUninit<T, A : Allocator> internal constructor(
             ptr: NonNull,
             layoutForValue: Layout,
             alloc: A?,
-        ): UniqueRcUninit<T, A> = UniqueRcUninit<T, A>(
-            ptrCtorArg = ptr,
-            layoutForValue = layoutForValue,
-            alloc = alloc,
-        )
+        ): UniqueRcUninit<T, A> =
+            UniqueRcUninit<T, A>(
+                ptrCtorArg = ptr,
+                layoutForValue = layoutForValue,
+                alloc = alloc,
+            )
 
         /**
          * Allocates a RcInner with layout suitable to contain `forValue` or a clone of it.
          */
-        public fun <T, A : Allocator> new(forValue: T, alloc: A): UniqueRcUninit<T, A> {
-            val layout = Layout.forValue(forValue)
+        public fun <T, A : Allocator> new(forValue: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): UniqueRcUninit<T, A> {
+            val layout = safeValueLayout(typeLayoutT)
             // ignore-tidy-undocumented-unchecked
-            val ptr = Rc.allocateForLayout(layout, { layoutForRcInner -> alloc.allocate(layoutForRcInner) }, { mem -> mem.withMetadataOf(constPtrFromRustCast(forValue)) })
+            val ptr = Rc.allocateForLayout(layout, { layoutForRcInner -> alloc.allocate(layoutForRcInner) }, { mem -> mem.cast() })
             return UniqueRcUninit(ptr = NonNull.new(ptr)!!, layoutForValue = layout, alloc = alloc)
         }
 
@@ -3878,37 +4495,42 @@ public open class UniqueRcUninit<T, A : Allocator> internal constructor(
          * Allocates a RcInner with layout suitable to contain `forValue` or a clone of it,
          * returning an error if allocation fails.
          */
-        public fun <T, A : Allocator> tryNew(forValue: T, alloc: A): Result<UniqueRcUninit<T, A>, AllocError> {
-            val layout = Layout.forValue(forValue)
+        @Suppress("UNUSED_PARAMETER")
+        public fun <T, A : Allocator> tryNew(forValue: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<UniqueRcUninit<T, A>, AllocError> {
+            val layout = safeValueLayout(typeLayoutT)
             // ignore-tidy-undocumented-unchecked
-            val ptr = when (val tryResult = Rc.tryAllocateForLayout(layout, { layoutForRcInner -> alloc.allocate(layoutForRcInner) }, { mem -> mem.withMetadataOf(constPtrFromRustCast(forValue)) })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<UniqueRcUninit<T, A>, AllocError>(tryResult.errValue()) }
-            return Result.Ok<UniqueRcUninit<T, A>, AllocError>(UniqueRcUninit(ptr = NonNull.new(ptr)!!, layoutForValue = layout, alloc = alloc))
+            val ptr =
+                when (val tryResult = Rc.tryAllocateForLayout<T>(layout, { layoutForRcInner -> alloc.allocate(layoutForRcInner) }, { mem -> mem.cast() })) {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> return Result.Err(tryResult.value)
+                }
+            return Result.Ok(UniqueRcUninit(ptr = NonNull.new(ptr)!!, layoutForValue = layout, alloc = alloc))
         }
     }
 }
 
-public fun <T : Allocator, A : Allocator> Rc<T, A>.allocate(layout: Layout): Result<NonNull, AllocError> = this.allocate(layout)
+public fun <T : Allocator, A : Allocator> Rc<T, A>.allocate(layout: Layout): Result<NonNull, AllocError> = this.deref().allocate(layout)
 
-public fun <T : Allocator, A : Allocator> Rc<T, A>.allocateZeroed(layout: Layout): Result<NonNull, AllocError> = this.allocateZeroed(layout)
+public fun <T : Allocator, A : Allocator> Rc<T, A>.allocateZeroed(layout: Layout): Result<NonNull, AllocError> = this.deref().allocateZeroed(layout)
 
 public fun <T : Allocator, A : Allocator> Rc<T, A>.deallocate(ptr: NonNull, layout: Layout) {
     // SAFETY: the safety contract must be upheld by the caller
-    this.deallocate(ptr, layout)
+    this.deref().deallocate(ptr, layout)
 }
 
 public fun <T : Allocator, A : Allocator> Rc<T, A>.grow(ptr: NonNull, oldLayout: Layout, newLayout: Layout): Result<NonNull, AllocError> {
     // SAFETY: the safety contract must be upheld by the caller
-    return this.grow(ptr, oldLayout, newLayout)
+    return this.deref().grow(ptr, oldLayout, newLayout)
 }
 
 public fun <T : Allocator, A : Allocator> Rc<T, A>.growZeroed(ptr: NonNull, oldLayout: Layout, newLayout: Layout): Result<NonNull, AllocError> {
     // SAFETY: the safety contract must be upheld by the caller
-    return this.growZeroed(ptr, oldLayout, newLayout)
+    return this.deref().growZeroed(ptr, oldLayout, newLayout)
 }
 
 public fun <T : Allocator, A : Allocator> Rc<T, A>.shrink(ptr: NonNull, oldLayout: Layout, newLayout: Layout): Result<NonNull, AllocError> {
     // SAFETY: the safety contract must be upheld by the caller
-    return this.shrink(ptr, oldLayout, newLayout)
+    return this.deref().shrink(ptr, oldLayout, newLayout)
 }
 
 /**
