@@ -15,6 +15,7 @@ import kotlin.math.pow
 import kotlin.math.round
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tan
 import kotlin.math.truncate
 import kotlin.math.withSign
 
@@ -853,6 +854,8 @@ internal object KmLinearMemoryArena {
     fun sinf64(x: Double): Double = sin(x)
     fun cosf32(x: Float): Float = cos(x)
     fun cosf64(x: Double): Double = cos(x)
+    fun tanf32(x: Float): Float = tan(x)
+    fun tanf64(x: Double): Double = tan(x)
     fun expf32(x: Float): Float = exp(x)
     fun expf64(x: Double): Double = exp(x)
     fun exp2f32(x: Float): Float = (2.0f).pow(x)

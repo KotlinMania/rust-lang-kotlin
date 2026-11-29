@@ -534,6 +534,12 @@ private external fun wasmKmCosf32(x: Double): Double
 @JsFun("(x) => globalThis.kmCoreNapiV2.kmCosf64(x)")
 private external fun wasmKmCosf64(x: Double): Double
 
+@JsFun("(x) => globalThis.kmCoreNapiV2.kmTanf32(x)")
+private external fun wasmKmTanf32(x: Double): Double
+
+@JsFun("(x) => globalThis.kmCoreNapiV2.kmTanf64(x)")
+private external fun wasmKmTanf64(x: Double): Double
+
 @JsFun("(x) => globalThis.kmCoreNapiV2.kmExpf32(x)")
 private external fun wasmKmExpf32(x: Double): Double
 
@@ -1371,6 +1377,10 @@ public actual fun kmCosf32(x: Float): Float =
     if (kmCoreNapiAvailable) wasmKmCosf32(x.toDouble()).toFloat() else KmLinearMemoryArena.cosf32(x)
 public actual fun kmCosf64(x: Double): Double =
     if (kmCoreNapiAvailable) wasmKmCosf64(x) else KmLinearMemoryArena.cosf64(x)
+public actual fun kmTanf32(x: Float): Float =
+    if (kmCoreNapiAvailable) wasmKmTanf32(x.toDouble()).toFloat() else KmLinearMemoryArena.tanf32(x)
+public actual fun kmTanf64(x: Double): Double =
+    if (kmCoreNapiAvailable) wasmKmTanf64(x) else KmLinearMemoryArena.tanf64(x)
 public actual fun kmExpf32(x: Float): Float =
     if (kmCoreNapiAvailable) wasmKmExpf32(x.toDouble()).toFloat() else KmLinearMemoryArena.expf32(x)
 public actual fun kmExpf64(x: Double): Double =

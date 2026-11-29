@@ -277,6 +277,8 @@ public expect fun kmSinf32(x: Float): Float
 public expect fun kmSinf64(x: Double): Double
 public expect fun kmCosf32(x: Float): Float
 public expect fun kmCosf64(x: Double): Double
+public expect fun kmTanf32(x: Float): Float
+public expect fun kmTanf64(x: Double): Double
 public expect fun kmExpf32(x: Float): Float
 public expect fun kmExpf64(x: Double): Double
 public expect fun kmExp2f32(x: Float): Float

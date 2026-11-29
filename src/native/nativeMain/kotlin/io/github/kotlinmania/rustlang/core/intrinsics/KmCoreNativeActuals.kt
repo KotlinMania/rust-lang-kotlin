@@ -739,6 +739,12 @@ public actual fun kmCosf32(x: Float): Float =
 public actual fun kmCosf64(x: Double): Double =
     io.github.kotlinmania.rustlang.core.intrinsics.cinterop
         .kmCosf64(x)
+public actual fun kmTanf32(x: Float): Float =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmTanf32(x)
+public actual fun kmTanf64(x: Double): Double =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmTanf64(x)
 public actual fun kmExpf32(x: Float): Float =
     io.github.kotlinmania.rustlang.core.intrinsics.cinterop
         .kmExpf32(x)
