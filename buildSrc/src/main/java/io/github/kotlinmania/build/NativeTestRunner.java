@@ -319,7 +319,7 @@ public final class NativeTestRunner {
                 .replace("@BINARY@", shellQuote(binary))
                 .replace("@TEMPORARY@", shellQuote(temporaryDirectory))
                 .replace("@WORKING@", shellQuote(workingDirectory));
-        return List.of("/bin/sh -c " + shellQuote(script));
+        return List.of("/bin/sh", "-c", script);
     }
 
     public static int run(String... arguments) {
@@ -400,9 +400,13 @@ public final class NativeTestRunner {
                 receipt.put("guestId", guest.id());
                 receipt.put("guestName", guest.name());
                 receipt.put("guestBinary", guestBinary);
-                List<String> command = new ArrayList<>(List.of(parallels.toString(), "exec", guest.id(), "--current-user"));
+                List<String> command = new ArrayList<>(List.of(parallels.toString(), "exec", guest.id()));
+                if (options.target().equals("mingwX64")) {
+                    command.add("--current-user");
+                }
                 List<String> launcher = guestCommand(
                         options.target(), digest, guestBinary, guestTemporary, guestWorking, options.timeoutSeconds());
+                String input;
                 if (options.target().equals("mingwX64")) {
                     // Keep the Parallels command short: long encoded commands exceed its guest argument limit.
                     Path script = temporary.resolve("run-native-tests.ps1");
@@ -410,12 +414,15 @@ public final class NativeTestRunner {
                             StandardCharsets.UTF_16LE), StandardCharsets.UTF_8);
                     command.addAll(List.of("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                             "-File", guestPath(script, options.target())));
+                    input = Json.stringify(Map.of("binary", guestBinary, "temporaryDirectory", guestTemporary,
+                            "workingDirectory", guestWorking)) + "\n";
                 } else {
-                    command.addAll(launcher);
+                    // Write the Linux runner script into the shared temporary directory so prlctl exec needs neither long args nor stdin piping.
+                    Path script = temporary.resolve("run-native-tests.sh");
+                    Files.writeString(script, launcher.getLast() + "\n", StandardCharsets.UTF_8);
+                    command.addAll(List.of("/bin/sh", guestPath(script, options.target())));
+                    input = "";
                 }
-                String input = options.target().equals("mingwX64")
-                        ? Json.stringify(Map.of("binary", guestBinary, "temporaryDirectory", guestTemporary,
-                                "workingDirectory", guestWorking)) + "\n" : "";
                 result = execute(command, binary.getParent(), temporaryEnvironment(temporary), input,
                         hostTimeout, options.reportDirectory());
                 output = result.output();
@@ -725,10 +732,16 @@ public final class NativeTestRunner {
         try {
             ProcessBuilder builder = new ProcessBuilder(command).directory(workingDirectory.toFile())
                     .redirectErrorStream(true).redirectOutput(capture.toFile());
+            if (input.isEmpty()) {
+                builder.redirectInput(ProcessBuilder.Redirect.from(
+                        Path.of(hostOperatingSystem().equals("Windows") ? "NUL" : "/dev/null").toFile()));
+            }
             builder.environment().putAll(environment);
             process = builder.start();
-            try (OutputStream standardInput = process.getOutputStream()) {
-                standardInput.write(input.getBytes(StandardCharsets.UTF_8));
+            if (!input.isEmpty()) {
+                try (OutputStream standardInput = process.getOutputStream()) {
+                    standardInput.write(input.getBytes(StandardCharsets.UTF_8));
+                }
             }
             boolean finished = process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS);
             if (!finished) {
