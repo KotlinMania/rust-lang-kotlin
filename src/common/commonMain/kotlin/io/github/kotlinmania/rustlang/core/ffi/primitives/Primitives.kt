@@ -8,7 +8,7 @@ package io.github.kotlinmania.rustlang.core.ffi.primitives
 
 // `@doc(cfg(true))` is used to prevent rustdoc from displaying a "Available on ..." box.
 // The implementation of these constants is target-specific, but every target does define them.
-public typealias CChar = Byte
+public typealias CChar = UByte
 
 public typealias CSchar = Byte
 
