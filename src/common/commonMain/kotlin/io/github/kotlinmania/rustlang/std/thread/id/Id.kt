@@ -8,7 +8,6 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicU64
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering
 import io.github.kotlinmania.rustlang.core.sync.atomic.compareExchangeWeak
-import io.github.kotlinmania.rustlang.core.sync.atomic.load
 
 /**
  * A unique identifier for a running thread.
@@ -26,11 +25,15 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.load
  * ```kotlin
  * import std.thread
  *
- * val otherThread = thread.spawn({
- *     currentId()
- * })
- * val otherThreadId = otherThread.join().unwrap()
- * check(currentId() != otherThreadId)
+ * internal expect fun currentThreadBoundToken(): Any
+ *
+ * public fun doctestEntry() {
+ *     val otherThread = thread.spawn({
+ *         currentThreadBoundToken()
+ *     })
+ *     val otherThreadId = otherThread.join().unwrap()
+ *     check(currentThreadBoundToken() != otherThreadId)
+ * }
  * ```
  */
 public open class ThreadId internal constructor(
@@ -41,7 +44,7 @@ public open class ThreadId internal constructor(
 
     public var field0: NonZero<ULong, NonZeroU64Inner>
         get() = value
-        set(v) {
+        internal set(v) {
             value = v
         }
 
@@ -59,7 +62,16 @@ public open class ThreadId internal constructor(
      */
     public open fun asU64(): NonZero<ULong, NonZeroU64Inner> = this.value
 
+    override fun equals(other: Any?): Boolean =
+        other is ThreadId && value.get() == other.value.get()
+
+    override fun hashCode(): Int = value.get().hashCode()
+
+    override fun toString(): String = "ThreadId(${value.get()})"
+
     public companion object {
+        private val THREAD_ID_COUNTER: AtomicU64 = AtomicU64.new(0uL)
+
         public operator fun invoke(
             value: NonZero<ULong, NonZeroU64Inner>,
         ): ThreadId =
@@ -72,20 +84,17 @@ public open class ThreadId internal constructor(
             fun exhausted(): Nothing {
                 error("failed to generate unique thread ID: bitspace exhausted")
             }
-            val COUNTER: AtomicU64 = AtomicU64.new(0uL)
-            var last = COUNTER.load(Ordering.Relaxed)
+            var last = THREAD_ID_COUNTER.load(Ordering.Relaxed)
             while (true) {
                 val id = last.checkedAdd(1uL) ?: exhausted()
-                run {
-                    val matchVal = COUNTER.compareExchangeWeak(last, id, Ordering.Relaxed, Ordering.Relaxed)
-                    when (matchVal) {
-                        is Result.Ok<*, *> -> {
-                            return ThreadId((NonZero.new<NonZeroU64Inner, ULong>(id))!!)
-                        }
-                        is Result.Err<*, *> -> {
-                            val id1 = matchVal.errValue()
-                            last = id1
-                        }
+                val matchVal = THREAD_ID_COUNTER.compareExchangeWeak(last, id, Ordering.Relaxed, Ordering.Relaxed)
+                when (matchVal) {
+                    is Result.Ok<*, *> -> {
+                        return ThreadId(NonZero.new<NonZeroU64Inner, ULong>(id)!!)
+                    }
+                    is Result.Err<*, *> -> {
+                        val id1 = matchVal.errValue()
+                        last = id1
                     }
                 }
             }
