@@ -3,28 +3,13 @@ package io.github.kotlinmania.rustlang.std.sync.oncelock
 
 import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
+import io.github.kotlinmania.rustlang.core.fmt.Error
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
-import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.std.sync.once.Once
 import io.github.kotlinmania.rustlang.std.sync.once.OnceExclusiveState
-
-public open class OnceLockInsertError<T>(
-    public val current: T,
-    public val value: T,
-) {
-    public operator fun component1(): T = current
-
-    public operator fun component2(): T = value
-
-    override fun equals(other: Any?): Boolean =
-        other is OnceLockInsertError<*> && current == other.current && value == other.value
-
-    override fun hashCode(): Int = 31 * (current?.hashCode() ?: 0) + (value?.hashCode() ?: 0)
-
-    override fun toString(): String = "OnceLockInsertError(current=$current, value=$value)"
-}
 
 /**
  * A synchronization primitive which can nominally be written to only once.
@@ -99,7 +84,7 @@ public open class OnceLockInsertError<T>(
  *     for (unused in 0 until thread.availableParallelism().unwrap().get()) {
  *         s.spawn({
  *             while (true) {
- *                 val matchVal = COUNTER.fetchAdd(1, Ordering.Relaxed)
+ *                 val matchVal = COUNTER.fetchAdd(1u, Ordering.Relaxed)
  *                 if (!(matchVal in 0 until LEN)) break
  *                 val i = matchVal
  *                 LIST.push(i)
@@ -136,8 +121,7 @@ public open class OnceLock<T> internal constructor(
      * ```
      */
     public var marker: Unit,
-) : Drop,
-    AutoCloseable {
+) : AutoCloseable {
     // Whether or not the value is initialized is tracked by `once.isCompleted()`.
     public var value: UnsafeCell<MaybeUninit<T>> = valueCtorArg
         internal set
@@ -226,9 +210,17 @@ public open class OnceLock<T> internal constructor(
      * ```
      */
     public open fun set(value: T): Result<Unit, T> =
-        when (val matchVal = this.tryInsert(value)) {
-            is Result.Ok<*, *> -> Result.Ok(Unit)
-            is Result.Err<*, *> -> Result.Err(matchVal.errValue().value)
+        run {
+            val matchVal = this.tryInsert(value)
+            when (matchVal) {
+                is Result.Ok<*, *> -> {
+                    Result.Ok<Unit, T>(Unit)
+                }
+                is Result.Err<*, *> -> {
+                    val value1 = matchVal.errValue().second
+                    Result.Err<Unit, T>(value1)
+                }
+            }
         }
 
     /**
@@ -261,17 +253,15 @@ public open class OnceLock<T> internal constructor(
      * }
      * ```
      */
-    public open fun tryInsert(value: T): Result<T, OnceLockInsertError<T>> {
-        var consumed = false
-        val res =
-            this.getOrInit {
-                consumed = true
-                value
+    public open fun tryInsert(value: T): Result<T, Pair<T, T>> {
+        var value1 = value
+        val res = this.getOrInit({ (value1.also { value1 = null })!! })
+        return when (value1) {
+            null -> Result.Ok<T, Pair<T, T>>(res)
+            else -> {
+                val value2 = value1
+                Result.Err<T, Pair<T, T>>(Pair(res, value2))
             }
-        return if (consumed) {
-            Result.Ok(res)
-        } else {
-            Result.Err(OnceLockInsertError(res, value))
         }
     }
 
@@ -306,8 +296,10 @@ public open class OnceLock<T> internal constructor(
      */
     public open fun getOrInit(f: () -> T): T =
         when (val matchVal = this.getOrTryInit({ Result.Ok<T, Nothing>(f()) })) {
-            is Result.Ok<*, *> -> matchVal.okValue()
-            is Result.Err<*, *> -> error("unreachable")
+            is Result.Ok<*, *> -> {
+                val value = matchVal.okValue()
+                value
+            }
         }
 
     /**
@@ -342,8 +334,10 @@ public open class OnceLock<T> internal constructor(
      */
     public open fun getMutOrInit(f: () -> T): T =
         when (val matchVal = this.getMutOrTryInit({ Result.Ok<T, Nothing>(f()) })) {
-            is Result.Ok<*, *> -> matchVal.okValue()
-            is Result.Err<*, *> -> error("unreachable")
+            is Result.Ok<*, *> -> {
+                val value = matchVal.okValue()
+                value
+            }
         }
 
     /**
@@ -393,10 +387,10 @@ public open class OnceLock<T> internal constructor(
         }
         when (val tryResult = this.initialize(f)) {
             is Result.Ok<*, *> -> tryResult.okValue()
-            is Result.Err<*, *> -> return Result.Err(tryResult.errValue())
+            is Result.Err<*, *> -> return Result.Err<T, E>(tryResult.errValue())
         }
         // SAFETY: The inner value has been initialized
-        return Result.Ok(this.getUnchecked())
+        return Result.Ok<T, E>(this.getUnchecked())
     }
 
     /**
@@ -416,9 +410,6 @@ public open class OnceLock<T> internal constructor(
      * # Examples
      *
      * ```kotlin
-     * import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-     * import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
-     * import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
      * import std.sync.OnceLock
      *
      * @feature(onceCellGetMut)
@@ -438,11 +429,11 @@ public open class OnceLock<T> internal constructor(
         if (this.getMut() == null) {
             when (val tryResult = this.initialize(f)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
-                is Result.Err<*, *> -> return Result.Err(tryResult.errValue())
+                is Result.Err<*, *> -> return Result.Err<T, E>(tryResult.errValue())
             }
         }
         // SAFETY: The inner value has been initialized
-        return Result.Ok(this.getUncheckedMut())
+        return Result.Ok<T, E>(this.getUncheckedMut())
     }
 
     /**
@@ -486,10 +477,11 @@ public open class OnceLock<T> internal constructor(
      */
     public open fun take(): T? =
         if (this.initializedMut()) {
-            val v = this.value.value.assumeInit()
-            this.value.value = MaybeUninit.uninit(UnresolvedTypeLayout())
             this.once = Once.new()
-            v
+            // SAFETY: `self.value` is initialized and contains a valid `T`.
+            // `self.once` is reset, so `initialized()` will be false again
+            // which prevents the value from being read twice.
+            this.value.getMut().assumeInitRead()
         } else {
             null
         }
@@ -506,25 +498,28 @@ public open class OnceLock<T> internal constructor(
     }
 
     public open fun <E> initialize(f: () -> Result<T, E>): Result<Unit, E> {
-        var res: Result<Unit, E> = Result.Ok(Unit)
+        var res: Result<Unit, E> = Result.Ok<Unit, E>(Unit)
         val slot = this.value
         // Ignore poisoning from other threads
         // If another thread panics, then we'll be able to run our closure
-        this.once.callOnceForce { p ->
-            when (val matchVal = f()) {
-                is Result.Ok<*, *> -> {
-                    val v = matchVal.okValue()
-                    slot.value.write(v)
-                }
-                is Result.Err<*, *> -> {
-                    val e = matchVal.errValue()
-                    res = Result.Err(e)
-                    // Treat the underlying `Once` as poisoned since we
-                    // failed to initialize our value.
-                    p.poison()
+        this.once.callOnceForce({ p ->
+            run {
+                val matchVal = f()
+                when (matchVal) {
+                    is Result.Ok<*, *> -> {
+                        val value = matchVal.okValue()
+                        (slot.get()).write(value)
+                    }
+                    is Result.Err<*, *> -> {
+                        val e = matchVal.errValue()
+                        res = Result.Err<Unit, E>(e)
+                        // Treat the underlying `Once` as poisoned since we
+                        // failed to initialize our value.
+                        p.poison()
+                    }
                 }
             }
-        }
+        })
         return res
     }
 
@@ -552,7 +547,7 @@ public open class OnceLock<T> internal constructor(
      */
     public open fun getUnchecked(): T {
         check(this.initialized())
-        return this.value.value.assumeInitRef()
+        return (this.value.get()).assumeInitRef()
     }
 
     /**
@@ -580,7 +575,7 @@ public open class OnceLock<T> internal constructor(
      */
     public open fun getUncheckedMut(): T {
         check(this.initializedMut())
-        return this.value.value.assumeInitMut()
+        return this.value.getMut().assumeInitMut()
     }
 
     // Why do we need `T: Send`?
@@ -589,17 +584,22 @@ public open class OnceLock<T> internal constructor(
     // then destroyed by A. That is, destructor observes
     // a sent value.
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> {
         val d = DebugTuple(f, "OnceLock")
         when (val matchVal = this.get()) {
             null -> d.field("<uninit>")
-            else -> d.field(matchVal)
+            else -> {
+                val v = matchVal
+                d.field(v)
+            }
         }
-        d.finish()
-        return Result.Ok(Unit)
+        return run {
+            d.finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
     }
 
-    public open fun clone(): OnceLock<T> = this.get()?.let { OnceLock.from(it) } ?: OnceLock.new()
+    public open fun clone(): OnceLock<T> = this.get().mapOrDefault(OnceLock::from)
 
     /**
      * Equality for two `OnceLock`s.
@@ -622,20 +622,12 @@ public open class OnceLock<T> internal constructor(
      */
     public open fun eq(other: OnceLock<T>): Boolean = this.get() == other.get()
 
-    override fun equals(other: Any?): Boolean = other is OnceLock<*> && this.get() == other.get()
-
-    override fun hashCode(): Int = this.get()?.hashCode() ?: 0
-
-    override fun toString(): String = "OnceLock(${this.get() ?: "<uninit>"})"
-
-    public override fun drop() {
+    public open fun drop() {
         if (this.initializedMut()) {
-            val v = this.value.value.assumeInitRead()
-            this.value.value = MaybeUninit.uninit(UnresolvedTypeLayout())
-            this.once = Once.new()
-            if (v is Drop) {
-                v.drop()
-            }
+            // SAFETY: The cell is initialized and being dropped, so it can't
+            // be accessed again. We also don't touch the `T` other than
+            // dropping it, which validates our usage of @mayDangle.
+            this.value.getMut().assumeInitDrop()
         }
     }
 
@@ -654,8 +646,7 @@ public open class OnceLock<T> internal constructor(
         /**
          * Creates a new uninitialized cell.
          */
-        public fun <T> new(): OnceLock<T> =
-            OnceLock(once = Once.new(), value = UnsafeCell(MaybeUninit.uninit(UnresolvedTypeLayout())), marker = Unit)
+        public fun <T> new(): OnceLock<T> = OnceLock(once = Once.new(), value = UnsafeCell.new(MaybeUninit.uninit(PrimitiveLayouts.U8)), marker = Unit)
 
         /**
          * Creates a new initialized cell.
@@ -677,8 +668,7 @@ public open class OnceLock<T> internal constructor(
          * }
          * ```
          */
-        public fun <T> newInit(initValue: T): OnceLock<T> =
-            OnceLock(once = Once.newComplete(), value = UnsafeCell(MaybeUninit.new(initValue, UnresolvedTypeLayout())), marker = Unit)
+        public fun <T> newInit(initValue: T): OnceLock<T> = OnceLock(once = Once.newComplete(), value = UnsafeCell.new(MaybeUninit.new(initValue, UnresolvedTypeLayout<T>())), marker = Unit)
 
         /**
          * Creates a new uninitialized cell.
@@ -712,7 +702,6 @@ public open class OnceLock<T> internal constructor(
          * }
          * ```
          */
-        public fun <T> from(value: T): OnceLock<T> =
-            OnceLock(once = Once.newComplete(), value = UnsafeCell(MaybeUninit.new(value, UnresolvedTypeLayout())), marker = Unit)
+        public fun <T> from(value: T): OnceLock<T> = OnceLock(once = Once.newComplete(), value = UnsafeCell.new(MaybeUninit.new(value, UnresolvedTypeLayout<T>())), marker = Unit)
     }
 }

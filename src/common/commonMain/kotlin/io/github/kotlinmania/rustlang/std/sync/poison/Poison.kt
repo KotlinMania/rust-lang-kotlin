@@ -1,6 +1,7 @@
 // port-lint: source sync/poison.rs
 package io.github.kotlinmania.rustlang.std.sync.poison
 
+import io.github.kotlinmania.rustlang.core.error.Error
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicBool
@@ -162,17 +163,18 @@ public open class Guard(
  */
 public open class PoisonError<T>(
     public var data: T,
-) {
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+    public var never: Nothing,
+) : Error {
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
             DebugStruct(f, "PoisonError").finishNonExhaustive()
-            Result.Ok(Unit)
+            Result.Ok<Unit, Error>(Unit)
         }
 
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> =
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Error> =
         run {
             f.append("poisoned lock: another task failed inside")
-            Result.Ok(Unit)
+            Result.Ok<Unit, Error>(Unit)
         }
 
     /**
@@ -230,7 +232,7 @@ public open class PoisonError<T>(
  * can occur while trying to acquire a lock, from the [tryLock] method on a
  * [Mutex] or the [tryRead] and [tryWrite] methods on an [RwLock].
  */
-public sealed class TryLockError<T> {
+public sealed class TryLockError<T> : Error {
     /**
      * The lock could not be acquired because another thread failed while holding
      * the lock.
@@ -243,39 +245,34 @@ public sealed class TryLockError<T> {
      * The lock could not be acquired at this time because the operation would
      * otherwise block.
      */
-    public class WouldBlock<T> : TryLockError<T>() {
-        override fun equals(other: Any?): Boolean = other is WouldBlock<*>
+    public class WouldBlock<T> : TryLockError<T>()
 
-        override fun hashCode(): Int = 0
-
-        override fun toString(): String = "WouldBlock"
-    }
-
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         when (this) {
             is TryLockError.Poisoned<*> ->
                 run {
                     f.append("Poisoned(..)")
-                    Result.Ok(Unit)
+                    Result.Ok<Unit, Error>(Unit)
                 }
             is TryLockError.WouldBlock<*> ->
                 run {
                     f.append("WouldBlock")
-                    Result.Ok(Unit)
+                    Result.Ok<Unit, Error>(Unit)
                 }
         }
 
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> {
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Error> =
         when (this) {
-            is TryLockError.Poisoned<*> -> f.append("poisoned lock: another task failed inside")
-            is TryLockError.WouldBlock<*> -> f.append("try_lock failed because the operation would block")
-        }
-        return Result.Ok(Unit)
-    }
+            is TryLockError.Poisoned<*> -> "poisoned lock: another task failed inside"
+            is TryLockError.WouldBlock<*> -> "try_lock failed because the operation would block"
+        }.fmt(f)
 
-    public open fun cause(): Any? =
+    public override fun cause(): Error? =
         when (this) {
-            is TryLockError.Poisoned<*> -> this.value
+            is TryLockError.Poisoned<*> -> {
+                val (p) = this as TryLockError.Poisoned<T>
+                p
+            }
             else -> null
         }
 
@@ -308,7 +305,14 @@ public typealias LockResult<T> = Result<T, PoisonError<T>>
 public typealias TryLockResult<Guard> = Result<Guard, TryLockError<Guard>>
 
 public fun <T, U> mapResult(result: LockResult<T>, f: (T) -> U): LockResult<U> =
-    when (result) {
-        is Result.Ok -> Result.Ok(f(result.value))
-        is Result.Err -> Result.Err(PoisonError.new(f(result.value.data)))
+    when {
+        result is Result.Ok<*, *> -> {
+            val t = result.okValue()
+            Result.Ok(f(t))
+        }
+        else -> {
+            val errValueVal = (result as Result.Err<*, *>).errValue()
+            val data = errValueVal.data
+            Result.Err(PoisonError.new(f(data)))
+        }
     }
