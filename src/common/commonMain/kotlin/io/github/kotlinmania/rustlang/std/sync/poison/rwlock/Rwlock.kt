@@ -4,16 +4,11 @@ package io.github.kotlinmania.rustlang.std.sync.poison.rwlock
 import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
-import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.mem.drop
-import io.github.kotlinmania.rustlang.core.mem.needsDrop
+import io.github.kotlinmania.rustlang.core.intrinsics.KmForgettableResource
+import io.github.kotlinmania.rustlang.core.intrinsics.KmResourceCleaner
+import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
+import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asMut
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.read
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.replace
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
-import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.std.sync.poison.Flag
 import io.github.kotlinmania.rustlang.std.sync.poison.Guard
@@ -22,6 +17,8 @@ import io.github.kotlinmania.rustlang.std.sync.poison.PoisonError
 import io.github.kotlinmania.rustlang.std.sync.poison.TryLockError
 import io.github.kotlinmania.rustlang.std.sync.poison.TryLockResult
 import io.github.kotlinmania.rustlang.std.sync.poison.mapResult
+import io.github.kotlinmania.rustlang.std.thread.functions.enterPanic
+import io.github.kotlinmania.rustlang.std.thread.functions.exitPanic
 
 // // current active reader locks.
 
@@ -137,16 +134,19 @@ public open class RwLock<T>(
      * ```
      */
     public open fun getCloned(): Result<T, PoisonError<Unit>> =
-        run {
-            val matchVal = this.read()
-            when (matchVal) {
-                is Result.Ok<*, *> -> {
-                    val guard = matchVal.okValue()
-                    Result.Ok<T, PoisonError<Unit>>(guard.clone())
+        when (val matchVal = this.read()) {
+            is Result.Ok<*, *> -> {
+                val guard = matchVal.okValue()
+                try {
+                    Result.Ok(guard.value.clone())
+                } finally {
+                    guard.drop()
                 }
-                is Result.Err<*, *> -> {
-                    Result.Err<T, PoisonError<Unit>>(PoisonError.new(Unit))
-                }
+            }
+            is Result.Err<*, *> -> {
+                val guard = matchVal.errValue().intoInner()
+                guard.drop()
+                Result.Err(PoisonError.new(Unit))
             }
         }
 
@@ -174,24 +174,9 @@ public open class RwLock<T>(
      * ```
      */
     public open fun set(value: T): Result<Unit, PoisonError<T>> =
-        if (needsDrop<T>()) {
-            // If the contained value has non-trivial destructor, we
-            // call that destructor after the lock being released.
-            this.replace(value).map({ drop(it) })
-        } else {
-            run {
-                val matchVal = this.write()
-                when (matchVal) {
-                    is Result.Ok<*, *> -> {
-                        val guard = matchVal.okValue()
-                        guard = value
-                        Result.Ok<Unit, PoisonError<T>>(Unit)
-                    }
-                    is Result.Err<*, *> -> {
-                        Result.Err<Unit, PoisonError<T>>(PoisonError.new(value))
-                    }
-                }
-            }
+        when (val matchVal = this.replace(value)) {
+            is Result.Ok<*, *> -> Result.Ok(Unit)
+            is Result.Err<*, *> -> Result.Err(matchVal.errValue())
         }
 
     /**
@@ -217,19 +202,21 @@ public open class RwLock<T>(
      * ```
      */
     public open fun replace(value: T): LockResult<T> =
-        run {
-            val matchVal = this.write()
-            when (matchVal) {
-                is Result.Ok<*, *> -> {
-                    val guard = matchVal.okValue()
-                    Result.Ok(
-                        io.github.kotlinmania.rustlang.core.mem
-                            .replace(guard, value),
-                    )
+        when (val matchVal = this.write()) {
+            is Result.Ok<*, *> -> {
+                val guard = matchVal.okValue()
+                try {
+                    val old = guard.value
+                    guard.value = value
+                    Result.Ok(old)
+                } finally {
+                    guard.drop()
                 }
-                is Result.Err<*, *> -> {
-                    Result.Err(PoisonError.new(value))
-                }
+            }
+            is Result.Err<*, *> -> {
+                val pErr = matchVal.errValue()
+                pErr.intoInner().drop()
+                Result.Err(PoisonError.new(value))
             }
         }
 
@@ -324,19 +311,15 @@ public open class RwLock<T>(
      * }
      * ```
      */
-    public open fun tryRead(): TryLockResult<RwLockReadGuard<T>> {
-        return if (this.inner.tryRead()) {
-            Result.Ok(
-                when (val tryResult = RwLockReadGuard.new(this)) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return Result.Err(tryResult.errValue())
-                    else -> error("Unexpected Result variant: $tryResult")
-                },
-            )
+    public open fun tryRead(): TryLockResult<RwLockReadGuard<T>> =
+        if (this.inner.tryRead()) {
+            when (val tryResult = RwLockReadGuard.new(this)) {
+                is Result.Ok<*, *> -> Result.Ok(tryResult.okValue())
+                is Result.Err<*, *> -> Result.Err(TryLockError.from(tryResult.errValue()))
+            }
         } else {
             Result.Err(TryLockError.WouldBlock())
         }
-    }
 
     /**
      * Locks this `RwLock` with exclusive write access, blocking the current
@@ -414,19 +397,15 @@ public open class RwLock<T>(
      * check(lock.tryWrite().isErr())
      * ```
      */
-    public open fun tryWrite(): TryLockResult<RwLockWriteGuard<T>> {
-        return if (this.inner.tryWrite()) {
-            Result.Ok(
-                when (val tryResult = RwLockWriteGuard.new(this)) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return Result.Err(tryResult.errValue())
-                    else -> error("Unexpected Result variant: $tryResult")
-                },
-            )
+    public open fun tryWrite(): TryLockResult<RwLockWriteGuard<T>> =
+        if (this.inner.tryWrite()) {
+            when (val tryResult = RwLockWriteGuard.new(this)) {
+                is Result.Ok<*, *> -> Result.Ok(tryResult.okValue())
+                is Result.Err<*, *> -> Result.Err(TryLockError.from(tryResult.errValue()))
+            }
         } else {
             Result.Err(TryLockError.WouldBlock())
         }
-    }
 
     /**
      * Determines whether the lock is poisoned.
@@ -444,7 +423,7 @@ public open class RwLock<T>(
      * val lock = RwLock.new(0)
      * val cLock = lock
      * thread.spawn({
-     *     val lock1 = cLock.write().unwrap()
+     *     val lock = cLock.write().unwrap()
      *     error("panic")
      * }).join()
      * check(lock.isPoisoned() == true)
@@ -470,7 +449,7 @@ public open class RwLock<T>(
      * val lock = RwLock.new(0)
      * val cLock = lock
      * thread.spawn({
-     *     val lock1 = cLock.write().unwrap()
+     *     val lock = cLock.write().unwrap()
      *     error("panic")
      * }).join()
      * check(lock.isPoisoned() == true)
@@ -541,7 +520,7 @@ public open class RwLock<T>(
      * check(lock.read().unwrap() == 10)
      * ```
      */
-    public open fun getMut(): LockResult<T> {
+    public open fun getMut(): LockResult<kotlin.reflect.KMutableProperty0<T>> {
         val data = this.data.getMut()
         return mapResult(this.poison.borrow(), { data })
     }
@@ -556,31 +535,36 @@ public open class RwLock<T>(
      */
     public open fun dataPtr(): MutPtr = this.data.fieldStorage
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> {
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
         val d = DebugStruct(f, "RwLock")
-        run {
-            val matchVal = this.tryRead()
-            when {
-                matchVal is Result.Ok<*, *> -> {
-                    val guard = matchVal.okValue()
-                    d.field("data", guard)
+        when (val matchVal = this.tryRead()) {
+            is Result.Ok<*, *> -> {
+                val guard = matchVal.okValue()
+                try {
+                    d.field("data", guard.deref())
+                } finally {
+                    guard.drop()
                 }
-                matchVal is Result.Err<*, *> && matchVal.errValue() is TryLockError.Poisoned<*> -> {
-                    val errValueVal = matchVal.errValue()
-                    val (err) = errValueVal as TryLockError.Poisoned<*>
-                    d.field("data", err.getRef())
-                }
-                else -> {
-                    val errValueVal1 = (matchVal as Result.Err<*, *>).errValue()
-                    d.field("data", "<locked>")
+            }
+            is Result.Err<*, *> -> {
+                when (val errVal = matchVal.errValue()) {
+                    is TryLockError.Poisoned<*> -> {
+                        val guard = (errVal as TryLockError.Poisoned<RwLockReadGuard<T>>).value.intoInner()
+                        try {
+                            d.field("data", guard.deref())
+                        } finally {
+                            guard.drop()
+                        }
+                    }
+                    is TryLockError.WouldBlock<*> -> {
+                        d.field("data", "<locked>")
+                    }
                 }
             }
         }
         d.field("poisoned", this.poison.get())
-        return run {
-            d.finishNonExhaustive()
-            Result.Ok<Unit, Error>(Unit)
-        }
+        d.finishNonExhaustive()
+        return Result.Ok(Unit)
     }
 
     public companion object {
@@ -598,10 +582,10 @@ public open class RwLock<T>(
         public fun <T> new(t: T): RwLock<T> =
             RwLock(
                 inner =
-                    io.github.kotlinmania.rustlang.std.sys.sync.rwlock
+                    io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock
                         .new(),
                 poison = Flag.new(),
-                data = UnsafeCell.new(t),
+                data = UnsafeCell(t),
             )
 
         /**
@@ -632,38 +616,57 @@ public open class RwLock<T>(
  * [tryRead]: RwLock.tryRead
  */
 public open class RwLockReadGuard<T>(
-    /**
-     * A pointer to the data protected by the `RwLock`. Note that we use a pointer here instead of
-     * `T` to avoid `noalias` violations, because a `RwLockReadGuard` instance only holds
-     * immutability until it drops, not for its whole scope.
-     * `NonNull` is preferable over `* const T` to allow for niche optimizations. `NonNull` is also
-     * covariant over `T`, just like we would have with `T`.
-     */
-    public var data: NonNull,
+    private val valueGetter: () -> T,
     /**
      * A reference to the internal [sys.RwLock] that we have read-locked.
      */
     public var innerLock: io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock,
-) : AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
+    private var released: Boolean = false
+    private val cleaner: KmResourceCleaner =
+        run {
+            val inner = innerLock
+            kmRegisterResourceCleaner(this) { inner.readUnlock() }
+        }
+
+    public val value: T
+        get() = valueGetter()
+
     override fun close() {
         this.drop()
     }
 
-    public open fun drop() {
-        // SAFETY: the conditions of `RwLockReadGuard.new` were satisfied when created.
-        run {
+    override fun disarmCleaner() {
+        this.released = true
+        this.cleaner.disarmCleaner()
+    }
+
+    public fun <R> use(block: (RwLockReadGuard<T>) -> R): R =
+        try {
+            block(this)
+        } finally {
+            this.drop()
+        }
+
+    public override fun drop() {
+        if (!this.released) {
+            this.released = true
+            this.cleaner.disarmCleaner()
             this.innerLock.readUnlock()
         }
     }
 
-    public open fun deref(): T {
-        // SAFETY: the conditions of `RwLockReadGuard.new` were satisfied when created.
-        return this.data.asRef<T>()
-    }
+    public open fun deref(): T = valueGetter()
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
     public companion object {
         /**
@@ -675,7 +678,8 @@ public open class RwLockReadGuard<T>(
          * `lock.inner.read()`, `lock.inner.tryRead()`, or `lock.inner.downgrade()` before
          * instantiating this object.
          */
-        public fun <T> new(lock: RwLock<T>): LockResult<RwLockReadGuard<T>> = mapResult(lock.poison.borrow(), { RwLockReadGuard<T>(data = NonNull.newUnchecked(lock.data.get()), innerLock = lock.inner) })
+        public fun <T> new(lock: RwLock<T>): LockResult<RwLockReadGuard<T>> =
+            mapResult(lock.poison.borrow(), { RwLockReadGuard(valueGetter = { lock.data.value }, innerLock = lock.inner) })
 
         /**
          * Makes a [MappedRwLockReadGuard] for a component of the borrowed data, e.g.
@@ -694,13 +698,16 @@ public open class RwLockReadGuard<T>(
          * poisoned.
          */
         public fun <T, U> map(orig: RwLockReadGuard<T>, f: (T) -> U): MappedRwLockReadGuard<U> {
-            // SAFETY: the conditions of `RwLockReadGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the
-            // reference passed to it. If the closure panics, the guard will be dropped.
-            val data = NonNull.from(f(orig.data.asRef<T>()))
-            val orig1 = orig
-            return MappedRwLockReadGuard<U>(data = data, innerLock = orig1.innerLock)
+            val mapped =
+                try {
+                    f(orig.deref())
+                } catch (t: Throwable) {
+                    orig.drop()
+                    throw t
+                }
+            val inner = orig.innerLock
+            orig.disarmCleaner()
+            return MappedRwLockReadGuard(valueGetter = { mapped }, innerLock = inner)
         }
 
         /**
@@ -721,18 +728,20 @@ public open class RwLockReadGuard<T>(
          * poisoned.
          */
         public fun <T, U> filterMap(orig: RwLockReadGuard<T>, f: (T) -> U?): Result<MappedRwLockReadGuard<U>, RwLockReadGuard<T>> {
-            // SAFETY: the conditions of `RwLockReadGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the
-            // reference passed to it. If the closure panics, the guard will be dropped.
-            return when (val matchVal = f(orig.data.asRef<T>())) {
-                null -> Result.Err<MappedRwLockReadGuard<U>, RwLockReadGuard<T>>(orig)
-                else -> {
-                    val data = matchVal
-                    val data1 = NonNull.from(data)
-                    val orig1 = orig
-                    Result.Ok<MappedRwLockReadGuard<U>, RwLockReadGuard<T>>(MappedRwLockReadGuard<U>(data = data1, innerLock = orig1.innerLock))
+            val matched =
+                try {
+                    f(orig.deref())
+                } catch (t: Throwable) {
+                    orig.drop()
+                    throw t
                 }
+            return if (matched == null) {
+                Result.Err(orig)
+            } else {
+                val mapped: U = matched
+                val inner = orig.innerLock
+                orig.disarmCleaner()
+                Result.Ok(MappedRwLockReadGuard(valueGetter = { mapped }, innerLock = inner))
             }
         }
     }
@@ -757,32 +766,74 @@ public open class RwLockWriteGuard<T>(
      * The poison guard. See the [poison] module for more information.
      */
     public var poison: Guard,
-) : AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
+    private var released: Boolean = false
+    private val cleaner: KmResourceCleaner =
+        run {
+            val lockRef = lock
+            val pGuard = poison
+            kmRegisterResourceCleaner(this) {
+                lockRef.poison.done(pGuard)
+                lockRef.inner.writeUnlock()
+            }
+        }
+
+    public var value: T
+        get() = this.lock.data.value
+        set(v) {
+            this.lock.data.value = v
+        }
+
     override fun close() {
         this.drop()
     }
 
-    public open fun drop() {
-        this.lock.poison.done(this.poison)
-        // SAFETY: the conditions of `RwLockWriteGuard.new` were satisfied when created.
-        run {
+    override fun disarmCleaner() {
+        this.released = true
+        this.cleaner.disarmCleaner()
+    }
+
+    public fun <R> use(block: (RwLockWriteGuard<T>) -> R): R =
+        try {
+            block(this)
+        } catch (t: Throwable) {
+            enterPanic()
+            try {
+                this.drop()
+            } finally {
+                exitPanic()
+            }
+            throw t
+        } finally {
+            this.drop()
+        }
+
+    public override fun drop() {
+        if (!this.released) {
+            this.released = true
+            this.cleaner.disarmCleaner()
+            this.lock.poison.done(this.poison)
             this.lock.inner.writeUnlock()
         }
     }
 
-    public open fun deref(): T {
-        // SAFETY: the conditions of `RwLockWriteGuard.new` were satisfied when created.
-        return this.lock.data.get()
+    public open fun deref(): T = this.lock.data.value
+
+    public open fun derefMut(): T = this.lock.data.value
+
+    public open fun set(value: T) {
+        this.lock.data.value = value
     }
 
-    public open fun derefMut(): T {
-        // SAFETY: the conditions of `RwLockWriteGuard.new` were satisfied when created.
-        return this.lock.data.get()
-    }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
-
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
     public companion object {
         /**
@@ -846,13 +897,12 @@ public open class RwLockWriteGuard<T>(
          */
         public fun <T> downgrade(s: RwLockWriteGuard<T>): RwLockReadGuard<T> {
             val lock = s.lock
-            // We don't want to call the destructor since that calls `writeUnlock`.
-            forget(s)
-            // SAFETY: We take ownership of a write guard, so we must already have the `RwLock` in write
-            // mode, satisfying the `downgrade` contract.
+            s.disarmCleaner()
             lock.inner.downgrade()
-            // SAFETY: We have just successfully called `downgrade`, so we fulfill the safety contract.
-            return RwLockReadGuard.new(lock).unwrapOrElse({ it.intoInner() })
+            return when (val r = RwLockReadGuard.new(lock)) {
+                is Result.Ok<*, *> -> r.okValue()
+                is Result.Err<*, *> -> r.errValue().intoInner()
+            }
         }
 
         /**
@@ -871,13 +921,23 @@ public open class RwLockWriteGuard<T>(
          * If the closure panics, the guard will be dropped (unlocked) and the RwLock will be poisoned.
          */
         public fun <T, U> map(orig: RwLockWriteGuard<T>, f: (T) -> U): MappedRwLockWriteGuard<U> {
-            // SAFETY: the conditions of `RwLockWriteGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the
-            // reference passed to it. If the closure panics, the guard will be dropped.
-            val data = NonNull.from(f(orig.lock.data.get()))
-            val orig1 = orig
-            return MappedRwLockWriteGuard<U>(data = data, innerLock = orig1.lock.inner, poisonFlag = orig1.lock.poison, poisonGuard = orig1.poison.clone(), variance = Unit)
+            var mapped =
+                try {
+                    f(orig.derefMut())
+                } catch (t: Throwable) {
+                    enterPanic()
+                    try {
+                        orig.drop()
+                    } finally {
+                        exitPanic()
+                    }
+                    throw t
+                }
+            val inner = orig.lock.inner
+            val poisonFlag = orig.lock.poison
+            val poisonGuard = orig.poison.clone()
+            orig.disarmCleaner()
+            return MappedRwLockWriteGuard(valueGetter = { mapped }, valueSetter = { mapped = it }, innerLock = inner, poisonFlag = poisonFlag, poisonGuard = poisonGuard)
         }
 
         /**
@@ -897,18 +957,27 @@ public open class RwLockWriteGuard<T>(
          * If the closure panics, the guard will be dropped (unlocked) and the RwLock will be poisoned.
          */
         public fun <T, U> filterMap(orig: RwLockWriteGuard<T>, f: (T) -> U?): Result<MappedRwLockWriteGuard<U>, RwLockWriteGuard<T>> {
-            // SAFETY: the conditions of `RwLockWriteGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the
-            // reference passed to it. If the closure panics, the guard will be dropped.
-            return when (val matchVal = f(orig.lock.data.get())) {
-                null -> Result.Err<MappedRwLockWriteGuard<U>, RwLockWriteGuard<T>>(orig)
-                else -> {
-                    val data = matchVal
-                    val data1 = NonNull.from(data)
-                    val orig1 = orig
-                    Result.Ok<MappedRwLockWriteGuard<U>, RwLockWriteGuard<T>>(MappedRwLockWriteGuard<U>(data = data1, innerLock = orig1.lock.inner, poisonFlag = orig1.lock.poison, poisonGuard = orig1.poison.clone(), variance = Unit))
+            val matched =
+                try {
+                    f(orig.derefMut())
+                } catch (t: Throwable) {
+                    enterPanic()
+                    try {
+                        orig.drop()
+                    } finally {
+                        exitPanic()
+                    }
+                    throw t
                 }
+            return if (matched == null) {
+                Result.Err(orig)
+            } else {
+                var mapped: U = matched
+                val inner = orig.lock.inner
+                val poisonFlag = orig.lock.poison
+                val poisonGuard = orig.poison.clone()
+                orig.disarmCleaner()
+                Result.Ok(MappedRwLockWriteGuard(valueGetter = { mapped }, valueSetter = { mapped = it }, innerLock = inner, poisonFlag = poisonFlag, poisonGuard = poisonGuard))
             }
         }
     }
@@ -925,40 +994,57 @@ public open class RwLockWriteGuard<T>(
  * [filterMap]: RwLockReadGuard.filterMap
  */
 public open class MappedRwLockReadGuard<T>(
-    /**
-     * A pointer to the data protected by the `RwLock`. Note that we use a pointer here instead of
-     * `T` to avoid `noalias` violations, because a `MappedRwLockReadGuard` instance only
-     * holds immutability until it drops, not for its whole scope.
-     * `NonNull` is preferable over `* const T` to allow for niche optimizations. `NonNull` is also
-     * covariant over `T`, just like we would have with `T`.
-     */
-    public var data: NonNull,
+    private val valueGetter: () -> T,
     /**
      * A reference to the internal [sys.RwLock] that we have read-locked.
      */
     public var innerLock: io.github.kotlinmania.rustlang.std.sys.sync.rwlock.futex.RwLock,
-) : AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
+    private var released: Boolean = false
+    private val cleaner: KmResourceCleaner =
+        run {
+            val inner = innerLock
+            kmRegisterResourceCleaner(this) { inner.readUnlock() }
+        }
+
+    public val value: T
+        get() = valueGetter()
+
     override fun close() {
         this.drop()
     }
 
-    public open fun drop() {
-        // SAFETY: the conditions of `RwLockReadGuard.new` were satisfied when the original guard
-        // was created, and have been upheld throughout `map` and/or `filterMap`.
-        run {
+    override fun disarmCleaner() {
+        this.released = true
+        this.cleaner.disarmCleaner()
+    }
+
+    public fun <R> use(block: (MappedRwLockReadGuard<T>) -> R): R =
+        try {
+            block(this)
+        } finally {
+            this.drop()
+        }
+
+    public override fun drop() {
+        if (!this.released) {
+            this.released = true
+            this.cleaner.disarmCleaner()
             this.innerLock.readUnlock()
         }
     }
 
-    public open fun deref(): T {
-        // SAFETY: the conditions of `RwLockReadGuard.new` were satisfied when the original guard
-        // was created, and have been upheld throughout `map` and/or `filterMap`.
-        return this.data.asRef<T>()
-    }
+    public open fun deref(): T = valueGetter()
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
     public companion object {
         /**
@@ -978,13 +1064,16 @@ public open class MappedRwLockReadGuard<T>(
          * poisoned.
          */
         public fun <T, U> map(orig: MappedRwLockReadGuard<T>, f: (T) -> U): MappedRwLockReadGuard<U> {
-            // SAFETY: the conditions of `RwLockReadGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the
-            // reference passed to it. If the closure panics, the guard will be dropped.
-            val data = NonNull.from(f(orig.data.asRef<T>()))
-            val orig1 = orig
-            return MappedRwLockReadGuard<U>(data = data, innerLock = orig1.innerLock)
+            val mapped =
+                try {
+                    f(orig.deref())
+                } catch (t: Throwable) {
+                    orig.drop()
+                    throw t
+                }
+            val inner = orig.innerLock
+            orig.disarmCleaner()
+            return MappedRwLockReadGuard(valueGetter = { mapped }, innerLock = inner)
         }
 
         /**
@@ -1005,18 +1094,20 @@ public open class MappedRwLockReadGuard<T>(
          * poisoned.
          */
         public fun <T, U> filterMap(orig: MappedRwLockReadGuard<T>, f: (T) -> U?): Result<MappedRwLockReadGuard<U>, MappedRwLockReadGuard<T>> {
-            // SAFETY: the conditions of `RwLockReadGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the
-            // reference passed to it. If the closure panics, the guard will be dropped.
-            return when (val matchVal = f(orig.data.asRef<T>())) {
-                null -> Result.Err<MappedRwLockReadGuard<U>, MappedRwLockReadGuard<T>>(orig)
-                else -> {
-                    val data = matchVal
-                    val data1 = NonNull.from(data)
-                    val orig1 = orig
-                    Result.Ok<MappedRwLockReadGuard<U>, MappedRwLockReadGuard<T>>(MappedRwLockReadGuard<U>(data = data1, innerLock = orig1.innerLock))
+            val matched =
+                try {
+                    f(orig.deref())
+                } catch (t: Throwable) {
+                    orig.drop()
+                    throw t
                 }
+            return if (matched == null) {
+                Result.Err(orig)
+            } else {
+                val mapped: U = matched
+                val inner = orig.innerLock
+                orig.disarmCleaner()
+                Result.Ok(MappedRwLockReadGuard(valueGetter = { mapped }, innerLock = inner))
             }
         }
     }
@@ -1033,18 +1124,8 @@ public open class MappedRwLockReadGuard<T>(
  * [filterMap]: RwLockWriteGuard.filterMap
  */
 public open class MappedRwLockWriteGuard<T>(
-    /**
-     * A pointer to the data protected by the `RwLock`. Note that we use a pointer here instead of
-     * `T` to avoid `noalias` violations, because a `MappedRwLockWriteGuard` instance only
-     * holds uniquneness until it drops, not for its whole scope.
-     * `NonNull` is preferable over `* const T` to allow for niche optimizations.
-     */
-    public var data: NonNull,
-    /**
-     * `NonNull` is covariant over `T`, so we add a `PhantomData<T>` field here to
-     * enforce the correct invariance over `T`.
-     */
-    public var variance: Unit,
+    private val valueGetter: () -> T,
+    private val valueSetter: (T) -> Unit,
     /**
      * A reference to the internal [sys.RwLock] that we have write-locked.
      */
@@ -1057,35 +1138,75 @@ public open class MappedRwLockWriteGuard<T>(
      * The poison guard. See the [poison] module for more information.
      */
     public var poisonGuard: Guard,
-) : AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
+    private var released: Boolean = false
+    private val cleaner: KmResourceCleaner =
+        run {
+            val inner = innerLock
+            val pFlag = poisonFlag
+            val pGuard = poisonGuard
+            kmRegisterResourceCleaner(this) {
+                pFlag.done(pGuard)
+                inner.writeUnlock()
+            }
+        }
+
+    public var value: T
+        get() = valueGetter()
+        set(v) {
+            valueSetter(v)
+        }
+
     override fun close() {
         this.drop()
     }
 
-    public open fun drop() {
-        this.poisonFlag.done(this.poisonGuard)
-        // SAFETY: the conditions of `RwLockWriteGuard.new` were satisfied when the original guard
-        // was created, and have been upheld throughout `map` and/or `filterMap`.
-        run {
+    override fun disarmCleaner() {
+        this.released = true
+        this.cleaner.disarmCleaner()
+    }
+
+    public fun <R> use(block: (MappedRwLockWriteGuard<T>) -> R): R =
+        try {
+            block(this)
+        } catch (t: Throwable) {
+            enterPanic()
+            try {
+                this.drop()
+            } finally {
+                exitPanic()
+            }
+            throw t
+        } finally {
+            this.drop()
+        }
+
+    public override fun drop() {
+        if (!this.released) {
+            this.released = true
+            this.cleaner.disarmCleaner()
+            this.poisonFlag.done(this.poisonGuard)
             this.innerLock.writeUnlock()
         }
     }
 
-    public open fun deref(): T {
-        // SAFETY: the conditions of `RwLockWriteGuard.new` were satisfied when the original guard
-        // was created, and have been upheld throughout `map` and/or `filterMap`.
-        return this.data.asRef<T>()
+    public open fun deref(): T = valueGetter()
+
+    public open fun derefMut(): T = valueGetter()
+
+    public open fun set(value: T) {
+        valueSetter(value)
     }
 
-    public open fun derefMut(): T {
-        // SAFETY: the conditions of `RwLockWriteGuard.new` were satisfied when the original guard
-        // was created, and have been upheld throughout `map` and/or `filterMap`.
-        return this.data.asMut()
-    }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
-
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
     public companion object {
         /**
@@ -1104,13 +1225,23 @@ public open class MappedRwLockWriteGuard<T>(
          * If the closure panics, the guard will be dropped (unlocked) and the RwLock will be poisoned.
          */
         public fun <T, U> map(orig: MappedRwLockWriteGuard<T>, f: (T) -> U): MappedRwLockWriteGuard<U> {
-            // SAFETY: the conditions of `RwLockWriteGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the
-            // reference passed to it. If the closure panics, the guard will be dropped.
-            val data = NonNull.from(f(orig.data.asMut()))
-            val orig1 = orig
-            return MappedRwLockWriteGuard<U>(data = data, innerLock = orig1.innerLock, poisonFlag = orig1.poisonFlag, poisonGuard = orig1.poisonGuard.clone(), variance = Unit)
+            var mapped =
+                try {
+                    f(orig.derefMut())
+                } catch (t: Throwable) {
+                    enterPanic()
+                    try {
+                        orig.drop()
+                    } finally {
+                        exitPanic()
+                    }
+                    throw t
+                }
+            val inner = orig.innerLock
+            val poisonFlag = orig.poisonFlag
+            val poisonGuard = orig.poisonGuard.clone()
+            orig.disarmCleaner()
+            return MappedRwLockWriteGuard(valueGetter = { mapped }, valueSetter = { mapped = it }, innerLock = inner, poisonFlag = poisonFlag, poisonGuard = poisonGuard)
         }
 
         /**
@@ -1130,18 +1261,27 @@ public open class MappedRwLockWriteGuard<T>(
          * If the closure panics, the guard will be dropped (unlocked) and the RwLock will be poisoned.
          */
         public fun <T, U> filterMap(orig: MappedRwLockWriteGuard<T>, f: (T) -> U?): Result<MappedRwLockWriteGuard<U>, MappedRwLockWriteGuard<T>> {
-            // SAFETY: the conditions of `RwLockWriteGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the
-            // reference passed to it. If the closure panics, the guard will be dropped.
-            return when (val matchVal = f(orig.data.asMut())) {
-                null -> Result.Err<MappedRwLockWriteGuard<U>, MappedRwLockWriteGuard<T>>(orig)
-                else -> {
-                    val data = matchVal
-                    val data1 = NonNull.from(data)
-                    val orig1 = orig
-                    Result.Ok<MappedRwLockWriteGuard<U>, MappedRwLockWriteGuard<T>>(MappedRwLockWriteGuard<U>(data = data1, innerLock = orig1.innerLock, poisonFlag = orig1.poisonFlag, poisonGuard = orig1.poisonGuard.clone(), variance = Unit))
+            val matched =
+                try {
+                    f(orig.derefMut())
+                } catch (t: Throwable) {
+                    enterPanic()
+                    try {
+                        orig.drop()
+                    } finally {
+                        exitPanic()
+                    }
+                    throw t
                 }
+            return if (matched == null) {
+                Result.Err(orig)
+            } else {
+                var mapped: U = matched
+                val inner = orig.innerLock
+                val poisonFlag = orig.poisonFlag
+                val poisonGuard = orig.poisonGuard.clone()
+                orig.disarmCleaner()
+                Result.Ok(MappedRwLockWriteGuard(valueGetter = { mapped }, valueSetter = { mapped = it }, innerLock = inner, poisonFlag = poisonFlag, poisonGuard = poisonGuard))
             }
         }
     }

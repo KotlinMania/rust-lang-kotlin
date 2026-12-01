@@ -2,7 +2,6 @@
 package io.github.kotlinmania.rustlang.core.future.future
 
 import io.github.kotlinmania.rustlang.core.pin.Pin
-import io.github.kotlinmania.rustlang.core.pin.asDerefMut
 import io.github.kotlinmania.rustlang.core.task.poll.Poll
 import io.github.kotlinmania.rustlang.core.task.wake.Context
 
@@ -100,4 +99,4 @@ public interface Future<Output> {
     public fun poll(cx: Context): Poll<Output>
 }
 
-public fun <P> Pin<P>.poll(cx: Context): Poll<Output> = Target.poll(this.asDerefMut(), cx)
+public fun <Output, P : Future<Output>> Pin<P>.poll(cx: Context): Poll<Output> = this.pointer.poll(cx)

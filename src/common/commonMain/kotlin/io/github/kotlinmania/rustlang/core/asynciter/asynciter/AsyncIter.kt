@@ -2,7 +2,6 @@
 package io.github.kotlinmania.rustlang.core.asynciter.asynciter
 
 import io.github.kotlinmania.rustlang.core.pin.Pin
-import io.github.kotlinmania.rustlang.core.pin.asDerefMut
 import io.github.kotlinmania.rustlang.core.task.poll.Poll
 import io.github.kotlinmania.rustlang.core.task.wake.Context
 
@@ -81,15 +80,29 @@ public interface AsyncIterator<Item> {
     public fun sizeHint(): Pair<Int, Int?> = Pair(0, null)
 }
 
-public fun <Item, P> Pin<P>.pollNext(cx: Context, pollNextTargetFn: (Target, Context) -> Poll<Item?>): Poll<Item?> = pollNextTargetFn(this.asDerefMut(), cx)
+public fun <Item, P : AsyncIterator<Item>> Pin<P>.pollNext(cx: Context): Poll<Item?> = this.pointer.pollNext(cx)
 
-public fun <Item, P> Pin<P>.sizeHint(): Pair<Int, Int?> = this.sizeHint()
+public fun <Item, P : AsyncIterator<Item>> Pin<P>.sizeHint(): Pair<Int, Int?> = this.pointer.sizeHint()
 
 /**
  * A helper function for internal desugaring -- produces `Ready(Some(t))`,
  * which corresponds to the async iterator yielding a value.
  */
 public fun <T> Poll.Companion.asyncGenReady(t: T): Poll<T?> = Poll.Ready(t)
+
+// Note(genBlocks): This probably could be deduplicated.
+
+/**
+ * A helper function for internal desugaring -- produces `Pending`,
+ * which corresponds to the async iterator pending on an `.await`.
+ */
+public fun <T> asyncIterPending(): Poll<T?> = Poll.Pending()
+
+/**
+ * A helper function for internal desugaring -- produces `Ready(None)`,
+ * which corresponds to the async iterator finishing its iteration.
+ */
+public fun <T> asyncIterFinished(): Poll<T?> = Poll.Ready(null)
 
 /**
  * Converts something into an async iterator

@@ -3,16 +3,15 @@ package io.github.kotlinmania.rustlang.std.sync.reentrantlock
 
 import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
-import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.addrOf
+import io.github.kotlinmania.rustlang.core.intrinsics.KmForgettableResource
+import io.github.kotlinmania.rustlang.core.intrinsics.KmResourceCleaner
+import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
+import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicU64
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Relaxed
-import io.github.kotlinmania.rustlang.core.sync.atomic.load
 import io.github.kotlinmania.rustlang.core.sync.atomic.store
 import io.github.kotlinmania.rustlang.std.sys.sync.mutex.futex.Mutex
 import io.github.kotlinmania.rustlang.std.thread.current.currentId
@@ -89,10 +88,10 @@ import io.github.kotlinmania.rustlang.std.thread.id.ThreadId
 public open class ReentrantLock<T> internal constructor(
     public var mutex: Mutex,
     public var owner: Tid,
-    lockCountCtorArg: AddressableLocal<UInt>,
-    public var data: T,
+    lockCountCtorArg: UnsafeCell<UInt>,
+    public var data: UnsafeCell<T>,
 ) {
-    public var lockCount: AddressableLocal<UInt> = lockCountCtorArg
+    public var lockCount: UnsafeCell<UInt> = lockCountCtorArg
         internal set
 
     // Because of the `UnsafeCell`, these traits are not implemented automatically
@@ -112,7 +111,7 @@ public open class ReentrantLock<T> internal constructor(
      * }
      * ```
      */
-    public open fun intoInner(): T = this.data
+    public open fun intoInner(): T = this.data.intoInner()
 
     /**
      * Acquires the lock, blocking the current thread until it is able to do
@@ -147,12 +146,14 @@ public open class ReentrantLock<T> internal constructor(
         // Additionally, we only call `self.owner.set()` while holding
         // the inner mutex, so no two threads can call it concurrently.
         if (this.owner.contains(thisThread)) {
-            this.incrementLockCount()
+            if (this.incrementLockCount() == null) {
+                error("lock count overflow in reentrant mutex")
+            }
         } else {
             this.mutex.lock()
             this.owner.set(thisThread)
-            check((PrimitiveLayouts.U32).readNative((this.lockCount.asMutPtr()).rawAddress) == 0u)
-            (PrimitiveLayouts.U32).writeNative((this.lockCount.asMutPtr()).rawAddress, 1)
+            check(this.lockCount.value == 0u)
+            this.lockCount.value = 1u
         }
         return ReentrantLockGuard(lock = this)
     }
@@ -177,7 +178,7 @@ public open class ReentrantLock<T> internal constructor(
      * }
      * ```
      */
-    public open fun getMut(): kotlin.reflect.KMutableProperty0<T> = this::data
+    public open fun getMut(): kotlin.reflect.KMutableProperty0<T> = this.data.getMut()
 
     // Note maybe make it a public part of the API?
 
@@ -195,12 +196,14 @@ public open class ReentrantLock<T> internal constructor(
         // Additionally, we only call `self.owner.set()` while holding
         // the inner mutex, so no two threads can call it concurrently.
         return if (this.owner.contains(thisThread)) {
-            this.incrementLockCount()
+            if (this.incrementLockCount() == null) {
+                return null
+            }
             ReentrantLockGuard(lock = this)
         } else if (this.mutex.tryLock()) {
             this.owner.set(thisThread)
-            check((PrimitiveLayouts.U32).readNative((this.lockCount.asMutPtr()).rawAddress) == 0u)
-            (PrimitiveLayouts.U32).writeNative((this.lockCount.asMutPtr()).rawAddress, 1)
+            check(this.lockCount.value == 0u)
+            this.lockCount.value = 1u
             ReentrantLockGuard(lock = this)
         } else {
             null
@@ -215,36 +218,44 @@ public open class ReentrantLock<T> internal constructor(
      * properly synchronized to avoid data races, and that it is not read
      * through after the lock is dropped.
      */
-    public open fun dataPtr(): ConstPtr = addrOf(this.data)
+    public open fun dataPtr(): ConstPtr = ConstPtr(this.data.fieldStorage.rawAddress)
 
     public open fun incrementLockCount(): Unit? {
-        run {
-            (PrimitiveLayouts.U32).writeNative((this.lockCount.asMutPtr()).rawAddress, (((PrimitiveLayouts.U32).readNative((this.lockCount.asMutPtr()).rawAddress)).checkedAdd(1u) ?: return null))
-        }
+        val next = this.lockCount.value.checkedAdd(1u) ?: return null
+        this.lockCount.value = next
         return Unit
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> {
+    internal fun releaseGuard() {
+        this.lockCount.value -= 1u
+        if (this.lockCount.value == 0u) {
+            this.owner.set(null)
+            this.mutex.unlock()
+        }
+    }
+
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
         val d = DebugStruct(f, "ReentrantLock")
         when (val matchVal = this.tryLock()) {
             null -> d.field("data", "<locked>")
             else -> {
-                val v = matchVal
-                d.field("data", v)
+                try {
+                    d.field("data", matchVal.deref())
+                } finally {
+                    matchVal.drop()
+                }
             }
         }
-        return run {
-            d.finishNonExhaustive()
-            Result.Ok<Unit, Error>(Unit)
-        }
+        d.finishNonExhaustive()
+        return Result.Ok(Unit)
     }
 
     public companion object {
         public operator fun <T> invoke(
             mutex: Mutex,
             owner: Tid,
-            lockCount: AddressableLocal<UInt>,
-            data: T,
+            lockCount: UnsafeCell<UInt>,
+            data: UnsafeCell<T>,
         ): ReentrantLock<T> =
             ReentrantLock<T>(
                 mutex = mutex,
@@ -267,15 +278,7 @@ public open class ReentrantLock<T> internal constructor(
          * }
          * ```
          */
-        public fun <T> new(t: T): ReentrantLock<T> =
-            ReentrantLock(
-                mutex =
-                    io.github.kotlinmania.rustlang.std.sys.sync.mutex
-                        .new(),
-                owner = Tid.new(),
-                lockCount = UnsafeCell.new(0),
-                data = t,
-            )
+        public fun <T> new(t: T): ReentrantLock<T> = ReentrantLock(mutex = Mutex.new(), owner = Tid.new(), lockCount = UnsafeCell(0u), data = UnsafeCell(t))
 
         public fun <T> default(defaultTFn: () -> T): ReentrantLock<T> = ReentrantLock.new(defaultTFn())
 
@@ -296,8 +299,8 @@ public open class Tid(
 
     // This is just unchecked to match the API of the Tid type below.
     public open fun set(tid: ThreadId?) {
-        val value = (tid?.let({ tid1 -> tid1.asU64().get() }) ?: 0)
-        this.value.store(value, Relaxed)
+        val v = tid?.asU64()?.get() ?: 0uL
+        this.value.store(v, Relaxed)
     }
 
     public companion object {
@@ -325,30 +328,50 @@ public open class Tid(
  */
 public open class ReentrantLockGuard<T>(
     public var lock: ReentrantLock<T>,
-) : AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
+    private var released: Boolean = false
+    private val cleaner: KmResourceCleaner =
+        run {
+            val lockRef = lock
+            kmRegisterResourceCleaner(this) { lockRef.releaseGuard() }
+        }
+
+    public val value: T
+        get() = this.lock.data.value
+
     override fun close() {
         this.drop()
     }
 
-    public open fun deref(): T = this.lock.data
+    override fun disarmCleaner() {
+        this.released = true
+        this.cleaner.disarmCleaner()
+    }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
+    public fun <R> use(block: (ReentrantLockGuard<T>) -> R): R =
+        try {
+            block(this)
+        } finally {
+            this.drop()
+        }
 
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
+    public open fun deref(): T = this.lock.data.value
 
-    public open fun drop() {
-        // Safety: We own the lock.
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
         run {
-            (this.lock.lockCount.asMutPtr()).let { targetPtr ->
-                val targetLayout = PrimitiveLayouts.U32
-                var currentValue = targetLayout.readNative(targetPtr.rawAddress)
-                currentValue -= (1)
-                targetLayout.writeNative(targetPtr.rawAddress, currentValue)
-            }
-            if ((PrimitiveLayouts.U32).readNative((this.lock.lockCount.asMutPtr()).rawAddress) == 0u) {
-                this.lock.owner.set(null)
-                this.lock.mutex.unlock()
-            }
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
+        }
+
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
+
+    public override fun drop() {
+        if (!this.released) {
+            this.released = true
+            this.cleaner.disarmCleaner()
+            this.lock.releaseGuard()
         }
     }
 

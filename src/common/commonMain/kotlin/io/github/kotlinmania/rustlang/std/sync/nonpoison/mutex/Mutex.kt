@@ -4,13 +4,11 @@ package io.github.kotlinmania.rustlang.std.sync.nonpoison.mutex
 import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
-import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.mem.needsDrop
+import io.github.kotlinmania.rustlang.core.intrinsics.KmForgettableResource
+import io.github.kotlinmania.rustlang.core.intrinsics.KmResourceCleaner
+import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
+import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asMut
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.replace
-import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.std.sync.nonpoison.TryLockResult
 import io.github.kotlinmania.rustlang.std.sync.nonpoison.WouldBlock
@@ -40,7 +38,7 @@ import io.github.kotlinmania.rustlang.std.sync.nonpoison.WouldBlock
  *         val handle = thread.spawn({
  *             var guard = m.lock()
  *             guard += 1
- *             return error("panic from thread $n $guard")
+ *             error("panic from thread $n $guard")
  *         })
  *         handles.add(handle)
  *     }
@@ -71,7 +69,7 @@ public open class Mutex<T>(
      * for `T` to be `Send` because it's not safe for non-`Send` structures to be accessed in
      * this manner. For instance, consider [Rc], a non-atomic reference counted smart pointer,
      * which is not `Send`. With `Rc`, we can have multiple copies pointing to the same heap
-     * allocation with a non-atomic reference count. If we were to use `Mutex<Rc<_ >>`, it would
+     * allocation with a non-atomic reference count. If we were to use `Mutex<Rc<_>>`, it would
      * only protect one instance of `Rc` from shared access, leaving other copies vulnerable
      * to potential data races.
      *
@@ -97,7 +95,14 @@ public open class Mutex<T>(
      * }
      * ```
      */
-    public open fun getCloned(): T = this.lock().clone()
+    public open fun getCloned(): T {
+        val guard = this.lock()
+        return try {
+            guard.value.clone()
+        } finally {
+            guard.drop()
+        }
+    }
 
     // @unstable(feature = "nonpoisonMutex", issue = "134645")
 
@@ -120,13 +125,7 @@ public open class Mutex<T>(
      * ```
      */
     public open fun set(value: T) {
-        if (needsDrop<T>()) {
-            // If the contained value has a non-trivial destructor, we
-            // call that destructor after the lock has been released.
-            (this.replace(value)).let { }
-        } else {
-            this.lock() = value
-        }
+        this.replace(value)
     }
 
     // @unstable(feature = "nonpoisonMutex", issue = "134645")
@@ -150,8 +149,13 @@ public open class Mutex<T>(
      */
     public open fun replace(value: T): T {
         val guard = this.lock()
-        return io.github.kotlinmania.rustlang.core.mem
-            .replace(guard, value)
+        return try {
+            val old = guard.value
+            guard.value = value
+            old
+        } finally {
+            guard.drop()
+        }
     }
 
     /**
@@ -231,7 +235,7 @@ public open class Mutex<T>(
         if (this.inner.tryLock()) {
             Result.Ok(MutexGuard.new(this))
         } else {
-            Result.Err(WouldBlock)
+            Result.Err(WouldBlock())
         }
 
     /**
@@ -270,7 +274,7 @@ public open class Mutex<T>(
      * }
      * ```
      */
-    public open fun getMut(): T = this.data.getMut()
+    public open fun getMut(): kotlin.reflect.KMutableProperty0<T> = this.data.getMut()
 
     // @unstable(feature = "nonpoisonMutex", issue = "134645")
 
@@ -311,27 +315,32 @@ public open class Mutex<T>(
      * }
      * ```
      */
-    public open fun <R> withMut(f: (T) -> R): R = f(this.lock())
+    public open fun <R> withMut(f: (T) -> R): R {
+        val guard = this.lock()
+        return try {
+            f(guard.value)
+        } finally {
+            guard.drop()
+        }
+    }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> {
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
         val d = DebugStruct(f, "Mutex")
-        run {
-            val matchVal = this.tryLock()
-            when {
-                matchVal is Result.Ok<*, *> -> {
-                    val guard = matchVal.okValue()
-                    d.field("data", guard)
-                }
-                else -> {
-                    val WouldBlock = (matchVal as Result.Err<*, *>).errValue()
-                    d.field("data", "<locked>")
+        when (val matchVal = this.tryLock()) {
+            is Result.Ok<*, *> -> {
+                val guard = matchVal.okValue()
+                try {
+                    d.field("data", guard.deref())
+                } finally {
+                    guard.drop()
                 }
             }
+            else -> {
+                d.field("data", "<locked>")
+            }
         }
-        return run {
-            d.finishNonExhaustive()
-            Result.Ok<Unit, Error>(Unit)
-        }
+        d.finishNonExhaustive()
+        return Result.Ok(Unit)
     }
 
     public companion object {
@@ -352,9 +361,9 @@ public open class Mutex<T>(
         public fun <T> new(t: T): Mutex<T> =
             Mutex(
                 inner =
-                    io.github.kotlinmania.rustlang.std.sys.sync.mutex
+                    io.github.kotlinmania.rustlang.std.sys.sync.mutex.futex.Mutex
                         .new(),
-                data = UnsafeCell.new(t),
+                data = UnsafeCell(t),
             )
 
         /**
@@ -385,10 +394,37 @@ public open class Mutex<T>(
  */
 public open class MutexGuard<T>(
     public var lock: Mutex<T>,
-) : AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
+    private var released: Boolean = false
+    private val cleaner: KmResourceCleaner =
+        run {
+            val innerLock = lock.inner
+            kmRegisterResourceCleaner(this) { innerLock.unlock() }
+        }
+
+    public var value: T
+        get() = this.lock.data.value
+        set(v) {
+            this.lock.data.value = v
+        }
+
     override fun close() {
         this.drop()
     }
+
+    override fun disarmCleaner() {
+        this.released = true
+        this.cleaner.disarmCleaner()
+    }
+
+    public fun <R> use(block: (MutexGuard<T>) -> R): R =
+        try {
+            block(this)
+        } finally {
+            this.drop()
+        }
 
     /**
      * A [MutexGuard] is not `Send` to maximize platform portability.
@@ -404,23 +440,29 @@ public open class MutexGuard<T>(
      * because it is possible to get a `T` from `MutexGuard` (via `Deref`).
      */
 
-    public open fun deref(): T = this.lock.data.get()
+    public open fun deref(): T = this.lock.data.value
 
-    public open fun derefMut(): T = this.lock.data.get()
+    public open fun derefMut(): T = this.lock.data.value
 
-    public open fun drop() {
-        run {
+    public open fun set(value: T) {
+        this.lock.data.value = value
+    }
+
+    public override fun drop() {
+        if (!this.released) {
+            this.released = true
+            this.cleaner.disarmCleaner()
             this.lock.inner.unlock()
         }
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
         run {
-            f.append((this).toString())
-            Result.Ok<Unit, Error>(Unit)
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
         }
 
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
     public companion object {
         public fun <T> new(lock: Mutex<T>): MutexGuard<T> = MutexGuard(lock = lock)
@@ -438,13 +480,16 @@ public open class MutexGuard<T>(
          * same name on the contents of the `MutexGuard` used through `Deref`.
          */
         public fun <T, U> map(orig: MutexGuard<T>, f: (T) -> U): MappedMutexGuard<U> {
-            // SAFETY: the conditions of `MutexGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the reference
-            // passed to it. If the closure panics, the guard will be dropped.
-            val data = NonNull.from(f(orig.lock.data.get()))
-            val orig1 = orig
-            return MappedMutexGuard<U>(data = data, inner = orig1.lock.inner, variance = Unit)
+            var mapped =
+                try {
+                    f(orig.derefMut())
+                } catch (t: Throwable) {
+                    orig.drop()
+                    throw t
+                }
+            val inner = orig.lock.inner
+            orig.disarmCleaner()
+            return MappedMutexGuard(valueGetter = { mapped }, valueSetter = { mapped = it }, inner = inner)
         }
 
         // @unstable(feature = "nonpoisonMutex", issue = "134645")
@@ -461,18 +506,20 @@ public open class MutexGuard<T>(
          * same name on the contents of the `MutexGuard` used through `Deref`.
          */
         public fun <T, U> filterMap(orig: MutexGuard<T>, f: (T) -> U?): Result<MappedMutexGuard<U>, MutexGuard<T>> {
-            // SAFETY: the conditions of `MutexGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the reference
-            // passed to it. If the closure panics, the guard will be dropped.
-            return when (val matchVal = f(orig.lock.data.get())) {
-                null -> Result.Err<MappedMutexGuard<U>, MutexGuard<T>>(orig)
-                else -> {
-                    val data = matchVal
-                    val data1 = NonNull.from(data)
-                    val orig1 = orig
-                    Result.Ok<MappedMutexGuard<U>, MutexGuard<T>>(MappedMutexGuard<U>(data = data1, inner = orig1.lock.inner, variance = Unit))
+            val matched =
+                try {
+                    f(orig.derefMut())
+                } catch (t: Throwable) {
+                    orig.drop()
+                    throw t
                 }
+            return if (matched == null) {
+                Result.Err(orig)
+            } else {
+                var mapped: U = matched
+                val inner = orig.lock.inner
+                orig.disarmCleaner()
+                Result.Ok(MappedMutexGuard(valueGetter = { mapped }, valueSetter = { mapped = it }, inner = inner))
             }
         }
     }
@@ -499,39 +546,68 @@ public open class MutexGuard<T>(
  * [filterMap]: MutexGuard.filterMap
  */
 public open class MappedMutexGuard<T>(
-    // NB: we use a pointer instead of `T` to avoid `noalias` violations, because a
-    // `MappedMutexGuard` argument doesn't hold uniqueness for its whole scope, only until it drops.
-    // `NonNull` is covariant over `T`, so we add a `PhantomData<T>` field
-    // below for the correct variance over `T` (invariance).
-    public var data: NonNull,
+    private val valueGetter: () -> T,
+    private val valueSetter: (T) -> Unit,
     public var inner: io.github.kotlinmania.rustlang.std.sys.sync.mutex.futex.Mutex,
-    public var variance: Unit,
-) : AutoCloseable {
+) : Drop,
+    KmForgettableResource,
+    AutoCloseable {
+    private var released: Boolean = false
+    private val cleaner: KmResourceCleaner =
+        run {
+            val innerLock = inner
+            kmRegisterResourceCleaner(this) { innerLock.unlock() }
+        }
+
+    public var value: T
+        get() = valueGetter()
+        set(v) {
+            valueSetter(v)
+        }
+
     override fun close() {
         this.drop()
     }
 
-    // @unstable(feature = "nonpoisonMutex", issue = "134645")
+    override fun disarmCleaner() {
+        this.released = true
+        this.cleaner.disarmCleaner()
+    }
+
+    public fun <R> use(block: (MappedMutexGuard<T>) -> R): R =
+        try {
+            block(this)
+        } finally {
+            this.drop()
+        }
 
     // @unstable(feature = "nonpoisonMutex", issue = "134645")
 
-    public open fun deref(): T = this.data.asRef<T>()
+    // @unstable(feature = "nonpoisonMutex", issue = "134645")
 
-    public open fun derefMut(): T = this.data.asMut()
+    public open fun deref(): T = valueGetter()
 
-    public open fun drop() {
-        run {
+    public open fun derefMut(): T = valueGetter()
+
+    public open fun set(value: T) {
+        valueSetter(value)
+    }
+
+    public override fun drop() {
+        if (!this.released) {
+            this.released = true
+            this.cleaner.disarmCleaner()
             this.inner.unlock()
         }
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
         run {
-            f.append((this).toString())
-            Result.Ok<Unit, Error>(Unit)
+            f.append(this.deref().toString())
+            Result.Ok(Unit)
         }
 
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Error> = this.fmt(f)
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = this.fmt(f)
 
     public companion object {
         // @unstable(feature = "nonpoisonMutex", issue = "134645")
@@ -547,13 +623,16 @@ public open class MappedMutexGuard<T>(
          * same name on the contents of the `MutexGuard` used through `Deref`.
          */
         public fun <T, U> map(orig: MappedMutexGuard<T>, f: (T) -> U): MappedMutexGuard<U> {
-            // SAFETY: the conditions of `MutexGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the reference
-            // passed to it. If the closure panics, the guard will be dropped.
-            val data = NonNull.from(f(orig.data.asMut()))
-            val orig1 = orig
-            return MappedMutexGuard<U>(data = data, inner = orig1.inner, variance = Unit)
+            var mapped =
+                try {
+                    f(orig.derefMut())
+                } catch (t: Throwable) {
+                    orig.drop()
+                    throw t
+                }
+            val inner = orig.inner
+            orig.disarmCleaner()
+            return MappedMutexGuard(valueGetter = { mapped }, valueSetter = { mapped = it }, inner = inner)
         }
 
         // @unstable(feature = "nonpoisonMutex", issue = "134645")
@@ -570,18 +649,20 @@ public open class MappedMutexGuard<T>(
          * same name on the contents of the `MutexGuard` used through `Deref`.
          */
         public fun <T, U> filterMap(orig: MappedMutexGuard<T>, f: (T) -> U?): Result<MappedMutexGuard<U>, MappedMutexGuard<T>> {
-            // SAFETY: the conditions of `MutexGuard.new` were satisfied when the original guard
-            // was created, and have been upheld throughout `map` and/or `filterMap`.
-            // The signature of the closure guarantees that it will not "leak" the scope of the reference
-            // passed to it. If the closure panics, the guard will be dropped.
-            return when (val matchVal = f(orig.data.asMut())) {
-                null -> Result.Err<MappedMutexGuard<U>, MappedMutexGuard<T>>(orig)
-                else -> {
-                    val data = matchVal
-                    val data1 = NonNull.from(data)
-                    val orig1 = orig
-                    Result.Ok<MappedMutexGuard<U>, MappedMutexGuard<T>>(MappedMutexGuard<U>(data = data1, inner = orig1.inner, variance = Unit))
+            val matched =
+                try {
+                    f(orig.derefMut())
+                } catch (t: Throwable) {
+                    orig.drop()
+                    throw t
                 }
+            return if (matched == null) {
+                Result.Err(orig)
+            } else {
+                var mapped: U = matched
+                val inner = orig.inner
+                orig.disarmCleaner()
+                Result.Ok(MappedMutexGuard(valueGetter = { mapped }, valueSetter = { mapped = it }, inner = inner))
             }
         }
     }

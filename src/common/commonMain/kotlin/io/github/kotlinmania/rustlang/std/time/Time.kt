@@ -1,9 +1,6 @@
 // port-lint: source time.rs
 package io.github.kotlinmania.rustlang.std.time
 
-import io.github.kotlinmania.rustlang.core.error.Error
-import io.github.kotlinmania.rustlang.core.num.checkedAdd
-import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.ops.arith.Add
 import io.github.kotlinmania.rustlang.core.ops.arith.AddAssign
 import io.github.kotlinmania.rustlang.core.ops.arith.Sub
@@ -12,7 +9,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.time.Duration
 import io.github.kotlinmania.rustlang.std.sys.FromInner
 import io.github.kotlinmania.rustlang.std.sys.IntoInner
-import io.github.kotlinmania.rustlang.std.sys.time.unix.UNIX_EPOCH
+import io.github.kotlinmania.rustlang.std.sys.time.UNIX_EPOCH as SYS_UNIX_EPOCH
 
 // Temporal quantification.
 //
@@ -153,12 +150,13 @@ import io.github.kotlinmania.rustlang.std.sys.time.unix.UNIX_EPOCH
  * [checkedDurationSince]: Instant.checkedDurationSince
  */
 public open class Instant(
-    public var value: io.github.kotlinmania.rustlang.std.sys.time.unix.Instant,
+    public var value: io.github.kotlinmania.rustlang.std.sys.time.Instant,
 ) : Add<Duration, Instant>,
     AddAssign<Duration>,
     Sub<Duration, Instant>,
-    SubAssign<Duration> {
-    public var field0: io.github.kotlinmania.rustlang.std.sys.time.unix.Instant
+    SubAssign<Duration>,
+    Comparable<Instant> {
+    public var field0: io.github.kotlinmania.rustlang.std.sys.time.Instant
         get() = value
         set(v) {
             value = v
@@ -193,7 +191,7 @@ public open class Instant(
      * // 0ns
      * ```
      */
-    public open fun durationSince(earlier: Instant): Duration = (this.checkedDurationSince(earlier) ?: Duration.default())
+    public open fun durationSince(earlier: Instant): Duration = this.checkedDurationSince(earlier) ?: Duration.ZERO
 
     /**
      * Returns the amount of time elapsed from another instant to this one,
@@ -240,7 +238,7 @@ public open class Instant(
      * // 0ns
      * ```
      */
-    public open fun saturatingDurationSince(earlier: Instant): Duration = (this.checkedDurationSince(earlier) ?: Duration.default())
+    public open fun saturatingDurationSince(earlier: Instant): Duration = this.checkedDurationSince(earlier) ?: Duration.ZERO
 
     /**
      * Returns the amount of time elapsed since this instant.
@@ -273,17 +271,17 @@ public open class Instant(
      * `Instant` (which means it's inside the bounds of the underlying data structure), `None`
      * otherwise.
      */
-    public open fun checkedAdd(duration: Duration): Instant? = this.value.checkedAddDuration(duration)?.let({ Instant(it) })
+    public open fun checkedAdd(duration: Duration): Instant? = this.value.checkedAddDuration(duration)?.let { Instant(it) }
 
     /**
      * Returns `Some(t)` where `t` is the time `self - duration` if `t` can be represented as
      * `Instant` (which means it's inside the bounds of the underlying data structure), `None`
      * otherwise.
      */
-    public open fun checkedSub(duration: Duration): Instant? = this.value.checkedSubDuration(duration)?.let({ Instant(it) })
+    public open fun checkedSub(duration: Duration): Instant? = this.value.checkedSubDuration(duration)?.let { Instant(it) }
 
     // Used by platform specific `sleepUntil` implementations such as the one used on Linux.
-    public open fun intoInner(): io.github.kotlinmania.rustlang.std.sys.time.unix.Instant = this.value
+    public open fun intoInner(): io.github.kotlinmania.rustlang.std.sys.time.Instant = this.value
 
     /**
      * # Panics
@@ -291,18 +289,16 @@ public open class Instant(
      * This function may panic if the resulting point in time cannot be represented by the
      * underlying data structure. See [Instant.checkedAdd] for a version without panic.
      */
-    public override fun add(other: Duration): Instant = (this.checkedAdd(other) ?: error("overflow when adding duration to instant"))
+    public override fun add(rhs: Duration): Instant = this.checkedAdd(rhs) ?: error("overflow when adding duration to instant")
 
-    public open fun addAssign(other: Duration) {
-        var selfMut = this
-        selfMut = selfMut + other
+    public override fun addAssign(rhs: Duration) {
+        this.value = this.add(rhs).value
     }
 
-    public override fun sub(other: Duration): Instant = (this.checkedSub(other) ?: error("overflow when subtracting duration from instant"))
+    public override fun sub(rhs: Duration): Instant = this.checkedSub(rhs) ?: error("overflow when subtracting duration from instant")
 
-    public open fun subAssign(other: Duration) {
-        var selfMut = this
-        selfMut = selfMut - other
+    public override fun subAssign(rhs: Duration) {
+        this.value = this.sub(rhs).value
     }
 
     /**
@@ -317,9 +313,19 @@ public open class Instant(
      *
      * [Monotonicity]: Instant#monotonicity
      */
-    public override fun sub(other: Instant): Duration = this.durationSince(other)
+    public open fun sub(other: Instant): Duration = this.durationSince(other)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = this.value.fmt(f)
+    public open operator fun minus(other: Instant): Duration = this.durationSince(other)
+
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = this.value.fmt(f)
+
+    override fun compareTo(other: Instant): Int = this.value.compareTo(other.value)
+
+    override fun equals(other: Any?): Boolean = other is Instant && this.value == other.value
+
+    override fun hashCode(): Int = this.value.hashCode()
+
+    override fun toString(): String = "Instant(${this.value})"
 
     public companion object {
         /**
@@ -335,7 +341,7 @@ public open class Instant(
          */
         public fun now(): Instant =
             Instant(
-                io.github.kotlinmania.rustlang.std.sys.time.unix.Instant
+                io.github.kotlinmania.rustlang.std.sys.time.Instant
                     .now(),
             )
     }
@@ -433,14 +439,14 @@ public open class Instant(
  * [UnixEpoch]: SystemTime.UnixEpoch
  */
 public open class SystemTime(
-    public var value: io.github.kotlinmania.rustlang.std.sys.time.unix.SystemTime,
+    public var value: io.github.kotlinmania.rustlang.std.sys.time.SystemTime,
 ) : Add<Duration, SystemTime>,
     AddAssign<Duration>,
     Sub<Duration, SystemTime>,
     SubAssign<Duration>,
-    FromInner<io.github.kotlinmania.rustlang.std.sys.time.unix.SystemTime, SystemTime>,
-    IntoInner<io.github.kotlinmania.rustlang.std.sys.time.unix.SystemTime> {
-    public var field0: io.github.kotlinmania.rustlang.std.sys.time.unix.SystemTime
+    IntoInner<io.github.kotlinmania.rustlang.std.sys.time.SystemTime>,
+    Comparable<SystemTime> {
+    public var field0: io.github.kotlinmania.rustlang.std.sys.time.SystemTime
         get() = value
         set(v) {
             value = v
@@ -513,7 +519,7 @@ public open class SystemTime(
      * In the case that the `duration` is smaller than the time precision of the operating
      * system, `Some(self)` will be returned.
      */
-    public open fun checkedAdd(duration: Duration): SystemTime? = this.value.checkedAddDuration(duration)?.let({ SystemTime(it) })
+    public open fun checkedAdd(duration: Duration): SystemTime? = this.value.checkedAddDuration(duration)?.let { SystemTime(it) }
 
     /**
      * Returns `Some(t)` where `t` is the time `self - duration` if `t` can be represented as
@@ -523,7 +529,7 @@ public open class SystemTime(
      * In the case that the `duration` is smaller than the time precision of the operating
      * system, `Some(self)` will be returned.
      */
-    public open fun checkedSub(duration: Duration): SystemTime? = this.value.checkedSubDuration(duration)?.let({ SystemTime(it) })
+    public open fun checkedSub(duration: Duration): SystemTime? = this.value.checkedSubDuration(duration)?.let { SystemTime(it) }
 
     /**
      * Saturating [SystemTime] addition, computing `self + duration`,
@@ -578,27 +584,31 @@ public open class SystemTime(
      * This function may panic if the resulting point in time cannot be represented by the
      * underlying data structure. See [SystemTime.checkedAdd] for a version without panic.
      */
-    public override fun add(dur: Duration): SystemTime = (this.checkedAdd(dur) ?: error("overflow when adding duration to `SystemTime`"))
+    public override fun add(rhs: Duration): SystemTime = this.checkedAdd(rhs) ?: error("overflow when adding duration to `SystemTime`")
 
-    public open fun addAssign(other: Duration) {
-        var selfMut = this
-        selfMut = selfMut + other
+    public override fun addAssign(rhs: Duration) {
+        this.value = this.add(rhs).value
     }
 
-    public override fun sub(dur: Duration): SystemTime = (this.checkedSub(dur) ?: error("overflow when subtracting duration from `SystemTime`"))
+    public override fun sub(rhs: Duration): SystemTime = this.checkedSub(rhs) ?: error("overflow when subtracting duration from `SystemTime`")
 
-    public open fun subAssign(other: Duration) {
-        var selfMut = this
-        selfMut = selfMut - other
+    public override fun subAssign(rhs: Duration) {
+        this.value = this.sub(rhs).value
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = this.value.fmt(f)
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = this.value.fmt(f)
 
-    public override fun fromInner(time1: io.github.kotlinmania.rustlang.std.sys.time.unix.SystemTime): SystemTime = Companion.fromInner(time1)
+    public override fun intoInner(): io.github.kotlinmania.rustlang.std.sys.time.SystemTime = this.value
 
-    public override fun intoInner(): io.github.kotlinmania.rustlang.std.sys.time.unix.SystemTime = this.value
+    override fun compareTo(other: SystemTime): Int = this.value.compareTo(other.value)
 
-    public companion object {
+    override fun equals(other: Any?): Boolean = other is SystemTime && this.value == other.value
+
+    override fun hashCode(): Int = this.value.hashCode()
+
+    override fun toString(): String = "SystemTime(${this.value})"
+
+    public companion object : FromInner<io.github.kotlinmania.rustlang.std.sys.time.SystemTime, SystemTime> {
         //
         // NOTE! this documentation is duplicated, here and in std.time.UnixEpoch.
         // The two copies are not quite identical, because of the difference in naming.
@@ -634,7 +644,7 @@ public open class SystemTime(
          * }
          * ```
          */
-        public val UNIX_EPOCH: SystemTime = UNIX_EPOCH
+        public val UNIX_EPOCH: SystemTime = SystemTime(SYS_UNIX_EPOCH)
 
         /**
          * Represents the maximum value representable by [SystemTime] on this platform.
@@ -669,7 +679,7 @@ public open class SystemTime(
          * }
          * ```
          */
-        public val MAX: SystemTime = SystemTime(io.github.kotlinmania.rustlang.std.sys.time.unix.SystemTime.MAX)
+        public val MAX: SystemTime = SystemTime(io.github.kotlinmania.rustlang.std.sys.time.SystemTime.MAX)
 
         /**
          * Represents the minimum value representable by [SystemTime] on this platform.
@@ -709,7 +719,7 @@ public open class SystemTime(
          * }
          * ```
          */
-        public val MIN: SystemTime = SystemTime(io.github.kotlinmania.rustlang.std.sys.time.unix.SystemTime.MIN)
+        public val MIN: SystemTime = SystemTime(io.github.kotlinmania.rustlang.std.sys.time.SystemTime.MIN)
 
         /**
          * Returns the system time corresponding to "now".
@@ -724,11 +734,11 @@ public open class SystemTime(
          */
         public fun now(): SystemTime =
             SystemTime(
-                io.github.kotlinmania.rustlang.std.sys.time.unix.SystemTime
+                io.github.kotlinmania.rustlang.std.sys.time.SystemTime
                     .now(),
             )
 
-        public fun fromInner(time: io.github.kotlinmania.rustlang.std.sys.time.unix.SystemTime): SystemTime = SystemTime(time)
+        public override fun fromInner(inner: io.github.kotlinmania.rustlang.std.sys.time.SystemTime): SystemTime = SystemTime(inner)
     }
 }
 
@@ -758,7 +768,7 @@ public open class SystemTime(
  */
 public open class SystemTimeError(
     public var value: Duration,
-) : Error {
+) {
     public var field0: Duration
         get() = value
         set(v) {
@@ -796,11 +806,17 @@ public open class SystemTimeError(
      */
     public open fun duration(): Duration = this.value
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
         run {
             f.append("second time provided was later than self")
-            Result.Ok<Unit, Error>(Unit)
+            Result.Ok(Unit)
         }
+
+    override fun equals(other: Any?): Boolean = other is SystemTimeError && this.value == other.value
+
+    override fun hashCode(): Int = this.value.hashCode()
+
+    override fun toString(): String = "SystemTimeError(${this.value})"
 
     public companion object
 }
@@ -841,4 +857,4 @@ public open class SystemTimeError(
  * }
  * ```
  */
-public val UNIX_EPOCH: SystemTime = SystemTime(UNIX_EPOCH)
+public val UNIX_EPOCH: SystemTime = SystemTime(SYS_UNIX_EPOCH)

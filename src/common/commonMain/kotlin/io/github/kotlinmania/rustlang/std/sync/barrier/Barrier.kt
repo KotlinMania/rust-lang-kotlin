@@ -2,7 +2,7 @@
 package io.github.kotlinmania.rustlang.std.sync.barrier
 
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
-import io.github.kotlinmania.rustlang.core.fmt.Error
+import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.std.sync.nonpoison.condvar.Condvar
 import io.github.kotlinmania.rustlang.std.sync.nonpoison.mutex.Mutex
@@ -40,10 +40,10 @@ public open class Barrier internal constructor(
     public var lock: Mutex<BarrierState> = lockCtorArg
         internal set
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
         run {
             DebugStruct(f, "Barrier").finishNonExhaustive()
-            Result.Ok<Unit, Error>(Unit)
+            Result.Ok(Unit)
         }
 
     /**
@@ -80,16 +80,21 @@ public open class Barrier internal constructor(
      */
     public open fun wait(): BarrierWaitResult {
         val lock = this.lock.lock()
-        val localGen = lock.generationId
-        lock.count += 1
-        return if (lock.count < this.numThreads) {
-            this.cvar.waitWhile(lock, { state -> localGen == state.generationId })
-            BarrierWaitResult(false)
-        } else {
-            lock.count = 0
-            lock.generationId = lock.generationId.wrappingAdd(1)
-            this.cvar.notifyAll()
-            BarrierWaitResult(true)
+        return try {
+            val state = lock.value
+            val localGen = state.generationId
+            state.count += 1
+            if (state.count < this.numThreads) {
+                this.cvar.waitWhile(lock, { s -> localGen == s.generationId })
+                BarrierWaitResult(false)
+            } else {
+                state.count = 0
+                state.generationId = state.generationId.wrappingAdd(1)
+                this.cvar.notifyAll()
+                BarrierWaitResult(true)
+            }
+        } finally {
+            lock.drop()
         }
     }
 
@@ -155,10 +160,10 @@ public open class BarrierWaitResult(
             value = v
         }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
         run {
             DebugStruct(f, "BarrierWaitResult").field("is_leader", this.isLeader()).finish()
-            Result.Ok<Unit, Error>(Unit)
+            Result.Ok(Unit)
         }
 
     /**

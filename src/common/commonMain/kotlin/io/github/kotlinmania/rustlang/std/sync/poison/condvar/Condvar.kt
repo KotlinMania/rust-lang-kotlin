@@ -2,8 +2,6 @@
 package io.github.kotlinmania.rustlang.std.sync.poison.condvar
 
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
-import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.time.Duration
 import io.github.kotlinmania.rustlang.std.sync.WaitTimeoutResult
@@ -14,6 +12,38 @@ import io.github.kotlinmania.rustlang.std.sync.poison.mutex.MutexGuard
 import io.github.kotlinmania.rustlang.std.sync.poison.mutex.guardLock
 import io.github.kotlinmania.rustlang.std.sync.poison.mutex.guardPoison
 import io.github.kotlinmania.rustlang.std.time.Instant
+
+public open class CondvarWaitTimeout<T>(
+    public val guard: MutexGuard<T>,
+    public val waitTimeoutResult: WaitTimeoutResult,
+) {
+    public operator fun component1(): MutexGuard<T> = guard
+
+    public operator fun component2(): WaitTimeoutResult = waitTimeoutResult
+
+    override fun equals(other: Any?): Boolean =
+        other is CondvarWaitTimeout<*> && guard == other.guard && waitTimeoutResult == other.waitTimeoutResult
+
+    override fun hashCode(): Int = 31 * guard.hashCode() + waitTimeoutResult.hashCode()
+
+    override fun toString(): String = "CondvarWaitTimeout(guard=$guard, waitTimeoutResult=$waitTimeoutResult)"
+}
+
+public open class CondvarWaitTimeoutMs<T>(
+    public val guard: MutexGuard<T>,
+    public val woken: Boolean,
+) {
+    public operator fun component1(): MutexGuard<T> = guard
+
+    public operator fun component2(): Boolean = woken
+
+    override fun equals(other: Any?): Boolean =
+        other is CondvarWaitTimeoutMs<*> && guard == other.guard && woken == other.woken
+
+    override fun hashCode(): Int = 31 * guard.hashCode() + woken.hashCode()
+
+    override fun toString(): String = "CondvarWaitTimeoutMs(guard=$guard, woken=$woken)"
+}
 
 /**
  * A Condition Variable
@@ -118,7 +148,7 @@ public open class Condvar(
                 guardPoison(guard).get()
             }
         return if (poisoned) {
-            Result.Err(PoisonError.new(guard.deref()))
+            Result.Err(PoisonError.new(guard))
         } else {
             Result.Ok(guard)
         }
@@ -173,12 +203,11 @@ public open class Condvar(
      */
     public open fun <T> waitWhile(guard: MutexGuard<T>, condition: (T) -> Boolean): LockResult<MutexGuard<T>> {
         var guard1 = guard
-        while (condition(guard1)) {
+        while (condition(guard1.derefMut())) {
             guard1 =
                 when (val tryResult = this.wait(guard1)) {
                     is Result.Ok<*, *> -> tryResult.okValue()
                     is Result.Err<*, *> -> return Result.Err(tryResult.errValue())
-                    else -> error("Unexpected Result variant: $tryResult")
                 }
         }
         return Result.Ok(guard1)
@@ -238,9 +267,9 @@ public open class Condvar(
      * }
      * ```
      */
-    public open fun <T> waitTimeoutMs(guard: MutexGuard<T>, ms: UInt): LockResult<Pair<MutexGuard<T>, Boolean>> {
+    public open fun <T> waitTimeoutMs(guard: MutexGuard<T>, ms: UInt): LockResult<CondvarWaitTimeoutMs<T>> {
         val res = this.waitTimeout(guard, Duration.fromMillis(ms.toULong()))
-        return mapResult(res, { (a, b) -> Pair(a, !b.timedOut()) })
+        return mapResult(res, { wt -> CondvarWaitTimeoutMs(wt.guard, !wt.waitTimeoutResult.timedOut()) })
     }
 
     /**
@@ -304,7 +333,7 @@ public open class Condvar(
      * }
      * ```
      */
-    public open fun <T> waitTimeout(guard: MutexGuard<T>, dur: Duration): LockResult<Pair<MutexGuard<T>, WaitTimeoutResult>> {
+    public open fun <T> waitTimeout(guard: MutexGuard<T>, dur: Duration): LockResult<CondvarWaitTimeout<T>> {
         val (poisoned, result) =
             run {
                 val lock = guardLock(guard)
@@ -312,9 +341,9 @@ public open class Condvar(
                 Pair(guardPoison(guard).get(), WaitTimeoutResult(!success))
             }
         return if (poisoned) {
-            Result.Err(PoisonError.new(Pair(guard, result)))
+            Result.Err(PoisonError.new(CondvarWaitTimeout(guard, result)))
         } else {
-            Result.Ok(Pair(guard, result))
+            Result.Ok(CondvarWaitTimeout(guard, result))
         }
     }
 
@@ -367,29 +396,19 @@ public open class Condvar(
      * // access the locked mutex via result.0
      * ```
      */
-    public open fun <T> waitTimeoutWhile(guard: MutexGuard<T>, dur: Duration, condition: (T) -> Boolean): LockResult<Pair<MutexGuard<T>, WaitTimeoutResult>> {
+    public open fun <T> waitTimeoutWhile(guard: MutexGuard<T>, dur: Duration, condition: (T) -> Boolean): LockResult<CondvarWaitTimeout<T>> {
         var guard1 = guard
         val start = Instant.now()
         while (true) {
-            if (!condition(guard1)) {
-                return Result.Ok(Pair(guard1, WaitTimeoutResult(false)))
+            if (!condition(guard1.derefMut())) {
+                return Result.Ok(CondvarWaitTimeout(guard1, WaitTimeoutResult(false)))
             }
-            val timeout1 =
-                when (val matchVal = dur.checkedSub(start.elapsed())) {
-                    null -> {
-                        return Result.Ok(Pair(guard1, WaitTimeoutResult(true)))
-                    }
-                    else -> {
-                        val timeout = matchVal
-                        timeout
-                    }
-                }
+            val timeout1 = dur.checkedSub(start.elapsed()) ?: return Result.Ok(CondvarWaitTimeout(guard1, WaitTimeoutResult(true)))
             guard1 =
                 when (val tryResult = this.waitTimeout(guard1, timeout1)) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
+                    is Result.Ok<*, *> -> tryResult.okValue().guard
                     is Result.Err<*, *> -> return Result.Err(tryResult.errValue())
-                    else -> error("Unexpected Result variant: $tryResult")
-                }.first
+                }
         }
     }
 
@@ -471,14 +490,15 @@ public open class Condvar(
      * }
      * ```
      */
-    public open fun notifyAll() {
+    @kotlin.jvm.JvmName("rustNotifyAll")
+    public fun notifyAll() {
         this.inner.notifyAll()
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
         run {
             DebugStruct(f, "Condvar").finishNonExhaustive()
-            Result.Ok<Unit, Error>(Unit)
+            Result.Ok(Unit)
         }
 
     public companion object {
@@ -497,7 +517,7 @@ public open class Condvar(
         public fun new(): Condvar =
             Condvar(
                 inner =
-                    io.github.kotlinmania.rustlang.std.sys.sync.condvar
+                    io.github.kotlinmania.rustlang.std.sys.sync.condvar.futex.Condvar
                         .new(),
             )
 

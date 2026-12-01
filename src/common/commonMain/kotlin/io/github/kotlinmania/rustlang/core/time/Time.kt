@@ -4,18 +4,13 @@
 package io.github.kotlinmania.rustlang.core.time
 
 import io.github.kotlinmania.rustlang.core.U128
-import io.github.kotlinmania.rustlang.core.convert.num.from
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
-import io.github.kotlinmania.rustlang.core.fmt.Alignment
-import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.traits.accum.Sum
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
-import io.github.kotlinmania.rustlang.core.num.checkedDiv
 import io.github.kotlinmania.rustlang.core.num.checkedIlog10
 import io.github.kotlinmania.rustlang.core.num.checkedMul
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.num.divCeil
-import io.github.kotlinmania.rustlang.core.num.divFloor
 import io.github.kotlinmania.rustlang.core.num.nichetypes.Nanoseconds
 import io.github.kotlinmania.rustlang.core.ops.arith.Add
 import io.github.kotlinmania.rustlang.core.ops.arith.AddAssign
@@ -26,10 +21,8 @@ import io.github.kotlinmania.rustlang.core.ops.arith.MulAssign
 import io.github.kotlinmania.rustlang.core.ops.arith.Sub
 import io.github.kotlinmania.rustlang.core.ops.arith.SubAssign
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.str.chars
-import io.github.kotlinmania.rustlang.core.str.converts.fromUtf8Unchecked
-import kotlin.experimental.and
-import kotlin.experimental.or
+import io.github.kotlinmania.rustlang.core.str.fmt
+import io.github.kotlinmania.rustlang.core.str.fromUtf8Unchecked
 
 // Temporal quantification.
 //
@@ -114,8 +107,19 @@ public open class Duration(
     MulAssign<UInt>,
     Div<UInt, Duration>,
     DivAssign<UInt>,
-    Sum<Duration, Duration> {
+    Sum<Duration, Duration>,
+    Comparable<Duration> {
     public open fun clone(): Duration = Duration(secs, nanos)
+
+    public override operator fun compareTo(other: Duration): Int =
+        secs.compareTo(other.secs).let { if (it != 0) it else nanos.asInner().compareTo(other.nanos.asInner()) }
+
+    override fun equals(other: Any?): Boolean =
+        other is Duration && this.secs == other.secs && this.nanos.asInner() == other.nanos.asInner()
+
+    override fun hashCode(): Int = 31 * this.secs.hashCode() + this.nanos.asInner().hashCode()
+
+    public override fun sum(items: List<Duration>): Duration = Duration.sum(items)
 
     /**
      * Returns true if this `Duration` spans no time.
@@ -257,7 +261,7 @@ public open class Duration(
      * check(duration.asNanos() == 5730023852)
      * ```
      */
-    public open fun asNanos(): U128 = U128.fromULong(this.secs) * U128.fromUInt(NANOS_PER_SEC) + U128.fromUInt(this.nanos.asInner())
+    public open fun asNanos(): U128 = U128.fromULong(this.secs) * U128.fromUInt(NANOS_PER_SEC) + U128.fromLong(this.nanos.asInner().toLong())
 
     /**
      * Computes the absolute difference between `self` and `other`.
@@ -301,7 +305,7 @@ public open class Duration(
                 null
             }
             else -> {
-                val secs = matchVal
+                var secs = matchVal
                 var nanos = this.nanos.asInner() + rhs.nanos.asInner()
                 if (nanos >= NANOS_PER_SEC) {
                     nanos -= NANOS_PER_SEC
@@ -357,7 +361,7 @@ public open class Duration(
                 null
             }
             else -> {
-                val secs = matchVal
+                var secs = matchVal
                 val nanos =
                     if (this.nanos.asInner() >= rhs.nanos.asInner()) {
                         this.nanos.asInner() - rhs.nanos.asInner()
@@ -518,7 +522,7 @@ public open class Duration(
      * check(dur.asSecsF32() == 2.7)
      * ```
      */
-    public open fun asSecsF32(): kotlin.Float = (this.secs.toFloat()) + (this.nanos.asInner().toFloat()) / (NANOS_PER_SEC.toFloat())
+    public open fun asSecsF32(): Float = (this.secs.toFloat()) + (this.nanos.asInner().toFloat()) / (NANOS_PER_SEC.toFloat())
 
     /**
      * Returns the number of milliseconds contained by this `Duration` as `Double`.
@@ -554,7 +558,7 @@ public open class Duration(
      * }
      * ```
      */
-    public open fun asMillisF32(): kotlin.Float = (this.secs.toFloat()) * (MILLIS_PER_SEC.toFloat()) + (this.nanos.asInner().toFloat()) / (NANOS_PER_MILLI.toFloat())
+    public open fun asMillisF32(): Float = (this.secs.toFloat()) * (MILLIS_PER_SEC.toFloat()) + (this.nanos.asInner().toFloat()) / (NANOS_PER_MILLI.toFloat())
 
     /**
      * Multiplies `Duration` by `Double`.
@@ -622,7 +626,7 @@ public open class Duration(
      * check(dur.mulF32(3.14e5) == Duration.new(847800, 0))
      * ```
      */
-    public open fun mulF32(rhs: kotlin.Float): Duration = this.mulF64(rhs.into())
+    public open fun mulF32(rhs: Float): Duration = this.mulF64(rhs.toDouble())
 
     /**
      * Divides `Duration` by `Double`.
@@ -690,7 +694,7 @@ public open class Duration(
      * check(dur.divF32(3.14e5) == Duration.new(0, 8599))
      * ```
      */
-    public open fun divF32(rhs: kotlin.Float): Duration = this.divF64(rhs.into())
+    public open fun divF32(rhs: Float): Duration = this.divF64(rhs.toDouble())
 
     /**
      * Divides `Duration` by `Duration` and returns `Double`.
@@ -722,7 +726,7 @@ public open class Duration(
      * check(dur1.divDurationF32(dur2) == 0.5)
      * ```
      */
-    public open fun divDurationF32(rhs: Duration): kotlin.Float {
+    public open fun divDurationF32(rhs: Duration): Float {
         val selfNanos = (this.secs.toFloat()) * (NANOS_PER_SEC.toFloat()) + (this.nanos.asInner().toFloat())
         val rhsNanos = (rhs.secs.toFloat()) * (NANOS_PER_SEC.toFloat()) + (rhs.nanos.asInner().toFloat())
         return selfNanos / rhsNanos
@@ -744,7 +748,7 @@ public open class Duration(
      * }
      * ```
      */
-    public open fun divDurationFloor(rhs: Duration): U128 = this.asNanos().divFloor(rhs.asNanos())
+    public open fun divDurationFloor(rhs: Duration): U128 = this.asNanos() / rhs.asNanos()
 
     /**
      * Divides `Duration` by `Duration` and returns `ULong`, rounding the result towards positive infinity.
@@ -803,42 +807,44 @@ public open class Duration(
 
     public override fun add(rhs: Duration): Duration = (this.checkedAdd(rhs) ?: error("adding durations should not exceed u64::MAX"))
 
+    public override operator fun plus(rhs: Duration): Duration = add(rhs)
+
     public override fun addAssign(rhs: Duration) {
-        var selfMut = this
-        selfMut = selfMut + rhs
+        val updated = this + rhs
+        this.secs = updated.secs
+        this.nanos = updated.nanos
     }
 
     public override fun sub(rhs: Duration): Duration = (this.checkedSub(rhs) ?: error("subtracting durations should not be negative"))
 
+    public override operator fun minus(rhs: Duration): Duration = sub(rhs)
+
     public override fun subAssign(rhs: Duration) {
-        var selfMut = this
-        selfMut = selfMut - rhs
+        val updated = this - rhs
+        this.secs = updated.secs
+        this.nanos = updated.nanos
     }
 
     public override fun mul(rhs: UInt): Duration = (this.checkedMul(rhs) ?: error("multiplying duration by scalar should not exceed u64::MAX"))
 
+    public override operator fun times(rhs: UInt): Duration = mul(rhs)
+
     public override fun mulAssign(rhs: UInt) {
-        var selfMut = this
-        selfMut = selfMut * rhs
+        val updated = this * rhs
+        this.secs = updated.secs
+        this.nanos = updated.nanos
     }
 
     public override operator fun div(rhs: UInt): Duration = (this.checkedDiv(rhs) ?: error("divisor should not be zero"))
 
     public override fun divAssign(rhs: UInt) {
-        var selfMut = this
-        selfMut = selfMut / rhs
+        val updated = this / rhs
+        this.secs = updated.secs
+        this.nanos = updated.nanos
     }
 
-    public override fun <I : Iterator<Duration>> sum(iter1: I): Duration = Companion.sum<I>(iter1)
-
     public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
-        // Print leading '+' sign if requested
-        val prefix =
-            if (f.signPlus()) {
-                "+"
-            } else {
-                ""
-            }
+        val prefix = ""
         return if (this.secs > 0uL) {
             fmtDecimal(f, this.secs, this.nanos.asInner(), NANOS_PER_SEC / 10u, prefix, "s")
         } else if (this.nanos.asInner() >= NANOS_PER_MILLI) {
@@ -849,6 +855,8 @@ public open class Duration(
             fmtDecimal(f, this.nanos.asInner().toULong(), 0u, 1u, prefix, "ns")
         }
     }
+
+    override fun toString(): String = buildString { fmt(this) }
 
     public companion object {
         /**
@@ -1149,9 +1157,9 @@ public open class Duration(
          * ```
          */
         public fun fromNanos(nanos: ULong): Duration {
-            val NANOS_PER_SEC: ULong = NANOS_PER_SEC.toULong()
-            val secs = nanos / NANOS_PER_SEC.toULong()
-            val subsecNanos = (nanos % NANOS_PER_SEC.toULong()).toUInt()
+            val nanosPerSec = NANOS_PER_SEC.toULong()
+            val secs = nanos / nanosPerSec
+            val subsecNanos = (nanos % nanosPerSec).toUInt()
             // SAFETY: x % 1_000_000_000 < 1_000_000_000
             val subsecNanos1 = Nanoseconds.newUnchecked(subsecNanos)
             return Duration(secs = secs, nanos = subsecNanos1)
@@ -1171,23 +1179,23 @@ public open class Duration(
          * ```kotlin
          * import std.time.Duration
          *
-         * val nanos = (U128(0x0uL, 0xauL)).pow(24u) + U128(0x0uL, 0x141uL)
+         * val nanos = U128(0x0uL, 0xauL).pow(24u) + 321
          * val duration = Duration.fromNanosU128(nanos)
          * check(10uL.pow(15u) == duration.asSecs())
          * check(321 == duration.subsecNanos())
          * ```
          */
         public fun fromNanosU128(nanos: U128): Duration {
-            val NANOS_PER_SEC: U128 = U128.fromUInt(NANOS_PER_SEC)
+            val nanosPerSec = U128.fromUInt(NANOS_PER_SEC)
             val secs =
-                when (val tryResult = ULong.tryFrom(nanos / NANOS_PER_SEC)) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> error("overflow in `Duration::from_nanos_u128`")
+                when (val tryResult = ULong.tryFrom(nanos / nanosPerSec)) {
+                    is Result.Ok -> tryResult.value
+                    is Result.Err -> error("overflow in `Duration::from_nanos_u128`")
                 }
-            val subsecNanos = (nanos % NANOS_PER_SEC).toUInt()
+            val subsecNanos = (nanos % nanosPerSec).toUInt()
             // SAFETY: x % 1_000_000_000 < 1_000_000_000 also, subsecNanos >= 0 since u128 >=0 and u32 >=0
             val subsecNanos1 = Nanoseconds.newUnchecked(subsecNanos)
-            return Duration(secs = secs.toULong(), nanos = subsecNanos1)
+            return Duration(secs = secs, nanos = subsecNanos1)
         }
 
         /**
@@ -1373,7 +1381,7 @@ public open class Duration(
          * check(res6 == Duration.new(0, 1))
          * ```
          */
-        public fun fromSecsF32(secs: kotlin.Float): Duration =
+        public fun fromSecsF32(secs: Float): Duration =
             run {
                 val matchVal = Duration.tryFromSecsF32(secs)
                 when (matchVal) {
@@ -1388,35 +1396,21 @@ public open class Duration(
                 }
             }
 
-        public fun <I : Iterator<Duration>> sum(iter: I): Duration =
-            run {
-                var totalSecs: ULong = 0uL
-                var totalNanos: ULong = 0uL
-                for (entry in iter) {
-                    totalSecs = (totalSecs.checkedAdd(entry.secs.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
-                    totalNanos =
-                        when (val matchVal = totalNanos.checkedAdd(entry.nanos.asInner().toULong())) {
-                            null -> {
-                                totalSecs = (totalSecs.checkedAdd(totalNanos / NANOS_PER_SEC.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
-                                (totalNanos % NANOS_PER_SEC.toULong()) + entry.nanos.asInner().toULong()
-                            }
-                            else -> {
-                                val n = matchVal
-                                n
-                            }
-                        }
-                }
-                totalSecs = (totalSecs.checkedAdd(totalNanos / NANOS_PER_SEC.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
-                totalNanos %= NANOS_PER_SEC.toULong()
-                Duration.new(totalSecs, totalNanos.toUInt())
-            }
+        public fun sum(items: List<Duration>): Duration = sumDurationIterator(items.iterator())
 
-        public fun <I : Iterator<Duration>> sumDuration(iter: I): Duration =
+        public inline fun <reified I : Iterator<Duration>> sum(iter: I): Duration = sumDurationIterator(iter)
+
+        public fun sumDuration(items: List<Duration>): Duration = sumDurationIterator(items.iterator())
+
+        public inline fun <reified I : Iterator<Duration>> sumDuration(iter: I): Duration = sumDurationIterator(iter)
+
+        @PublishedApi
+        internal fun sumDurationIterator(iter: Iterator<Duration>): Duration =
             run {
                 var totalSecs: ULong = 0uL
                 var totalNanos: ULong = 0uL
                 for (entry in iter) {
-                    totalSecs = (totalSecs.checkedAdd(entry.secs.toULong()) ?: error("sum over duration iterator should not overflow u64::MAX"))
+                    totalSecs = (totalSecs.checkedAdd(entry.secs) ?: error("sum over duration iterator should not overflow u64::MAX"))
                     totalNanos =
                         when (val matchVal = totalNanos.checkedAdd(entry.nanos.asInner().toULong())) {
                             null -> {
@@ -1485,9 +1479,9 @@ public open class Duration(
          * check(res13 == Result.success(Duration.new(1, 2929688)))
          * ```
          */
-        public fun tryFromSecsF32(secs: kotlin.Float): Result<Duration, TryFromFloatSecsError> {
+        public fun tryFromSecsF32(secs: Float): Result<Duration, TryFromFloatSecsError> {
             return run {
-                val MIN_EXP: Short = (1 - ((1.toInt() shl 8).toShort()) / 2).toShort()
+                val MIN_EXP: Short = (1 - (1 shl 8) / 2).toShort()
                 val MANT_MASK: UInt = (1u shl 23) - 1u
                 val EXP_MASK: UInt = (1u shl 8) - 1u
                 if (secs < 0.0f) {
@@ -1495,50 +1489,50 @@ public open class Duration(
                 }
                 val bits = secs.toRawBits().toUInt()
                 val mant = (bits and MANT_MASK) or (MANT_MASK + 1u)
-                val exp = ((bits shr 23) and EXP_MASK).toShort() + MIN_EXP
+                val exp = (((bits shr 23) and EXP_MASK).toInt() + MIN_EXP.toInt()).toShort()
                 val (secs3, nanos4) =
                     if (exp < (-31).toShort()) {
                         Pair(0uL, 0u)
                     } else if (exp < 0.toShort()) {
-                        val t = ULong.from(mant) shl (41 + exp).toInt()
+                        val t = mant.toULong() shl (41 + exp.toInt())
                         val nanosOffset = 23 + 41
-                        val nanosTmp = U128.from(NANOS_PER_SEC) * U128.from(t)
-                        val nanos = (nanosTmp shr nanosOffset.toInt()).toUInt()
-                        val remMask = (1 shl nanosOffset.toInt()) - 1
-                        val remMsbMask = 1 shl (nanosOffset - 1).toInt()
+                        val nanosTmp = U128.fromUInt(NANOS_PER_SEC) * U128.fromULong(t)
+                        val nanos = (nanosTmp shr nanosOffset).toUInt()
+                        val remMask = (U128.ONE shl nanosOffset) - U128.ONE
+                        val remMsbMask = U128.ONE shl (nanosOffset - 1)
                         val rem = nanosTmp and remMask
                         val isTie = rem == remMsbMask
                         val isEven = (nanos and 1u) == 0u
-                        val remMsb = nanosTmp and remMsbMask == 0
+                        val remMsb = (nanosTmp and remMsbMask) == U128.ZERO
                         val addNs = !(remMsb || (isEven && isTie))
                         val nanos1 = nanos + (if (addNs) 1u else 0u)
                         if ((23 == 23) || (nanos1 != NANOS_PER_SEC)) {
-                            Pair(0, nanos1)
+                            Pair(0uL, nanos1)
                         } else {
-                            Pair(1, 0)
+                            Pair(1uL, 0u)
                         }
                     } else if (exp < 23.toShort()) {
-                        val secs1 = ULong.from(mant shr (23 - exp).toInt())
-                        val t1 = ULong.from((mant shl exp.toInt()) and MANT_MASK)
+                        val secs1 = (mant shr (23 - exp.toInt())).toULong()
+                        val t1 = ((mant shl exp.toInt()) and MANT_MASK).toULong()
                         val nanosOffset1 = 23
-                        val nanosTmp1 = ULong.from(NANOS_PER_SEC) * t1
-                        val nanos2 = (nanosTmp1 shr nanosOffset1.toInt()).toUInt()
-                        val remMask1 = (1 shl nanosOffset1.toInt()) - 1
-                        val remMsbMask1 = 1 shl (nanosOffset1 - 1).toInt()
+                        val nanosTmp1 = NANOS_PER_SEC.toULong() * t1
+                        val nanos2 = (nanosTmp1 shr nanosOffset1).toUInt()
+                        val remMask1 = (1uL shl nanosOffset1) - 1uL
+                        val remMsbMask1 = 1uL shl (nanosOffset1 - 1)
                         val rem1 = nanosTmp1 and remMask1
                         val isTie1 = rem1 == remMsbMask1
                         val isEven1 = (nanos2 and 1u) == 0u
-                        val remMsb1 = nanosTmp1 and remMsbMask1 == 0
+                        val remMsb1 = (nanosTmp1 and remMsbMask1) == 0uL
                         val addNs1 = !(remMsb1 || (isEven1 && isTie1))
                         val nanos3 = nanos2 + (if (addNs1) 1u else 0u)
                         if ((23 == 23) || (nanos3 != NANOS_PER_SEC)) {
                             Pair(secs1, nanos3)
                         } else {
-                            Pair(secs1 + 1, 0)
+                            Pair(secs1 + 1uL, 0u)
                         }
                     } else if (exp < 64.toShort()) {
-                        val secs2 = ULong.from(mant) shl (exp - 23).toInt()
-                        Pair(secs2, 0)
+                        val secs2 = mant.toULong() shl (exp.toInt() - 23)
+                        Pair(secs2, 0u)
                     } else {
                         return Result.Err<Duration, TryFromFloatSecsError>(TryFromFloatSecsError(kind = TryFromFloatSecsErrorKind.OverflowOrNan))
                     }
@@ -1607,7 +1601,7 @@ public open class Duration(
          */
         public fun tryFromSecsF64(secs: Double): Result<Duration, TryFromFloatSecsError> {
             return run {
-                val MIN_EXP: Short = (1 - ((1.toInt() shl 11).toShort()) / 2).toShort()
+                val MIN_EXP: Short = (1 - (1 shl 11) / 2).toShort()
                 val MANT_MASK: ULong = (1uL shl 52) - 1uL
                 val EXP_MASK: ULong = (1uL shl 11) - 1uL
                 if (secs < 0.0) {
@@ -1615,50 +1609,50 @@ public open class Duration(
                 }
                 val bits = secs.toRawBits().toULong()
                 val mant = (bits and MANT_MASK) or (MANT_MASK + 1uL)
-                val exp = ((bits shr 52) and EXP_MASK).toShort() + MIN_EXP
+                val exp = (((bits shr 52) and EXP_MASK).toInt() + MIN_EXP.toInt()).toShort()
                 val (secs3, nanos4) =
                     if (exp < (-31).toShort()) {
                         Pair(0uL, 0u)
                     } else if (exp < 0.toShort()) {
-                        val t = U128.from(mant) shl (44 + exp).toInt()
+                        val t = U128.fromULong(mant) shl (44 + exp.toInt())
                         val nanosOffset = 52 + 44
-                        val nanosTmp = U128.from(NANOS_PER_SEC) * U128.from(t)
-                        val nanos = (nanosTmp shr nanosOffset.toInt()).toUInt()
-                        val remMask = (1 shl nanosOffset.toInt()) - 1
-                        val remMsbMask = 1 shl (nanosOffset - 1).toInt()
+                        val nanosTmp = U128.fromUInt(NANOS_PER_SEC) * t
+                        val nanos = (nanosTmp shr nanosOffset).toUInt()
+                        val remMask = (U128.ONE shl nanosOffset) - U128.ONE
+                        val remMsbMask = U128.ONE shl (nanosOffset - 1)
                         val rem = nanosTmp and remMask
                         val isTie = rem == remMsbMask
                         val isEven = (nanos and 1u) == 0u
-                        val remMsb = nanosTmp and remMsbMask == 0
+                        val remMsb = (nanosTmp and remMsbMask) == U128.ZERO
                         val addNs = !(remMsb || (isEven && isTie))
                         val nanos1 = nanos + (if (addNs) 1u else 0u)
-                        if ((52 == 23) || (nanos1 != NANOS_PER_SEC)) {
-                            Pair(0, nanos1)
+                        if (nanos1 != NANOS_PER_SEC) {
+                            Pair(0uL, nanos1)
                         } else {
-                            Pair(1, 0)
+                            Pair(1uL, 0u)
                         }
                     } else if (exp < 52.toShort()) {
-                        val secs1 = ULong.from(mant shr (52 - exp).toInt())
-                        val t1 = U128.from((mant shl exp.toInt()) and MANT_MASK)
+                        val secs1 = mant shr (52 - exp.toInt())
+                        val t1 = U128.fromULong((mant shl exp.toInt()) and MANT_MASK)
                         val nanosOffset1 = 52
-                        val nanosTmp1 = U128.from(NANOS_PER_SEC) * t1
-                        val nanos2 = (nanosTmp1 shr nanosOffset1.toInt()).toUInt()
-                        val remMask1 = (1 shl nanosOffset1.toInt()) - 1
-                        val remMsbMask1 = 1 shl (nanosOffset1 - 1).toInt()
+                        val nanosTmp1 = U128.fromUInt(NANOS_PER_SEC) * t1
+                        val nanos2 = (nanosTmp1 shr nanosOffset1).toUInt()
+                        val remMask1 = (U128.ONE shl nanosOffset1) - U128.ONE
+                        val remMsbMask1 = U128.ONE shl (nanosOffset1 - 1)
                         val rem1 = nanosTmp1 and remMask1
                         val isTie1 = rem1 == remMsbMask1
                         val isEven1 = (nanos2 and 1u) == 0u
-                        val remMsb1 = nanosTmp1 and remMsbMask1 == 0
+                        val remMsb1 = (nanosTmp1 and remMsbMask1) == U128.ZERO
                         val addNs1 = !(remMsb1 || (isEven1 && isTie1))
                         val nanos3 = nanos2 + (if (addNs1) 1u else 0u)
-                        if ((52 == 23) || (nanos3 != NANOS_PER_SEC)) {
+                        if (nanos3 != NANOS_PER_SEC) {
                             Pair(secs1, nanos3)
                         } else {
-                            Pair(secs1 + 1, 0)
+                            Pair(secs1 + 1uL, 0u)
                         }
                     } else if (exp < 64.toShort()) {
-                        val secs2 = ULong.from(mant) shl (exp - 52).toInt()
-                        Pair(secs2, 0)
+                        val secs2 = mant shl (exp.toInt() - 52)
+                        Pair(secs2, 0u)
                     } else {
                         return Result.Err<Duration, TryFromFloatSecsError>(TryFromFloatSecsError(kind = TryFromFloatSecsErrorKind.OverflowOrNan))
                     }
@@ -1685,9 +1679,18 @@ public fun UInt.mul(rhs: Duration): Duration = rhs * this
  * A prefix and postfix may be added. The whole thing is padded
  * to the formatter's `width`, if specified.
  */
-public fun fmtDecimal(f: StringBuilder, integerPart: ULong, fractionalPart: UInt, divisor: UInt, prefix: String, postfix: String): Result<Unit, Error> {
-    var fractionalPart1 = fractionalPart
-    var divisor1 = divisor
+public fun fmtDecimal(
+    f: StringBuilder,
+    integerPart: ULong,
+    fractionalPart: UInt,
+    divisor: UInt,
+    prefix: String,
+    postfix: String,
+    precision: Int? = null,
+    width: Int? = null,
+): Result<Unit, Unit> {
+    var fractionalPartMut = fractionalPart
+    var divisorMut = divisor
     // Encode the fractional part into a temporary buffer. The buffer
     // only need to hold 9 elements, because `fractionalPart` has to
     // be smaller than 10^9. The buffer is prefilled with '0' digits
@@ -1695,63 +1698,41 @@ public fun fmtDecimal(f: StringBuilder, integerPart: ULong, fractionalPart: UInt
     val buf = UByteArray(9) { 48u.toUByte() }
     // The next digit is written at this position
     var pos = 0
+    val maxDigits = precision ?: 9
     // We keep writing digits into the buffer while there are non-zero
     // digits left and we haven't written enough digits yet.
-    while (fractionalPart1 > 0u && pos < f.precision().unwrapOr(9)) {
+    while (fractionalPartMut > 0u && pos < maxDigits) {
         // Write new digit into the buffer
-        buf[pos] = (48u.toUByte() + (fractionalPart1 / divisor1).toUByte()).toUByte()
-        fractionalPart1 %= divisor1
-        divisor1 /= 10u
+        buf[pos] = (48u + (fractionalPartMut / divisorMut)).toUByte()
+        fractionalPartMut %= divisorMut
+        divisorMut /= 10u
         pos += 1
     }
-    // If a precision < 9 was specified, there may be some non-zero
-    // digits left that weren't written into the buffer. In that case we
-    // need to perform rounding to match the semantics of printing
-    // normal floating point numbers. However, we only need to do work
-    // when rounding up. This happens if the first digit of the
-    // remaining ones is >= 5. When the first digit is exactly 5, rounding
-    // follows IEEE-754 round-ties-to-even semantics: we only round up
-    // if the last written digit is odd.
-    val integerPart1 =
-        if (fractionalPart1 > 0u && fractionalPart1 >= divisor1 * 5u) {
-            // For ties (fractionalPart == divisor * 5), only round up if last digit is odd
-            val isTie = fractionalPart1 == divisor1 * 5u
+    // If a precision < 9 was specified, round-ties-to-even if needed.
+    val integerPart1: ULong? =
+        if (fractionalPartMut > 0u && divisorMut > 0u && fractionalPartMut >= divisorMut * 5u) {
+            val isTie = fractionalPartMut == divisorMut * 5u
             val lastDigitIsOdd =
                 if (pos > 0) {
-                    (buf[pos - 1] - 48u.toUByte()) % 2u.toUByte() == 1u.toUByte()
+                    (buf[pos - 1] - 48u.toUByte()) % 2u == 1u
                 } else {
-                    // No fractional digits - check the integer part
                     (integerPart % 2uL) == 1uL
                 }
             if (isTie && !lastDigitIsOdd) {
                 integerPart
             } else {
-                // Round up the number contained in the buffer. We go through
-                // the buffer backwards and keep track of the carry.
                 var revPos = pos
                 var carry = true
                 while (carry && revPos > 0) {
                     revPos -= 1
-                    // If the digit in the buffer is not '9', we just need to
-                    // increment it and can stop then (since we don't have a
-                    // carry anymore). Otherwise, we set it to '0' (overflow)
-                    // and continue.
                     if (buf[revPos] < 57u.toUByte()) {
-                        buf[revPos] += 1u.toUByte()
+                        buf[revPos] = (buf[revPos] + 1u).toUByte()
                         carry = false
                     } else {
                         buf[revPos] = 48u.toUByte()
                     }
                 }
-                // If we still have the carry bit set, that means that we set
-                // the whole buffer to '0's and need to increment the integer
-                // part.
                 if (carry) {
-                    // If `integerPart == ULong.MAX` and precision < 9, any
-                    // carry of the overflow during rounding of the
-                    // `fractionalPart` into the `integerPart` will cause the
-                    // `integerPart` itself to overflow. Avoid this by using an
-                    // `Option<ULong>`, with `None` representing `ULong.MAX + 1`.
                     integerPart.checkedAdd(1uL)
                 } else {
                     integerPart
@@ -1760,87 +1741,51 @@ public fun fmtDecimal(f: StringBuilder, integerPart: ULong, fractionalPart: UInt
         } else {
             integerPart
         }
-    // Determine the end of the buffer: if precision is set, we just
-    // use as many digits from the buffer (capped to 9). If it isn't
-    // set, we only use all digits up to the last non-zero one.
-    val end = f.precision().map({ p -> minOf(p, 9) }).unwrapOr(pos)
-    // This closure emits the formatted duration without emitting any
-    // padding (padding is calculated below).
-    val emitWithoutPadding =
-        closure@{ f1: StringBuilder ->
-            if (integerPart1 != null) {
-                val integerPart2 = integerPart1
-                f1.writeFmt("$prefix$integerPart2")
-            } else {
-                f1.writeFmt("${prefix}18446744073709551616")
-            }
-            // Write the decimal point and the fractional part (if any).
-            if (end > 0) {
-                // SAFETY: We are only writing ASCII digits into the buffer and
-                // it was initialized with '0's, so it contains valid UTF8.
-                val s = fromUtf8Unchecked(((buf).sliceArray(0 until end)).asList())
-                // If the user request a precision > 9, we pad '0's at the end.
-                f1.precision().unwrapOr(pos)
-                f1.writeFmt(".$s")
-            }
-            f1.writeFmt("$postfix")
+    // Determine the end of the buffer: if precision is set, use as many
+    // digits from the buffer (capped to 9). Otherwise use all digits up to pos.
+    val end = precision?.let { p -> minOf(p, 9) } ?: pos
+    val emitWithoutPadding = { f1: StringBuilder ->
+        if (integerPart1 != null) {
+            f1.append(prefix)
+            f1.append(integerPart1.toString())
+        } else {
+            f1.append(prefix)
+            f1.append("18446744073709551616")
         }
-    return when (val matchVal = f.width()) {
-        null -> {
-            // No `width` specified. There's no need to calculate the
-            // length of the output in this case, just emit it.
-            emitWithoutPadding(f)
+        if (end > 0) {
+            val s = fromUtf8Unchecked(buf.sliceArray(0 until end).toList())
+            val w = precision ?: pos
+            f1.append('.')
+            f1.append(s)
+            if (w > end) {
+                repeat(w - end) { f1.append('0') }
+            }
         }
-        else -> {
-            val requestedW = matchVal
-            // A `width` was specified. Calculate the actual width of
-            // the output in order to calculate the required padding.
-            // It consists of 4 parts:
-            // 1. The prefix: is either "+" or "", so we can just use len().
-            // 2. The postfix: can be "µs" so we have to count UTF8 characters.
-            var actualW = prefix.length + postfix.chars().count()
-            // 3. The integer part:
+        f1.append(postfix)
+    }
+    if (width == null) {
+        emitWithoutPadding(f)
+    } else {
+        var actualW = prefix.length + postfix.length
+        actualW +=
             if (integerPart1 != null) {
-                val integerPart2 = integerPart1
-                when (val matchVal1 = integerPart2.checkedIlog10()) {
-                    null -> {
-                        // integerPart is 0, so has length 1.
-                        actualW += 1
-                    }
-                    else -> {
-                        val log = matchVal1
-                        // integerPart is > 0, so has length log10(x)+1
-                        actualW += 1 + log.toInt()
-                    }
+                when (val log = integerPart1.checkedIlog10()) {
+                    null -> 1
+                    else -> 1 + log.toInt()
                 }
             } else {
-                // integerPart is u64.Max + 1, so has length 20
-                actualW += 20
+                20
             }
-            // 4. The fractional part (if any):
-            if (end > 0) {
-                val fracPartW = f.precision().unwrapOr(pos)
-                actualW += 1 + fracPartW
-            }
-            if (requestedW <= actualW) {
-                // Output is already longer than `width`, so don't pad.
-                emitWithoutPadding(f)
-            } else {
-                // We need to add padding. Use the `Formatter.padding` helper function.
-                val defaultAlign = Alignment.Left
-                val postPadding =
-                    when (val tryResult = f.padding((requestedW - actualW).toUShort(), defaultAlign)) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
-                    }
-                when (val tryResult = emitWithoutPadding(f)) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
-                }
-                postPadding.write(f)
-            }
+        if (end > 0) {
+            val fracPartW = precision ?: pos
+            actualW += 1 + fracPartW
+        }
+        emitWithoutPadding(f)
+        if (width > actualW) {
+            repeat(width - actualW) { f.append(' ') }
         }
     }
+    return Result.Ok(Unit)
 }
 
 /**
@@ -1868,24 +1813,11 @@ public open class DisplaySeconds(
             value = v
         }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
-        run {
-            f.append((this).toString())
-            Result.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = fmtDisplay(f)
 
-    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> {
-        // Print leading '+' sign if requested
-        val prefix =
-            if (f.signPlus()) {
-                "+"
-            } else {
-                ""
-            }
-        return fmtDecimal(f, this.value.secs, this.value.nanos.asInner(), NANOS_PER_SEC / 10u, prefix, "s")
-    }
+    public open fun fmtDisplay(f: StringBuilder): Result<Unit, Unit> = fmtDecimal(f, this.value.secs, this.value.nanos.asInner(), NANOS_PER_SEC / 10u, "", "s")
 
-    public companion object
+    override fun toString(): String = buildString { fmtDisplay(this) }
 }
 
 /**
@@ -1923,8 +1855,6 @@ public open class TryFromFloatSecsError(
                 "cannot convert float seconds to Duration: value is either too big or NaN"
             }
         }.fmt(f)
-
-    public companion object
 }
 
 public sealed class TryFromFloatSecsErrorKind {
