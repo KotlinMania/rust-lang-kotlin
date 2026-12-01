@@ -171,6 +171,8 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmSubWithOverflowU16
 import io.github.kotlinmania.rustlang.core.intrinsics.kmSubWithOverflowU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmSubWithOverflowU64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmSubWithOverflowU8
+import io.github.kotlinmania.rustlang.core.intrinsics.kmTanf32
+import io.github.kotlinmania.rustlang.core.intrinsics.kmTanf64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmTruncf32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmTruncf64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Add
@@ -2797,6 +2799,7 @@ private fun evalFloatUnary32(
         "sqrt" -> kmSqrtf32(v)
         "sin" -> kmSinf32(v)
         "cos" -> kmCosf32(v)
+        "tan" -> kmTanf32(v)
         "exp" -> kmExpf32(v)
         "exp2" -> kmExp2f32(v)
         "log" -> kmLogf32(v)
@@ -2819,6 +2822,7 @@ private fun evalFloatUnary64(
         "sqrt" -> kmSqrtf64(v)
         "sin" -> kmSinf64(v)
         "cos" -> kmCosf64(v)
+        "tan" -> kmTanf64(v)
         "exp" -> kmExpf64(v)
         "exp2" -> kmExp2f64(v)
         "log" -> kmLogf64(v)

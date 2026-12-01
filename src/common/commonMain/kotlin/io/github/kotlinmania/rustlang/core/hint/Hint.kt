@@ -2,12 +2,9 @@
 // port-lint: source hint.rs
 package io.github.kotlinmania.rustlang.core.hint
 
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.forget
-import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.dropInPlace
+import io.github.kotlinmania.rustlang.core.intrinsics.selectUnpredictable as intrinsicSelectUnpredictable
 
 // Hints to compiler that affects how code should be emitted or optimized.
 //
@@ -698,46 +695,8 @@ public fun coldPath() {}
  * }
  * ```
  */
-public fun <T> selectUnpredictable(condition: Boolean, trueVal: T, falseVal: T): T {
-    open class DropOnPanic(
-        // Invariant: valid pointer and points to an initialized value that is not further used,
-        // i.e. it can be dropped by this guard.
-        public var inner: MutPtr,
-    ) {
-        public open fun drop() {
-            // SAFETY: Must be guaranteed on construction of local type `DropOnPanic`.
-            this.inner.dropInPlace()
-        }
-    }
-    // Note(https://github.com/rust-lang/unchecked-code-guidelines/issues/245):
-    // Change this to use ManuallyDrop instead.
-    val trueVal1 = MaybeUninit.new(trueVal, UnresolvedTypeLayout<T>())
-    val falseVal1 = MaybeUninit.new(falseVal, UnresolvedTypeLayout<T>())
-    val truePtr = trueVal1.asMutPtr()
-    val falsePtr = falseVal1.asMutPtr()
-    // SAFETY: The value that is not selected is dropped, and the selected one
-    // is returned. This is necessary because the intrinsic doesn't drop the
-    // value that is  not selected.
-    return run {
-        // Extract the selected value first, ensure it is dropped as well if dropping the unselected
-        // value panics. We construct a temporary by-pointer guard around the selected value while
-        // dropping the unselected value. Arguments overlap here, so we can not use mutable
-        // reference for these arguments.
-        val guard = if (condition) truePtr else falsePtr
-        val drop = if (condition) falsePtr else truePtr
-        // SAFETY: both pointers are well-aligned and point to initialized values inside a
-        // `MaybeUninit` each. In both possible values for `condition` the pointer `guard` and
-        // `drop` do not alias (even though the two argument pairs we have selected from did alias
-        // each other).
-        val guard1 = DropOnPanic(inner = guard)
-        drop.dropInPlace()
-        forget(guard1)
-        // Note that it is important to use the values here. Reading from the pointer we got makes
-        // LLVM forget the !unpredictable annotation sometimes (in tests, integer sized values in
-        // particular seemed to confuse it, also observed in llvm/llvm-project #82340).
-        if (condition) trueVal1.assumeInit() else falseVal1.assumeInit()
-    }
-}
+public fun <T> selectUnpredictable(condition: Boolean, trueVal: T, falseVal: T): T =
+    intrinsicSelectUnpredictable(condition, trueVal, falseVal)
 
 /**
  * The expected temporal locality of a memory prefetch operation.

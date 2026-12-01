@@ -123,7 +123,7 @@ package io.github.kotlinmania.rustlang.core.borrow
  * ```kotlin
  * fun <H> CaseInsensitiveString.hash(state: H) {
  *     for (c in this.value.encodeToByteArray().map { it.toUByte() }) {
- *         c.toAsciiLowercase().hash(state)
+ *         (c.toAsciiLowercase()).hashCode()
  *     }
  * }
  * ```

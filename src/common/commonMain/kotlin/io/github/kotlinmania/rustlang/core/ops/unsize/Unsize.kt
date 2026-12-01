@@ -12,20 +12,20 @@ package io.github.kotlinmania.rustlang.core.ops.unsize
  * by converting from a thin pointer to a fat pointer.
  *
  * For custom types, the coercion here works by coercing `Foo<T>` to `Foo<U>`
- * provided an impl of `CoerceUnsized<Foo<U>> for Foo<T>` exists.
+ * provided an impl of `CoerceUnsized<Foo<U >> for Foo<T>` exists.
  * Such an impl can only be written if `Foo<T>` has only a single non-phantomdata
  * field involving `T`. If the type of that field is `Bar<T>`, an implementation
- * of `CoerceUnsized<Bar<U>> for Bar<T>` must exist. The coercion will work by
+ * of `CoerceUnsized<Bar<U >> for Bar<T>` must exist. The coercion will work by
  * coercing the `Bar<T>` field into `Bar<U>` and filling in the rest of the fields
  * from `Foo<T>` to create a `Foo<U>`. This will effectively drill down to a pointer
  * field and coerce that.
  *
  * Generally, for smart pointers you will implement
- * `CoerceUnsized<Ptr<U>> for Ptr<T> where T: Unsize<U>, U: ? Sized`, with an
+ * `CoerceUnsized<Ptr<U >> for Ptr<T> where T: Unsize<U>, U: ? Sized`, with an
  * optional `? Sized` bound on `T` itself. For wrapper types that directly embed `T`
  * like `Cell<T>` and `RefCell<T>`, you
- * can directly implement `CoerceUnsized<Wrap<U>> for Wrap<T> where T: CoerceUnsized<U>`.
- * This will let coercions of types like `Cell<Holder<T>>` work.
+ * can directly implement `CoerceUnsized<Wrap<U >> for Wrap<T> where T: CoerceUnsized<U>`.
+ * This will let coercions of types like `Cell<Holder<T >>` work.
  *
  * [`Unsize`][unsize] is used to mark types which can be coerced to DSTs if behind
  * pointers. It is implemented automatically by the compiler.
@@ -78,9 +78,9 @@ public interface CoerceUnsized<T>
  *   the same mutability.
  * * OR, all of the following hold
  *   - `Self` and `T` must have the same type constructor, and only vary in a single type parameter
- *     formal (the *coerced type*, e.g., `implementation DispatchFromDyn<Rc<T>> for Rc<U>` is ok and the
+ *     formal (the *coerced type*, e.g., `implementation DispatchFromDyn<Rc<T >> for Rc<U>` is ok and the
  *     single type parameter (instantiated with `T` or `U`) is the coerced type,
- *     `implementation DispatchFromDyn<Arc<T>> for Rc<U>` is not ok).
+ *     `implementation DispatchFromDyn<Arc<T >> for Rc<U>` is not ok).
  *   - The definition for `Self` must be a struct.
  *   - The definition for `Self` must not be `@repr(packed)` or `@repr(C)`.
  *   - Other than one-aligned, zero-sized fields, the definition for `Self` must have exactly one

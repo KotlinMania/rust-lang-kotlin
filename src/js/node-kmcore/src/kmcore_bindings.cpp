@@ -938,6 +938,12 @@ coreObj.Set("kmCosf32", Napi::Function::New(env, [](const Napi::CallbackInfo& in
 coreObj.Set("kmCosf64", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
         return Napi::Number::New(info.Env(), kmCosf64(info[0].As<Napi::Number>().DoubleValue()));
     }));
+coreObj.Set("kmTanf32", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        return Napi::Number::New(info.Env(), static_cast<double>(kmTanf32(static_cast<float>(info[0].As<Napi::Number>().DoubleValue()))));
+    }));
+coreObj.Set("kmTanf64", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        return Napi::Number::New(info.Env(), kmTanf64(info[0].As<Napi::Number>().DoubleValue()));
+    }));
 coreObj.Set("kmExpf32", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
         return Napi::Number::New(info.Env(), static_cast<double>(kmExpf32(static_cast<float>(info[0].As<Napi::Number>().DoubleValue()))));
     }));

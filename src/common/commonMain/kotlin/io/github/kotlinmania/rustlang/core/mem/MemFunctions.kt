@@ -1117,11 +1117,15 @@ public fun <Src, Dst> transmutePrefix(src: Src, typeLayoutSrc: TypeLayout<Src> =
  * unchecked { transmuteNeo::<u32, u16>(123) };
  * ```
  */
-public fun <Src, Dst> transmuteNeo(src: Src, typeLayoutSrc: TypeLayout<Src> = UnresolvedTypeLayout()): Dst {
-    check((typeLayoutSrc).sizeBytes.toInt() == (UnresolvedTypeLayout<Dst>()).sizeBytes.toInt())
+public fun <T, U> transmuteNeo(
+    src: T,
+    typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+    typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout(),
+): U {
+    check(typeLayoutT.sizeBytes.toInt() == typeLayoutU.sizeBytes.toInt())
     // SAFETY: the const-assert just checked that they're the same size,
     // and any other safety invariants need to be upheld by the caller.
-    return transmuteWithLayouts<Src, Dst>(src, typeLayoutSrc, UnresolvedTypeLayout<Dst>())
+    return transmuteWithLayouts(src, typeLayoutT, typeLayoutU)
 }
 
 // even without panics, this helps for Miri backtraces

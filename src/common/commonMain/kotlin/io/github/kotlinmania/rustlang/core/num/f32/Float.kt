@@ -107,7 +107,7 @@ public val DIGITS: UInt = 6u
  * val e1 = 1.1920929E-7f
  * ```
  */
-public val EPSILON: kotlin.Float = 1.1920929E-7f
+public val EPSILON: kotlin.Float = kotlin.Float.fromBits(0x34000000)
 
 /**
  * Smallest finite `Float` value.
@@ -122,7 +122,7 @@ public val EPSILON: kotlin.Float = 1.1920929E-7f
  * val min1 = (-Float.MAX_VALUE)
  * ```
  */
-public val MIN: kotlin.Float = (-kotlin.Float.MAX_VALUE)
+public val MIN: kotlin.Float = kotlin.Float.fromBits(0xff7fffff.toInt())
 
 /**
  * Smallest positive normal `Float` value.
@@ -137,7 +137,7 @@ public val MIN: kotlin.Float = (-kotlin.Float.MAX_VALUE)
  * val min1 = 1.17549435E-38f
  * ```
  */
-public val MIN_POSITIVE: kotlin.Float = 1.17549435E-38f
+public val MIN_POSITIVE: kotlin.Float = kotlin.Float.fromBits(0x00800000)
 
 /**
  * Largest finite `Float` value.
@@ -152,7 +152,7 @@ public val MIN_POSITIVE: kotlin.Float = 1.17549435E-38f
  * val max1 = Float.MAX_VALUE
  * ```
  */
-public val MAX: kotlin.Float = kotlin.Float.MAX_VALUE
+public val MAX: kotlin.Float = kotlin.Float.fromBits(0x7f7fffff)
 
 /**
  * One greater than the minimum possible normal power of 2 exponent.

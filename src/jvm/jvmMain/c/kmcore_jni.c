@@ -851,6 +851,14 @@ JNIEXPORT jdouble JNICALL KM_JNI_FN(kmCosf64)(JNIEnv* env, jclass clazz, jdouble
     (void)env; (void)clazz;
     return (jdouble)kmCosf64((double)x);
 }
+JNIEXPORT jfloat JNICALL KM_JNI_FN(kmTanf32)(JNIEnv* env, jclass clazz, jfloat x) {
+    (void)env; (void)clazz;
+    return (jfloat)kmTanf32((float)x);
+}
+JNIEXPORT jdouble JNICALL KM_JNI_FN(kmTanf64)(JNIEnv* env, jclass clazz, jdouble x) {
+    (void)env; (void)clazz;
+    return (jdouble)kmTanf64((double)x);
+}
 JNIEXPORT jfloat JNICALL KM_JNI_FN(kmExpf32)(JNIEnv* env, jclass clazz, jfloat x) {
     (void)env; (void)clazz;
     return (jfloat)kmExpf32((float)x);

@@ -324,6 +324,10 @@ internal object KmCoreJniBridge {
 
     @JvmStatic external fun kmCosf64(x: Double): Double
 
+    @JvmStatic external fun kmTanf32(x: Float): Float
+
+    @JvmStatic external fun kmTanf64(x: Double): Double
+
     @JvmStatic external fun kmExpf32(x: Float): Float
 
     @JvmStatic external fun kmExpf64(x: Double): Double
@@ -770,6 +774,8 @@ public actual fun kmSinf32(x: Float): Float = KmCoreJniBridge.kmSinf32(x)
 public actual fun kmSinf64(x: Double): Double = KmCoreJniBridge.kmSinf64(x)
 public actual fun kmCosf32(x: Float): Float = KmCoreJniBridge.kmCosf32(x)
 public actual fun kmCosf64(x: Double): Double = KmCoreJniBridge.kmCosf64(x)
+public actual fun kmTanf32(x: Float): Float = KmCoreJniBridge.kmTanf32(x)
+public actual fun kmTanf64(x: Double): Double = KmCoreJniBridge.kmTanf64(x)
 public actual fun kmExpf32(x: Float): Float = KmCoreJniBridge.kmExpf32(x)
 public actual fun kmExpf64(x: Double): Double = KmCoreJniBridge.kmExpf64(x)
 public actual fun kmExp2f32(x: Float): Float = KmCoreJniBridge.kmExp2f32(x)

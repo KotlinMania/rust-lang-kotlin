@@ -1386,6 +1386,8 @@ KM_ALWAYS_INLINE float kmSinf32(float x) { return sinf(x); }
 KM_ALWAYS_INLINE double kmSinf64(double x) { return sin(x); }
 KM_ALWAYS_INLINE float kmCosf32(float x) { return cosf(x); }
 KM_ALWAYS_INLINE double kmCosf64(double x) { return cos(x); }
+KM_ALWAYS_INLINE float kmTanf32(float x) { return tanf(x); }
+KM_ALWAYS_INLINE double kmTanf64(double x) { return tan(x); }
 KM_ALWAYS_INLINE float kmExpf32(float x) { return expf(x); }
 KM_ALWAYS_INLINE double kmExpf64(double x) { return exp(x); }
 KM_ALWAYS_INLINE float kmExp2f32(float x) { return exp2f(x); }

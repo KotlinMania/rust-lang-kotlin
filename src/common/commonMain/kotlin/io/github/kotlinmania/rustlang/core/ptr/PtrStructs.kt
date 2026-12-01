@@ -36,6 +36,10 @@ public open class Unaligned<T>(
                 override fun writeBytes(buf: ByteArray, offset: Int, value: Unaligned<T>) {
                     (typeLayoutT).writeBytes(buf, offset, value.value)
                 }
+                override fun toBitsU64(value: Unaligned<T>): ULong =
+                    typeLayoutT.toBitsU64(value.value)
+                override fun fromBitsU64(bits: ULong): Unaligned<T> =
+                    Unaligned(typeLayoutT.fromBitsU64(bits))
             }
     }
 }

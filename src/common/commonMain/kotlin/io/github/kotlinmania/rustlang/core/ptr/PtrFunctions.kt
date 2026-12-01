@@ -1179,9 +1179,10 @@ public fun <T> readUnaligned(src: ConstPtr, typeLayoutT: TypeLayout<T> = Unresol
     // `Unaligned<T>` to `T`.  Transmute is a value-based (not a place-based)
     // operation that doesn't care about alignment.
     return run {
-        val unaligned = read(src1, typeLayoutT = Unaligned.typeLayout<T>(typeLayoutT = typeLayoutT))
+        val unalignedLayout = Unaligned.typeLayout<T>(typeLayoutT = typeLayoutT)
+        val unaligned = read(src1, typeLayoutT = unalignedLayout)
         // Can't just destructure because that's not allowed in const fn
-        transmuteNeo(unaligned)
+        transmuteNeo(unaligned, typeLayoutT = unalignedLayout, typeLayoutU = typeLayoutT)
     }
 }
 
