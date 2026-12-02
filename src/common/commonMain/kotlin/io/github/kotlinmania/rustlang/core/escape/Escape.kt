@@ -12,6 +12,7 @@ import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.getUnchecked
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
 
@@ -173,6 +174,8 @@ public open class EscapeIterInner<Escaping> internal constructor(
             )
     }
 }
+
+public val EscapeIterInner.Companion.LITERAL_ESCAPE_START: UByte get() = 128u.toUByte()
 
 /**
  * # Safety

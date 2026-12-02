@@ -21,6 +21,7 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.writeBytes
 import io.github.kotlinmania.rustlang.core.ptr.writeBytes
 import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.slice.getUnchecked
 
 // An implementation of SipHash.
 //
@@ -48,14 +49,14 @@ public open class SipHasher13 internal constructor(
     public open fun clone(): SipHasher13 = SipHasher13(hasher)
 
     public open fun write(msg: List<UByte>) {
-        this.hasher.write(msg)
+        this.hasher.write(msg, { wArg0 -> Sip13Rounds.cRounds(wArg0) })
     }
 
     public open fun writeStr(s: String) {
-        this.hasher.writeStr(s)
+        this.hasher.writeStr(s, { wArg0 -> Sip13Rounds.cRounds(wArg0) })
     }
 
-    public open fun finish(): ULong = this.hasher.finish()
+    public open fun finish(): ULong = this.hasher.finish({ wArg0 -> Sip13Rounds.cRounds(wArg0) }, { wArg0 -> Sip13Rounds.dRounds(wArg0) })
 
     public companion object {
         public operator fun invoke(
@@ -126,14 +127,14 @@ public open class SipHasher(
     public open fun clone(): SipHasher = SipHasher(value)
 
     public open fun write(msg: List<UByte>) {
-        this.value.hasher.write(msg)
+        this.value.hasher.write(msg, { wArg0 -> Sip24Rounds.cRounds(wArg0) })
     }
 
     public open fun writeStr(s: String) {
-        this.value.hasher.writeStr(s)
+        this.value.hasher.writeStr(s, { wArg0 -> Sip24Rounds.cRounds(wArg0) })
     }
 
-    public open fun finish(): ULong = this.value.hasher.finish()
+    public open fun finish(): ULong = this.value.hasher.finish({ wArg0 -> Sip24Rounds.cRounds(wArg0) }, { wArg0 -> Sip24Rounds.dRounds(wArg0) })
 
     public companion object {
         /**
@@ -230,7 +231,7 @@ public open class Hasher<S : Sip>(
         // This hasher works byte-wise, and `0xFF` cannot show up in a `String`,
         // so just hashing the one extra byte is enough to be prefix-free.
         this.write(s.encodeToByteArray().map { it.toUByte() }, cRoundsSFn)
-        this.writeU8(0xFF)
+        this.writeU8(0xFFu.toUByte())
     }
 
     public open fun finish(cRoundsSFn: (State) -> Unit, dRoundsSFn: (State) -> Unit): ULong {

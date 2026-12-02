@@ -264,7 +264,7 @@ public interface Hasher {
      * Writes a single `UByte` into this hasher.
      */
     public fun writeU8(i: UByte) {
-        this.write(ubyteArrayOf(i).asList())
+        this.write(listOf(i))
     }
 
     /**
@@ -466,7 +466,7 @@ public interface Hasher {
      */
     public fun writeStr(s: String) {
         this.write(s.encodeToByteArray().map { it.toUByte() })
-        this.writeU8(0xff)
+        this.writeU8(0xffu.toUByte())
     }
 }
 

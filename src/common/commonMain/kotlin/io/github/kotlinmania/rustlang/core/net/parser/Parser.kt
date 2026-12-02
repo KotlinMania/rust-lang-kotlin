@@ -4,6 +4,7 @@
 package io.github.kotlinmania.rustlang.core.net.parser
 
 import io.github.kotlinmania.rustlang.core.char.methods.toDigit
+import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
 import io.github.kotlinmania.rustlang.core.error.Error
 import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.net.ipaddr.IpAddr
@@ -34,31 +35,31 @@ public interface ReadNumberHelper<T> {
 public val UByte.Companion.ZERO: UByte get() = 0u.toUByte()
 
 public fun UByte.checkedMul(other: UInt): UByte? {
-    return UByte.checkedMul(this, (other.tryInto().ok() ?: return null))
+    return UByte.checkedMul(this, (UByte.tryFrom(other).ok() ?: return null))
 }
 
 public fun UByte.checkedAdd(other: UInt): UByte? {
-    return UByte.checkedAdd(this, (other.tryInto().ok() ?: return null))
+    return UByte.checkedAdd(this, (UByte.tryFrom(other).ok() ?: return null))
 }
 
 public val UShort.Companion.ZERO: UShort get() = 0u.toUShort()
 
 public fun UShort.checkedMul(other: UInt): UShort? {
-    return UShort.checkedMul(this, (other.tryInto().ok() ?: return null))
+    return UShort.checkedMul(this, (UShort.tryFrom(other).ok() ?: return null))
 }
 
 public fun UShort.checkedAdd(other: UInt): UShort? {
-    return UShort.checkedAdd(this, (other.tryInto().ok() ?: return null))
+    return UShort.checkedAdd(this, (UShort.tryFrom(other).ok() ?: return null))
 }
 
 public val UInt.Companion.ZERO: UInt get() = 0u
 
 public fun UInt.checkedMul(other: UInt): UInt? {
-    return UInt.checkedMul(this, (other.tryInto().ok() ?: return null))
+    return UInt.checkedMul(this, (Result.Ok<UInt, kotlin.Nothing>(other).ok() ?: return null))
 }
 
 public fun UInt.checkedAdd(other: UInt): UInt? {
-    return UInt.checkedAdd(this, (other.tryInto().ok() ?: return null))
+    return UInt.checkedAdd(this, (Result.Ok<UInt, kotlin.Nothing>(other).ok() ?: return null))
 }
 
 public open class Parser(
@@ -99,7 +100,7 @@ public open class Parser(
      * Reads the next character from the input
      */
     public open fun readChar(): Char? =
-        this.state.splitFirst().map({ (b, tail) ->
+        this.state.splitFirst()?.let({ (b, tail) ->
             this.state = tail
             Char.from(b)
         })
@@ -127,10 +128,7 @@ public open class Parser(
         return this.readAtomically(
             closure1@{ p ->
                 if (index > 0) {
-                    when (val tryResult = p.readGivenChar(sep)) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return@closure1 Result.Err(tryResult.errValue())
-                    }
+                    (p.readGivenChar(sep) ?: return@closure1 null)
                 }
                 inner(p)
             },
@@ -212,7 +210,7 @@ public open class Parser(
                         p.readSeparator('.', i, { p1 ->
                             // Disallow octal number in IP string.
                             // https://tools.ietf.org/html/rfc6943#section-3.1.1
-                            p1.readRadixMaxDigits(10, 3, false)
+                            p1.readRadixMaxDigits(10u, 3u, false)
                         }) ?: return@closure6 null
                     )
                 }
@@ -255,7 +253,7 @@ public open class Parser(
                         return Pair(i + 2, true)
                     }
                 }
-                val group = p.readSeparator(':', i, { p1 -> p1.readRadixMaxDigits(16, 4, true) })
+                val group = p.readSeparator(':', i, { p1 -> p1.readRadixMaxDigits(16u, 4u, true) })
                 when (group) {
                     null -> {
                         return Pair(i, false)
@@ -283,8 +281,8 @@ public open class Parser(
                 }
                 // Read `.` if previous code parsed less than 8 groups.
                 // `.` indicates one or more groups of 16 bits of zeros.
-                p.readGivenChar(':')
-                p.readGivenChar(':')
+                (p.readGivenChar(':') ?: return@closure9 null)
+                (p.readGivenChar(':') ?: return@closure9 null)
                 // Read the back part of the address. The :: must contain at least one
                 // set of zeroes, so our max length is 7.
                 var tail = MutableList(7) { 0 }
@@ -309,24 +307,26 @@ public open class Parser(
     /**
      * Reads a `:` followed by a port in base 10.
      */
-    public open fun readPort(): UShort? =
-        this.readAtomically(
+    public open fun readPort(): UShort? {
+        return this.readAtomically(
             closure11@{ p ->
-                p.readGivenChar(':')
+                (p.readGivenChar(':') ?: return@closure11 null)
                 p.readDecimal()
             },
         )
+    }
 
     /**
      * Reads a `%` followed by a scope ID in base 10.
      */
-    public open fun readScopeId(): UInt? =
-        this.readAtomically(
+    public open fun readScopeId(): UInt? {
+        return this.readAtomically(
             closure12@{ p ->
-                p.readGivenChar('%')
+                (p.readGivenChar('%') ?: return@closure12 null)
                 p.readDecimal()
             },
         )
+    }
 
     /**
      * Reads an IPv4 address with a port.
@@ -347,10 +347,10 @@ public open class Parser(
     public open fun readSocketAddrV6(): SocketAddrV6? {
         return this.readAtomically(
             closure14@{ p ->
-                p.readGivenChar('[')
+                (p.readGivenChar('[') ?: return@closure14 null)
                 val ip = (p.readIpv6Addr() ?: return@closure14 null)
                 val scopeId = (p.readScopeId() ?: 0u)
-                p.readGivenChar(']')
+                (p.readGivenChar(']') ?: return@closure14 null)
                 val port = (p.readPort() ?: return@closure14 null)
                 SocketAddrV6.new(ip, port, 0u, scopeId)
             },

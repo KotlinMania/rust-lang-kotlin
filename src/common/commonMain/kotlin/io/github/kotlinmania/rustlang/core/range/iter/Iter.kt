@@ -63,25 +63,7 @@ public open class RangeIter<A>(
     public companion object
 }
 
-public val MAY_HAVE_SIDE_EFFECT: Boolean = false
-
-public val MAY_HAVE_SIDE_EFFECT1: Boolean = false
-
-public val MAY_HAVE_SIDE_EFFECT2: Boolean = false
-
-public val MAY_HAVE_SIDE_EFFECT3: Boolean = false
-
-public val MAY_HAVE_SIDE_EFFECT4: Boolean = false
-
-public val MAY_HAVE_SIDE_EFFECT5: Boolean = false
-
-public val MAY_HAVE_SIDE_EFFECT6: Boolean = false
-
-public val MAY_HAVE_SIDE_EFFECT7: Boolean = false
-
-public val MAY_HAVE_SIDE_EFFECT8: Boolean = false
-
-public val MAY_HAVE_SIDE_EFFECT9: Boolean = false
+public val RangeIter.Companion.MAY_HAVE_SIDE_EFFECT: Boolean get() = false
 
 public fun <A : Step<A>> RangeIter<A>.next(): A? = this.value.next()
 

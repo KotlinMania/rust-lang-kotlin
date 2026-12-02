@@ -1953,14 +1953,25 @@ public open class Ipv6Addr(
      * ```
      */
     public open fun toIpv4(): Ipv4Addr? =
-        if (this.segments() != null) {
-            val ab = this.segments()[6]
-            val cd = this.segments()[7]
-            val (a, b) = ab.toBeBytes()
-            val (c, d) = cd.toBeBytes()
-            Ipv4Addr.new(a, b, c, d)
-        } else {
-            null
+        run {
+            val matchVal = this.segments()
+            if (matchVal.size == 8 && matchVal[0] == 0u.toUShort() && matchVal[1] == 0u.toUShort() && matchVal[2] == 0u.toUShort() && matchVal[3] == 0u.toUShort() && matchVal[4] == 0u.toUShort() && (matchVal[5] == 0u.toUShort() || matchVal[5] == 0xffffu.toUShort())) {
+                val ab = matchVal[6]
+                val cd = matchVal[7]
+                val (a, b) =
+                    run {
+                        val rawBits = ab.toUInt()
+                        ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte())
+                    }
+                val (c, d) =
+                    run {
+                        val rawBits = cd.toUInt()
+                        ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte())
+                    }
+                Ipv4Addr.new(a, b, c, d)
+            } else {
+                null
+            }
         }
 
     /**
