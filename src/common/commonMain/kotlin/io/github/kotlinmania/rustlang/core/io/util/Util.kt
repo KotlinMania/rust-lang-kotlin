@@ -15,8 +15,6 @@ import io.github.kotlinmania.rustlang.core.io.write.Write
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedAddSigned
 import io.github.kotlinmania.rustlang.core.num.wrappingSub
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
@@ -39,7 +37,7 @@ public open class Empty :
     public override fun write(buf: List<UByte>): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size)
 
     public override fun writeVectored(bufs: List<IoSlice>): Result<Int> {
-        val totalLen = bufs.map({ b -> b.len() }).sum()
+        val totalLen = bufs.map({ b -> b.deref().size }).sum()
         return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(totalLen)
     }
 
@@ -147,7 +145,7 @@ public open class Sink : Write<Sink> {
     public override fun write(buf: List<UByte>): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size)
 
     public override fun writeVectored(bufs: List<IoSlice>): Result<Int> {
-        val totalLen = bufs.map({ b -> b.len() }).sum()
+        val totalLen = bufs.map({ b -> b.deref().size }).sum()
         return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(totalLen)
     }
 

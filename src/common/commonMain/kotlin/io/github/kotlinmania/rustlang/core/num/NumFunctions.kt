@@ -2600,3 +2600,73 @@ public fun Long.checkedSubUnsigned(rhs: ULong): Long? {
     val maxSub = this.toULong() - Long.MIN_VALUE.toULong()
     return if (rhs > maxSub) null else (this.toULong() - rhs).toLong()
 }
+
+public fun Byte.checkedAddUnsigned(rhs: UByte): Byte? {
+    val res = this.toInt() + rhs.toInt()
+    return if (res < Byte.MIN_VALUE.toInt() || res > Byte.MAX_VALUE.toInt()) null else res.toByte()
+}
+
+public fun Byte.checkedSubUnsigned(rhs: UByte): Byte? {
+    val res = this.toInt() - rhs.toInt()
+    return if (res < Byte.MIN_VALUE.toInt() || res > Byte.MAX_VALUE.toInt()) null else res.toByte()
+}
+
+public fun Short.checkedAddUnsigned(rhs: UShort): Short? {
+    val res = this.toInt() + rhs.toInt()
+    return if (res < Short.MIN_VALUE.toInt() || res > Short.MAX_VALUE.toInt()) null else res.toShort()
+}
+
+public fun Short.checkedSubUnsigned(rhs: UShort): Short? {
+    val res = this.toInt() - rhs.toInt()
+    return if (res < Short.MIN_VALUE.toInt() || res > Short.MAX_VALUE.toInt()) null else res.toShort()
+}
+
+public fun UByte.checkedAddSigned(rhs: Byte): UByte? {
+    val res = this.toInt() + rhs.toInt()
+    return if (res < 0 || res > UByte.MAX_VALUE.toInt()) null else res.toUByte()
+}
+
+public fun UByte.checkedSubSigned(rhs: Byte): UByte? {
+    val res = this.toInt() - rhs.toInt()
+    return if (res < 0 || res > UByte.MAX_VALUE.toInt()) null else res.toUByte()
+}
+
+public fun UShort.checkedAddSigned(rhs: Short): UShort? {
+    val res = this.toInt() + rhs.toInt()
+    return if (res < 0 || res > UShort.MAX_VALUE.toInt()) null else res.toUShort()
+}
+
+public fun UShort.checkedSubSigned(rhs: Short): UShort? {
+    val res = this.toInt() - rhs.toInt()
+    return if (res < 0 || res > UShort.MAX_VALUE.toInt()) null else res.toUShort()
+}
+
+public fun UInt.checkedAddSigned(rhs: Int): UInt? {
+    val res = this.toLong() + rhs.toLong()
+    return if (res < 0L || res > UInt.MAX_VALUE.toLong()) null else res.toUInt()
+}
+
+public fun UInt.checkedSubSigned(rhs: Int): UInt? {
+    val res = this.toLong() - rhs.toLong()
+    return if (res < 0L || res > UInt.MAX_VALUE.toLong()) null else res.toUInt()
+}
+
+public fun ULong.checkedAddSigned(rhs: Long): ULong? =
+    if (rhs >= 0L) {
+        val mag = rhs.toULong()
+        val res = this + mag
+        if (res < this) null else res
+    } else {
+        val mag = rhs.toULong().inv() + 1uL
+        if (this < mag) null else this - mag
+    }
+
+public fun ULong.checkedSubSigned(rhs: Long): ULong? =
+    if (rhs >= 0L) {
+        val mag = rhs.toULong()
+        if (this < mag) null else this - mag
+    } else {
+        val mag = rhs.toULong().inv() + 1uL
+        val res = this + mag
+        if (res < this) null else res
+    }

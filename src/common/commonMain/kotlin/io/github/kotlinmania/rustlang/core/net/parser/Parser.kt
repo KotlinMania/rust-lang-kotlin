@@ -102,7 +102,7 @@ public open class Parser(
     public open fun readChar(): Char? =
         this.state.splitFirst()?.let({ (b, tail) ->
             this.state = tail
-            Char.from(b)
+            b.toInt().toChar()
         })
 
     /**

@@ -2,12 +2,9 @@
 package io.github.kotlinmania.rustlang.core.wtf8
 
 import io.github.kotlinmania.rustlang.core.char.methods.EscapeDebugExtArgs
-import io.github.kotlinmania.rustlang.core.char.methods.MAX_LEN_UTF16
-import io.github.kotlinmania.rustlang.core.char.methods.REPLACEMENT_CHARACTER
 import io.github.kotlinmania.rustlang.core.char.methods.encodeUtf16Raw
 import io.github.kotlinmania.rustlang.core.char.methods.eqIgnoreAsciiCase
 import io.github.kotlinmania.rustlang.core.char.methods.fromU32
-import io.github.kotlinmania.rustlang.core.char.methods.fromU32Unchecked
 import io.github.kotlinmania.rustlang.core.char.methods.isAscii
 import io.github.kotlinmania.rustlang.core.clone.CloneToUninit
 import io.github.kotlinmania.rustlang.core.clone.clone
@@ -132,7 +129,7 @@ public open class CodePoint(
             // SAFETY: We explicitly check that the char is valid.
             else -> {
                 val valid = matchVal
-                Char.fromU32Unchecked(valid)
+                valid.toInt().toChar()
             }
         }
 
@@ -142,7 +139,7 @@ public open class CodePoint(
      * Returns `'\u(FFFD)'` (the replacement character “�”)
      * if the code point is a surrogate (from U+D800 to U+DFFF).
      */
-    public open fun toCharLossy(): Char = (this.toChar() ?: Char.REPLACEMENT_CHARACTER)
+    public open fun toCharLossy(): Char = (this.toChar() ?: '\uFFFD')
 
     public override fun hashCode(): Int {
         var state = 0
@@ -275,7 +272,7 @@ public open class Wtf8 internal constructor(
                     val surrogatePos = matchVal.first
                     // SAFETY: nextSurrogate provides an index for a range of valid UTF-8 bytes.
                     formatter.append(fromUtf8Unchecked(((wtf8Bytes).subList(pos, surrogatePos))))
-                    formatter.append(Char.REPLACEMENT_CHARACTER)
+                    formatter.append('\uFFFD')
                     pos = surrogatePos + 3
                 }
             }
@@ -714,7 +711,7 @@ public open class EncodeWide(
             this.extra = 0u.toUShort()
             return tmp
         }
-        val buf = MutableList((Char.MAX_LEN_UTF16).toInt()) { 0 }
+        val buf = MutableList(2) { 0 }
         return this.codePoints.next()?.let({ codePoint ->
             val n = encodeUtf16Raw(codePoint.toU32(), buf).size
             if (n == 2) {

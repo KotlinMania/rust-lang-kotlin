@@ -384,7 +384,7 @@ public interface Write<T : Write<T>> {
 public fun defaultWriteVectored(write: (List<UByte>) -> Result<Int>, bufs: List<IoSlice>): Result<Int> {
     val buf =
         run {
-            val optRecv0 = bufs.indexOf({ b -> !b.isEmpty() }).takeIf { it >= 0 }
+            val optRecv0 = bufs.indexOf({ b -> !b.deref().isEmpty() }).takeIf { it >= 0 }
             val optDefault0 = listOf()
             if (optRecv0 != null) optRecv0.let({ b -> b }) else optDefault0
         }

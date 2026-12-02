@@ -10,9 +10,7 @@ import io.github.kotlinmania.rustlang.core.io.error.Result
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
 import io.github.kotlinmania.rustlang.core.io.write.defaultWriteFmt
 import io.github.kotlinmania.rustlang.core.mem.take
-import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
-import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 // =============================================================================
@@ -81,7 +79,7 @@ public fun MutableList<UByte>.writeAllVectored(bufs: MutableList<IoSlice>): Resu
         if (when (val tryResult = this.write(buf)) {
                 is RustResult.Ok<*, *> -> tryResult.okValue()
                 is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
-            } < buf.len()
+            } < buf.deref().size
         ) {
             return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
         }
@@ -101,12 +99,12 @@ public fun BorrowedCursor<UByte>.writeVectored(bufs: List<IoSlice>): Result<Int>
     var nwritten = 0
     for (buf in bufs) {
         val n =
-            when (val tryResult = this.write(buf)) {
+            when (val tryResult = this.write(buf.deref())) {
                 is RustResult.Ok<*, *> -> tryResult.okValue()
                 is RustResult.Err<*, *> -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
         nwritten += n
-        if (n < buf.len()) {
+        if (n < buf.deref().size) {
             break
         }
     }
@@ -129,10 +127,10 @@ public fun BorrowedCursor<UByte>.writeAll(buf: List<UByte>): Result<Unit> {
 
 public fun BorrowedCursor<UByte>.writeAllVectored(bufs: MutableList<IoSlice>): Result<Unit> {
     for (buf in bufs) {
-        if (when (val tryResult = this.write(buf)) {
+        if (when (val tryResult = this.write(buf.deref())) {
                 is RustResult.Ok<*, *> -> tryResult.okValue()
                 is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
-            } < buf.len()
+            } < buf.deref().size
         ) {
             return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
         }

@@ -1,12 +1,10 @@
 // port-lint: source io/io_slice.rs
 package io.github.kotlinmania.rustlang.core.io.ioslice
 
-import io.github.kotlinmania.rustlang.core.io.util.take
 import io.github.kotlinmania.rustlang.core.mem.get
+import io.github.kotlinmania.rustlang.core.mem.take
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 /**
  * A buffer type used with `Read.readVectored`.
@@ -129,7 +127,7 @@ public open class IoSliceMut(
             // Remaining length before reaching n.
             var left = n
             for (buf in ArrayDeque(bufs1)) {
-                when (val matchVal = left.checkedSub(buf.len())) {
+                when (val matchVal = left.checkedSub(buf.deref().size)) {
                     null -> {
                         break
                     }
@@ -279,7 +277,7 @@ public open class IoSlice(
             // enough, their added length may overflow a `Int`.
             var left = n
             for (buf in ArrayDeque(bufs1)) {
-                when (val matchVal = left.checkedSub(buf.len())) {
+                when (val matchVal = left.checkedSub(buf.deref().size)) {
                     null -> {
                         break
                     }
