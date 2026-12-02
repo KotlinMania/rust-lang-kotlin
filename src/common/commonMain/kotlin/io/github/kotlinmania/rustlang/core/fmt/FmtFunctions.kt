@@ -18,6 +18,8 @@ public fun StringBuilder.precision(): Int? = null
 
 public fun Appendable.writeFmt(args: Arguments): Result<Unit, Error> = write(this, args)
 
+public fun StringBuilder.writeFmt(args: Arguments): Result<Unit, Error> = write(this, args)
+
 public fun StringBuilder.writeFmt(s: String): Result<Unit, Error> {
     append(s)
     return Result.Ok<Unit, Error>(Unit)

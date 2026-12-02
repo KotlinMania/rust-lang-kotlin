@@ -2,20 +2,17 @@
 package io.github.kotlinmania.rustlang.core.panic.unwindsafe
 
 import io.github.kotlinmania.rustlang.core.asynciter.asynciter.AsyncIterator
-import io.github.kotlinmania.rustlang.core.cmp.max
+import io.github.kotlinmania.rustlang.core.asynciter.asynciter.pollNext
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
-import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.future.future.Future
+import io.github.kotlinmania.rustlang.core.future.future.poll
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignUpBytes
 import io.github.kotlinmania.rustlang.core.pin.Pin
 import io.github.kotlinmania.rustlang.core.pin.mapUncheckedMut
-import io.github.kotlinmania.rustlang.core.ptr.writeBytes
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.task.poll.Poll
 import io.github.kotlinmania.rustlang.core.task.wake.Context
-
-public typealias Item<S> = S.Item
 
 /**
  * A marker trait which represents "panic safe" types in Rust.
@@ -151,6 +148,9 @@ public interface RefUnwindSafe
  * not.
  *
  * ```kotlin
+ * import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
+ * import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+ * import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
  * import std.panic.AssertUnwindSafe
  *
  * val localStorageL5C0 = AddressableLocal(4, PrimitiveLayouts.I32)
@@ -177,7 +177,11 @@ public open class AssertUnwindSafe<T>(
 
     public open fun derefMut(): T = this.value
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugTuple(f, "AssertUnwindSafe").field(this.value).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+        run {
+            DebugTuple(f, "AssertUnwindSafe").field(this.value).finish()
+            Result.Ok<Unit, Unit>(Unit)
+        }
 
     public companion object {
         public fun <T> typeLayout(typeLayoutT: TypeLayout<T>): TypeLayout<AssertUnwindSafe<T>> =
@@ -222,15 +226,18 @@ public open class AssertUnwindSafe<T>(
 // only thing which doesn't implement it (which then transitively applies to
 // everything else).
 
-public fun <R> AssertUnwindSafe<F>.callOnce(args: Unit): R = (this.value)()
+public fun <R, F : () -> R> AssertUnwindSafe<F>.callOnce(args: Unit): R = (this.value)()
 
-public fun <Output, F : Future<Output>> AssertUnwindSafe<F>.poll(cx: Context, pollFFn: (F, Context) -> Poll<Output>): Poll<Output> {
+public fun <Output, F : Future<Output>> Pin<AssertUnwindSafe<F>>.poll(
+    cx: Context,
+    pollFFn: (Pin<F>, Context) -> Poll<Output> = { p, c -> p.poll(c) },
+): Poll<Output> {
     // SAFETY: pin projection. AssertUnwindSafe follows structural pinning.
-    val pinnedField = Pin.mapUncheckedMut(this, { x -> x.value })
+    val pinnedField = this.mapUncheckedMut({ x -> x.value })
     return pollFFn(pinnedField, cx)
 }
 
-public fun <Item, S : AsyncIterator<Item>> AssertUnwindSafe<S>.pollNext(cx: Context): Poll<Item?> {
+public fun <Item, S : AsyncIterator<Item>> Pin<AssertUnwindSafe<S>>.pollNext(cx: Context): Poll<Item?> {
     // SAFETY: pin projection. AssertUnwindSafe follows structural pinning.
     return this.mapUncheckedMut({ x -> x.value }).pollNext(cx)
 }
