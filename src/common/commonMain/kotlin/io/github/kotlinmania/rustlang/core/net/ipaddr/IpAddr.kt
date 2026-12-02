@@ -350,11 +350,11 @@ public sealed class IpAddr {
         when (this) {
             is IpAddr.V4 -> {
                 val (ip) = this as IpAddr.V4
-                ip.asOctets().asSlice()
+                ip.asOctets().asList()
             }
             is IpAddr.V6 -> {
                 val (ip1) = this as IpAddr.V6
-                ip1.asOctets().asSlice()
+                ip1.asOctets().asList()
             }
         }
 
@@ -726,12 +726,12 @@ public open class Ipv4Addr(
         run {
             val matchVal = this.octets()
             when {
-                matchVal.size >= 1 && matchVal[0] == 10 -> true
-                matchVal.size >= 2 && matchVal[0] == 172 && matchVal[1] >= 16 && matchVal[1] <= 31 -> {
+                matchVal.size >= 1 && matchVal[0] == 10u.toUByte() -> true
+                matchVal.size >= 2 && matchVal[0] == 172u.toUByte() && matchVal[1] >= 16 && matchVal[1] <= 31 -> {
                     val b = matchVal[1]
                     true
                 }
-                matchVal.size >= 2 && matchVal[0] == 192 && matchVal[1] == 168 -> true
+                matchVal.size >= 2 && matchVal[0] == 192u.toUByte() && matchVal[1] == 168u.toUByte() -> true
                 else -> false
             }
         }
@@ -757,7 +757,7 @@ public open class Ipv4Addr(
         run {
             val matchVal = this.octets()
             when {
-                matchVal.size >= 2 && matchVal[0] == 169 && matchVal[1] == 254 -> true
+                matchVal.size >= 2 && matchVal[0] == 169u.toUByte() && matchVal[1] == 254u.toUByte() -> true
                 else -> false
             }
         }
@@ -831,7 +831,7 @@ public open class Ipv4Addr(
                 run {
                     val matchVal = this.octets()
                     when {
-                        matchVal.size == 4 && matchVal[0] == 192 && matchVal[1] == 88 && matchVal[2] == 99 && matchVal[3] == 2 -> true
+                        matchVal.size == 4 && matchVal[0] == 192u.toUByte() && matchVal[1] == 88u.toUByte() && matchVal[2] == 99u.toUByte() && matchVal[3] == 2u.toUByte() -> true
                         else -> false
                     }
                 } || this.isDocumentation() || this.isBenchmarking() || this.isReserved() || this.isBroadcast()
@@ -990,9 +990,9 @@ public open class Ipv4Addr(
         run {
             val matchVal = this.octets()
             when {
-                matchVal.size == 4 && matchVal[0] == 192 && matchVal[1] == 0 && matchVal[2] == 2 -> true
-                matchVal.size == 4 && matchVal[0] == 198 && matchVal[1] == 51 && matchVal[2] == 100 -> true
-                matchVal.size == 4 && matchVal[0] == 203 && matchVal[1] == 0 && matchVal[2] == 113 -> true
+                matchVal.size == 4 && matchVal[0] == 192u.toUByte() && matchVal[1] == 0u.toUByte() && matchVal[2] == 2u.toUByte() -> true
+                matchVal.size == 4 && matchVal[0] == 198u.toUByte() && matchVal[1] == 51u.toUByte() && matchVal[2] == 100u.toUByte() -> true
+                matchVal.size == 4 && matchVal[0] == 203u.toUByte() && matchVal[1] == 0u.toUByte() && matchVal[2] == 113u.toUByte() -> true
                 else -> false
             }
         }
@@ -1540,28 +1540,28 @@ public open class Ipv6Addr(
                 run {
                     val matchVal = this.segments()
                     when {
-                        matchVal.size == 8 && matchVal[0] == 0 && matchVal[1] == 0 && matchVal[2] == 0 && matchVal[3] == 0 && matchVal[4] == 0 && matchVal[5] == 0xffff -> true
+                        matchVal.size == 8 && matchVal[0] == 0u.toUShort() && matchVal[1] == 0u.toUShort() && matchVal[2] == 0u.toUShort() && matchVal[3] == 0u.toUShort() && matchVal[4] == 0u.toUShort() && matchVal[5] == 0xffffu.toUShort() -> true
                         else -> false
                     }
                 } ||
                 run {
                     val matchVal1 = this.segments()
                     when {
-                        matchVal1.size == 8 && matchVal1[0] == 0x64 && matchVal1[1] == 0xff9b && matchVal1[2] == 1 -> true
+                        matchVal1.size == 8 && matchVal1[0] == 0x64u.toUShort() && matchVal1[1] == 0xff9bu.toUShort() && matchVal1[2] == 1u.toUShort() -> true
                         else -> false
                     }
                 } ||
                 run {
                     val matchVal2 = this.segments()
                     when {
-                        matchVal2.size == 8 && matchVal2[0] == 0x100 && matchVal2[1] == 0 && matchVal2[2] == 0 && matchVal2[3] == 0 -> true
+                        matchVal2.size == 8 && matchVal2[0] == 0x100u.toUShort() && matchVal2[1] == 0u.toUShort() && matchVal2[2] == 0u.toUShort() && matchVal2[3] == 0u.toUShort() -> true
                         else -> false
                     }
                 } ||
                 run {
                     val matchVal3 = this.segments()
                     when {
-                        matchVal3.size == 8 && matchVal3[0] == 0x100 && matchVal3[1] == 0 && matchVal3[2] == 0 && matchVal3[3] == 1 -> true
+                        matchVal3.size == 8 && matchVal3[0] == 0x100u.toUShort() && matchVal3[1] == 0u.toUShort() && matchVal3[2] == 0u.toUShort() && matchVal3[3] == 1u.toUShort() -> true
                         else -> false
                     }
                 } ||
@@ -1569,7 +1569,7 @@ public open class Ipv6Addr(
                     run {
                         val matchVal4 = this.segments()
                         when {
-                            matchVal4.size == 8 && matchVal4[0] == 0x2001 && matchVal4[1] < 0x200 -> {
+                            matchVal4.size == 8 && matchVal4[0] == 0x2001u.toUShort() && matchVal4[1] < 0x200 -> {
                                 val b = matchVal4[1]
                                 true
                             }
@@ -1581,21 +1581,21 @@ public open class Ipv6Addr(
                                 run {
                                     val matchVal5 = this.segments()
                                     when {
-                                        matchVal5.size == 8 && matchVal5[0] == 0x2001 && matchVal5[1] == 3 -> true
+                                        matchVal5.size == 8 && matchVal5[0] == 0x2001u.toUShort() && matchVal5[1] == 3u.toUShort() -> true
                                         else -> false
                                     }
                                 } ||
                                 run {
                                     val matchVal6 = this.segments()
                                     when {
-                                        matchVal6.size == 8 && matchVal6[0] == 0x2001 && matchVal6[1] == 4 && matchVal6[2] == 0x112 -> true
+                                        matchVal6.size == 8 && matchVal6[0] == 0x2001u.toUShort() && matchVal6[1] == 4u.toUShort() && matchVal6[2] == 0x112u.toUShort() -> true
                                         else -> false
                                     }
                                 } ||
                                 run {
                                     val matchVal7 = this.segments()
                                     when {
-                                        matchVal7.size == 8 && matchVal7[0] == 0x2001 && matchVal7[1] >= 0x20 && matchVal7[1] <= 0x3F -> {
+                                        matchVal7.size == 8 && matchVal7[0] == 0x2001u.toUShort() && matchVal7[1] >= 0x20 && matchVal7[1] <= 0x3F -> {
                                             val b1 = matchVal7[1]
                                             true
                                         }
@@ -1607,14 +1607,14 @@ public open class Ipv6Addr(
                 run {
                     val matchVal8 = this.segments()
                     when {
-                        matchVal8.size == 8 && matchVal8[0] == 0x2002 -> true
+                        matchVal8.size == 8 && matchVal8[0] == 0x2002u.toUShort() -> true
                         else -> false
                     }
                 } || this.isDocumentation() ||
                 run {
                     val matchVal9 = this.segments()
                     when {
-                        matchVal9.size >= 1 && matchVal9[0] == 0x5f00 -> true
+                        matchVal9.size >= 1 && matchVal9[0] == 0x5f00u.toUShort() -> true
                         else -> false
                     }
                 } || this.isUniqueLocal() || this.isUnicastLinkLocal()
@@ -1733,8 +1733,8 @@ public open class Ipv6Addr(
         run {
             val matchVal = this.segments()
             when {
-                matchVal.size >= 2 && matchVal[0] == 0x2001 && matchVal[1] == 0xdb8 -> true
-                matchVal.size >= 2 && matchVal[0] == 0x3fff && matchVal[1] in 0..0x0fff -> true
+                matchVal.size >= 2 && matchVal[0] == 0x2001u.toUShort() && matchVal[1] == 0xdb8u.toUShort() -> true
+                matchVal.size >= 2 && matchVal[0] == 0x3fffu.toUShort() && matchVal[1] in 0u.toUShort()..0x0fffu.toUShort() -> true
                 else -> false
             }
         }
@@ -1876,7 +1876,7 @@ public open class Ipv6Addr(
         run {
             val matchVal = this.segments()
             when {
-                matchVal.size == 8 && matchVal[0] == 0 && matchVal[1] == 0 && matchVal[2] == 0 && matchVal[3] == 0 && matchVal[4] == 0 && matchVal[5] == 0xffff -> true
+                matchVal.size == 8 && matchVal[0] == 0u.toUShort() && matchVal[1] == 0u.toUShort() && matchVal[2] == 0u.toUShort() && matchVal[3] == 0u.toUShort() && matchVal[4] == 0u.toUShort() && matchVal[5] == 0xffffu.toUShort() -> true
                 else -> false
             }
         }
@@ -1907,7 +1907,7 @@ public open class Ipv6Addr(
         run {
             val matchVal = this.octets()
             when {
-                matchVal.size == 16 && matchVal[0] == 0 && matchVal[1] == 0 && matchVal[2] == 0 && matchVal[3] == 0 && matchVal[4] == 0 && matchVal[5] == 0 && matchVal[6] == 0 && matchVal[7] == 0 && matchVal[8] == 0 && matchVal[9] == 0 && matchVal[10] == 0xff && matchVal[11] == 0xff -> {
+                matchVal.size == 16 && matchVal[0] == 0u.toUByte() && matchVal[1] == 0u.toUByte() && matchVal[2] == 0u.toUByte() && matchVal[3] == 0u.toUByte() && matchVal[4] == 0u.toUByte() && matchVal[5] == 0u.toUByte() && matchVal[6] == 0u.toUByte() && matchVal[7] == 0u.toUByte() && matchVal[8] == 0u.toUByte() && matchVal[9] == 0u.toUByte() && matchVal[10] == 0xffu.toUByte() && matchVal[11] == 0xffu.toUByte() -> {
                     val a = matchVal[12]
                     val b = matchVal[13]
                     val c = matchVal[14]

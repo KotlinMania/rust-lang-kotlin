@@ -200,7 +200,7 @@ public open class Parser(
      * or eof. Fails if there is no number, or if the number overflows `T`. Allows an arbitrary
      * amount of leading zeros.
      */
-    public open fun <T : ReadNumberHelper<T>> readDecimal(zeroTVal: T): T? {
+    public open fun <T> readDecimal(zeroTVal: T): T? {
         return this.readAtomically(
             closure4@{ p ->
                 val first =

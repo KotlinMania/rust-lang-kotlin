@@ -373,7 +373,7 @@ public open class Wtf8 internal constructor(
         run {
             val matchVal = this.bytes
             when {
-                matchVal.size >= 3 && matchVal[matchVal.size - 3] == 0xED && matchVal[matchVal.size - 2] in 0xA0..0xAF -> {
+                matchVal.size >= 3 && matchVal[matchVal.size - 3] == 0xEDu.toUByte() && matchVal[matchVal.size - 2] in 0xA0u.toUByte()..0xAFu.toUByte() -> {
                     val b2 = matchVal[matchVal.size - 2]
                     val b3 = matchVal[matchVal.size - 1]
                     decodeSurrogate(b2, b3)
@@ -386,7 +386,7 @@ public open class Wtf8 internal constructor(
         run {
             val matchVal = this.bytes
             when {
-                matchVal.size >= 3 && matchVal[0] == 0xED && matchVal[1] in 0xB0..0xBF -> {
+                matchVal.size >= 3 && matchVal[0] == 0xEDu.toUByte() && matchVal[1] in 0xB0u.toUByte()..0xBFu.toUByte() -> {
                     val b2 = matchVal[1]
                     val b3 = matchVal[2]
                     decodeSurrogate(b2, b3)
@@ -506,7 +506,7 @@ public open class Wtf8 internal constructor(
         run {
             val matchVal = this.bytes.getOrNull(index)
             when {
-                matchVal != null && matchVal == 0xED -> Unit
+                matchVal != null && matchVal == 0xEDu.toUByte() -> Unit
                 // Might be a surrogate
                 matchVal != null && (matchVal.toByte()) >= (-0x40).toByte() -> {
                     val b = matchVal
