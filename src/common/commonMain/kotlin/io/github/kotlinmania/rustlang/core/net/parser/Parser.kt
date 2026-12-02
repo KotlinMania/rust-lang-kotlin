@@ -3,6 +3,7 @@
 
 package io.github.kotlinmania.rustlang.core.net.parser
 
+import io.github.kotlinmania.rustlang.core.char.methods.toDigit
 import io.github.kotlinmania.rustlang.core.error.Error
 import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.net.ipaddr.IpAddr
@@ -108,7 +109,7 @@ public open class Parser(
      */
     public open fun readGivenChar(target: Char): Unit? =
         this.readAtomically({ p ->
-            p.readChar().andThen({ c ->
+            p.readChar()?.let({ c ->
                 if (c == target) {
                 } else {
                     null
@@ -154,29 +155,11 @@ public open class Parser(
         // Works for any radix in u32
         return this.readAtomically(
             closure2@{ p ->
-                val first =
-                    when (
-                        val tryResult =
-                            when (val tryResult = p.readChar()) {
-                                is Result.Ok<*, *> -> tryResult.okValue()
-                                is Result.Err<*, *> -> return@closure2 Result.Err(tryResult.errValue())
-                            }.toDigit(radix)
-                    ) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return@closure2 Result.Err(tryResult.errValue())
-                    }
+                val first = (((p.readChar() ?: return@closure2 null)).toDigit(radix) ?: return@closure2 null)
                 var result = first
                 var digitCount = 1u
                 while (true) {
-                    val matchVal =
-                        p.readAtomically(
-                            closure3@{ p1 ->
-                                when (val tryResult = p1.readChar()) {
-                                    is Result.Ok<*, *> -> tryResult.okValue()
-                                    is Result.Err<*, *> -> return@closure3 Result.Err(tryResult.errValue())
-                                }.toDigit(radix)
-                            },
-                        )
+                    val matchVal = p.readAtomically(closure3@{ p1 -> ((p1.readChar() ?: return@closure3 null)).toDigit(radix) })
                     if (matchVal == null) break
                     val digit = matchVal
                     if (digitCount >= maxDigits) {
@@ -186,7 +169,7 @@ public open class Parser(
                     result += digit
                     digitCount += 1u
                 }
-                if (!allowZeroPrefix && first == 0 && digitCount > 1u) {
+                if (!allowZeroPrefix && first == 0u && digitCount > 1u) {
                     null
                 } else {
                     result.tryInto().ok()
@@ -203,44 +186,14 @@ public open class Parser(
     public open fun <T> readDecimal(zeroTVal: T): T? {
         return this.readAtomically(
             closure4@{ p ->
-                val first =
-                    when (
-                        val tryResult =
-                            when (val tryResult = p.readChar()) {
-                                is Result.Ok<*, *> -> tryResult.okValue()
-                                is Result.Err<*, *> -> return@closure4 Result.Err(tryResult.errValue())
-                            }.toDigit(10u)
-                    ) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return@closure4 Result.Err(tryResult.errValue())
-                    }
-                var result =
-                    when (val tryResult = zeroTVal.checkedAdd(first)) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return@closure4 Result.Err(tryResult.errValue())
-                    }
+                val first = (((p.readChar() ?: return@closure4 null)).toDigit(10u) ?: return@closure4 null)
+                var result = (zeroTVal.checkedAdd(first) ?: return@closure4 null)
                 while (true) {
-                    val matchVal =
-                        p.readAtomically(
-                            closure5@{ p1 ->
-                                when (val tryResult = p1.readChar()) {
-                                    is Result.Ok<*, *> -> tryResult.okValue()
-                                    is Result.Err<*, *> -> return@closure5 Result.Err(tryResult.errValue())
-                                }.toDigit(10u)
-                            },
-                        )
+                    val matchVal = p.readAtomically(closure5@{ p1 -> ((p1.readChar() ?: return@closure5 null)).toDigit(10u) })
                     if (matchVal == null) break
                     val digit = matchVal
-                    result =
-                        when (val tryResult = result.checkedMul(10)) {
-                            is Result.Ok<*, *> -> tryResult.okValue()
-                            is Result.Err<*, *> -> return@closure4 Result.Err(tryResult.errValue())
-                        }
-                    result =
-                        when (val tryResult = result.checkedAdd(digit)) {
-                            is Result.Ok<*, *> -> tryResult.okValue()
-                            is Result.Err<*, *> -> return@closure4 Result.Err(tryResult.errValue())
-                        }
+                    result = (result.checkedMul(10) ?: return@closure4 null)
+                    result = (result.checkedAdd(digit) ?: return@closure4 null)
                 }
                 result
             },
@@ -255,18 +208,13 @@ public open class Parser(
             closure6@{ p ->
                 var groups = MutableList(4) { 0 }
                 for ((i, slot) in ArrayDeque(groups).mapIndexed { index, item -> Pair(index, item) }) {
-                    slot =
-                        when (
-                            val tryResult =
-                                p.readSeparator('.', i, { p1 ->
-                                    // Disallow octal number in IP string.
-                                    // https://tools.ietf.org/html/rfc6943#section-3.1.1
-                                    p1.readRadixMaxDigits(10, 3, false)
-                                })
-                        ) {
-                            is Result.Ok<*, *> -> tryResult.okValue()
-                            is Result.Err<*, *> -> return@closure6 Result.Err(tryResult.errValue())
-                        }
+                    slot = (
+                        p.readSeparator('.', i, { p1 ->
+                            // Disallow octal number in IP string.
+                            // https://tools.ietf.org/html/rfc6943#section-3.1.1
+                            p1.readRadixMaxDigits(10, 3, false)
+                        }) ?: return@closure6 null
+                    )
                 }
                 groups.into()
             },
@@ -335,14 +283,8 @@ public open class Parser(
                 }
                 // Read `.` if previous code parsed less than 8 groups.
                 // `.` indicates one or more groups of 16 bits of zeros.
-                when (val tryResult = p.readGivenChar(':')) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return@closure9 Result.Err(tryResult.errValue())
-                }
-                when (val tryResult = p.readGivenChar(':')) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return@closure9 Result.Err(tryResult.errValue())
-                }
+                p.readGivenChar(':')
+                p.readGivenChar(':')
                 // Read the back part of the address. The :: must contain at least one
                 // set of zeroes, so our max length is 7.
                 var tail = MutableList(7) { 0 }
@@ -367,32 +309,24 @@ public open class Parser(
     /**
      * Reads a `:` followed by a port in base 10.
      */
-    public open fun readPort(): UShort? {
-        return this.readAtomically(
+    public open fun readPort(): UShort? =
+        this.readAtomically(
             closure11@{ p ->
-                when (val tryResult = p.readGivenChar(':')) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return@closure11 Result.Err(tryResult.errValue())
-                }
+                p.readGivenChar(':')
                 p.readDecimal()
             },
         )
-    }
 
     /**
      * Reads a `%` followed by a scope ID in base 10.
      */
-    public open fun readScopeId(): UInt? {
-        return this.readAtomically(
+    public open fun readScopeId(): UInt? =
+        this.readAtomically(
             closure12@{ p ->
-                when (val tryResult = p.readGivenChar('%')) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return@closure12 Result.Err(tryResult.errValue())
-                }
+                p.readGivenChar('%')
                 p.readDecimal()
             },
         )
-    }
 
     /**
      * Reads an IPv4 address with a port.
@@ -400,16 +334,8 @@ public open class Parser(
     public open fun readSocketAddrV4(): SocketAddrV4? {
         return this.readAtomically(
             closure13@{ p ->
-                val ip =
-                    when (val tryResult = p.readIpv4Addr()) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return@closure13 Result.Err(tryResult.errValue())
-                    }
-                val port =
-                    when (val tryResult = p.readPort()) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return@closure13 Result.Err(tryResult.errValue())
-                    }
+                val ip = (p.readIpv4Addr() ?: return@closure13 null)
+                val port = (p.readPort() ?: return@closure13 null)
                 SocketAddrV4.new(ip, port)
             },
         )
@@ -421,25 +347,11 @@ public open class Parser(
     public open fun readSocketAddrV6(): SocketAddrV6? {
         return this.readAtomically(
             closure14@{ p ->
-                when (val tryResult = p.readGivenChar('[')) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return@closure14 Result.Err(tryResult.errValue())
-                }
-                val ip =
-                    when (val tryResult = p.readIpv6Addr()) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return@closure14 Result.Err(tryResult.errValue())
-                    }
-                val scopeId = p.readScopeId().unwrapOr(0)
-                when (val tryResult = p.readGivenChar(']')) {
-                    is Result.Ok<*, *> -> tryResult.okValue()
-                    is Result.Err<*, *> -> return@closure14 Result.Err(tryResult.errValue())
-                }
-                val port =
-                    when (val tryResult = p.readPort()) {
-                        is Result.Ok<*, *> -> tryResult.okValue()
-                        is Result.Err<*, *> -> return@closure14 Result.Err(tryResult.errValue())
-                    }
+                p.readGivenChar('[')
+                val ip = (p.readIpv6Addr() ?: return@closure14 null)
+                val scopeId = (p.readScopeId() ?: 0u)
+                p.readGivenChar(']')
+                val port = (p.readPort() ?: return@closure14 null)
                 SocketAddrV6.new(ip, port, 0u, scopeId)
             },
         )

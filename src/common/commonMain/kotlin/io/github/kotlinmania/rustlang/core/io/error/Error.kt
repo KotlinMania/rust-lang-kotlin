@@ -1233,179 +1233,179 @@ public sealed class ErrorKind {
         public fun fromPrim(ek: UInt): ErrorKind? =
             run {
                 when {
-                    ek == (((ErrorKind.NotFound as Any?) as ErrorKind)) -> {
+                    ek == (0.toUInt()) -> {
                         val v = ek
                         ErrorKind.NotFound
                     }
-                    ek == (((ErrorKind.PermissionDenied as Any?) as ErrorKind)) -> {
+                    ek == (1.toUInt()) -> {
                         val v1 = ek
                         ErrorKind.PermissionDenied
                     }
-                    ek == (((ErrorKind.ConnectionRefused as Any?) as ErrorKind)) -> {
+                    ek == (2.toUInt()) -> {
                         val v2 = ek
                         ErrorKind.ConnectionRefused
                     }
-                    ek == (((ErrorKind.ConnectionReset as Any?) as ErrorKind)) -> {
+                    ek == (3.toUInt()) -> {
                         val v3 = ek
                         ErrorKind.ConnectionReset
                     }
-                    ek == (((ErrorKind.HostUnreachable as Any?) as ErrorKind)) -> {
+                    ek == (4.toUInt()) -> {
                         val v4 = ek
                         ErrorKind.HostUnreachable
                     }
-                    ek == (((ErrorKind.NetworkUnreachable as Any?) as ErrorKind)) -> {
+                    ek == (5.toUInt()) -> {
                         val v5 = ek
                         ErrorKind.NetworkUnreachable
                     }
-                    ek == (((ErrorKind.ConnectionAborted as Any?) as ErrorKind)) -> {
+                    ek == (6.toUInt()) -> {
                         val v6 = ek
                         ErrorKind.ConnectionAborted
                     }
-                    ek == (((ErrorKind.NotConnected as Any?) as ErrorKind)) -> {
+                    ek == (7.toUInt()) -> {
                         val v7 = ek
                         ErrorKind.NotConnected
                     }
-                    ek == (((ErrorKind.AddrInUse as Any?) as ErrorKind)) -> {
+                    ek == (8.toUInt()) -> {
                         val v8 = ek
                         ErrorKind.AddrInUse
                     }
-                    ek == (((ErrorKind.AddrNotAvailable as Any?) as ErrorKind)) -> {
+                    ek == (9.toUInt()) -> {
                         val v9 = ek
                         ErrorKind.AddrNotAvailable
                     }
-                    ek == (((ErrorKind.NetworkDown as Any?) as ErrorKind)) -> {
+                    ek == (10.toUInt()) -> {
                         val v10 = ek
                         ErrorKind.NetworkDown
                     }
-                    ek == (((ErrorKind.BrokenPipe as Any?) as ErrorKind)) -> {
+                    ek == (11.toUInt()) -> {
                         val v11 = ek
                         ErrorKind.BrokenPipe
                     }
-                    ek == (((ErrorKind.AlreadyExists as Any?) as ErrorKind)) -> {
+                    ek == (12.toUInt()) -> {
                         val v12 = ek
                         ErrorKind.AlreadyExists
                     }
-                    ek == (((ErrorKind.WouldBlock as Any?) as ErrorKind)) -> {
+                    ek == (13.toUInt()) -> {
                         val v13 = ek
                         ErrorKind.WouldBlock
                     }
-                    ek == (((ErrorKind.NotADirectory as Any?) as ErrorKind)) -> {
+                    ek == (14.toUInt()) -> {
                         val v14 = ek
                         ErrorKind.NotADirectory
                     }
-                    ek == (((ErrorKind.IsADirectory as Any?) as ErrorKind)) -> {
+                    ek == (15.toUInt()) -> {
                         val v15 = ek
                         ErrorKind.IsADirectory
                     }
-                    ek == (((ErrorKind.DirectoryNotEmpty as Any?) as ErrorKind)) -> {
+                    ek == (16.toUInt()) -> {
                         val v16 = ek
                         ErrorKind.DirectoryNotEmpty
                     }
-                    ek == (((ErrorKind.ReadOnlyFilesystem as Any?) as ErrorKind)) -> {
+                    ek == (17.toUInt()) -> {
                         val v17 = ek
                         ErrorKind.ReadOnlyFilesystem
                     }
-                    ek == (((ErrorKind.FilesystemLoop as Any?) as ErrorKind)) -> {
+                    ek == (18.toUInt()) -> {
                         val v18 = ek
                         ErrorKind.FilesystemLoop
                     }
-                    ek == (((ErrorKind.StaleNetworkFileHandle as Any?) as ErrorKind)) -> {
+                    ek == (19.toUInt()) -> {
                         val v19 = ek
                         ErrorKind.StaleNetworkFileHandle
                     }
-                    ek == (((ErrorKind.InvalidInput as Any?) as ErrorKind)) -> {
+                    ek == (20.toUInt()) -> {
                         val v20 = ek
                         ErrorKind.InvalidInput
                     }
-                    ek == (((ErrorKind.InvalidData as Any?) as ErrorKind)) -> {
+                    ek == (21.toUInt()) -> {
                         val v21 = ek
                         ErrorKind.InvalidData
                     }
-                    ek == (((ErrorKind.TimedOut as Any?) as ErrorKind)) -> {
+                    ek == (22.toUInt()) -> {
                         val v22 = ek
                         ErrorKind.TimedOut
                     }
-                    ek == (((ErrorKind.WriteZero as Any?) as ErrorKind)) -> {
+                    ek == (23.toUInt()) -> {
                         val v23 = ek
                         ErrorKind.WriteZero
                     }
-                    ek == (((ErrorKind.StorageFull as Any?) as ErrorKind)) -> {
+                    ek == (24.toUInt()) -> {
                         val v24 = ek
                         ErrorKind.StorageFull
                     }
-                    ek == (((ErrorKind.NotSeekable as Any?) as ErrorKind)) -> {
+                    ek == (25.toUInt()) -> {
                         val v25 = ek
                         ErrorKind.NotSeekable
                     }
-                    ek == (((ErrorKind.QuotaExceeded as Any?) as ErrorKind)) -> {
+                    ek == (26.toUInt()) -> {
                         val v26 = ek
                         ErrorKind.QuotaExceeded
                     }
-                    ek == (((ErrorKind.FileTooLarge as Any?) as ErrorKind)) -> {
+                    ek == (27.toUInt()) -> {
                         val v27 = ek
                         ErrorKind.FileTooLarge
                     }
-                    ek == (((ErrorKind.ResourceBusy as Any?) as ErrorKind)) -> {
+                    ek == (28.toUInt()) -> {
                         val v28 = ek
                         ErrorKind.ResourceBusy
                     }
-                    ek == (((ErrorKind.ExecutableFileBusy as Any?) as ErrorKind)) -> {
+                    ek == (29.toUInt()) -> {
                         val v29 = ek
                         ErrorKind.ExecutableFileBusy
                     }
-                    ek == (((ErrorKind.Deadlock as Any?) as ErrorKind)) -> {
+                    ek == (30.toUInt()) -> {
                         val v30 = ek
                         ErrorKind.Deadlock
                     }
-                    ek == (((ErrorKind.CrossesDevices as Any?) as ErrorKind)) -> {
+                    ek == (31.toUInt()) -> {
                         val v31 = ek
                         ErrorKind.CrossesDevices
                     }
-                    ek == (((ErrorKind.TooManyLinks as Any?) as ErrorKind)) -> {
+                    ek == (32.toUInt()) -> {
                         val v32 = ek
                         ErrorKind.TooManyLinks
                     }
-                    ek == (((ErrorKind.InvalidFilename as Any?) as ErrorKind)) -> {
+                    ek == (33.toUInt()) -> {
                         val v33 = ek
                         ErrorKind.InvalidFilename
                     }
-                    ek == (((ErrorKind.ArgumentListTooLong as Any?) as ErrorKind)) -> {
+                    ek == (34.toUInt()) -> {
                         val v34 = ek
                         ErrorKind.ArgumentListTooLong
                     }
-                    ek == (((ErrorKind.Interrupted as Any?) as ErrorKind)) -> {
+                    ek == (35.toUInt()) -> {
                         val v35 = ek
                         ErrorKind.Interrupted
                     }
-                    ek == (((ErrorKind.Other as Any?) as ErrorKind)) -> {
+                    ek == (42.toUInt()) -> {
                         val v36 = ek
                         ErrorKind.Other
                     }
-                    ek == (((ErrorKind.UnexpectedEof as Any?) as ErrorKind)) -> {
+                    ek == (37.toUInt()) -> {
                         val v37 = ek
                         ErrorKind.UnexpectedEof
                     }
-                    ek == (((ErrorKind.Unsupported as Any?) as ErrorKind)) -> {
+                    ek == (36.toUInt()) -> {
                         val v38 = ek
                         ErrorKind.Unsupported
                     }
-                    ek == (((ErrorKind.OutOfMemory as Any?) as ErrorKind)) -> {
+                    ek == (38.toUInt()) -> {
                         val v39 = ek
                         ErrorKind.OutOfMemory
                     }
-                    ek == (((ErrorKind.InProgress as Any?) as ErrorKind)) -> {
+                    ek == (39.toUInt()) -> {
                         val v40 = ek
                         ErrorKind.InProgress
                     }
-                    ek == (((ErrorKind.TooManyOpenFiles as Any?) as ErrorKind)) -> {
+                    ek == (40.toUInt()) -> {
                         val v41 = ek
                         ErrorKind.TooManyOpenFiles
                     }
-                    ek == (((ErrorKind.InputOutputError as Any?) as ErrorKind)) -> {
+                    ek == (41.toUInt()) -> {
                         val v42 = ek
                         ErrorKind.InputOutputError
                     }
-                    ek == (((ErrorKind.Uncategorized as Any?) as ErrorKind)) -> {
+                    ek == (43.toUInt()) -> {
                         val v43 = ek
                         ErrorKind.Uncategorized
                     }
