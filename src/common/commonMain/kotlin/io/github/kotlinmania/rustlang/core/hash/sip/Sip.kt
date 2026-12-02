@@ -299,7 +299,7 @@ public open class Hasher<S : Sip>(
         /**
          * Creates a `Hasher<S>` with the two initial keys set to 0.
          */
-        public fun <S : Sip> default(): Hasher<S> = Hasher.newWithKeys(0, 0)
+        public fun <S : Sip> default(): Hasher<S> = Hasher.newWithKeys(0uL, 0uL)
     }
 }
 

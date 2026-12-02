@@ -707,7 +707,7 @@ public open class CustomOwner internal constructor(
  *
  * [into]: Into.into
  */
-public typealias RawOsError = CfgSelect
+public typealias RawOsError = Int
 
 /**
  * A list specifying general categories of I/O error.

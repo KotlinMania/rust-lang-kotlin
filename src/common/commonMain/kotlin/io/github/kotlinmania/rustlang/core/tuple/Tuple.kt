@@ -20,8 +20,8 @@ import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Continue
  * This trait is implemented for tuples up to twelve items long.
  */
 public fun <T> fromT(array: List<T>): T {
-    val T = array
-    return T
+    val t = array[0]
+    return t
 }
 
 /**

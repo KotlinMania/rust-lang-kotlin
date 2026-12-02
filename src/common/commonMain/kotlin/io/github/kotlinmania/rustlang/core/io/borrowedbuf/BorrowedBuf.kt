@@ -2,7 +2,6 @@
 package io.github.kotlinmania.rustlang.core.io.borrowedbuf
 
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
-import io.github.kotlinmania.rustlang.core.fmt.Formatter
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
@@ -11,6 +10,8 @@ import io.github.kotlinmania.rustlang.core.mem.addrOf
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitMut
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitRef
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
@@ -68,7 +69,7 @@ public open class BorrowedBuf<T>(
      */
     public var init: Boolean,
 ) {
-    public open fun fmt(f: Formatter): Result<Unit, Unit> = BorrowedBufDebug(init = this.init, filled = this.filled, capacity = this.capacity()).fmt(f)
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = BorrowedBufDebug(init = this.init, filled = this.filled, capacity = this.capacity()).fmt(f)
 
     /**
      * Returns the total capacity of the buffer.
@@ -189,7 +190,7 @@ public open class BorrowedBufDebug(
     public var filled: Int,
     public var capacity: Int,
 ) {
-    public open fun fmt(f: Formatter): Result<Unit, Unit> = run { DebugStruct(f, "BorrowedBuf").field("init", this.init).field("filled", this.filled).field("capacity", this.capacity).finish(); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { DebugStruct(f, "BorrowedBuf").field("init", this.init).field("filled", this.filled).field("capacity", this.capacity).finish(); Result.Ok<Unit, Unit>(Unit) }
 
     public companion object {
         public fun typeLayout(): TypeLayout<BorrowedBufDebug> =
@@ -274,7 +275,7 @@ public open class BorrowedCursor<T> internal constructor(
 
     // SAFETY: See the `Send` impl above.
 
-    public open fun fmt(f: Formatter): Result<Unit, Unit> {
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
         val buf = BorrowedBufDebug(init = this.isBufInit(), filled = this.filled(), capacity = this.bufLen())
         return run { DebugStruct(f, "BorrowedCursor").field("buf", buf).finish(); Result.Ok<Unit, Unit>(Unit) }
     }

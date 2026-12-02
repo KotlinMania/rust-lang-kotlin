@@ -286,14 +286,14 @@ public interface Step<T> {
 
 public fun UByte.Companion.forward(start: UByte, n: Int): UByte {
     if (UByte.forwardChecked(start, n) == null) {
-        UByte.MAX_VALUE + 1
+        UByte.MAX_VALUE + 1u.toUByte()
     }
     return start.wrappingAdd(n.toUByte())
 }
 
 public fun UByte.Companion.backward(start: UByte, n: Int): UByte {
     if (UByte.backwardChecked(start, n) == null) {
-        UByte.MIN_VALUE - 1
+        UByte.MIN_VALUE - 1u.toUByte()
     }
     return start.wrappingSub(n.toUByte())
 }
@@ -436,14 +436,14 @@ public fun Byte.Companion.backwardOverflowing(start: Byte, n: Int): Pair<Byte, B
 
 public fun UShort.Companion.forward(start: UShort, n: Int): UShort {
     if (UShort.forwardChecked(start, n) == null) {
-        UShort.MAX_VALUE + 1
+        UShort.MAX_VALUE + 1u.toUShort()
     }
     return start.wrappingAdd(n.toUShort())
 }
 
 public fun UShort.Companion.backward(start: UShort, n: Int): UShort {
     if (UShort.backwardChecked(start, n) == null) {
-        UShort.MIN_VALUE - 1
+        UShort.MIN_VALUE - 1u.toUShort()
     }
     return start.wrappingSub(n.toUShort())
 }
@@ -586,14 +586,14 @@ public fun Short.Companion.backwardOverflowing(start: Short, n: Int): Pair<Short
 
 public fun UInt.Companion.forward(start: UInt, n: Int): UInt {
     if (UInt.forwardChecked(start, n) == null) {
-        UInt.MAX_VALUE + 1
+        UInt.MAX_VALUE + 1u
     }
     return start.wrappingAdd(n.toUInt())
 }
 
 public fun UInt.Companion.backward(start: UInt, n: Int): UInt {
     if (UInt.backwardChecked(start, n) == null) {
-        UInt.MIN_VALUE - 1
+        UInt.MIN_VALUE - 1u
     }
     return start.wrappingSub(n.toUInt())
 }
@@ -736,14 +736,14 @@ public fun Int.Companion.backwardOverflowing(start: Int, n: Int): Pair<Int, Bool
 
 public fun ULong.Companion.forward(start: ULong, n: Int): ULong {
     if (ULong.forwardChecked(start, n) == null) {
-        ULong.MAX_VALUE + 1
+        ULong.MAX_VALUE + 1uL
     }
     return start.wrappingAdd(n.toULong())
 }
 
 public fun ULong.Companion.backward(start: ULong, n: Int): ULong {
     if (ULong.backwardChecked(start, n) == null) {
-        ULong.MIN_VALUE - 1
+        ULong.MIN_VALUE - 1uL
     }
     return start.wrappingSub(n.toULong())
 }
@@ -806,14 +806,14 @@ public fun ULong.Companion.backwardOverflowing(start: ULong, n: Int): Pair<ULong
 
 public fun Long.Companion.forward(start: Long, n: Int): Long {
     if (Long.forwardChecked(start, n) == null) {
-        Long.MAX_VALUE + 1
+        Long.MAX_VALUE + 1L
     }
     return start.wrappingAdd(n.toLong())
 }
 
 public fun Long.Companion.backward(start: Long, n: Int): Long {
     if (Long.backwardChecked(start, n) == null) {
-        Long.MIN_VALUE - 1
+        Long.MIN_VALUE - 1L
     }
     return start.wrappingSub(n.toLong())
 }
@@ -886,14 +886,14 @@ public fun Long.Companion.backwardOverflowing(start: Long, n: Int): Pair<Long, B
 
 public fun U128.Companion.forward(start: U128, n: Int): U128 {
     if (U128.forwardChecked(start, n) == null) {
-        U128.MAX_VALUE + 1
+        U128.MAX_VALUE + U128(0x0uL, 0x1uL)
     }
     return start.wrappingAdd(U128.fromInt(n))
 }
 
 public fun U128.Companion.backward(start: U128, n: Int): U128 {
     if (U128.backwardChecked(start, n) == null) {
-        U128.MIN_VALUE - 1
+        U128.MIN_VALUE - U128(0x0uL, 0x1uL)
     }
     return start.wrappingSub(U128.fromInt(n))
 }
@@ -927,21 +927,21 @@ public fun U128.Companion.backwardOverflowing(start: U128, n: Int): Pair<U128, B
 
 public fun I128.Companion.forward(start: I128, n: Int): I128 {
     if (I128.forwardChecked(start, n) == null) {
-        I128.MAX_VALUE + 1
+        I128.MAX_VALUE + I128(0x0L, 0x1uL)
     }
     return start.wrappingAdd(I128.fromInt(n))
 }
 
 public fun I128.Companion.backward(start: I128, n: Int): I128 {
     if (I128.backwardChecked(start, n) == null) {
-        I128.MIN_VALUE - 1
+        I128.MIN_VALUE - I128(0x0L, 0x1uL)
     }
     return start.wrappingSub(I128.fromInt(n))
 }
 
-public fun I128.Companion.forwardUnchecked(start: I128, n: Int): I128 = start.checkedAddUnsigned(U128.fromInt(n)).unwrapUnchecked()
+public fun I128.Companion.forwardUnchecked(start: I128, n: Int): I128 = start.checkedAddUnsigned(U128.fromInt(n))!!
 
-public fun I128.Companion.backwardUnchecked(start: I128, n: Int): I128 = start.checkedSubUnsigned(U128.fromInt(n)).unwrapUnchecked()
+public fun I128.Companion.backwardUnchecked(start: I128, n: Int): I128 = start.checkedSubUnsigned(U128.fromInt(n))!!
 
 public fun I128.Companion.stepsBetween(start: I128, end: I128): Pair<Int, Int?> =
     if (start <= end) {
