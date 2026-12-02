@@ -5,6 +5,7 @@ import io.github.kotlinmania.rustlang.core.char.methods.EscapeDebugExtArgs
 import io.github.kotlinmania.rustlang.core.char.methods.MAX_LEN_UTF16
 import io.github.kotlinmania.rustlang.core.char.methods.REPLACEMENT_CHARACTER
 import io.github.kotlinmania.rustlang.core.char.methods.encodeUtf16Raw
+import io.github.kotlinmania.rustlang.core.char.methods.eqIgnoreAsciiCase
 import io.github.kotlinmania.rustlang.core.char.methods.fromU32
 import io.github.kotlinmania.rustlang.core.char.methods.fromU32Unchecked
 import io.github.kotlinmania.rustlang.core.char.methods.isAscii
