@@ -24,3 +24,13 @@ public fun StringBuilder.writeFmt(s: String): Result<Unit, Error> {
     append(s)
     return Result.Ok<Unit, Error>(Unit)
 }
+
+public fun Any?.fmt(f: StringBuilder): Result<Unit, Error> {
+    f.append(toString())
+    return Result.Ok<Unit, Error>(Unit)
+}
+
+public fun String.Companion.fmt(s: String, f: StringBuilder): Result<Unit, Error> {
+    f.append(s)
+    return Result.Ok<Unit, Error>(Unit)
+}
