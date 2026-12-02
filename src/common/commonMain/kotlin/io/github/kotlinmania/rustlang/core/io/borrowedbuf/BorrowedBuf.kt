@@ -12,6 +12,7 @@ import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitMut
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitRef
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.writeCopyOfSlice
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr

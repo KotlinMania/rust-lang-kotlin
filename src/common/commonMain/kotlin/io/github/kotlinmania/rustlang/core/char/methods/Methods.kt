@@ -20,6 +20,8 @@ private fun isAsciiAlphanumericCodePoint(cp: UInt): Boolean =
 private fun isAsciiHexdigitCodePoint(cp: UInt): Boolean =
     isAsciiDigitCodePoint(cp) || (cp in 0x41u..0x46u) || (cp in 0x61u..0x66u)
 
+private fun isAsciiOctdigitCodePoint(cp: UInt): Boolean = cp in 0x30u..0x37u
+
 private fun isAsciiPunctuationCodePoint(cp: UInt): Boolean =
     (cp in 0x21u..0x2Fu) || (cp in 0x3Au..0x40u) || (cp in 0x5Bu..0x60u) || (cp in 0x7Bu..0x7Eu)
 
@@ -124,6 +126,21 @@ public fun Char.isAsciiHexdigit(): Boolean = isAsciiHexdigitCodePoint(code.toUIn
  * Checks if the byte is an ASCII hexadecimal digit (`b'0'..=b'9'`, `b'A'..=b'F'`, or `b'a'..=b'f'`).
  */
 public fun UByte.isAsciiHexdigit(): Boolean = isAsciiHexdigitCodePoint(toUInt())
+
+/**
+ * Checks if the value is an ASCII octal digit (`0..=7`).
+ */
+public fun RustChar.isAsciiOctdigit(): Boolean = isAsciiOctdigitCodePoint(value)
+
+/**
+ * Checks if the value is an ASCII octal digit (`0..=7`).
+ */
+public fun Char.isAsciiOctdigit(): Boolean = isAsciiOctdigitCodePoint(code.toUInt())
+
+/**
+ * Checks if the byte is an ASCII octal digit (`b'0'..=b'7'`).
+ */
+public fun UByte.isAsciiOctdigit(): Boolean = isAsciiOctdigitCodePoint(toUInt())
 
 /**
  * Checks if the value is an ASCII lowercase character (`a..=z`).

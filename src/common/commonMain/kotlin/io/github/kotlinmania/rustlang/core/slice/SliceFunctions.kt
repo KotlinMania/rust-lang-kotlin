@@ -561,7 +561,7 @@ public fun <T> List<T>.get(range: IntRange): List<T>? =
 public fun <T> List<T>.getMut(index: Int): T? =
     if (index in 0 until this.size) this[index] else null
 
-public fun <T> List<T>.getMut(range: IntRange): List<T>? =
+public fun <T> List<T>.getMut(range: IntRange): MutableList<T>? =
     if (range.first >= 0 && range.last + 1 <= this.size && range.first <= range.last + 1) {
         (this as? MutableList<T>)?.subList(range.first, range.last + 1) ?: this.subList(range.first, range.last + 1).toMutableList()
     } else {

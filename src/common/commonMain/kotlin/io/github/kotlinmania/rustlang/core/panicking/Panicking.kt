@@ -3,6 +3,7 @@
 package io.github.kotlinmania.rustlang.core.panicking
 
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.fmt.Arguments
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAbort
 import io.github.kotlinmania.rustlang.core.option.Option
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -60,6 +61,12 @@ public fun panicFmt(msg: String): Nothing = error(msg)
  * Has to be a separate function so that it can carry the `rustcNounwind` attribute.
  */
 public fun panicNounwindFmt(msg: String, forceNoBacktrace: Boolean = false): Nothing = error(msg)
+
+/**
+ * Overload accepting [Arguments] for core panic callers formatting through [Arguments].
+ */
+public fun panicNounwindFmt(args: Arguments, forceNoBacktrace: Boolean = false): Nothing =
+    panicNounwindFmt(args.toString(), forceNoBacktrace)
 
 // Next we define a bunch of higher-level wrappers that all bottom out in the two core functions
 // above.

@@ -5,7 +5,9 @@ import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitRef
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.writeCopyOfSlice
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.getMut
 import io.github.kotlinmania.rustlang.core.str.fromUtf8Unchecked
 
 /**
@@ -17,6 +19,14 @@ public open class DisplayBuffer internal constructor(
 ) : Appendable {
     public var buf: MutableList<MaybeUninit<UByte>> = bufCtorArg
         internal set
+
+    public override fun append(csq: CharSequence?): Appendable { this.writeStr(csq?.toString() ?: "null"); return this }
+
+    public override fun append(csq: CharSequence?, start: Int, end: Int): Appendable { this.writeStr((csq ?: "null").subSequence(start, end).toString()); return this }
+
+    public override fun append(c: Char): Appendable { this.writeStr(c.toString()); return this }
+
+    public open fun writeFmt(s: String): Result<Unit, Error> = this.writeStr(s)
 
     public open fun asStr(): String {
         // SAFETY: `buf` is only written to by the `fmt.Write.writeStr` implementation

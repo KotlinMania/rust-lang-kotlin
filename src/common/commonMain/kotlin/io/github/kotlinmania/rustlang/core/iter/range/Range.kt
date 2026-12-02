@@ -66,7 +66,7 @@ import kotlin.experimental.or
  * The *successor* operation moves towards values that compare greater.
  * The *predecessor* operation moves towards values that compare lesser.
  */
-public interface Step<T> {
+public interface Step<T> : Comparable<T> {
     /**
      * Returns the bounds on the number of *successor* steps required to get from `start` to `end`
      * like [`Iterator.sizeHint`][Iterator.sizeHint].

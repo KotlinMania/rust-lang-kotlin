@@ -14,6 +14,7 @@ import io.github.kotlinmania.rustlang.core.char.methods.isAsciiDigit
 import io.github.kotlinmania.rustlang.core.char.methods.isAsciiGraphic
 import io.github.kotlinmania.rustlang.core.char.methods.isAsciiHexdigit
 import io.github.kotlinmania.rustlang.core.char.methods.isAsciiLowercase
+import io.github.kotlinmania.rustlang.core.char.methods.isAsciiOctdigit
 import io.github.kotlinmania.rustlang.core.char.methods.isAsciiPunctuation
 import io.github.kotlinmania.rustlang.core.char.methods.isAsciiUppercase
 import io.github.kotlinmania.rustlang.core.char.methods.isAsciiWhitespace
@@ -26,7 +27,6 @@ import io.github.kotlinmania.rustlang.core.intrinsics.ubChecks
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
-import io.github.kotlinmania.rustlang.core.num.isAsciiOctdigit
 import io.github.kotlinmania.rustlang.core.num.uncheckedAdd
 import io.github.kotlinmania.rustlang.core.panicking.panicNounwindFmt
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
