@@ -94,21 +94,15 @@ public typealias Result<T> = io.github.kotlinmania.rustlang.core.result.Result<T
 public open class Error(
     public var repr: Repr,
 ) : io.github.kotlinmania.rustlang.core.error.Error {
-    public open fun fmt(f: StringBuilder): RustResult<Unit, Unit> =
-        run {
-            f.append((this.repr).toString())
-            RustResult.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmt(f: StringBuilder): RustResult<Unit, Unit> = run { f.append((this.repr).toString()); RustResult.Ok<Unit, Unit>(Unit) }
 
     public open fun intoCustomOwner(): io.github.kotlinmania.rustlang.core.result.Result<CustomOwner, Error> =
         if (when (val matchVal = this.repr.data()) {
-                is ErrorData.Custom<*> -> true
-                else -> false
-            }
-        ) {
-            val c =
-                this.repr.intoData() ?: // SAFETY: Checked above using `matches`.
-                    unreachableUnchecked()
+            is ErrorData.Custom<*> -> true
+            else -> false
+        }) {
+            val c = this.repr.intoData() ?: // SAFETY: Checked above using `matches`.
+unreachableUnchecked()
             RustResult.Ok<CustomOwner, Error>(c)
         } else {
             RustResult.Err<CustomOwner, Error>(this)
@@ -353,17 +347,11 @@ public open class Error(
             is ErrorData.Os<*> -> {
                 val (code) = matchVal as ErrorData.Os<Custom>
                 val detail = fromFn({ fmt1 -> formatOsError(code, fmt1) })
-                run {
-                    fmt.append("$detail (os error $code)")
-                    RustResult.Ok<Unit, Unit>(Unit)
-                }
+                run { fmt.append("$detail (os error $code)"); RustResult.Ok<Unit, Unit>(Unit) }
             }
             is ErrorData.Custom<*> -> {
                 val (c) = matchVal as ErrorData.Custom<Custom>
-                run {
-                    fmt.append((c.errorRef()).toString())
-                    RustResult.Ok<Unit, Unit>(Unit)
-                }
+                run { fmt.append((c.errorRef()).toString()); RustResult.Ok<Unit, Unit>(Unit) }
             }
             is ErrorData.Simple<*> -> {
                 val (kind) = matchVal as ErrorData.Simple<Custom>
@@ -371,10 +359,7 @@ public open class Error(
             }
             is ErrorData.SimpleMessage<*> -> {
                 val (msg) = matchVal as ErrorData.SimpleMessage<Custom>
-                run {
-                    fmt.append(msg.message)
-                    RustResult.Ok<Unit, Unit>(Unit)
-                }
+                run { fmt.append(msg.message); RustResult.Ok<Unit, Unit>(Unit) }
             }
         }
 
@@ -422,7 +407,6 @@ public open class Error(
          * Intended for use for errors not exposed to the user, where allocating onto
          * the heap (for normal construction via Error.new) is too costly.
          */
-
         /**
          * Converts an [ErrorKind] into an [Error].
          *
@@ -481,18 +465,10 @@ public open class Error(
 // Only derive debug in tests, to make sure it
 // doesn't accidentally get printed.
 public sealed class ErrorData<C> {
-    public data class Os<C>(
-        public var value: RawOsError,
-    ) : ErrorData<C>()
-    public data class Simple<C>(
-        public var value: ErrorKind,
-    ) : ErrorData<C>()
-    public data class SimpleMessage<C>(
-        public var value: io.github.kotlinmania.rustlang.core.io.error.SimpleMessage,
-    ) : ErrorData<C>()
-    public data class Custom<C>(
-        public var value: C,
-    ) : ErrorData<C>()
+    public data class Os<C>(public var value: RawOsError) : ErrorData<C>()
+    public data class Simple<C>(public var value: ErrorKind) : ErrorData<C>()
+    public data class SimpleMessage<C>(public var value: io.github.kotlinmania.rustlang.core.io.error.SimpleMessage) : ErrorData<C>()
+    public data class Custom<C>(public var value: C) : ErrorData<C>()
 }
 
 // `@repr(align(4))` is probably redundant, it should have that value or
@@ -521,38 +497,23 @@ public fun Repr.fmt(fmt: StringBuilder): RustResult<Unit, Unit> =
         is ErrorData.Os<*> -> {
             val (code) = matchVal as ErrorData.Os<Custom>
             run {
-                DebugStruct(fmt, "Os")
-                    .field("code", code)
-                    .field("kind", decodeErrorKind(code))
-                    .field(
-                        "message",
-                        fromFn({ fmt1 ->
-                            fmt1.writeFmt("\"${fromFn({ fmt2 -> formatOsError(code, fmt2) })}\"")
-                        }),
-                    ).finish()
-                RustResult.Ok<Unit, Unit>(Unit)
-            }
+DebugStruct(fmt, "Os").field("code", code).field("kind", decodeErrorKind(code)).field("message", fromFn({ fmt1 ->
+                fmt1.writeFmt("\"${fromFn({ fmt2 -> formatOsError(code, fmt2) })}\"")
+            })).finish()
+RustResult.Ok<Unit, Unit>(Unit)
+}
         }
         is ErrorData.Custom<*> -> {
             val (c) = matchVal as ErrorData.Custom<Custom>
-            run {
-                fmt.append((c).toString())
-                RustResult.Ok<Unit, Unit>(Unit)
-            }
+            run { fmt.append((c).toString()); RustResult.Ok<Unit, Unit>(Unit) }
         }
         is ErrorData.Simple<*> -> {
             val (kind) = matchVal as ErrorData.Simple<Custom>
-            run {
-                DebugTuple(fmt, "Kind").field(kind).finish()
-                RustResult.Ok<Unit, Unit>(Unit)
-            }
+            run { DebugTuple(fmt, "Kind").field(kind).finish(); RustResult.Ok<Unit, Unit>(Unit) }
         }
         is ErrorData.SimpleMessage<*> -> {
             val (msg) = matchVal as ErrorData.SimpleMessage<Custom>
-            run {
-                DebugStruct(fmt, "Error").field("kind", msg.kind).field("message", msg.message).finish()
-                RustResult.Ok<Unit, Unit>(Unit)
-            }
+            run { DebugStruct(fmt, "Error").field("kind", msg.kind).field("message", msg.message).finish(); RustResult.Ok<Unit, Unit>(Unit) }
         }
     }
 
@@ -605,11 +566,7 @@ public open class Custom internal constructor(
 
     // SAFETY: All members of `Custom` are `Sync`
 
-    public open fun fmt(f: StringBuilder): RustResult<Unit, Unit> =
-        run {
-            DebugStruct(f, "Custom").field("kind", this.kind).field("error", this.errorRef()).finish()
-            RustResult.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmt(f: StringBuilder): RustResult<Unit, Unit> = run { DebugStruct(f, "Custom").field("kind", this.kind).field("error", this.errorRef()).finish(); RustResult.Ok<Unit, Unit>(Unit) }
 
     public open fun drop() {
         // SAFETY: by `Custom` invariants, this is a drop call on a valid pointer.
@@ -645,13 +602,12 @@ public open class Custom internal constructor(
             error: NonNull,
             errorDrop: CustomErrorDropCallback,
             outerDrop: CustomOuterDropCallback,
-        ): Custom =
-            Custom(
-                kind = kind,
-                errorCtorArg = error,
-                errorDrop = errorDrop,
-                outerDrop = outerDrop,
-            )
+        ): Custom = Custom(
+            kind = kind,
+            errorCtorArg = error,
+            errorDrop = errorDrop,
+            outerDrop = outerDrop,
+        )
 
         /**
          * # Safety
@@ -685,9 +641,7 @@ public open class CustomOwner internal constructor(
 
     public var value: NonNull
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        internal set(value) {
-            fieldLayout.writeNative(fieldStorage.rawAddress, value)
-        }
+        internal set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
 
     internal constructor(value: NonNull, fieldLayout: TypeLayout<NonNull> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
@@ -783,75 +737,61 @@ public sealed class ErrorKind {
      * An entity was not found, often a file.
      */
     public data object NotFound : ErrorKind()
-
     /**
      * The operation lacked the necessary privileges to complete.
      */
     public data object PermissionDenied : ErrorKind()
-
     /**
      * The connection was refused by the remote server.
      */
     public data object ConnectionRefused : ErrorKind()
-
     /**
      * The connection was reset by the remote server.
      */
     public data object ConnectionReset : ErrorKind()
-
     /**
      * The remote host is not reachable.
      */
     public data object HostUnreachable : ErrorKind()
-
     /**
      * The network containing the remote host is not reachable.
      */
     public data object NetworkUnreachable : ErrorKind()
-
     /**
      * The connection was aborted (terminated) by the remote server.
      */
     public data object ConnectionAborted : ErrorKind()
-
     /**
      * The network operation failed because it was not connected yet.
      */
     public data object NotConnected : ErrorKind()
-
     /**
      * A socket address could not be bound because the address is already in
      * use elsewhere.
      */
     public data object AddrInUse : ErrorKind()
-
     /**
      * A nonexistent interface was requested or the requested address was not
      * local.
      */
     public data object AddrNotAvailable : ErrorKind()
-
     /**
      * The system's networking is down.
      */
     public data object NetworkDown : ErrorKind()
-
     /**
      * The operation failed because a pipe was closed.
      */
     public data object BrokenPipe : ErrorKind()
-
     /**
      * An entity already exists, often a file.
      */
     public data object AlreadyExists : ErrorKind()
-
     /**
      * The operation needs to block to complete, but the blocking operation was
      * requested to not occur.
      */
     public data object WouldBlock : ErrorKind()
-
     /**
      * A filesystem object is, unexpectedly, not a directory.
      *
@@ -859,24 +799,20 @@ public sealed class ErrorKind {
      * components was, in fact, a plain file.
      */
     public data object NotADirectory : ErrorKind()
-
     /**
      * The filesystem object is, unexpectedly, a directory.
      *
      * A directory was specified when a non-directory was expected.
      */
     public data object IsADirectory : ErrorKind()
-
     /**
      * A non-empty directory was specified where an empty directory was expected.
      */
     public data object DirectoryNotEmpty : ErrorKind()
-
     /**
      * The filesystem or storage medium is read-only, but a write operation was attempted.
      */
     public data object ReadOnlyFilesystem : ErrorKind()
-
     /**
      * Loop in the filesystem or IO subsystem; often, too many levels of symbolic links.
      *
@@ -887,7 +823,6 @@ public sealed class ErrorKind {
      * system-specific limit on the depth of symlink traversal.
      */
     public data object FilesystemLoop : ErrorKind()
-
     /**
      * Stale network file handle.
      *
@@ -895,12 +830,10 @@ public sealed class ErrorKind {
      * by problems with the network or server.
      */
     public data object StaleNetworkFileHandle : ErrorKind()
-
     /**
      * A parameter was incorrect.
      */
     public data object InvalidInput : ErrorKind()
-
     /**
      * Data not valid for the operation were encountered.
      *
@@ -914,12 +847,10 @@ public sealed class ErrorKind {
      * [InvalidInput]: ErrorKind.InvalidInput
      */
     public data object InvalidData : ErrorKind()
-
     /**
      * The I/O operation's timeout expired, causing it to be canceled.
      */
     public data object TimedOut : ErrorKind()
-
     /**
      * An error returned when an operation could not be completed because a
      * call to [`write`][write] returned [Ok].
@@ -931,14 +862,12 @@ public sealed class ErrorKind {
      * [Ok]: Ok
      */
     public data object WriteZero : ErrorKind()
-
     /**
      * The underlying storage (typically, a filesystem) is full.
      *
      * This does not include out of quota errors.
      */
     public data object StorageFull : ErrorKind()
-
     /**
      * Seek on unseekable file.
      *
@@ -946,12 +875,10 @@ public sealed class ErrorKind {
      * example, on Unix, a named pipe opened with `File.open`.
      */
     public data object NotSeekable : ErrorKind()
-
     /**
      * Filesystem quota or some other kind of quota was exceeded.
      */
     public data object QuotaExceeded : ErrorKind()
-
     /**
      * File larger than allowed or supported.
      *
@@ -960,12 +887,10 @@ public sealed class ErrorKind {
      * their own errors.
      */
     public data object FileTooLarge : ErrorKind()
-
     /**
      * Resource is busy.
      */
     public data object ResourceBusy : ErrorKind()
-
     /**
      * Executable file is busy.
      *
@@ -973,7 +898,6 @@ public sealed class ErrorKind {
      * operating systems detect this situation.)
      */
     public data object ExecutableFileBusy : ErrorKind()
-
     /**
      * Deadlock (avoided).
      *
@@ -981,26 +905,22 @@ public sealed class ErrorKind {
      * at all, on a best-effort basis.
      */
     public data object Deadlock : ErrorKind()
-
     /**
      * Cross-device or cross-filesystem (hard) link or rename.
      */
     public data object CrossesDevices : ErrorKind()
-
     /**
      * Too many (hard) links to the same filesystem object.
      *
      * The filesystem does not support making so many hardlinks to the same file.
      */
     public data object TooManyLinks : ErrorKind()
-
     /**
      * A filename was invalid.
      *
      * This error can also occur if a length limit for a name was exceeded.
      */
     public data object InvalidFilename : ErrorKind()
-
     /**
      * Program argument list too long.
      *
@@ -1008,14 +928,12 @@ public sealed class ErrorKind {
      * arguments would have been exceeded.
      */
     public data object ArgumentListTooLong : ErrorKind()
-
     /**
      * This operation was interrupted.
      *
      * Interrupted operations can typically be retried.
      */
     public data object Interrupted : ErrorKind()
-
     /**
      * This operation is unsupported on this platform.
      *
@@ -1035,25 +953,21 @@ public sealed class ErrorKind {
      * read.
      */
     public data object UnexpectedEof : ErrorKind()
-
     /**
      * An operation could not be completed, because it failed
      * to allocate enough memory.
      */
     public data object OutOfMemory : ErrorKind()
-
     /**
      * The operation was partially successful and needs to be checked
      * later on due to not blocking.
      */
     public data object InProgress : ErrorKind()
-
     /**
      * The process or the whole system has reached its limit on the number of
      * open files or sockets.
      */
     public data object TooManyOpenFiles : ErrorKind()
-
     /**
      * A low-level input/output error.
      *
@@ -1082,7 +996,6 @@ public sealed class ErrorKind {
      * [error]: Error
      */
     public data object Other : ErrorKind()
-
     /**
      * Any I/O error from the standard library that's not part of this list.
      *
@@ -1096,50 +1009,50 @@ public sealed class ErrorKind {
 
     private fun kmDiscriminant(): Int =
         when (this) {
-            NotFound -> 0
-            PermissionDenied -> 1
-            ConnectionRefused -> 2
-            ConnectionReset -> 3
-            HostUnreachable -> 4
-            NetworkUnreachable -> 5
-            ConnectionAborted -> 6
-            NotConnected -> 7
-            AddrInUse -> 8
-            AddrNotAvailable -> 9
-            NetworkDown -> 10
-            BrokenPipe -> 11
-            AlreadyExists -> 12
-            WouldBlock -> 13
-            NotADirectory -> 14
-            IsADirectory -> 15
-            DirectoryNotEmpty -> 16
-            ReadOnlyFilesystem -> 17
-            FilesystemLoop -> 18
-            StaleNetworkFileHandle -> 19
-            InvalidInput -> 20
-            InvalidData -> 21
-            TimedOut -> 22
-            WriteZero -> 23
-            StorageFull -> 24
-            NotSeekable -> 25
-            QuotaExceeded -> 26
-            FileTooLarge -> 27
-            ResourceBusy -> 28
-            ExecutableFileBusy -> 29
-            Deadlock -> 30
-            CrossesDevices -> 31
-            TooManyLinks -> 32
-            InvalidFilename -> 33
-            ArgumentListTooLong -> 34
-            Interrupted -> 35
-            Unsupported -> 36
-            UnexpectedEof -> 37
-            OutOfMemory -> 38
-            InProgress -> 39
-            TooManyOpenFiles -> 40
-            InputOutputError -> 41
-            Other -> 42
-            Uncategorized -> 43
+        NotFound -> 0
+        PermissionDenied -> 1
+        ConnectionRefused -> 2
+        ConnectionReset -> 3
+        HostUnreachable -> 4
+        NetworkUnreachable -> 5
+        ConnectionAborted -> 6
+        NotConnected -> 7
+        AddrInUse -> 8
+        AddrNotAvailable -> 9
+        NetworkDown -> 10
+        BrokenPipe -> 11
+        AlreadyExists -> 12
+        WouldBlock -> 13
+        NotADirectory -> 14
+        IsADirectory -> 15
+        DirectoryNotEmpty -> 16
+        ReadOnlyFilesystem -> 17
+        FilesystemLoop -> 18
+        StaleNetworkFileHandle -> 19
+        InvalidInput -> 20
+        InvalidData -> 21
+        TimedOut -> 22
+        WriteZero -> 23
+        StorageFull -> 24
+        NotSeekable -> 25
+        QuotaExceeded -> 26
+        FileTooLarge -> 27
+        ResourceBusy -> 28
+        ExecutableFileBusy -> 29
+        Deadlock -> 30
+        CrossesDevices -> 31
+        TooManyLinks -> 32
+        InvalidFilename -> 33
+        ArgumentListTooLong -> 34
+        Interrupted -> 35
+        Unsupported -> 36
+        UnexpectedEof -> 37
+        OutOfMemory -> 38
+        InProgress -> 39
+        TooManyOpenFiles -> 40
+        InputOutputError -> 41
+        Other -> 42
+        Uncategorized -> 43
         }
 
     public fun toByte(): Byte = kmDiscriminant().toByte()
@@ -1220,11 +1133,7 @@ public sealed class ErrorKind {
      * check("entity not found" == ErrorKind.NotFound.toString())
      * ```
      */
-    public open fun fmt(fmt: StringBuilder): RustResult<Unit, Unit> =
-        run {
-            fmt.append(this.asStr())
-            RustResult.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmt(fmt: StringBuilder): RustResult<Unit, Unit> = run { fmt.append(this.asStr()); RustResult.Ok<Unit, Unit>(Unit) }
 
     public companion object {
         // This compiles to the same code as the check+reinterpret, but doesn't require

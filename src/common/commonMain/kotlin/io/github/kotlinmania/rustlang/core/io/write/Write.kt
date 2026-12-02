@@ -382,12 +382,7 @@ public interface Write<T : Write<T>> {
  * in `libstd` for file system implementations of similar methods.
  */
 public fun defaultWriteVectored(write: (List<UByte>) -> Result<Int>, bufs: List<IoSlice>): Result<Int> {
-    val buf =
-        run {
-            val optRecv0 = bufs.indexOf({ b -> !b.deref().isEmpty() }).takeIf { it >= 0 }
-            val optDefault0 = listOf()
-            if (optRecv0 != null) optRecv0.let({ b -> b }) else optDefault0
-        }
+    val buf = run { val optRecv0 = bufs.indexOf({ b -> !b.deref().isEmpty() }).takeIf { it >= 0 }; val optDefault0 = listOf(); if (optRecv0 != null) optRecv0.let({ b -> b }) else optDefault0 }
     return write(buf)
 }
 
@@ -401,37 +396,28 @@ public fun <W : Write<W>> defaultWriteFmt(thisRef: W, args: Arguments): Result<U
     fun <T : Write<T>> Adapter<T>.writeStr(s: String): RustResult<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
         run {
             val matchVal = this.inner.writeAll(s.encodeToByteArray().map { it.toUByte() })
-            when (matchVal) {
-                is RustResult.Ok<*, *> -> {
-                    RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
-                }
-                is RustResult.Err<*, *> -> {
-                    val e = matchVal.errValue()
-                    this.error = RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
-                    RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(
-                        io.github.kotlinmania.rustlang.core.fmt
-                            .Error(),
-                    )
-                }
-            }
+            when (matchVal) { is RustResult.Ok<*, *> -> {
+                RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
+            }; is RustResult.Err<*, *> -> {
+                val e = matchVal.errValue()
+                this.error = RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
+                RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(io.github.kotlinmania.rustlang.core.fmt.Error())
+            } }
         }
     val output = Adapter(inner = thisRef, error = RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit))
     return run {
         val matchVal = write(output, args)
-        when (matchVal) {
-            is RustResult.Ok<*, *> -> {
-                RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
+        when (matchVal) { is RustResult.Ok<*, *> -> {
+            RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
+        }; is RustResult.Err<*, *> -> {
+            // Check whether the error came from the underlying `Write`.
+            if (output.error.isErr()) {
+                output.error
+            } else {
+                // This shouldn't happen: the underlying stream did not error,
+                // but somehow the formatter still errored?
+                error("a formatting trait implementation returned an error when the underlying stream did not")
             }
-            is RustResult.Err<*, *> -> {
-                // Check whether the error came from the underlying `Write`.
-                if (output.error.isErr()) {
-                    output.error
-                } else {
-                    // This shouldn't happen: the underlying stream did not error,
-                    // but somehow the formatter still errored?
-                    error("a formatting trait implementation returned an error when the underlying stream did not")
-                }
-            }
-        }
+        } }
     }
 }

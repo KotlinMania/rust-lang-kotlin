@@ -189,15 +189,7 @@ public open class BorrowedBufDebug(
     public var filled: Int,
     public var capacity: Int,
 ) {
-    public open fun fmt(f: Formatter): Result<Unit, Unit> =
-        run {
-            DebugStruct(f, "BorrowedBuf")
-                .field("init", this.init)
-                .field("filled", this.filled)
-                .field("capacity", this.capacity)
-                .finish()
-            Result.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmt(f: Formatter): Result<Unit, Unit> = run { DebugStruct(f, "BorrowedBuf").field("init", this.init).field("filled", this.filled).field("capacity", this.capacity).finish(); Result.Ok<Unit, Unit>(Unit) }
 
     public companion object {
         public fun typeLayout(): TypeLayout<BorrowedBufDebug> =
@@ -284,10 +276,7 @@ public open class BorrowedCursor<T> internal constructor(
 
     public open fun fmt(f: Formatter): Result<Unit, Unit> {
         val buf = BorrowedBufDebug(init = this.isBufInit(), filled = this.filled(), capacity = this.bufLen())
-        return run {
-            DebugStruct(f, "BorrowedCursor").field("buf", buf).finish()
-            Result.Ok<Unit, Unit>(Unit)
-        }
+        return run { DebugStruct(f, "BorrowedCursor").field("buf", buf).finish(); Result.Ok<Unit, Unit>(Unit) }
     }
 
     // Helpers to access underlying buffer state.
@@ -509,10 +498,9 @@ public open class BorrowedCursor<T> internal constructor(
         public operator fun <T> invoke(
             buf: NonNull,
             borrowedBuf: NonNull,
-        ): BorrowedCursor<T> =
-            BorrowedCursor<T>(
-                bufCtorArg = buf,
-                borrowedBufCtorArg = borrowedBuf,
-            )
+        ): BorrowedCursor<T> = BorrowedCursor<T>(
+            bufCtorArg = buf,
+            borrowedBufCtorArg = borrowedBuf,
+        )
     }
 }

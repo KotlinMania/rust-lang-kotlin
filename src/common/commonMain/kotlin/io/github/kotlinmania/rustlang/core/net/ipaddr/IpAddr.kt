@@ -9,7 +9,6 @@ import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Less
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.iter.traits.marker.TrustedStep
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
@@ -56,16 +55,11 @@ public sealed class IpAddr {
     /**
      * An IPv4 address.
      */
-    public data class V4(
-        public var value: Ipv4Addr,
-    ) : IpAddr()
-
+    public data class V4(public var value: Ipv4Addr) : IpAddr()
     /**
      * An IPv6 address.
      */
-    public data class V6(
-        public var value: Ipv6Addr,
-    ) : IpAddr()
+    public data class V6(public var value: Ipv6Addr) : IpAddr()
 
     public fun rustEquals(other: IpAddr): Boolean = this == other
 
@@ -367,11 +361,7 @@ public sealed class IpAddr {
             }
         }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> =
-        run {
-            fmt.append((this).toString())
-            Result.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this).toString()); Result.Ok<Unit, Unit>(Unit) }
 
     public open fun eq(other: Ipv4Addr): Boolean =
         when (this) {
@@ -566,12 +556,7 @@ public sealed class IpAddr {
  */
 public open class Ipv4Addr(
     public var octets: UByteArray,
-) : Not<Ipv4Addr>,
-    BitAndAssign<Ipv4Addr>,
-    BitAnd<Ipv4Addr, Ipv4Addr>,
-    BitOrAssign<Ipv4Addr>,
-    BitOr<Ipv4Addr, Ipv4Addr>,
-    TrustedStep<Ipv4Addr> {
+) : Not<Ipv4Addr>, BitAndAssign<Ipv4Addr>, BitAnd<Ipv4Addr, Ipv4Addr>, BitOrAssign<Ipv4Addr>, BitOr<Ipv4Addr, Ipv4Addr> {
     public open fun clone(): Ipv4Addr = Ipv4Addr(octets)
 
     public override fun hashCode(): Int {
@@ -579,13 +564,7 @@ public open class Ipv4Addr(
         // Hashers are often more efficient at hashing a fixed-width integer
         // than a bytestring, so convert before hashing. We don't use toBits()
         // here as that may involve a byteswap which is unnecessary.
-        state = 31 * state +
-            (
-                run {
-                    val bytesTmp0 = this.octets
-                    ((bytesTmp0[3].toUInt() shl 24) or (bytesTmp0[2].toUInt() shl 16) or (bytesTmp0[1].toUInt() shl 8) or bytesTmp0[0].toUInt())
-                }
-            ).hashCode()
+        state = 31 * state + (run { val bytesTmp0 = this.octets; ((bytesTmp0[3].toUInt() shl 24) or (bytesTmp0[2].toUInt() shl 16) or (bytesTmp0[1].toUInt() shl 8) or bytesTmp0[0].toUInt()) }).hashCode()
         return state
     }
 
@@ -615,11 +594,7 @@ public open class Ipv4Addr(
      * check(Ipv4Addr.new(0x12, 0x34, 0x56, 0x00) == Ipv4Addr.fromBits(addrBits))
      * ```
      */
-    public open fun toBits(): UInt =
-        run {
-            val bytesTmp1 = this.octets
-            ((bytesTmp1[0].toUInt() shl 24) or (bytesTmp1[1].toUInt() shl 16) or (bytesTmp1[2].toUInt() shl 8) or bytesTmp1[3].toUInt())
-        }
+    public open fun toBits(): UInt = run { val bytesTmp1 = this.octets; ((bytesTmp1[0].toUInt() shl 24) or (bytesTmp1[1].toUInt() shl 16) or (bytesTmp1[2].toUInt() shl 8) or bytesTmp1[3].toUInt()) }
 
     /**
      * Returns the four eight-bit integers that make up this address.
@@ -670,11 +645,7 @@ public open class Ipv4Addr(
      * check(Ipv4Addr.new(45, 22, 13, 197).isUnspecified() == false)
      * ```
      */
-    public open fun isUnspecified(): Boolean =
-        run {
-            val bytesTmp2 = this.octets
-            ((bytesTmp2[0].toUInt() shl 24) or (bytesTmp2[1].toUInt() shl 16) or (bytesTmp2[2].toUInt() shl 8) or bytesTmp2[3].toUInt())
-        } == 0u
+    public open fun isUnspecified(): Boolean = run { val bytesTmp2 = this.octets; ((bytesTmp2[0].toUInt() shl 24) or (bytesTmp2[1].toUInt() shl 16) or (bytesTmp2[2].toUInt() shl 8) or bytesTmp2[3].toUInt()) } == 0u
 
     /**
      * Returns [trueVal] if this is a loopback address (`127.0.0.0 / 8`).
@@ -823,16 +794,14 @@ public open class Ipv4Addr(
      * ```
      */
     public open fun isGlobal(): Boolean =
-        !(
-            this.octets()[0] == 0u.toUByte() || this.isPrivate() || this.isShared() || this.isLoopback() || this.isLinkLocal() || (this.octets()[0] == 192u.toUByte() && this.octets()[1] == 0u.toUByte() && this.octets()[2] == 0u.toUByte() && this.octets()[3] != 9u.toUByte() && this.octets()[3] != 10u.toUByte()) ||
-                run {
-                    val matchVal = this.octets()
-                    when {
-                        matchVal.size == 4 && matchVal[0] == 192u.toUByte() && matchVal[1] == 88u.toUByte() && matchVal[2] == 99u.toUByte() && matchVal[3] == 2u.toUByte() -> true
-                        else -> false
-                    }
-                } || this.isDocumentation() || this.isBenchmarking() || this.isReserved() || this.isBroadcast()
-        )
+        !(this.octets()[0] == 0u.toUByte() || this.isPrivate() || this.isShared() || this.isLoopback() || this.isLinkLocal() || (this.octets()[0] == 192u.toUByte() && this.octets()[1] == 0u.toUByte() && this.octets()[2] == 0u.toUByte() && this.octets()[3] != 9u.toUByte() && this.octets()[3] != 10u.toUByte()) ||
+            run {
+                val matchVal = this.octets()
+                when {
+                    matchVal.size == 4 && matchVal[0] == 192u.toUByte() && matchVal[1] == 88u.toUByte() && matchVal[2] == 99u.toUByte() && matchVal[3] == 2u.toUByte() -> true
+                    else -> false
+                }
+            } || this.isDocumentation() || this.isBenchmarking() || this.isReserved() || this.isBroadcast())
 
     /**
      * Returns [trueVal] if this address is part of the Shared Address Space defined in
@@ -951,15 +920,7 @@ public open class Ipv4Addr(
      * check(Ipv4Addr.new(236, 168, 10, 65).isBroadcast() == false)
      * ```
      */
-    public open fun isBroadcast(): Boolean =
-        run {
-            val bytesTmp3 = this.octets()
-            ((bytesTmp3[0].toUInt() shl 24) or (bytesTmp3[1].toUInt() shl 16) or (bytesTmp3[2].toUInt() shl 8) or bytesTmp3[3].toUInt())
-        } ==
-            run {
-                val bytesTmp4 = Ipv4Addr.BROADCAST.octets()
-                ((bytesTmp4[0].toUInt() shl 24) or (bytesTmp4[1].toUInt() shl 16) or (bytesTmp4[2].toUInt() shl 8) or bytesTmp4[3].toUInt())
-            }
+    public open fun isBroadcast(): Boolean = run { val bytesTmp3 = this.octets(); ((bytesTmp3[0].toUInt() shl 24) or (bytesTmp3[1].toUInt() shl 16) or (bytesTmp3[2].toUInt() shl 8) or bytesTmp3[3].toUInt()) } == run { val bytesTmp4 = Ipv4Addr.BROADCAST.octets(); ((bytesTmp4[0].toUInt() shl 24) or (bytesTmp4[1].toUInt() shl 16) or (bytesTmp4[2].toUInt() shl 8) or bytesTmp4[3].toUInt()) }
 
     /**
      * Returns [trueVal] if this address is in a range designated for documentation.
@@ -1046,27 +1007,17 @@ public open class Ipv4Addr(
         // If there are no alignment requirements, write the IP address directly to `f`.
         // Otherwise, write it to a local buffer and then use `f.pad`.
         return if (fmt.precision() == null && fmt.width() == null) {
-            run {
-                fmt.append("${octets[0]}.${octets[1]}.${octets[2]}.${octets[3]}")
-                Result.Ok<Unit, Unit>(Unit)
-            }
+            run { fmt.append("${octets[0]}.${octets[1]}.${octets[2]}.${octets[3]}"); Result.Ok<Unit, Unit>(Unit) }
         } else {
             val LONGEST_IPV4_ADDR: String = "255.255.255.255"
             val buf = DisplayBuffer.buffer(LONGEST_IPV4_ADDR.length)
             val buf1 = DisplayBuffer.new(buf)
             buf1.writeFmt("${octets[0]}.${octets[1]}.${octets[2]}.${octets[3]}").unwrap()
-            run {
-                fmt.append(buf1.asStr())
-                Result.Ok<Unit, Unit>(Unit)
-            }
+            run { fmt.append(buf1.asStr()); Result.Ok<Unit, Unit>(Unit) }
         }
     }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> =
-        run {
-            fmt.append((this).toString())
-            Result.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this).toString()); Result.Ok<Unit, Unit>(Unit) }
 
     public open fun eq(other: IpAddr): Boolean =
         when (other) {
@@ -1125,12 +1076,7 @@ public open class Ipv4Addr(
         return this
     }
 
-    public open operator fun compareTo(other: Ipv4Addr): Int =
-        when (this.cmp(other)) {
-            Ordering.Less -> -1
-            Ordering.Greater -> 1
-            Ordering.Equal -> 0
-        }
+    public open operator fun compareTo(other: Ipv4Addr): Int = when (this.cmp(other)) { Ordering.Less -> -1; Ordering.Greater -> 1; Ordering.Equal -> 0 }
 
     public companion object {
         public fun typeLayout(): TypeLayout<Ipv4Addr> =
@@ -1195,14 +1141,7 @@ public open class Ipv4Addr(
          * check(Ipv4Addr.new(0x12, 0x34, 0x56, 0x78) == addr)
          * ```
          */
-        public fun fromBits(bits: UInt): Ipv4Addr =
-            Ipv4Addr(
-                octets =
-                    run {
-                        val rawBits = bits
-                        ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte())
-                    },
-            )
+        public fun fromBits(bits: UInt): Ipv4Addr = Ipv4Addr(octets = run { val rawBits = bits; ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte()) })
 
         /**
          * An IPv4 address with the address pointing to localhost: `127.0.0.1`
@@ -1370,12 +1309,7 @@ public open class Ipv4Addr(
  */
 public open class Ipv6Addr(
     public var octets: UByteArray,
-) : Not<Ipv6Addr>,
-    BitAndAssign<Ipv6Addr>,
-    BitAnd<Ipv6Addr, Ipv6Addr>,
-    BitOrAssign<Ipv6Addr>,
-    BitOr<Ipv6Addr, Ipv6Addr>,
-    TrustedStep<Ipv6Addr> {
+) : Not<Ipv6Addr>, BitAndAssign<Ipv6Addr>, BitAnd<Ipv6Addr, Ipv6Addr>, BitOrAssign<Ipv6Addr>, BitOr<Ipv6Addr, Ipv6Addr> {
     public open fun clone(): Ipv6Addr = Ipv6Addr(octets)
 
     public override fun hashCode(): Int {
@@ -1540,90 +1474,84 @@ public open class Ipv6Addr(
      * ```
      */
     public open fun isGlobal(): Boolean =
-        !(
-            this.isUnspecified() || this.isLoopback() ||
-                run {
-                    val matchVal = this.segments()
-                    when {
-                        matchVal.size == 8 && matchVal[0] == 0u.toUShort() && matchVal[1] == 0u.toUShort() && matchVal[2] == 0u.toUShort() && matchVal[3] == 0u.toUShort() && matchVal[4] == 0u.toUShort() && matchVal[5] == 0xffffu.toUShort() -> true
-                        else -> false
+        !(this.isUnspecified() || this.isLoopback() ||
+            run {
+                val matchVal = this.segments()
+                when {
+                    matchVal.size == 8 && matchVal[0] == 0u.toUShort() && matchVal[1] == 0u.toUShort() && matchVal[2] == 0u.toUShort() && matchVal[3] == 0u.toUShort() && matchVal[4] == 0u.toUShort() && matchVal[5] == 0xffffu.toUShort() -> true
+                    else -> false
+                }
+            } ||
+            run {
+                val matchVal1 = this.segments()
+                when {
+                    matchVal1.size == 8 && matchVal1[0] == 0x64u.toUShort() && matchVal1[1] == 0xff9bu.toUShort() && matchVal1[2] == 1u.toUShort() -> true
+                    else -> false
+                }
+            } ||
+            run {
+                val matchVal2 = this.segments()
+                when {
+                    matchVal2.size == 8 && matchVal2[0] == 0x100u.toUShort() && matchVal2[1] == 0u.toUShort() && matchVal2[2] == 0u.toUShort() && matchVal2[3] == 0u.toUShort() -> true
+                    else -> false
+                }
+            } ||
+            run {
+                val matchVal3 = this.segments()
+                when {
+                    matchVal3.size == 8 && matchVal3[0] == 0x100u.toUShort() && matchVal3[1] == 0u.toUShort() && matchVal3[2] == 0u.toUShort() && matchVal3[3] == 1u.toUShort() -> true
+                    else -> false
+                }
+            } ||
+            (run {
+                val matchVal4 = this.segments()
+                when {
+                    matchVal4.size == 8 && matchVal4[0] == 0x2001u.toUShort() && matchVal4[1] < 0x200 -> {
+                        val b = matchVal4[1]
+                        true
                     }
-                } ||
-                run {
-                    val matchVal1 = this.segments()
-                    when {
-                        matchVal1.size == 8 && matchVal1[0] == 0x64u.toUShort() && matchVal1[1] == 0xff9bu.toUShort() && matchVal1[2] == 1u.toUShort() -> true
-                        else -> false
-                    }
-                } ||
-                run {
-                    val matchVal2 = this.segments()
-                    when {
-                        matchVal2.size == 8 && matchVal2[0] == 0x100u.toUShort() && matchVal2[1] == 0u.toUShort() && matchVal2[2] == 0u.toUShort() && matchVal2[3] == 0u.toUShort() -> true
-                        else -> false
-                    }
-                } ||
-                run {
-                    val matchVal3 = this.segments()
-                    when {
-                        matchVal3.size == 8 && matchVal3[0] == 0x100u.toUShort() && matchVal3[1] == 0u.toUShort() && matchVal3[2] == 0u.toUShort() && matchVal3[3] == 1u.toUShort() -> true
-                        else -> false
-                    }
-                } ||
-                (
+                    else -> false
+                }
+            } &&
+                !(U128.fromBeBytes(this.octets()) == U128(0x2001000100000000uL, 0x1uL) || U128.fromBeBytes(this.octets()) == U128(0x2001000100000000uL, 0x2uL) || U128.fromBeBytes(this.octets()) == U128(0x2001000100000000uL, 0x3uL) ||
                     run {
-                        val matchVal4 = this.segments()
+                        val matchVal5 = this.segments()
                         when {
-                            matchVal4.size == 8 && matchVal4[0] == 0x2001u.toUShort() && matchVal4[1] < 0x200 -> {
-                                val b = matchVal4[1]
+                            matchVal5.size == 8 && matchVal5[0] == 0x2001u.toUShort() && matchVal5[1] == 3u.toUShort() -> true
+                            else -> false
+                        }
+                    } ||
+                    run {
+                        val matchVal6 = this.segments()
+                        when {
+                            matchVal6.size == 8 && matchVal6[0] == 0x2001u.toUShort() && matchVal6[1] == 4u.toUShort() && matchVal6[2] == 0x112u.toUShort() -> true
+                            else -> false
+                        }
+                    } ||
+                    run {
+                        val matchVal7 = this.segments()
+                        when {
+                            matchVal7.size == 8 && matchVal7[0] == 0x2001u.toUShort() && matchVal7[1] >= 0x20 && matchVal7[1] <= 0x3F -> {
+                                val b1 = matchVal7[1]
                                 true
                             }
                             else -> false
                         }
-                    } &&
-                        !(
-                            U128.fromBeBytes(this.octets()) == U128(0x2001000100000000uL, 0x1uL) || U128.fromBeBytes(this.octets()) == U128(0x2001000100000000uL, 0x2uL) || U128.fromBeBytes(this.octets()) == U128(0x2001000100000000uL, 0x3uL) ||
-                                run {
-                                    val matchVal5 = this.segments()
-                                    when {
-                                        matchVal5.size == 8 && matchVal5[0] == 0x2001u.toUShort() && matchVal5[1] == 3u.toUShort() -> true
-                                        else -> false
-                                    }
-                                } ||
-                                run {
-                                    val matchVal6 = this.segments()
-                                    when {
-                                        matchVal6.size == 8 && matchVal6[0] == 0x2001u.toUShort() && matchVal6[1] == 4u.toUShort() && matchVal6[2] == 0x112u.toUShort() -> true
-                                        else -> false
-                                    }
-                                } ||
-                                run {
-                                    val matchVal7 = this.segments()
-                                    when {
-                                        matchVal7.size == 8 && matchVal7[0] == 0x2001u.toUShort() && matchVal7[1] >= 0x20 && matchVal7[1] <= 0x3F -> {
-                                            val b1 = matchVal7[1]
-                                            true
-                                        }
-                                        else -> false
-                                    }
-                                }
-                        )
-                ) ||
-                run {
-                    val matchVal8 = this.segments()
-                    when {
-                        matchVal8.size == 8 && matchVal8[0] == 0x2002u.toUShort() -> true
-                        else -> false
-                    }
-                } || this.isDocumentation() ||
-                run {
-                    val matchVal9 = this.segments()
-                    when {
-                        matchVal9.size >= 1 && matchVal9[0] == 0x5f00u.toUShort() -> true
-                        else -> false
-                    }
-                } || this.isUniqueLocal() || this.isUnicastLinkLocal()
-        )
+                    })) ||
+            run {
+                val matchVal8 = this.segments()
+                when {
+                    matchVal8.size == 8 && matchVal8[0] == 0x2002u.toUShort() -> true
+                    else -> false
+                }
+            } || this.isDocumentation() ||
+            run {
+                val matchVal9 = this.segments()
+                when {
+                    matchVal9.size >= 1 && matchVal9[0] == 0x5f00u.toUShort() -> true
+                    else -> false
+                }
+            } || this.isUniqueLocal() || this.isUnicastLinkLocal())
 
     /**
      * Returns [trueVal] if this is a unique local address (`fc00./ 7`).
@@ -1958,16 +1886,8 @@ public open class Ipv6Addr(
             if (matchVal.size == 8 && matchVal[0] == 0u.toUShort() && matchVal[1] == 0u.toUShort() && matchVal[2] == 0u.toUShort() && matchVal[3] == 0u.toUShort() && matchVal[4] == 0u.toUShort() && (matchVal[5] == 0u.toUShort() || matchVal[5] == 0xffffu.toUShort())) {
                 val ab = matchVal[6]
                 val cd = matchVal[7]
-                val (a, b) =
-                    run {
-                        val rawBits = ab.toUInt()
-                        ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte())
-                    }
-                val (c, d) =
-                    run {
-                        val rawBits = cd.toUInt()
-                        ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte())
-                    }
+                val (a, b) = run { val rawBits = ab.toUInt(); ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte()) }
+                val (c, d) = run { val rawBits = cd.toUInt(); ubyteArrayOf((rawBits shr 8).toUByte(), rawBits.toUByte()) }
                 Ipv4Addr.new(a, b, c, d)
             } else {
                 null
@@ -2043,7 +1963,6 @@ public open class Ipv6Addr(
                     ) {
                         public open fun clone(): Span = Span(start, len)
                     }
-
                     /**
                      * Writes a colon-separated part of the address.
                      */
@@ -2063,30 +1982,26 @@ public open class Ipv6Addr(
                         return Result.Ok<Unit, Error>(Unit)
                     }
                     // Find the inner 0 span
-                    val zeroes =
-                        run {
-                            var longest = Span.default()
-                            var current = Span.default()
-                            for ((i, segment) in segments.mapIndexed { index, item -> Pair(index, item) }) {
-                                if (segment == 0) {
-                                    if (current.len == 0) {
-                                        current.start = i
-                                    }
-                                    current.len += 1
-                                    if (current.len > longest.len) {
-                                        longest = current
-                                    }
-                                } else {
-                                    current = Span.default()
+                    val zeroes = run {
+                        var longest = Span.default()
+                        var current = Span.default()
+                        for ((i, segment) in segments.mapIndexed { index, item -> Pair(index, item) }) {
+                            if (segment == 0) {
+                                if (current.len == 0) {
+                                    current.start = i
                                 }
+                                current.len += 1
+                                if (current.len > longest.len) {
+                                    longest = current
+                                }
+                            } else {
+                                current = Span.default()
                             }
-                            longest
                         }
+                        longest
+                    }
                     if (zeroes.len > 1) {
-                        when (val tryResult = fmtSubslice(f, ((segments).sliceArray(0 until zeroes.start)).asList())) {
-                            is Result.Ok<*, *> -> tryResult.okValue()
-                            is Result.Err<*, *> -> return Result.Err<Unit, Unit>(tryResult.errValue())
-                        }
+                        when (val tryResult = fmtSubslice(f, ((segments).sliceArray(0 until zeroes.start)).asList())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unit>(tryResult.errValue()) }
                         f.append("::")
                         fmtSubslice(f, ((segments).sliceArray(zeroes.start + zeroes.len until segments.size)).asList())
                     } else {
@@ -2095,29 +2010,19 @@ public open class Ipv6Addr(
                 }
                 else -> {
                     val ipv4 = matchVal
-                    run {
-                        f.append("::ffff:$ipv4")
-                        Result.Ok<Unit, Unit>(Unit)
-                    }
+                    run { f.append("::ffff:$ipv4"); Result.Ok<Unit, Unit>(Unit) }
                 }
             }
         } else {
             val LONGEST_IPV6_ADDR: String = "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
             val buf = DisplayBuffer.buffer(LONGEST_IPV6_ADDR.length)
             val buf1 = DisplayBuffer.new(buf)
-            buf1.writeFmt("$this").unwrap()
-            run {
-                f.append(buf1.asStr())
-                Result.Ok<Unit, Unit>(Unit)
-            }
+            buf1.writeFmt("${this}").unwrap()
+            run { f.append(buf1.asStr()); Result.Ok<Unit, Unit>(Unit) }
         }
     }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> =
-        run {
-            fmt.append((this).toString())
-            Result.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this).toString()); Result.Ok<Unit, Unit>(Unit) }
 
     public open fun eq(other: IpAddr): Boolean =
         when (other) {
@@ -2176,12 +2081,7 @@ public open class Ipv6Addr(
         return this
     }
 
-    public open operator fun compareTo(other: Ipv6Addr): Int =
-        when (this.cmp(other)) {
-            Ordering.Less -> -1
-            Ordering.Greater -> 1
-            Ordering.Equal -> 0
-        }
+    public open operator fun compareTo(other: Ipv6Addr): Int = when (this.cmp(other)) { Ordering.Less -> -1; Ordering.Greater -> 1; Ordering.Equal -> 0 }
 
     public companion object {
         public fun typeLayout(): TypeLayout<Ipv6Addr> =
@@ -2446,84 +2346,69 @@ public sealed class Ipv6MulticastScope(
      * Reserved by IETF.
      */
     public data object Reserved0 : Ipv6MulticastScope(0x0)
-
     /**
      * Interface-Local scope.
      */
     public data object InterfaceLocal : Ipv6MulticastScope(0x1)
-
     /**
      * Link-Local scope.
      */
     public data object LinkLocal : Ipv6MulticastScope(0x2)
-
     /**
      * Realm-Local scope.
      */
     public data object RealmLocal : Ipv6MulticastScope(0x3)
-
     /**
      * Admin-Local scope.
      */
     public data object AdminLocal : Ipv6MulticastScope(0x4)
-
     /**
      * Site-Local scope.
      */
     public data object SiteLocal : Ipv6MulticastScope(0x5)
-
     /**
      * Scope 6. Unassigned, available for administrators
      * to define additional multicast regions.
      */
     public data object Unassigned6 : Ipv6MulticastScope(0x6)
-
     /**
      * Scope 7. Unassigned, available for administrators
      * to define additional multicast regions.
      */
     public data object Unassigned7 : Ipv6MulticastScope(0x7)
-
     /**
      * Organization-Local scope.
      */
     public data object OrganizationLocal : Ipv6MulticastScope(0x8)
-
     /**
      * Scope 9. Unassigned, available for administrators
      * to define additional multicast regions.
      */
     public data object Unassigned9 : Ipv6MulticastScope(0x9)
-
     /**
      * Scope A. Unassigned, available for administrators
      * to define additional multicast regions.
      */
     public data object UnassignedA : Ipv6MulticastScope(0xA)
-
     /**
      * Scope B. Unassigned, available for administrators
      * to define additional multicast regions.
      */
     public data object UnassignedB : Ipv6MulticastScope(0xB)
-
     /**
      * Scope C. Unassigned, available for administrators
      * to define additional multicast regions.
      */
     public data object UnassignedC : Ipv6MulticastScope(0xC)
-
     /**
      * Scope D. Unassigned, available for administrators
      * to define additional multicast regions.
      */
     public data object UnassignedD : Ipv6MulticastScope(0xD)
-
     /**
      * Global scope.
      */
     public data object Global : Ipv6MulticastScope(0xE)
-
     /**
      * Reserved by IETF.
      */

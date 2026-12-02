@@ -22,11 +22,7 @@ public open class IoSliceMut(
             value = v
         }
 
-    public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> =
-        run {
-            fmt.append((this.value.asSlice()).toString())
-            Result.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this.value.asSlice()).toString()); Result.Ok<Unit, Unit>(Unit) }
 
     /**
      * Advance the internal cursor of the slice.
@@ -85,11 +81,7 @@ public open class IoSliceMut(
          *
          * Panics on Windows if the slice is larger than 4GB.
          */
-        public fun new(buf: MutableList<UByte>): IoSliceMut =
-            IoSliceMut(
-                io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSliceMut
-                    .new(buf),
-            )
+        public fun new(buf: MutableList<UByte>): IoSliceMut = IoSliceMut(io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSliceMut.new(buf))
 
         /**
          * Advance a slice of slices.
@@ -138,7 +130,7 @@ public open class IoSliceMut(
                     }
                 }
             }
-            bufs1 = take(bufs1)[remove until take(bufs1).size]
+            bufs1 = take(bufs1, { mutableListOf() })[remove until take(bufs1, { mutableListOf() }).size]
             if (bufs1.isEmpty()) {
                 check(left == 0) { "advancing io slices beyond their length" }
             } else {
@@ -166,11 +158,7 @@ public open class IoSlice(
 
     public open fun clone(): IoSlice = IoSlice(value)
 
-    public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> =
-        run {
-            fmt.append((this.value.asSlice()).toString())
-            Result.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this.value.asSlice()).toString()); Result.Ok<Unit, Unit>(Unit) }
 
     /**
      * Advance the internal cursor of the slice.
@@ -232,11 +220,7 @@ public open class IoSlice(
          *
          * Panics on Windows if the slice is larger than 4GB.
          */
-        public fun new(buf: List<UByte>): IoSlice =
-            IoSlice(
-                io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSlice
-                    .new(buf),
-            )
+        public fun new(buf: List<UByte>): IoSlice = IoSlice(io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSlice.new(buf))
 
         /**
          * Advance a slice of slices.
@@ -288,7 +272,7 @@ public open class IoSlice(
                     }
                 }
             }
-            bufs1 = take(bufs1)[remove until take(bufs1).size]
+            bufs1 = take(bufs1, { mutableListOf() })[remove until take(bufs1, { mutableListOf() }).size]
             if (bufs1.isEmpty()) {
                 check(left == 0) { "advancing io slices beyond their length" }
             } else {

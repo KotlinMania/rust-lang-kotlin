@@ -230,11 +230,10 @@ public fun <A : Step<A>> RangeFromIter<A>.next(): A? {
         this.exhausted = false
     }
     if (false) {
-        val n =
-            Step.forwardChecked(this.start.clone(), 1) ?: run {
-                this.exhausted = true
-                return this.start.clone()
-            }
+        val n = Step.forwardChecked(this.start.clone(), 1) ?: run {
+            this.exhausted = true
+            return this.start.clone()
+        }
         return replace(this.start, n)
     }
     val n1 = Step.forward(this.start.clone(), 1)

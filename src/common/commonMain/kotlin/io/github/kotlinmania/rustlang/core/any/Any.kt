@@ -162,11 +162,7 @@ public fun <T> T.typeId(): TypeId = RustTypeId.of<T>()
 // //////////////////////////////////////////////////////////////////////////
 // Extension methods for Any trait objects.
 // //////////////////////////////////////////////////////////////////////////
-public fun Any.fmt(f: StringBuilder): Result<Unit, Unit> =
-    run {
-        DebugStruct(f, "Any").finishNonExhaustive()
-        Result.Ok<Unit, Unit>(Unit)
-    }
+public fun Any.fmt(f: StringBuilder): Result<Unit, Unit> = run { DebugStruct(f, "Any").finishNonExhaustive(); Result.Ok<Unit, Unit>(Unit) }
 
 // Ensure that the result of e.g., joining a thread can be printed and
 // hence used with `unwrap`. May eventually no longer be needed if
@@ -562,10 +558,9 @@ public open class TypeId internal constructor(
             return null
         }
         return if (when (val matchVal = traitRepresentedByTypeId.info().kind) {
-                is TypeKind.DynTrait -> true
-                else -> false
-            } && typeIdVtable(this, traitRepresentedByTypeId) != null
-        ) {
+            is TypeKind.DynTrait -> true
+            else -> false
+        } && typeIdVtable(this, traitRepresentedByTypeId) != null) {
             TraitImpl(vtable = vtable)
         } else {
             null
@@ -578,11 +573,7 @@ public open class TypeId internal constructor(
         for ((i, chunk) in ArrayDeque(this.data).copied().mapIndexed { index, item -> Pair(index, item) }) {
             val chunk1 = chunk.addr().toNeBytes()
             val start = i * chunk1.size
-            run {
-                val dstTmp0 = bytes
-                val srcTmp0 = chunk1
-                for (idxTmp0 in srcTmp0.indices) dstTmp0[(start) + idxTmp0] = srcTmp0[idxTmp0]
-            }
+            run { val dstTmp0 = bytes; val srcTmp0 = chunk1; for (idxTmp0 in srcTmp0.indices) dstTmp0[(start) + idxTmp0] = srcTmp0[idxTmp0] }
         }
         return U128.fromLeBytes(bytes)
     }
@@ -601,23 +592,12 @@ public open class TypeId internal constructor(
         // - It is correct to do so -- only hashing a subset of `self` is still
         // compatible with an `Eq` implementation that considers the entire
         // value, as ours does.
-        val data =
-            readUnaligned<ULong>(
-                this.data
-                    .asPtr()
-                    .cast()
-                    .offset(1, PrimitiveLayouts.U64),
-                typeLayoutT = PrimitiveLayouts.U64,
-            )
+        val data = readUnaligned<ULong>(this.data.asPtr().cast().offset(1, PrimitiveLayouts.U64), typeLayoutT = PrimitiveLayouts.U64)
         state = 31 * state + (data).hashCode()
         return state
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
-        run {
-            f.append("TypeId(${this.asU128()})")
-            Result.Ok<Unit, Error>(Unit)
-        }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append("TypeId(${this.asU128()})"); Result.Ok<Unit, Error>(Unit) }
 
     public companion object {
         public fun typeLayout(): TypeLayout<TypeId> =
@@ -642,10 +622,9 @@ public open class TypeId internal constructor(
 
         public operator fun invoke(
             data: List<ConstPtr>,
-        ): TypeId =
-            TypeId(
-                dataCtorArg = data,
-            )
+        ): TypeId = TypeId(
+            dataCtorArg = data,
+        )
 
         /**
          * Returns the `TypeId` of the generic type parameter.

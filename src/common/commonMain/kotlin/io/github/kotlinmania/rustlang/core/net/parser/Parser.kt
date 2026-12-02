@@ -84,16 +84,11 @@ public open class Parser(
      */
     public open fun <T> parseWith(inner: (Parser) -> T?, kind: AddrKind): Result<T, AddrParseError> {
         val result = inner(this)
-        return run {
-            val optRecv0 =
-                if (this.state.isEmpty()) {
-                    result
-                } else {
-                    null
-                }
-            ; val optErr0 = AddrParseError(kind)
-            if (optRecv0 != null) Result.Ok<T, AddrParseError>(optRecv0) else Result.Err<T, AddrParseError>(optErr0)
-        }
+        return run { val optRecv0 = if (this.state.isEmpty()) {
+            result
+        } else {
+            null
+        }; val optErr0 = AddrParseError(kind); if (optRecv0 != null) Result.Ok<T, AddrParseError>(optRecv0) else Result.Err<T, AddrParseError>(optErr0) }
     }
 
     /**
@@ -110,12 +105,9 @@ public open class Parser(
      */
     public open fun readGivenChar(target: Char): Unit? =
         this.readAtomically({ p ->
-            p.readChar()?.let({ c ->
-                if (c == target) {
-                } else {
-                    null
-                }
-            })
+            p.readChar()?.let({ c -> if (c == target) {} else {
+                null
+            } })
         })
 
     /**
@@ -125,14 +117,12 @@ public open class Parser(
      * readIpv4Addr for an example)
      */
     public open fun <T> readSeparator(sep: Char, index: Int, inner: (Parser) -> T?): T? {
-        return this.readAtomically(
-            closure1@{ p ->
-                if (index > 0) {
-                    (p.readGivenChar(sep) ?: return@closure1 null)
-                }
-                inner(p)
-            },
-        )
+        return this.readAtomically(closure1@{ p ->
+            if (index > 0) {
+                (p.readGivenChar(sep) ?: return@closure1 null)
+            }
+            inner(p)
+        })
     }
 
     /**
@@ -151,29 +141,27 @@ public open class Parser(
             check(maxDigits <= 6u)
         }
         // Works for any radix in u32
-        return this.readAtomically(
-            closure2@{ p ->
-                val first = (((p.readChar() ?: return@closure2 null)).toDigit(radix) ?: return@closure2 null)
-                var result = first
-                var digitCount = 1u
-                while (true) {
-                    val matchVal = p.readAtomically(closure3@{ p1 -> ((p1.readChar() ?: return@closure3 null)).toDigit(radix) })
-                    if (matchVal == null) break
-                    val digit = matchVal
-                    if (digitCount >= maxDigits) {
-                        return@closure2 null
-                    }
-                    result *= radix
-                    result += digit
-                    digitCount += 1u
+        return this.readAtomically(closure2@{ p ->
+            val first = (((p.readChar() ?: return@closure2 null)).toDigit(radix) ?: return@closure2 null)
+            var result = first
+            var digitCount = 1u
+            while (true) {
+                val matchVal = p.readAtomically(closure3@{ p1 -> ((p1.readChar() ?: return@closure3 null)).toDigit(radix) })
+                if (matchVal == null) break
+                val digit = matchVal
+                if (digitCount >= maxDigits) {
+                    return@closure2 null
                 }
-                if (!allowZeroPrefix && first == 0u && digitCount > 1u) {
-                    null
-                } else {
-                    result.tryInto().ok()
-                }
-            },
-        )
+                result *= radix
+                result += digit
+                digitCount += 1u
+            }
+            if (!allowZeroPrefix && first == 0u && digitCount > 1u) {
+                null
+            } else {
+                result.tryInto().ok()
+            }
+        })
     }
 
     /**
@@ -182,41 +170,35 @@ public open class Parser(
      * amount of leading zeros.
      */
     public open fun <T> readDecimal(zeroTVal: T): T? {
-        return this.readAtomically(
-            closure4@{ p ->
-                val first = (((p.readChar() ?: return@closure4 null)).toDigit(10u) ?: return@closure4 null)
-                var result = (zeroTVal.checkedAdd(first) ?: return@closure4 null)
-                while (true) {
-                    val matchVal = p.readAtomically(closure5@{ p1 -> ((p1.readChar() ?: return@closure5 null)).toDigit(10u) })
-                    if (matchVal == null) break
-                    val digit = matchVal
-                    result = (result.checkedMul(10) ?: return@closure4 null)
-                    result = (result.checkedAdd(digit) ?: return@closure4 null)
-                }
-                result
-            },
-        )
+        return this.readAtomically(closure4@{ p ->
+            val first = (((p.readChar() ?: return@closure4 null)).toDigit(10u) ?: return@closure4 null)
+            var result = (zeroTVal.checkedAdd(first) ?: return@closure4 null)
+            while (true) {
+                val matchVal = p.readAtomically(closure5@{ p1 -> ((p1.readChar() ?: return@closure5 null)).toDigit(10u) })
+                if (matchVal == null) break
+                val digit = matchVal
+                result = (result.checkedMul(10) ?: return@closure4 null)
+                result = (result.checkedAdd(digit) ?: return@closure4 null)
+            }
+            result
+        })
     }
 
     /**
      * Reads an IPv4 address.
      */
     public open fun readIpv4Addr(): Ipv4Addr? {
-        return this.readAtomically(
-            closure6@{ p ->
-                var groups = MutableList(4) { 0 }
-                for ((i, slot) in ArrayDeque(groups).mapIndexed { index, item -> Pair(index, item) }) {
-                    slot = (
-                        p.readSeparator('.', i, { p1 ->
-                            // Disallow octal number in IP string.
-                            // https://tools.ietf.org/html/rfc6943#section-3.1.1
-                            p1.readRadixMaxDigits(10u, 3u, false)
-                        }) ?: return@closure6 null
-                    )
-                }
-                groups.into()
-            },
-        )
+        return this.readAtomically(closure6@{ p ->
+            var groups = MutableList(4) { 0 }
+            for ((i, slot) in ArrayDeque(groups).mapIndexed { index, item -> Pair(index, item) }) {
+                slot = (p.readSeparator('.', i, { p1 ->
+                    // Disallow octal number in IP string.
+                    // https://tools.ietf.org/html/rfc6943#section-3.1.1
+                    p1.readRadixMaxDigits(10u, 3u, false)
+                }) ?: return@closure6 null)
+            }
+            groups.into()
+        })
     }
 
     /**
@@ -240,24 +222,14 @@ public open class Parser(
                     if (ipv4 != null) {
                         val v4Addr = ipv4
                         val (one, two, three, four) = v4Addr.octets()
-                        groups[i + 0] =
-                            run {
-                                val bytesTmp7 = ubyteArrayOf(one, two)
-                                ((bytesTmp7[0].toInt() shl 8) or bytesTmp7[1].toInt()).toUShort()
-                            }
-                        groups[i + 1] =
-                            run {
-                                val bytesTmp8 = ubyteArrayOf(three, four)
-                                ((bytesTmp8[0].toInt() shl 8) or bytesTmp8[1].toInt()).toUShort()
-                            }
+                        groups[i + 0] = run { val bytesTmp7 = ubyteArrayOf(one, two); ((bytesTmp7[0].toInt() shl 8) or bytesTmp7[1].toInt()).toUShort() }
+                        groups[i + 1] = run { val bytesTmp8 = ubyteArrayOf(three, four); ((bytesTmp8[0].toInt() shl 8) or bytesTmp8[1].toInt()).toUShort() }
                         return Pair(i + 2, true)
                     }
                 }
                 val group = p.readSeparator(':', i, { p1 -> p1.readRadixMaxDigits(16u, 4u, true) })
                 when (group) {
-                    null -> {
-                        return Pair(i, false)
-                    }
+                    null -> { return Pair(i, false) }
                     else -> {
                         val g = group
                         slot = g
@@ -266,37 +238,31 @@ public open class Parser(
             }
             return Pair(groups.size, false)
         }
-        return this.readAtomically(
-            closure9@{ p ->
-                // Read the front part of the address; either the whole thing, or up
-                // to the first ::
-                var head = MutableList(8) { 0u.toUShort() }
-                val (headSize, headIpv4) = readGroups(p, head)
-                if (headSize == 8) {
-                    return@closure9 head.into()
-                }
-                // IPv4 part is not allowed before `.`
-                if (headIpv4) {
-                    return@closure9 null
-                }
-                // Read `.` if previous code parsed less than 8 groups.
-                // `.` indicates one or more groups of 16 bits of zeros.
-                (p.readGivenChar(':') ?: return@closure9 null)
-                (p.readGivenChar(':') ?: return@closure9 null)
-                // Read the back part of the address. The :: must contain at least one
-                // set of zeroes, so our max length is 7.
-                var tail = MutableList(7) { 0 }
-                val limit = 8 - (headSize + 1)
-                val (tailSize, _) = readGroups(p, tail.subList(0, limit))
-                // Concat the head and tail of the IP address
-                run {
-                    val dstTmp10 = head
-                    val srcTmp10 = tail[0 until tailSize]
-                    for (idxTmp10 in srcTmp10.indices) dstTmp10[((8 - tailSize)) + idxTmp10] = srcTmp10[idxTmp10]
-                }
-                head.into()
-            },
-        )
+        return this.readAtomically(closure9@{ p ->
+            // Read the front part of the address; either the whole thing, or up
+            // to the first ::
+            var head = MutableList(8) { 0u.toUShort() }
+            val (headSize, headIpv4) = readGroups(p, head)
+            if (headSize == 8) {
+                return@closure9 head.into()
+            }
+            // IPv4 part is not allowed before `.`
+            if (headIpv4) {
+                return@closure9 null
+            }
+            // Read `.` if previous code parsed less than 8 groups.
+            // `.` indicates one or more groups of 16 bits of zeros.
+            (p.readGivenChar(':') ?: return@closure9 null)
+            (p.readGivenChar(':') ?: return@closure9 null)
+            // Read the back part of the address. The :: must contain at least one
+            // set of zeroes, so our max length is 7.
+            var tail = MutableList(7) { 0 }
+            val limit = 8 - (headSize + 1)
+            val (tailSize, _) = readGroups(p, tail.subList(0, limit))
+            // Concat the head and tail of the IP address
+            run { val dstTmp10 = head; val srcTmp10 = tail[0 until tailSize]; for (idxTmp10 in srcTmp10.indices) dstTmp10[((8 - tailSize)) + idxTmp10] = srcTmp10[idxTmp10] }
+            head.into()
+        })
     }
 
     /**
@@ -308,53 +274,45 @@ public open class Parser(
      * Reads a `:` followed by a port in base 10.
      */
     public open fun readPort(): UShort? {
-        return this.readAtomically(
-            closure11@{ p ->
-                (p.readGivenChar(':') ?: return@closure11 null)
-                p.readDecimal()
-            },
-        )
+        return this.readAtomically(closure11@{ p ->
+            (p.readGivenChar(':') ?: return@closure11 null)
+            p.readDecimal()
+        })
     }
 
     /**
      * Reads a `%` followed by a scope ID in base 10.
      */
     public open fun readScopeId(): UInt? {
-        return this.readAtomically(
-            closure12@{ p ->
-                (p.readGivenChar('%') ?: return@closure12 null)
-                p.readDecimal()
-            },
-        )
+        return this.readAtomically(closure12@{ p ->
+            (p.readGivenChar('%') ?: return@closure12 null)
+            p.readDecimal()
+        })
     }
 
     /**
      * Reads an IPv4 address with a port.
      */
     public open fun readSocketAddrV4(): SocketAddrV4? {
-        return this.readAtomically(
-            closure13@{ p ->
-                val ip = (p.readIpv4Addr() ?: return@closure13 null)
-                val port = (p.readPort() ?: return@closure13 null)
-                SocketAddrV4.new(ip, port)
-            },
-        )
+        return this.readAtomically(closure13@{ p ->
+            val ip = (p.readIpv4Addr() ?: return@closure13 null)
+            val port = (p.readPort() ?: return@closure13 null)
+            SocketAddrV4.new(ip, port)
+        })
     }
 
     /**
      * Reads an IPv6 address with a port.
      */
     public open fun readSocketAddrV6(): SocketAddrV6? {
-        return this.readAtomically(
-            closure14@{ p ->
-                (p.readGivenChar('[') ?: return@closure14 null)
-                val ip = (p.readIpv6Addr() ?: return@closure14 null)
-                val scopeId = (p.readScopeId() ?: 0u)
-                (p.readGivenChar(']') ?: return@closure14 null)
-                val port = (p.readPort() ?: return@closure14 null)
-                SocketAddrV6.new(ip, port, 0u, scopeId)
-            },
-        )
+        return this.readAtomically(closure14@{ p ->
+            (p.readGivenChar('[') ?: return@closure14 null)
+            val ip = (p.readIpv6Addr() ?: return@closure14 null)
+            val scopeId = (p.readScopeId() ?: 0u)
+            (p.readGivenChar(']') ?: return@closure14 null)
+            val port = (p.readPort() ?: return@closure14 null)
+            SocketAddrV6.new(ip, port, 0u, scopeId)
+        })
     }
 
     /**
@@ -499,12 +457,12 @@ public sealed class AddrKind {
 
     private fun kmDiscriminant(): Int =
         when (this) {
-            Ip -> 0
-            Ipv4 -> 1
-            Ipv6 -> 2
-            Socket -> 3
-            SocketV4 -> 4
-            SocketV6 -> 5
+        Ip -> 0
+        Ipv4 -> 1
+        Ipv6 -> 2
+        Socket -> 3
+        SocketV4 -> 4
+        SocketV6 -> 5
         }
 
     public fun toByte(): Byte = kmDiscriminant().toByte()

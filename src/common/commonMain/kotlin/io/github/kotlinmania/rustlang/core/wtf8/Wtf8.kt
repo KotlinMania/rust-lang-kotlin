@@ -83,11 +83,7 @@ public open class CodePoint(
      * Format the code point as `U +` followed by four to six hexadecimal digits.
      * Example: `U + 1F4A9`
      */
-    public open fun fmt(formatter: StringBuilder): Result<Unit, Unit> =
-        run {
-            formatter.append("U+${this.value.asInner()}")
-            Result.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmt(formatter: StringBuilder): Result<Unit, Unit> = run { formatter.append("U+${this.value.asInner()}"); Result.Ok<Unit, Unit>(Unit) }
 
     /**
      * Returns the numeric value of the code point.
@@ -190,13 +186,10 @@ public open class CodePoint(
 public open class Wtf8 internal constructor(
     public val fieldStorage: MutPtr,
     public val fieldLayout: TypeLayout<List<UByte>> = UnresolvedTypeLayout(),
-) : AsRef<List<UByte>>,
-    CloneToUninit {
+) : AsRef<List<UByte>>, CloneToUninit {
     public var bytes: List<UByte>
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) {
-            fieldLayout.writeNative(fieldStorage.rawAddress, value)
-        }
+        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
 
     internal constructor(bytes: List<UByte>, fieldLayout: TypeLayout<List<UByte>> = UnresolvedTypeLayout()) : this(allocateNativeCell(bytes, fieldLayout), fieldLayout)
 
@@ -226,22 +219,13 @@ public open class Wtf8 internal constructor(
             val surrogatePos = matchVal.first
             val surrogate = matchVal.second
             // SAFETY: nextSurrogate provides an index for a range of valid UTF-8 bytes.
-            when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, surrogatePos))))) {
-                is Result.Ok<*, *> -> tryResult.okValue()
-                is Result.Err<*, *> -> return Result.Err<Unit, Unit>(tryResult.errValue())
-            }
+            when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, surrogatePos))))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unit>(tryResult.errValue()) }
             formatter.append("\\u{$surrogate}")
             pos = surrogatePos + 3
         }
         // SAFETY: after nextSurrogate returns None, the remainder is valid UTF-8.
-        when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, (this.bytes).size))))) {
-            is Result.Ok<*, *> -> tryResult.okValue()
-            is Result.Err<*, *> -> return Result.Err<Unit, Unit>(tryResult.errValue())
-        }
-        return run {
-            formatter.append('"')
-            Result.Ok<Unit, Unit>(Unit)
-        }
+        when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, (this.bytes).size))))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unit>(tryResult.errValue()) }
+        return run { formatter.append('"'); Result.Ok<Unit, Unit>(Unit) }
     }
 
     /**
@@ -257,15 +241,9 @@ public open class Wtf8 internal constructor(
                     // SAFETY: after nextSurrogate returns None, the remainder is valid UTF-8.
                     val s = fromUtf8Unchecked(((wtf8Bytes).subList(pos, (wtf8Bytes).size)))
                     if (pos == 0) {
-                        return run {
-                            formatter.append(s)
-                            Result.Ok<Unit, Unit>(Unit)
-                        }
+                        return run { formatter.append(s); Result.Ok<Unit, Unit>(Unit) }
                     } else {
-                        return run {
-                            formatter.append(s)
-                            Result.Ok<Unit, Unit>(Unit)
-                        }
+                        return run { formatter.append(s); Result.Ok<Unit, Unit>(Unit) }
                     }
                 }
                 else -> {
@@ -481,11 +459,7 @@ public open class Wtf8 internal constructor(
      * implementation detail.
      */
     public open fun checkUtf8Boundary(index: Int) {
-        val err =
-            when (val tryResult = this.tryCheckUtf8Boundary(index)) {
-                is Result.Err<*, *> -> tryResult.errValue()
-                is Result.Ok<*, *> -> return
-            }
+        val err = when (val tryResult = this.tryCheckUtf8Boundary(index)) { is Result.Err<*, *> -> tryResult.errValue(); is Result.Ok<*, *> -> return }
         when (err) {
             Utf8BoundaryError.NotABoundary -> {
                 error("byte index $index is not a codepoint boundary")
@@ -510,15 +484,9 @@ public open class Wtf8 internal constructor(
                     val b = matchVal
                     return Result.Ok<Unit, Utf8BoundaryError>(Unit)
                 }
-                matchVal != null -> {
-                    return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.NotABoundary)
-                }
-                matchVal == null && index == this.len() -> {
-                    return Result.Ok<Unit, Utf8BoundaryError>(Unit)
-                }
-                else -> {
-                    return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.OutOfBounds)
-                }
+                matchVal != null -> { return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.NotABoundary) }
+                matchVal == null && index == this.len() -> { return Result.Ok<Unit, Utf8BoundaryError>(Unit) }
+                else -> { return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.OutOfBounds) }
             }
         }
         if (this.bytes[index + 1] >= 0xA0u.toUByte()) {
@@ -595,9 +563,9 @@ public sealed class Utf8BoundaryError {
 
     private fun kmDiscriminant(): Int =
         when (this) {
-            NotABoundary -> 0
-            OutOfBounds -> 1
-            BetweenSurrogates -> 2
+        NotABoundary -> 0
+        OutOfBounds -> 1
+        BetweenSurrogates -> 2
         }
 
     public fun toByte(): Byte = kmDiscriminant().toByte()
@@ -654,15 +622,14 @@ public fun sliceErrorFail(s: Wtf8, begin: Int, end: Int): Nothing {
 public open class Wtf8CodePoints(
     public var bytes: ArrayDeque<UByte>,
 ) : Iterable<CodePoint> {
-    override fun iterator(): Iterator<CodePoint> =
-        object : AbstractIterator<CodePoint>() {
-            override fun computeNext() {
-                when (val v = this@Wtf8CodePoints.next()) {
-                    null -> done()
-                    else -> setNext(v)
-                }
+    override fun iterator(): Iterator<CodePoint> = object : AbstractIterator<CodePoint>() {
+        override fun computeNext() {
+            when (val v = this@Wtf8CodePoints.next()) {
+                null -> done()
+                else -> setNext(v)
             }
         }
+    }
 
     public open fun clone(): Wtf8CodePoints = Wtf8CodePoints(bytes)
 
@@ -676,11 +643,7 @@ public open class Wtf8CodePoints(
         return Pair(len.saturatingAdd(3) / 4, len)
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
-        run {
-            DebugTuple(f, "Wtf8CodePoints").field(Wtf8.fromBytesUnchecked(this.bytes.toList())).finish()
-            Result.Ok<Unit, Unit>(Unit)
-        }
+    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { DebugTuple(f, "Wtf8CodePoints").field(Wtf8.fromBytesUnchecked(this.bytes.toList())).finish(); Result.Ok<Unit, Unit>(Unit) }
 
     public companion object
 }
@@ -692,15 +655,14 @@ public open class EncodeWide(
     public var codePoints: Wtf8CodePoints,
     public var extra: UShort,
 ) : Iterable<UShort> {
-    override fun iterator(): Iterator<UShort> =
-        object : AbstractIterator<UShort>() {
-            override fun computeNext() {
-                when (val v = this@EncodeWide.next()) {
-                    null -> done()
-                    else -> setNext(v)
-                }
+    override fun iterator(): Iterator<UShort> = object : AbstractIterator<UShort>() {
+        override fun computeNext() {
+            when (val v = this@EncodeWide.next()) {
+                null -> done()
+                else -> setNext(v)
             }
         }
+    }
 
     public open fun clone(): EncodeWide = EncodeWide(codePoints, extra)
 
@@ -749,17 +711,10 @@ public open class EncodeWide(
                 // isn't perfect, so if this output isn't suitable, it is open
                 // to being changed (see #140153).
                 return when (val matchVal = Char.fromU32(this.value.toUInt())) {
-                    null ->
-                        run {
-                            f1.append("0x${this.value}")
-                            Result.Ok<Unit, Unit>(Unit)
-                        }
+                    null -> run { f1.append("0x${this.value}"); Result.Ok<Unit, Unit>(Unit) }
                     else -> {
                         val c = matchVal
-                        run {
-                            f1.append("$c")
-                            Result.Ok<Unit, Unit>(Unit)
-                        }
+                        run { f1.append("$c"); Result.Ok<Unit, Unit>(Unit) }
                     }
                 }
             }

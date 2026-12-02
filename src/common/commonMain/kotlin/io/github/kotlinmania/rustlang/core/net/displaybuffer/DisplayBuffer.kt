@@ -45,18 +45,13 @@ public open class DisplayBuffer internal constructor(
         public operator fun invoke(
             buf: MutableList<MaybeUninit<UByte>>,
             len: Int,
-        ): DisplayBuffer =
-            DisplayBuffer(
-                bufCtorArg = buf,
-                len = len,
-            )
+        ): DisplayBuffer = DisplayBuffer(
+            bufCtorArg = buf,
+            len = len,
+        )
 
         public fun new(buf: MutableList<MaybeUninit<UByte>>): DisplayBuffer = DisplayBuffer(buf = buf, len = 0)
 
-        public fun buffer(size: Int = 0): List<MaybeUninit<UByte>> =
-            run {
-                val repeatElem0 = MaybeUninit.uninit(UnresolvedTypeLayout<List<MaybeUninit<UByte>>>())
-                List(size) { repeatElem0 }
-            }
+        public fun buffer(size: Int = 0): List<MaybeUninit<UByte>> = run { val repeatElem0 = MaybeUninit.uninit(UnresolvedTypeLayout<List<MaybeUninit<UByte>>>()); List(size) { repeatElem0 } }
     }
 }
