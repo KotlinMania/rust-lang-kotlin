@@ -37,17 +37,17 @@ public open class DisplayBuffer internal constructor(
         }
     }
 
-    public open fun writeStr(s: String): Result<Unit, Unit> {
+    public open fun writeStr(s: String): Result<Unit, Error> {
         val bytes = s.encodeToByteArray().map { it.toUByte() }
         return when (val matchVal = this.buf.getMut(this.len until (this.len + bytes.size))) {
             null -> {
-                Result.Err<Unit, Unit>(Error())
+                Result.Err<Unit, Error>(Error())
             }
             else -> {
                 val buf = matchVal
                 buf.writeCopyOfSlice(bytes)
                 this.len += bytes.size
-                Result.Ok<Unit, Unit>(Unit)
+                Result.Ok<Unit, Error>(Unit)
             }
         }
     }
@@ -63,6 +63,6 @@ public open class DisplayBuffer internal constructor(
 
         public fun new(buf: MutableList<MaybeUninit<UByte>>): DisplayBuffer = DisplayBuffer(buf = buf, len = 0)
 
-        public fun buffer(size: Int = 0): List<MaybeUninit<UByte>> = run { val repeatElem0 = MaybeUninit.uninit(UnresolvedTypeLayout<List<MaybeUninit<UByte>>>()); List(size) { repeatElem0 } }
+        public fun buffer(size: Int = 0): List<MaybeUninit<UByte>> = run { val repeatElem0 = MaybeUninit.uninit(UnresolvedTypeLayout<List<UByte>>()); List(size) { repeatElem0 } }
     }
 }

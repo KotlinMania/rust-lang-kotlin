@@ -351,7 +351,7 @@ public sealed class IpAddr {
             }
         }
 
-    public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> =
+    public open fun fmt(fmt: StringBuilder): Result<Unit, Error> =
         when (this) {
             is IpAddr.V4 -> {
                 val (ip) = this as IpAddr.V4
@@ -363,7 +363,7 @@ public sealed class IpAddr {
             }
         }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this).toString()); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
 
     public open fun eq(other: Ipv4Addr): Boolean =
         when (this) {
@@ -1004,22 +1004,22 @@ public open class Ipv4Addr(
         return Ipv6Addr(octets = ubyteArrayOf(0u.toUByte(), 0u.toUByte(), 0u.toUByte(), 0u.toUByte(), 0u.toUByte(), 0u.toUByte(), 0u.toUByte(), 0u.toUByte(), 0u.toUByte(), 0u.toUByte(), 0xFFu.toUByte(), 0xFFu.toUByte(), a, b, c, d))
     }
 
-    public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> {
+    public open fun fmt(fmt: StringBuilder): Result<Unit, Error> {
         val octets = this.octets()
         // If there are no alignment requirements, write the IP address directly to `f`.
         // Otherwise, write it to a local buffer and then use `f.pad`.
         return if (fmt.precision() == null && fmt.width() == null) {
-            run { fmt.append("${octets[0]}.${octets[1]}.${octets[2]}.${octets[3]}"); Result.Ok<Unit, Unit>(Unit) }
+            run { fmt.append("${octets[0]}.${octets[1]}.${octets[2]}.${octets[3]}"); Result.Ok<Unit, Error>(Unit) }
         } else {
             val LONGEST_IPV4_ADDR: String = "255.255.255.255"
             val buf = DisplayBuffer.buffer(LONGEST_IPV4_ADDR.length)
             val buf1 = DisplayBuffer.new(buf)
             buf1.writeFmt("${octets[0]}.${octets[1]}.${octets[2]}.${octets[3]}").unwrap()
-            run { fmt.append(buf1.asStr()); Result.Ok<Unit, Unit>(Unit) }
+            run { fmt.append(buf1.asStr()); Result.Ok<Unit, Error>(Unit) }
         }
     }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this).toString()); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
 
     public open fun eq(other: IpAddr): Boolean =
         when (other) {
@@ -1952,7 +1952,7 @@ public open class Ipv6Addr(
      * Writes an Ipv6Addr, conforming to the canonical style described by
      * [RFC 5952](https://tools.ietf.org/html/rfc5952).
      */
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> {
         // If there are no alignment requirements, write the IP address directly to `f`.
         // Otherwise, write it to a local buffer and then use `f.pad`.
         return if (f.precision() == null && f.width() == null) {
@@ -2003,7 +2003,7 @@ public open class Ipv6Addr(
                         longest
                     }
                     if (zeroes.len > 1) {
-                        when (val tryResult = fmtSubslice(f, ((segments).sliceArray(0 until zeroes.start)).asList())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unit>(tryResult.errValue()) }
+                        when (val tryResult = fmtSubslice(f, ((segments).sliceArray(0 until zeroes.start)).asList())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
                         f.append("::")
                         fmtSubslice(f, ((segments).sliceArray(zeroes.start + zeroes.len until segments.size)).asList())
                     } else {
@@ -2012,7 +2012,7 @@ public open class Ipv6Addr(
                 }
                 else -> {
                     val ipv4 = matchVal
-                    run { f.append("::ffff:$ipv4"); Result.Ok<Unit, Unit>(Unit) }
+                    run { f.append("::ffff:$ipv4"); Result.Ok<Unit, Error>(Unit) }
                 }
             }
         } else {
@@ -2020,11 +2020,11 @@ public open class Ipv6Addr(
             val buf = DisplayBuffer.buffer(LONGEST_IPV6_ADDR.length)
             val buf1 = DisplayBuffer.new(buf)
             buf1.writeFmt("${this}").unwrap()
-            run { f.append(buf1.asStr()); Result.Ok<Unit, Unit>(Unit) }
+            run { f.append(buf1.asStr()); Result.Ok<Unit, Error>(Unit) }
         }
     }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this).toString()); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
 
     public open fun eq(other: IpAddr): Boolean =
         when (other) {

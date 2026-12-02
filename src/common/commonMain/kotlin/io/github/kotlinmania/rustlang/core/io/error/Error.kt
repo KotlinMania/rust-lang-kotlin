@@ -94,7 +94,7 @@ public typealias Result<T> = io.github.kotlinmania.rustlang.core.result.Result<T
 public open class Error(
     public var repr: Repr,
 ) : io.github.kotlinmania.rustlang.core.error.Error {
-    public open fun fmt(f: StringBuilder): RustResult<Unit, Unit> = run { f.append((this.repr).toString()); RustResult.Ok<Unit, Unit>(Unit) }
+    public open fun fmt(f: StringBuilder): RustResult<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append((this.repr).toString()); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
 
     public open fun intoCustomOwner(): io.github.kotlinmania.rustlang.core.result.Result<CustomOwner, Error> =
         if (when (val matchVal = this.repr.data()) {
@@ -342,16 +342,16 @@ unreachableUnchecked()
             }
         }
 
-    public open fun fmtDisplay(fmt: StringBuilder): RustResult<Unit, Unit> =
+    public open fun fmtDisplay(fmt: StringBuilder): RustResult<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
         when (val matchVal = this.repr.data()) {
             is ErrorData.Os<*> -> {
                 val (code) = matchVal as ErrorData.Os<Custom>
                 val detail = fromFn({ fmt1 -> formatOsError(code, fmt1) })
-                run { fmt.append("$detail (os error $code)"); RustResult.Ok<Unit, Unit>(Unit) }
+                run { fmt.append("$detail (os error $code)"); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
             }
             is ErrorData.Custom<*> -> {
                 val (c) = matchVal as ErrorData.Custom<Custom>
-                run { fmt.append((c.errorRef()).toString()); RustResult.Ok<Unit, Unit>(Unit) }
+                run { fmt.append((c.errorRef()).toString()); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
             }
             is ErrorData.Simple<*> -> {
                 val (kind) = matchVal as ErrorData.Simple<Custom>
@@ -359,7 +359,7 @@ unreachableUnchecked()
             }
             is ErrorData.SimpleMessage<*> -> {
                 val (msg) = matchVal as ErrorData.SimpleMessage<Custom>
-                run { fmt.append(msg.message); RustResult.Ok<Unit, Unit>(Unit) }
+                run { fmt.append(msg.message); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
             }
         }
 
@@ -492,7 +492,7 @@ public open class SimpleMessage(
     public companion object
 }
 
-public fun Repr.fmt(fmt: StringBuilder): RustResult<Unit, Unit> =
+public fun Repr.fmt(fmt: StringBuilder): RustResult<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
     when (val matchVal = this.data()) {
         is ErrorData.Os<*> -> {
             val (code) = matchVal as ErrorData.Os<Custom>
@@ -500,20 +500,20 @@ public fun Repr.fmt(fmt: StringBuilder): RustResult<Unit, Unit> =
 DebugStruct(fmt, "Os").field("code", code).field("kind", decodeErrorKind(code)).field("message", fromFn({ fmt1 ->
                 fmt1.writeFmt("\"${fromFn({ fmt2 -> formatOsError(code, fmt2) })}\"")
             })).finish()
-RustResult.Ok<Unit, Unit>(Unit)
+RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
 }
         }
         is ErrorData.Custom<*> -> {
             val (c) = matchVal as ErrorData.Custom<Custom>
-            run { fmt.append((c).toString()); RustResult.Ok<Unit, Unit>(Unit) }
+            run { fmt.append((c).toString()); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
         }
         is ErrorData.Simple<*> -> {
             val (kind) = matchVal as ErrorData.Simple<Custom>
-            run { DebugTuple(fmt, "Kind").field(kind).finish(); RustResult.Ok<Unit, Unit>(Unit) }
+            run { DebugTuple(fmt, "Kind").field(kind).finish(); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
         }
         is ErrorData.SimpleMessage<*> -> {
             val (msg) = matchVal as ErrorData.SimpleMessage<Custom>
-            run { DebugStruct(fmt, "Error").field("kind", msg.kind).field("message", msg.message).finish(); RustResult.Ok<Unit, Unit>(Unit) }
+            run { DebugStruct(fmt, "Error").field("kind", msg.kind).field("message", msg.message).finish(); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
         }
     }
 
@@ -528,7 +528,7 @@ public open class OsFunctions(
     public var isInterrupted: OsFunctionsIsInterruptedCallback,
 ) {
     public companion object {
-        public val DEFAULT: OsFunctions = OsFunctions(formatOsError = { RustResult.Ok(Unit) }, decodeErrorKind = { ErrorKind.Uncategorized }, isInterrupted = { false })
+        public val DEFAULT: OsFunctions = OsFunctions(formatOsError = { _, _ -> RustResult.Ok(Unit) }, decodeErrorKind = { ErrorKind.Uncategorized }, isInterrupted = { false })
     }
 }
 
@@ -566,7 +566,7 @@ public open class Custom internal constructor(
 
     // SAFETY: All members of `Custom` are `Sync`
 
-    public open fun fmt(f: StringBuilder): RustResult<Unit, Unit> = run { DebugStruct(f, "Custom").field("kind", this.kind).field("error", this.errorRef()).finish(); RustResult.Ok<Unit, Unit>(Unit) }
+    public open fun fmt(f: StringBuilder): RustResult<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { DebugStruct(f, "Custom").field("kind", this.kind).field("error", this.errorRef()).finish(); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
 
     public open fun drop() {
         // SAFETY: by `Custom` invariants, this is a drop call on a valid pointer.
@@ -1133,7 +1133,7 @@ public sealed class ErrorKind {
      * check("entity not found" == ErrorKind.NotFound.toString())
      * ```
      */
-    public open fun fmt(fmt: StringBuilder): RustResult<Unit, Unit> = run { fmt.append(this.asStr()); RustResult.Ok<Unit, Unit>(Unit) }
+    public open fun fmt(fmt: StringBuilder): RustResult<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { fmt.append(this.asStr()); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
 
     public companion object {
         // This compiles to the same code as the check+reinterpret, but doesn't require

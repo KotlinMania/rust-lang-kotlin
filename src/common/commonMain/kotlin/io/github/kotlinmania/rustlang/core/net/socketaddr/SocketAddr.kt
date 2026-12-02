@@ -1,6 +1,7 @@
 // port-lint: source net/socket_addr.rs
 package io.github.kotlinmania.rustlang.core.net.socketaddr
 
+import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.precision
 import io.github.kotlinmania.rustlang.core.fmt.width
 import io.github.kotlinmania.rustlang.core.net.displaybuffer.DisplayBuffer
@@ -219,7 +220,7 @@ public sealed class SocketAddr {
             else -> false
         }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         when (this) {
             is SocketAddr.V4 -> {
                 val (a) = this as SocketAddr.V4
@@ -231,7 +232,7 @@ public sealed class SocketAddr {
             }
         }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this).toString()); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
 
     public companion object {
         /**
@@ -427,21 +428,21 @@ public open class SocketAddrV4(
         this.port = newPort
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> {
         // If there are no alignment requirements, write the socket address directly to `f`.
         // Otherwise, write it to a local buffer and then use `f.pad`.
         return if (f.precision() == null && f.width() == null) {
-            run { f.append("${this.ip()}:${this.port()}"); Result.Ok<Unit, Unit>(Unit) }
+            run { f.append("${this.ip()}:${this.port()}"); Result.Ok<Unit, Error>(Unit) }
         } else {
             val LONGEST_IPV4_SOCKET_ADDR: String = "255.255.255.255:65535"
             val buf = DisplayBuffer.buffer(LONGEST_IPV4_SOCKET_ADDR.length)
             val buf1 = DisplayBuffer.new(buf)
             buf1.writeFmt("${this.ip()}:${this.port()}").unwrap()
-            run { f.append(buf1.asStr()); Result.Ok<Unit, Unit>(Unit) }
+            run { f.append(buf1.asStr()); Result.Ok<Unit, Error>(Unit) }
         }
     }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this).toString()); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
 
     public companion object {
         /**
@@ -681,15 +682,15 @@ public open class SocketAddrV6(
         this.scopeId = newScopeId
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> {
         // If there are no alignment requirements, write the socket address directly to `f`.
         // Otherwise, write it to a local buffer and then use `f.pad`.
         return if (f.precision() == null && f.width() == null) {
             when (val matchVal = this.scopeId()) {
-                0u -> run { f.append("[${this.ip()}]:${this.port()}"); Result.Ok<Unit, Unit>(Unit) }
+                0u -> run { f.append("[${this.ip()}]:${this.port()}"); Result.Ok<Unit, Error>(Unit) }
                 else -> {
                     val scopeId = matchVal
-                    run { f.append("[${this.ip()}%$scopeId]:${this.port()}"); Result.Ok<Unit, Unit>(Unit) }
+                    run { f.append("[${this.ip()}%$scopeId]:${this.port()}"); Result.Ok<Unit, Error>(Unit) }
                 }
             }
         } else {
@@ -703,11 +704,11 @@ public open class SocketAddrV6(
                     buf1.writeFmt("[${this.ip()}%$scopeId1]:${this.port()}")
                 }
             }.unwrap()
-            run { f.append(buf1.asStr()); Result.Ok<Unit, Unit>(Unit) }
+            run { f.append(buf1.asStr()); Result.Ok<Unit, Error>(Unit) }
         }
     }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this).toString()); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
 
     public companion object {
         /**

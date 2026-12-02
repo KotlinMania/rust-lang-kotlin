@@ -11,6 +11,7 @@ import io.github.kotlinmania.rustlang.core.escape.len
 import io.github.kotlinmania.rustlang.core.escape.next
 import io.github.kotlinmania.rustlang.core.escape.nextBack
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
+import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -74,9 +75,9 @@ public open class EscapeDefault internal constructor(
 
     public open fun len(): Int = this.value.len()
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { f.append((this.value).toString()); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append((this.value).toString()); Result.Ok<Unit, Error>(Unit) }
 
-    public open fun fmtDebug(f: StringBuilder): Result<Unit, Unit> = run { DebugStruct(f, "EscapeDefault").finishNonExhaustive(); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmtDebug(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "EscapeDefault").finishNonExhaustive(); Result.Ok<Unit, Error>(Unit) }
 
     public companion object {
         public operator fun invoke(

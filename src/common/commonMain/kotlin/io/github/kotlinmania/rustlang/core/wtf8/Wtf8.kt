@@ -83,7 +83,7 @@ public open class CodePoint(
      * Format the code point as `U +` followed by four to six hexadecimal digits.
      * Example: `U + 1F4A9`
      */
-    public open fun fmt(formatter: StringBuilder): Result<Unit, Unit> = run { formatter.append("U+${this.value.asInner()}"); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmt(formatter: StringBuilder): Result<Unit, Error> = run { formatter.append("U+${this.value.asInner()}"); Result.Ok<Unit, Error>(Unit) }
 
     /**
      * Returns the numeric value of the code point.
@@ -202,7 +202,7 @@ public open class Wtf8 internal constructor(
      * [char.escapeDebug] and unpaired surrogates represented as `\u(xxxx)`,
      * where each `x` is a hexadecimal digit.
      */
-    public open fun fmt(formatter: StringBuilder): Result<Unit, Unit> {
+    public open fun fmt(formatter: StringBuilder): Result<Unit, Error> {
         fun writeStrEscaped(f: StringBuilder, s: String): Result<Unit, Error> {
             for (c in s.chars().flatMap({ c ->
                 c.escapeDebugExt(EscapeDebugExtArgs(escapeSingleQuote = false, escapeDoubleQuote = true))
@@ -219,20 +219,20 @@ public open class Wtf8 internal constructor(
             val surrogatePos = matchVal.first
             val surrogate = matchVal.second
             // SAFETY: nextSurrogate provides an index for a range of valid UTF-8 bytes.
-            when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, surrogatePos))))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unit>(tryResult.errValue()) }
+            when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, surrogatePos))))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
             formatter.append("\\u{$surrogate}")
             pos = surrogatePos + 3
         }
         // SAFETY: after nextSurrogate returns None, the remainder is valid UTF-8.
-        when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, (this.bytes).size))))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Unit>(tryResult.errValue()) }
-        return run { formatter.append('"'); Result.Ok<Unit, Unit>(Unit) }
+        when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, (this.bytes).size))))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+        return run { formatter.append('"'); Result.Ok<Unit, Error>(Unit) }
     }
 
     /**
      * Formats the string with unpaired surrogates substituted with the replacement
      * character, U+FFFD.
      */
-    public open fun fmtDisplay(formatter: StringBuilder): Result<Unit, Unit> {
+    public open fun fmtDisplay(formatter: StringBuilder): Result<Unit, Error> {
         val wtf8Bytes = this.bytes
         var pos = 0
         while (true) {
@@ -241,9 +241,9 @@ public open class Wtf8 internal constructor(
                     // SAFETY: after nextSurrogate returns None, the remainder is valid UTF-8.
                     val s = fromUtf8Unchecked(((wtf8Bytes).subList(pos, (wtf8Bytes).size)))
                     if (pos == 0) {
-                        return run { formatter.append(s); Result.Ok<Unit, Unit>(Unit) }
+                        return run { formatter.append(s); Result.Ok<Unit, Error>(Unit) }
                     } else {
-                        return run { formatter.append(s); Result.Ok<Unit, Unit>(Unit) }
+                        return run { formatter.append(s); Result.Ok<Unit, Error>(Unit) }
                     }
                 }
                 else -> {
@@ -643,7 +643,7 @@ public open class Wtf8CodePoints(
         return Pair(len.saturatingAdd(3) / 4, len)
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = run { DebugTuple(f, "Wtf8CodePoints").field(Wtf8.fromBytesUnchecked(this.bytes.toList())).finish(); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugTuple(f, "Wtf8CodePoints").field(Wtf8.fromBytesUnchecked(this.bytes.toList())).finish(); Result.Ok<Unit, Error>(Unit) }
 
     public companion object
 }
@@ -692,7 +692,7 @@ public open class EncodeWide(
         return Pair(low + ext, high?.let({ n -> n.checkedMul(2) })?.let({ n -> n.checkedAdd(ext) }))
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> {
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> {
         open class CodeUnit(
             public var value: UShort,
         ) {
@@ -702,7 +702,7 @@ public open class EncodeWide(
                     value = v
                 }
 
-            public open fun fmt(f1: StringBuilder): Result<Unit, Unit> {
+            public open fun fmt(f1: StringBuilder): Result<Unit, Error> {
                 // This output attempts to balance readability with precision.
                 // Render characters which take only one WTF-16 code unit using
                 // `char` syntax and everything else as code units with hex
@@ -711,10 +711,10 @@ public open class EncodeWide(
                 // isn't perfect, so if this output isn't suitable, it is open
                 // to being changed (see #140153).
                 return when (val matchVal = Char.fromU32(this.value.toUInt())) {
-                    null -> run { f1.append("0x${this.value}"); Result.Ok<Unit, Unit>(Unit) }
+                    null -> run { f1.append("0x${this.value}"); Result.Ok<Unit, Error>(Unit) }
                     else -> {
                         val c = matchVal
-                        run { f1.append("$c"); Result.Ok<Unit, Unit>(Unit) }
+                        run { f1.append("$c"); Result.Ok<Unit, Error>(Unit) }
                     }
                 }
             }
@@ -722,7 +722,7 @@ public open class EncodeWide(
         f.append("EncodeWide(")
         DebugList(f).entries(this.clone().map({ CodeUnit(it) })).finish()
         f.append(")")
-        return Result.Ok<Unit, Unit>(Unit)
+        return Result.Ok<Unit, Error>(Unit)
     }
 
     public companion object

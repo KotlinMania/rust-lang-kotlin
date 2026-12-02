@@ -22,6 +22,7 @@ import io.github.kotlinmania.rustlang.core.char.methods.toAsciiLowercase
 import io.github.kotlinmania.rustlang.core.char.methods.toAsciiUppercase
 import io.github.kotlinmania.rustlang.core.convert.num.from
 import io.github.kotlinmania.rustlang.core.fmt.Arguments
+import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.intrinsics.ubChecks
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -1216,9 +1217,9 @@ public sealed class AsciiChar(
      */
     public open fun escapeAscii(): EscapeDefault = escapeDefault(this.toU8())
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = String.fmt(this.asStr(), f)
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> = String.fmt(this.asStr(), f)
 
-    public open fun fmtDebug(f: StringBuilder): Result<Unit, Unit> {
+    public open fun fmtDebug(f: StringBuilder): Result<Unit, Error> {
         fun backslash(a: AsciiChar): Pair<List<AsciiChar>, Int> = Pair(listOf(Apostrophe, Backslash, a, Apostrophe, Null, Null), 4)
         val (buf, len) =
             when {
@@ -1237,7 +1238,7 @@ public sealed class AsciiChar(
                 }
                 else -> Pair(listOf(Apostrophe, this, Apostrophe, Null, Null, Null), 3)
             }
-        return run { f.append(buf[0 until len].asStr()); Result.Ok<Unit, Unit>(Unit) }
+        return run { f.append(buf[0 until len].asStr()); Result.Ok<Unit, Error>(Unit) }
     }
 
     public companion object {

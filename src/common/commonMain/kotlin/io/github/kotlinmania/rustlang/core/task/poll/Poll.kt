@@ -1,7 +1,10 @@
 // port-lint: source task/poll.rs
 package io.github.kotlinmania.rustlang.core.task.poll
 
+import io.github.kotlinmania.rustlang.core.convert.From
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
+import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Break
+import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Continue
 import io.github.kotlinmania.rustlang.core.result.Result
 
 /**
@@ -14,10 +17,7 @@ public sealed class Poll<T> {
     /**
      * Represents that a value is immediately ready.
      */
-    public data class Ready<T>(
-        public var value: T,
-    ) : Poll<T>()
-
+    public data class Ready<T>(public var value: T) : Poll<T>()
     /**
      * Represents that a value is not ready yet.
      *
@@ -25,7 +25,7 @@ public sealed class Poll<T> {
      * ensure that the current task is scheduled to be awoken when
      * progress can be made.
      */
-    public class Pending<T> : Poll<T>()
+    public class Pending<T>() : Poll<T>()
 
     public fun rustEquals(other: Poll<T>): Boolean = this == other
 
@@ -48,8 +48,7 @@ public sealed class Poll<T> {
     public open fun <U> map(f: (T) -> U): Poll<U> =
         when (this) {
             is Poll.Ready<*> -> {
-                @Suppress("UNCHECKED_CAST")
-                val t = value as T
+                val (t) = this as Poll.Ready<T>
                 Poll.Ready(f(t))
             }
             is Poll.Pending<*> -> Poll.Pending()
@@ -104,7 +103,7 @@ public sealed class Poll<T> {
 }
 
 /**
- * Maps a `Poll<Result<T, E>>` to `Poll<Result<U, E>>` by applying a
+ * Maps a `Poll<Result<T, E >>` to `Poll<Result<U, E >>` by applying a
  * function to a contained `Poll.Ready(Ok)` value, leaving all other
  * variants untouched.
  *
@@ -113,31 +112,26 @@ public sealed class Poll<T> {
  * # Examples
  *
  * ```kotlin
- * val res: Poll<Result<UByte>> = Poll.Ready("12".parse())
+ * val res = Poll.Ready("12".parse())
  * val squared = res.mapOk({ n -> n * n })
  * check(squared == Poll.Ready(Result.success(144)))
  * ```
  */
 public fun <T, E, U> Poll<Result<T, E>>.mapOk(f: (T) -> U): Poll<Result<U, E>> =
-    when (this) {
-        is Poll.Ready<*> -> {
-            when (val res = value) {
-                is Result.Ok<*, *> -> {
-                    @Suppress("UNCHECKED_CAST")
-                    Poll.Ready(Result.Ok(f(res.okValue() as T)))
-                }
-                is Result.Err<*, *> -> {
-                    @Suppress("UNCHECKED_CAST")
-                    Poll.Ready(Result.Err(res.errValue() as E))
-                }
-                else -> error("unexpected value in Poll<Result>")
-            }
+    when {
+        this is Poll.Ready<*> && (this as Poll.Ready<Result<T, E>>).value is Result.Ok<*, *> -> {
+            val t = ((this as Poll.Ready<Result<T, E>>).value).okValue()
+            Poll.Ready(Result.Ok(f(t)))
         }
-        is Poll.Pending<*> -> Poll.Pending()
+        this is Poll.Ready<*> && (this as Poll.Ready<Result<T, E>>).value is Result.Err<*, *> -> {
+            val e = ((this as Poll.Ready<Result<T, E>>).value).errValue()
+            Poll.Ready(Result.Err(e))
+        }
+        else -> Poll.Pending()
     }
 
 /**
- * Maps a `Poll.Ready<Result<T, E>>` to `Poll.Ready<Result<T, U>>` by
+ * Maps a `Poll.Ready<Result<T, E >>` to `Poll.Ready<Result<T, U >>` by
  * applying a function to a contained `Poll.Ready(Err)` value, leaving all other
  * variants untouched.
  *
@@ -147,69 +141,53 @@ public fun <T, E, U> Poll<Result<T, E>>.mapOk(f: (T) -> U): Poll<Result<U, E>> =
  * # Examples
  *
  * ```kotlin
- * val res: Poll<Result<UByte>> = Poll.Ready("oops".parse())
+ * val res = Poll.Ready("oops".parse())
  * val res1 = res.mapErr({ 0u.toUByte() })
  * check(res1 == Poll.Ready(Result.failure(0)))
  * ```
  */
 public fun <T, E, U> Poll<Result<T, E>>.mapErr(f: (E) -> U): Poll<Result<T, U>> =
-    when (this) {
-        is Poll.Ready<*> -> {
-            when (val res = value) {
-                is Result.Ok<*, *> -> {
-                    @Suppress("UNCHECKED_CAST")
-                    Poll.Ready(Result.Ok(res.okValue() as T))
-                }
-                is Result.Err<*, *> -> {
-                    @Suppress("UNCHECKED_CAST")
-                    Poll.Ready(Result.Err(f(res.errValue() as E)))
-                }
-                else -> error("unexpected value in Poll<Result>")
-            }
+    when {
+        this is Poll.Ready<*> && (this as Poll.Ready<Result<T, E>>).value is Result.Ok<*, *> -> {
+            val t = ((this as Poll.Ready<Result<T, E>>).value).okValue()
+            Poll.Ready(Result.Ok(t))
         }
-        is Poll.Pending<*> -> Poll.Pending()
+        this is Poll.Ready<*> && (this as Poll.Ready<Result<T, E>>).value is Result.Err<*, *> -> {
+            val e = ((this as Poll.Ready<Result<T, E>>).value).errValue()
+            Poll.Ready(Result.Err(f(e)))
+        }
+        else -> Poll.Pending()
     }
 
 public fun <T, E> tryFromOutputPollResultTE(c: Poll<T>): Poll<Result<T, E>> = c.map({ Result.Ok(it) })
 
 public fun <T, E> Poll<Result<T, E>>.branch(): ControlFlow<Result<Nothing, E>, Poll<T>> =
-    when (this) {
-        is Poll.Ready<*> -> {
-            when (val res = value) {
-                is Result.Ok<*, *> -> {
-                    @Suppress("UNCHECKED_CAST")
-                    ControlFlow.Continue(Poll.Ready(res.okValue() as T))
-                }
-                is Result.Err<*, *> -> {
-                    @Suppress("UNCHECKED_CAST")
-                    ControlFlow.Break(Result.Err(res.errValue() as E))
-                }
-                else -> error("unexpected value in Poll<Result>")
-            }
+    when {
+        this is Poll.Ready<*> && (this as Poll.Ready<Result<T, E>>).value is Result.Ok<*, *> -> {
+            val x = ((this as Poll.Ready<Result<T, E>>).value).okValue()
+            ControlFlow.Continue(Poll.Ready(x))
         }
-        is Poll.Pending<*> -> ControlFlow.Continue(Poll.Pending())
+        this is Poll.Ready<*> && (this as Poll.Ready<Result<T, E>>).value is Result.Err<*, *> -> {
+            val e = ((this as Poll.Ready<Result<T, E>>).value).errValue()
+            ControlFlow.Break(Result.Err(e))
+        }
+        else -> ControlFlow.Continue(Poll.Pending())
     }
 
-public fun <T, E, F> fromResidualPollResultTF(
-    x: Result<Nothing, E>,
-    fromErrFn: (E) -> F,
-): Poll<Result<T, F>> =
+public fun <T, E, F> fromResidualPollResultTF(x: Result<Nothing, E>): Poll<Result<T, F>> =
     when (x) {
-        is Result.Ok -> error("unreachable Result.Ok<Nothing, E>")
-        is Result.Err -> {
-            Poll.Ready(Result.Err(fromErrFn(x.value)))
+        is Result.Err<*, *> -> {
+            val e = x.errValue()
+            Poll.Ready(Result.Err(From.from(e)))
         }
     }
 
-public fun <T, E> tryFromOutputPollOptionResultTE(c: Poll<T?>): Poll<Result<T, E>?> = c.map({ x -> x?.let { Result.Ok<T, E>(it) } })
+public fun <T, E> tryFromOutputPollOptionResultTE(c: Poll<T?>): Poll<Result<T, E>?> = c.map({ x -> x.map({ Result.Ok(it) }) })
 
-public fun <T, E, F> fromResidualPollOptionResultTF(
-    x: Result<Nothing, E>,
-    fromErrFn: (E) -> F,
-): Poll<Result<T, F>?> =
+public fun <T, E, F> fromResidualPollOptionResultTF(x: Result<Nothing, E>): Poll<Result<T, F>?> =
     when (x) {
-        is Result.Ok -> error("unreachable Result.Ok<Nothing, E>")
-        is Result.Err -> {
-            Poll.Ready(Result.Err(fromErrFn(x.value)))
+        is Result.Err<*, *> -> {
+            val e = x.errValue()
+            Poll.Ready(Result.Err(From.from(e)))
         }
     }

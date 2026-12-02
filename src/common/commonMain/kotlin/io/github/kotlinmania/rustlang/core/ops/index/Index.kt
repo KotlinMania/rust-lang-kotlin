@@ -141,15 +141,15 @@ public interface Index<Idx, out Output> {
  *         }
  *     }
  * }
- * var balance = Balance(right = Weight.Kilogram(2.5), left = Weight.Pound(1.5))
+ * var balance = Balance(right = Weight.Kilogram(2.5f), left = Weight.Pound(1.5f))
  * // In this case, `balance[Side.Right]` is sugar for
  * // `* balance.index(Side.Right)`, since we are only *reading*
  * // `balance[Side.Right]`, not writing it.
- * check(balance[Side.Right] == Weight.Kilogram(2.5))
+ * check(balance[Side.Right] == Weight.Kilogram(2.5f))
  * // However, in this case `balance[Side.Left]` is sugar for
  * // `* balance.indexMut(Side.Left)`, since we are writing
  * // `balance[Side.Left]`.
- * balance[Side.Left] = Weight.Kilogram(3.0)
+ * balance[Side.Left] = Weight.Kilogram(3.0f)
  * ```
  */
 public interface IndexMut<Idx, Output> : Index<Idx, Output> {

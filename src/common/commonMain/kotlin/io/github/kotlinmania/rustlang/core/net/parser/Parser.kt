@@ -520,7 +520,7 @@ public open class AddrParseError(
 
     public open fun clone(): AddrParseError = AddrParseError(value)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> =
+    public open fun fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
         when (this.value) {
             AddrKind.Ip -> "invalid IP address syntax"
             AddrKind.Ipv4 -> "invalid IPv4 address syntax"

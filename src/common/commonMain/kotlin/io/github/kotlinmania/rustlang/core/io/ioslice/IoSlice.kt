@@ -1,6 +1,7 @@
 // port-lint: source io/io_slice.rs
 package io.github.kotlinmania.rustlang.core.io.ioslice
 
+import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.mem.take
 import io.github.kotlinmania.rustlang.core.num.checkedSub
@@ -22,7 +23,7 @@ public open class IoSliceMut(
             value = v
         }
 
-    public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this.value.asSlice()).toString()); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmt(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this.value.asSlice()).toString()); Result.Ok<Unit, Error>(Unit) }
 
     /**
      * Advance the internal cursor of the slice.
@@ -158,7 +159,7 @@ public open class IoSlice(
 
     public open fun clone(): IoSlice = IoSlice(value)
 
-    public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> = run { fmt.append((this.value.asSlice()).toString()); Result.Ok<Unit, Unit>(Unit) }
+    public open fun fmt(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this.value.asSlice()).toString()); Result.Ok<Unit, Error>(Unit) }
 
     /**
      * Advance the internal cursor of the slice.

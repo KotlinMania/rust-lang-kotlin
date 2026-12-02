@@ -162,7 +162,7 @@ public fun <T> T.typeId(): TypeId = RustTypeId.of<T>()
 // //////////////////////////////////////////////////////////////////////////
 // Extension methods for Any trait objects.
 // //////////////////////////////////////////////////////////////////////////
-public fun Any.fmt(f: StringBuilder): Result<Unit, Unit> = run { DebugStruct(f, "Any").finishNonExhaustive(); Result.Ok<Unit, Unit>(Unit) }
+public fun Any.fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Any").finishNonExhaustive(); Result.Ok<Unit, Error>(Unit) }
 
 // Ensure that the result of e.g., joining a thread can be printed and
 // hence used with `unwrap`. May eventually no longer be needed if

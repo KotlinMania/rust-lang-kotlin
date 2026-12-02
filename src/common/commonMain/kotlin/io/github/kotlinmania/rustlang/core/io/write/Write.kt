@@ -342,10 +342,11 @@ public interface Write<T : Write<T>> {
      * }
      * ```
      */
+    @Suppress("UNCHECKED_CAST")
     public fun writeFmt(args: Arguments): Result<Unit> =
         when (val matchVal = args.asStaticallyKnownStr()) {
             null -> {
-                defaultWriteFmt(this, args)
+                defaultWriteFmt((this as T), args)
             }
             else -> {
                 val s = matchVal
@@ -374,7 +375,8 @@ public interface Write<T : Write<T>> {
      * }
      * ```
      */
-    public fun byRef(): T = this
+    @Suppress("UNCHECKED_CAST")
+    public fun byRef(): T = (this as T)
 }
 
 /**
@@ -382,7 +384,7 @@ public interface Write<T : Write<T>> {
  * in `libstd` for file system implementations of similar methods.
  */
 public fun defaultWriteVectored(write: (List<UByte>) -> Result<Int>, bufs: List<IoSlice>): Result<Int> {
-    val buf = run { val optRecv0 = bufs.indexOf({ b -> !b.deref().isEmpty() }).takeIf { it >= 0 }; val optDefault0 = listOf(); if (optRecv0 != null) optRecv0.let({ b -> b }) else optDefault0 }
+    val buf = run { val optRecv0 = bufs.find({ b -> !b.deref().isEmpty() }); val optDefault0 = listOf(); if (optRecv0 != null) optRecv0.let({ b -> b }) else optDefault0 }
     return write(buf)
 }
 

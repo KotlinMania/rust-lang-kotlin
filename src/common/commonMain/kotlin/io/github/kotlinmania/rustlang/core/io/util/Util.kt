@@ -2,9 +2,9 @@
 package io.github.kotlinmania.rustlang.core.io.util
 
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
-import io.github.kotlinmania.rustlang.core.error.Error
 import io.github.kotlinmania.rustlang.core.fmt.Arguments
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
+import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
 import io.github.kotlinmania.rustlang.core.io.error.Result
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
@@ -103,7 +103,7 @@ public open class Repeat(
 
     public override fun upperBound(): Int? = null
 
-    public open fun fmt(f: StringBuilder): RustResult<Unit, Unit> = run { DebugStruct(f, "Repeat").finishNonExhaustive(); RustResult.Ok<Unit, Unit>(Unit) }
+    public open fun fmt(f: StringBuilder): RustResult<Unit, Error> = run { DebugStruct(f, "Repeat").finishNonExhaustive(); RustResult.Ok<Unit, Error>(Unit) }
 
     public companion object
 }
