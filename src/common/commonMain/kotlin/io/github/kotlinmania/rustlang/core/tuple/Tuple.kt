@@ -6,13 +6,6 @@ import io.github.kotlinmania.rustlang.core.cmp.Ordering.*
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Less
-import io.github.kotlinmania.rustlang.core.mem.component10
-import io.github.kotlinmania.rustlang.core.mem.component11
-import io.github.kotlinmania.rustlang.core.mem.component12
-import io.github.kotlinmania.rustlang.core.mem.component6
-import io.github.kotlinmania.rustlang.core.mem.component7
-import io.github.kotlinmania.rustlang.core.mem.component8
-import io.github.kotlinmania.rustlang.core.mem.component9
 import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.mem.kmPartialCompareValues
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
@@ -719,8 +712,18 @@ public fun <T> fromTTTT(array: List<T>): List<Any?> {
 }
 
 public fun <T> fromTArray4(tuple: List<Any?>): List<T> {
-    val (W, V, U, T) = tuple
-    return listOf(W, V, U, T)
+    @Suppress("UNCHECKED_CAST")
+    val w = tuple[0] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val v = tuple[1] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val u = tuple[2] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val t = tuple[3] as T
+    return listOf(w, v, u, t)
 }
 
 public fun <X, W, V, U, T> List<Any?>.partialCmpFromXWVUT(other: List<Any?>): Ordering? =
@@ -1107,8 +1110,21 @@ public fun <T> fromTTTTT(array: List<T>): List<Any?> {
 }
 
 public fun <T> fromTArray5(tuple: List<Any?>): List<T> {
-    val (X, W, V, U, T) = tuple
-    return listOf(X, W, V, U, T)
+    @Suppress("UNCHECKED_CAST")
+    val x = tuple[0] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val w = tuple[1] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val v = tuple[2] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val u = tuple[3] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val t = tuple[4] as T
+    return listOf(x, w, v, u, t)
 }
 
 public fun <Y, X, W, V, U, T> List<Any?>.partialCmpFromYXWVUT(other: List<Any?>): Ordering? =
@@ -1580,8 +1596,24 @@ public fun <T> fromTTTTTT(array: List<T>): List<Any?> {
 }
 
 public fun <T> fromTArray6(tuple: List<Any?>): List<T> {
-    val (Y, X, W, V, U, T) = tuple
-    return listOf(Y, X, W, V, U, T)
+    @Suppress("UNCHECKED_CAST")
+    val y = tuple[0] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val x = tuple[1] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val w = tuple[2] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val v = tuple[3] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val u = tuple[4] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val t = tuple[5] as T
+    return listOf(y, x, w, v, u, t)
 }
 
 public fun <Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromZYXWVUT(other: List<Any?>): Ordering? =
@@ -2134,8 +2166,27 @@ public fun <T> fromTTTTTTT(array: List<T>): List<Any?> {
 }
 
 public fun <T> fromTArray7(tuple: List<Any?>): List<T> {
-    val (Z, Y, X, W, V, U, T) = tuple
-    return listOf(Z, Y, X, W, V, U, T)
+    @Suppress("UNCHECKED_CAST")
+    val z = tuple[0] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val y = tuple[1] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val x = tuple[2] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val w = tuple[3] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val v = tuple[4] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val u = tuple[5] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val t = tuple[6] as T
+    return listOf(z, y, x, w, v, u, t)
 }
 
 public fun <A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromAZYXWVUT(other: List<Any?>): Ordering? =
@@ -2769,8 +2820,30 @@ public fun <T> fromTTTTTTTT(array: List<T>): List<Any?> {
 }
 
 public fun <T> fromTArray8(tuple: List<Any?>): List<T> {
-    val (A, Z, Y, X, W, V, U, T) = tuple
-    return listOf(A, Z, Y, X, W, V, U, T)
+    @Suppress("UNCHECKED_CAST")
+    val a = tuple[0] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val z = tuple[1] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val y = tuple[2] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val x = tuple[3] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val w = tuple[4] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val v = tuple[5] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val u = tuple[6] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val t = tuple[7] as T
+    return listOf(a, z, y, x, w, v, u, t)
 }
 
 public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromBAZYXWVUT(other: List<Any?>): Ordering? =
@@ -3485,8 +3558,33 @@ public fun <T> fromTTTTTTTTT(array: List<T>): List<Any?> {
 }
 
 public fun <T> fromTArray9(tuple: List<Any?>): List<T> {
-    val (B, A, Z, Y, X, W, V, U, T) = tuple
-    return listOf(B, A, Z, Y, X, W, V, U, T)
+    @Suppress("UNCHECKED_CAST")
+    val b = tuple[0] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val a = tuple[1] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val z = tuple[2] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val y = tuple[3] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val x = tuple[4] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val w = tuple[5] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val v = tuple[6] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val u = tuple[7] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val t = tuple[8] as T
+    return listOf(b, a, z, y, x, w, v, u, t)
 }
 
 public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromCBAZYXWVUT(other: List<Any?>): Ordering? =
@@ -4282,8 +4380,36 @@ public fun <T> fromTTTTTTTTTT(array: List<T>): List<Any?> {
 }
 
 public fun <T> fromTArray10(tuple: List<Any?>): List<T> {
-    val (C, B, A, Z, Y, X, W, V, U, T) = tuple
-    return listOf(C, B, A, Z, Y, X, W, V, U, T)
+    @Suppress("UNCHECKED_CAST")
+    val c = tuple[0] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val b = tuple[1] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val a = tuple[2] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val z = tuple[3] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val y = tuple[4] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val x = tuple[5] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val w = tuple[6] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val v = tuple[7] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val u = tuple[8] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val t = tuple[9] as T
+    return listOf(c, b, a, z, y, x, w, v, u, t)
 }
 
 public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromDCBAZYXWVUT(other: List<Any?>): Ordering? =
@@ -5160,8 +5286,39 @@ public fun <T> fromTTTTTTTTTTT(array: List<T>): List<Any?> {
 }
 
 public fun <T> fromTArray11(tuple: List<Any?>): List<T> {
-    val (D, C, B, A, Z, Y, X, W, V, U, T) = tuple
-    return listOf(D, C, B, A, Z, Y, X, W, V, U, T)
+    @Suppress("UNCHECKED_CAST")
+    val d = tuple[0] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val c = tuple[1] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val b = tuple[2] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val a = tuple[3] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val z = tuple[4] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val y = tuple[5] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val x = tuple[6] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val w = tuple[7] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val v = tuple[8] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val u = tuple[9] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val t = tuple[10] as T
+    return listOf(d, c, b, a, z, y, x, w, v, u, t)
 }
 
 public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromEDCBAZYXWVUT(other: List<Any?>): Ordering? =
@@ -6119,6 +6276,40 @@ public fun <T> fromTTTTTTTTTTTT(array: List<T>): List<Any?> {
 }
 
 public fun <T> fromTArray12(tuple: List<Any?>): List<T> {
-    val (E, D, C, B, A, Z, Y, X, W, V, U, T) = tuple
-    return floatArrayOf(E, D, C, B, A, Z, Y, X, W, V, U, T)
+    @Suppress("UNCHECKED_CAST")
+    val e = tuple[0] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val d = tuple[1] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val c = tuple[2] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val b = tuple[3] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val a = tuple[4] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val z = tuple[5] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val y = tuple[6] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val x = tuple[7] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val w = tuple[8] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val v = tuple[9] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val u = tuple[10] as T
+
+    @Suppress("UNCHECKED_CAST")
+    val t = tuple[11] as T
+    return listOf(e, d, c, b, a, z, y, x, w, v, u, t)
 }

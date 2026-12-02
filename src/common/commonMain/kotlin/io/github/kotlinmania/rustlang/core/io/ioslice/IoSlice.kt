@@ -16,9 +16,9 @@ import io.github.kotlinmania.rustlang.core.str.len
  * Windows.
  */
 public open class IoSliceMut(
-    public var value: io.github.kotlinmania.rustlang.core.io.ioslice.repr.IoSliceMut,
+    public var value: io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSliceMut,
 ) {
-    public var field0: io.github.kotlinmania.rustlang.core.io.ioslice.repr.IoSliceMut
+    public var field0: io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSliceMut
         get() = value
         set(v) {
             value = v
@@ -89,7 +89,7 @@ public open class IoSliceMut(
          */
         public fun new(buf: MutableList<UByte>): IoSliceMut =
             IoSliceMut(
-                io.github.kotlinmania.rustlang.core.io.ioslice.repr.IoSliceMut
+                io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSliceMut
                     .new(buf),
             )
 
@@ -158,9 +158,9 @@ public open class IoSliceMut(
  * Windows.
  */
 public open class IoSlice(
-    public var value: io.github.kotlinmania.rustlang.core.io.ioslice.repr.IoSlice,
+    public var value: io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSlice,
 ) {
-    public var field0: io.github.kotlinmania.rustlang.core.io.ioslice.repr.IoSlice
+    public var field0: io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSlice
         get() = value
         set(v) {
             value = v
@@ -236,7 +236,7 @@ public open class IoSlice(
          */
         public fun new(buf: List<UByte>): IoSlice =
             IoSlice(
-                io.github.kotlinmania.rustlang.core.io.ioslice.repr.IoSlice
+                io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSlice
                     .new(buf),
             )
 
