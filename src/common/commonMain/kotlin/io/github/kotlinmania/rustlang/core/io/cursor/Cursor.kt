@@ -262,7 +262,7 @@ public fun sliceWrite(posMut: RustMutableReference<ULong>, slice: MutableList<UB
         currentValue += (amt.toULong())
         targetPlace.write(currentValue)
     }
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.error.Error>(amt)
+    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(amt)
 }
 
 /**
@@ -275,14 +275,14 @@ public fun sliceWriteVectored(posMut: RustMutableReference<ULong>, slice: Mutabl
         val n =
             when (val tryResult = sliceWrite(posMut, slice, buf)) {
                 is RustResult.Ok<*, *> -> tryResult.okValue()
-                is RustResult.Err<*, *> -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.error.Error>(tryResult.errValue())
+                is RustResult.Err<*, *> -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
         nwritten += n
         if (n < buf.len()) {
             break
         }
     }
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.error.Error>(nwritten)
+    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(nwritten)
 }
 
 /**
@@ -293,12 +293,12 @@ public fun sliceWriteAll(posMut: RustMutableReference<ULong>, slice: MutableList
     val n =
         when (val tryResult = sliceWrite(posMut, slice, buf)) {
             is RustResult.Ok<*, *> -> tryResult.okValue()
-            is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(tryResult.errValue())
+            is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
     return if (n < buf.size) {
-        RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Error.WRITE_ALL_EOF)
+        RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
     } else {
-        RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Unit)
+        RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
     }
 }
 
@@ -311,13 +311,13 @@ public fun sliceWriteAllVectored(posMut: RustMutableReference<ULong>, slice: Mut
         val n =
             when (val tryResult = sliceWrite(posMut, slice, buf)) {
                 is RustResult.Ok<*, *> -> tryResult.okValue()
-                is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(tryResult.errValue())
+                is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
         if (n < buf.len()) {
-            return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Error.WRITE_ALL_EOF)
+            return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
         }
     }
-    return RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Unit)
+    return RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
 
 public fun Cursor<MutableList<UByte>>.write(buf: List<UByte>): Result<Int> {
@@ -342,7 +342,7 @@ public fun Cursor<MutableList<UByte>>.writeAllVectored(bufs: MutableList<IoSlice
     return sliceWriteAllVectored(pos, inner, bufs)
 }
 
-public fun Cursor<MutableList<UByte>>.flush(): Result<Unit> = RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Unit)
+public fun Cursor<MutableList<UByte>>.flush(): Result<Unit> = RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 
 public fun Cursor<UByteArray>.write(buf: List<UByte>, n: Int = 0): Result<Int> {
     val (pos, inner) = this.intoPartsMut()
@@ -366,7 +366,7 @@ public fun Cursor<UByteArray>.writeAllVectored(bufs: MutableList<IoSlice>, n: In
     return sliceWriteAllVectored(pos, inner.asList(), bufs)
 }
 
-public fun Cursor<UByteArray>.flush(n: Int = 0): Result<Unit> = RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Unit)
+public fun Cursor<UByteArray>.flush(n: Int = 0): Result<Unit> = RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 
 public fun Cursor<T>.seek(style: SeekFrom): Result<ULong> {
     val (basePos, offset) =
@@ -374,7 +374,7 @@ public fun Cursor<T>.seek(style: SeekFrom): Result<ULong> {
             is SeekFrom.Start -> {
                 val (n) = style
                 this.setPosition(n)
-                return RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.error.Error>(n)
+                return RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
             }
             is SeekFrom.End -> {
                 val (n1) = style
@@ -386,18 +386,18 @@ public fun Cursor<T>.seek(style: SeekFrom): Result<ULong> {
             }
         }
     return when (val matchVal = basePos.checkedAddSigned(offset)) {
-        null -> RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.error.Error>(Error.fromStaticMessage(SimpleMessage(kind = ErrorKind.InvalidInput, message = "invalid seek to a negative or overflowing position")))
+        null -> RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.fromStaticMessage(SimpleMessage(kind = ErrorKind.InvalidInput, message = "invalid seek to a negative or overflowing position")))
         else -> {
             val n3 = matchVal
             this.setPosition(n3)
-            RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.error.Error>(n3)
+            RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(n3)
         }
     }
 }
 
-public fun Cursor<T>.streamLen(): Result<ULong> = RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.error.Error>(this.getRef().len().toULong())
+public fun Cursor<T>.streamLen(): Result<ULong> = RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(this.getRef().len().toULong())
 
-public fun Cursor<T>.streamPosition(): Result<ULong> = RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.error.Error>(this.position())
+public fun Cursor<T>.streamPosition(): Result<ULong> = RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(this.position())
 
 /**
  * Trait used to allow indirect implementation of `Write` for `Cursor<Self>`.

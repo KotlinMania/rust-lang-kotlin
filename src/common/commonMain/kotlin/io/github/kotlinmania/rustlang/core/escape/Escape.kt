@@ -26,7 +26,7 @@ public val HEX_DIGITS: List<AsciiChar> = "0123456789abcdef".encodeToByteArray().
  */
 public fun backslash(a: AsciiChar, n: Int = 0): Pair<List<AsciiChar>, Range<UByte>> {
     check(n >= 2)
-    val output = MutableList(n) { AsciiChar.Null }
+    val output = MutableList<AsciiChar>(n) { AsciiChar.Null }
     output[0] = AsciiChar.ReverseSolidus
     output[1] = a
     return Pair(output, 0 until 2)
@@ -39,7 +39,7 @@ public fun backslash(a: AsciiChar, n: Int = 0): Pair<List<AsciiChar>, Range<UByt
  */
 public fun hexEscape(byte: UByte, n: Int = 0): Pair<List<AsciiChar>, Range<UByte>> {
     check(n >= 4)
-    val output = MutableList(n) { AsciiChar.Null }
+    val output = MutableList<AsciiChar>(n) { AsciiChar.Null }
     val hi = HEX_DIGITS[((byte.toUInt() shr 4).toUByte()).toInt()]
     val lo = HEX_DIGITS[(byte and 0xfu.toUByte()).toInt()]
     output[0] = AsciiChar.ReverseSolidus
@@ -54,7 +54,7 @@ public fun hexEscape(byte: UByte, n: Int = 0): Pair<List<AsciiChar>, Range<UByte
  */
 public fun verbatim(a: AsciiChar, n: Int = 0): Pair<List<AsciiChar>, Range<UByte>> {
     check(n >= 1)
-    val output = MutableList(n) { AsciiChar.Null }
+    val output = MutableList<AsciiChar>(n) { AsciiChar.Null }
     output[0] = a
     return Pair(output, 0 until 1)
 }
@@ -98,7 +98,7 @@ public fun escapeUnicode(c: Char, n: Int = 0): Pair<List<AsciiChar>, Range<UByte
     // OR-ing `1` ensures that for `c == 0` the code computes that
     // one digit should be printed.
     val start = (c1 or 1u).leadingZeros().toInt() / 4 - 2
-    val output = MutableList(n) { AsciiChar.Null }
+    val output = MutableList<AsciiChar>(n) { AsciiChar.Null }
     output[3] = HEX_DIGITS[((c1 shr 20) and 15u).toInt()]
     output[4] = HEX_DIGITS[((c1 shr 16) and 15u).toInt()]
     output[5] = HEX_DIGITS[((c1 shr 12) and 15u).toInt()]
@@ -209,7 +209,7 @@ public fun <Escaping> EscapeIterInner.Companion.unicode(c: Char, n: Int = 0): Es
 
 public fun <Escaping> EscapeIterInner.Companion.empty(n: Int = 0): EscapeIterInner<Escaping> {
     // SAFETY: `0 .. 0` ensures an empty escape sequence.
-    return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = List(n) { AsciiChar.Null }), 0 until 0, n)
+    return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = List<AsciiChar>(n) { AsciiChar.Null }), 0 until 0, n)
 }
 
 public fun <Escaping> EscapeIterInner<Escaping>.len(n: Int = 0): Int = Int.from(this.alive.end - this.alive.start)
