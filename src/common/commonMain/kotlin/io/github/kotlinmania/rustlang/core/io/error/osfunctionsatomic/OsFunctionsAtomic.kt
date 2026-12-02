@@ -25,7 +25,7 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.store
 /**
  * These default functions are not reachable, but have them just to be safe.
  */
-public var OS_FUNCTIONS: AtomicPtr = AtomicPtr.new<OsFunctions>((ConstPtr(OsFunctions.DEFAULT.toLong())).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
+public var OS_FUNCTIONS: AtomicPtr = AtomicPtr.new((ConstPtr(OsFunctions.DEFAULT.toLong())).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
 
 public fun getOsFunctions(): OsFunctions {
     // SAFETY:

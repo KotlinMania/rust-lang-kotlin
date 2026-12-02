@@ -235,7 +235,7 @@ public open class Repr internal constructor(
             // box, and `TAG_CUSTOM` just... isn't zero -- it's `0b01`). Therefore,
             // `TAG_CUSTOM + p` isn't zero and so `tagged` can't be, and the
             // `newUnchecked` is safe.
-            val ptr = NonNull.newUnchecked<Unit>(tagged)
+            val ptr = NonNull.newUnchecked(tagged)
             val res = Repr(ptr, Unit)
             if (false) {
                 check(when (val matchVal1 = res.data()) {
@@ -288,7 +288,7 @@ public open class Repr internal constructor(
 
         public fun newSimpleMessage(m: SimpleMessage): Repr {
             // SAFETY: References are never null.
-            val ptr = NonNull.newUnchecked<Unit>((constPtrFromRustCast(m)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
+            val ptr = NonNull.newUnchecked((constPtrFromRustCast(m)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
             return Repr(ptr, Unit)
         }
     }

@@ -2,7 +2,7 @@
 package io.github.kotlinmania.rustlang.core.net.displaybuffer
 
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitRef
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.writeCopyOfSlice
@@ -63,6 +63,6 @@ public open class DisplayBuffer internal constructor(
 
         public fun new(buf: MutableList<MaybeUninit<UByte>>): DisplayBuffer = DisplayBuffer(buf = buf, len = 0)
 
-        public fun buffer(size: Int = 0): List<MaybeUninit<UByte>> = run { val repeatElem0 = MaybeUninit.uninit(UnresolvedTypeLayout<List<UByte>>()); List(size) { repeatElem0 } }
+        public fun buffer(size: Int = 0): List<MaybeUninit<UByte>> = run { val repeatElem0 = MaybeUninit.uninit(PrimitiveLayouts.U8); List(size) { repeatElem0 } }
     }
 }

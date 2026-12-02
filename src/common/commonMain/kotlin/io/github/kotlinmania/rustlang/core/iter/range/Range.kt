@@ -282,6 +282,216 @@ public interface Step<T> : Comparable<T> {
      * * `Step.backwardUnchecked(a, n)` is equivalent to `Step.backward(a, n)`
      */
     public fun backwardUnchecked(start: T, count: Int): T
+
+    public companion object {
+        /**
+         * Returns the bounds on the number of *successor* steps required to get from `start` to `end`
+         * like [`Iterator.sizeHint`][Iterator.sizeHint].
+         *
+         * Returns `(Int.MAX, None)` if the number of steps would overflow `Int`, or is infinite.
+         *
+         * # Invariants
+         *
+         * For any `a`, `b`, and `n`:
+         *
+         * * `stepsBetween(a, b) == (n, Some(n))` if and only if `Step.forwardChecked(a, n) == Some(b)`
+         * * `stepsBetween(a, b) == (n, Some(n))` if and only if `Step.backwardChecked(b, n) == Some(a)`
+         * * `stepsBetween(a, b) == (n, Some(n))` only if `a <= b`
+         *   * Corollary: `stepsBetween(a, b) == (0, Some(0))` if and only if `a == b`
+         * * `stepsBetween(a, b) == (0, None)` if `a> b`
+         */
+        public fun <T : Step<T>> stepsBetween(start: T, end: T): Pair<Int, Int?> = start.stepsBetween(start, end)
+        /**
+         * Returns the value that would be obtained by taking the *successor*
+         * of `self` `count` times.
+         *
+         * If this would overflow the range of values supported by `Self`, returns `None`.
+         *
+         * # Invariants
+         *
+         * For any `a`, `n`, and `m`:
+         *
+         * * `Step.forwardChecked(a, n).andThen(| x | Step.forwardChecked(x, m)) == Step.forwardChecked(a, m).andThen(| x | Step.forwardChecked(x, n))`
+         * * `Step.forwardChecked(a, n).andThen(| x | Step.forwardChecked(x, m)) == try ( Step.forwardChecked(a, n.checkedAdd(m)) )`
+         *
+         * For any `a` and `n`:
+         *
+         * * `Step.forwardChecked(a, n) == (0 .. n).tryFold(a, | x, _ | Step.forwardChecked(x, 1))`
+         *   * Corollary: `Step.forwardChecked(a, 0) == Some(a)`
+         */
+        public fun <T : Step<T>> forwardChecked(start: T, count: Int): T? = start.forwardChecked(start, count)
+        /**
+         * Returns the value that would be obtained by taking the *successor*
+         * of `self` `count` times along with a boolean tracking whether overflow
+         * occurred.
+         *
+         * If this would overflow the range of values supported by `Self`, the
+         * value returned is unspecified and should not be relied on, though
+         * typically wrapping (modular arithmetic) is the most effective
+         * implementation to enable optimizations.
+         *
+         * # Invariants
+         *
+         * For any `a`, `n`, and `m`, where no overflow occurs:
+         *
+         * * `Step.forwardOverflowing(Step.forwardOverflowing(a, n).0, m) == Step.forwardOverflowing(a, n + m)`
+         *
+         * For any `a` and `n`, where no overflow occurs:
+         *
+         * * `Step.forwardOverflowing(a, n) == (Step.forwardChecked(a, n).unwrap(), false)`
+         *
+         * For any `a` and `n`:
+         *
+         * * `Step.forwardOverflowing(a, n) == (0 .. n).fold((a, false), |(x, y), _ | ( val (s, o) = Step.forwardOverflowing(x, 1); (s, y || o) ))`
+         *   * Corollary: `Step.forwardOverflowing(a, 0) == (a, false)`
+         */
+        public fun <T : Step<T>> forwardOverflowing(start: T, count: Int): Pair<T, Boolean> = start.forwardOverflowing(start, count)
+        /**
+         * Returns the value that would be obtained by taking the *successor*
+         * of `self` `count` times.
+         *
+         * If this would overflow the range of values supported by `Self`,
+         * this function is allowed to panic, wrap, or saturate.
+         * The suggested behavior is to panic when debug assertions are enabled,
+         * and to wrap or saturate otherwise.
+         *
+         * Unsafe code should not rely on the correctness of behavior after overflow.
+         *
+         * # Invariants
+         *
+         * For any `a`, `n`, and `m`, where no overflow occurs:
+         *
+         * * `Step.forward(Step.forward(a, n), m) == Step.forward(a, n + m)`
+         *
+         * For any `a` and `n`, where no overflow occurs:
+         *
+         * * `Step.forwardChecked(a, n) == Some(Step.forward(a, n))`
+         * * `Step.forward(a, n) == (0 .. n).fold(a, | x, _ | Step.forward(x, 1))`
+         *   * Corollary: `Step.forward(a, 0) == a`
+         * * `Step.forward(a, n) >= a`
+         * * `Step.backward(Step.forward(a, n), n) == a`
+         */
+        public fun <T : Step<T>> forward(start: T, count: Int): T = start.forward(start, count)
+        /**
+         * Returns the value that would be obtained by taking the *successor*
+         * of `self` `count` times.
+         *
+         * # Safety
+         *
+         * It is undefined behavior for this operation to overflow the
+         * range of values supported by `Self`. If you cannot guarantee that this
+         * will not overflow, use `forward` or `forwardChecked` instead.
+         *
+         * # Invariants
+         *
+         * For any `a`:
+         *
+         * * if there exists `b` such that `b> a`, it is safe to call `Step.forwardUnchecked(a, 1)`
+         * * if there exists `b`, `n` such that `stepsBetween(a, b) == Some(n)`,
+         *   it is safe to call `Step.forwardUnchecked(a, m)` for any `m <= n`.
+         *   * Corollary: `Step.forwardUnchecked(a, 0)` is always safe.
+         *
+         * For any `a` and `n`, where no overflow occurs:
+         *
+         * * `Step.forwardUnchecked(a, n)` is equivalent to `Step.forward(a, n)`
+         */
+        public fun <T : Step<T>> forwardUnchecked(start: T, count: Int): T = start.forwardUnchecked(start, count)
+        /**
+         * Returns the value that would be obtained by taking the *predecessor*
+         * of `self` `count` times.
+         *
+         * If this would overflow the range of values supported by `Self`, returns `None`.
+         *
+         * # Invariants
+         *
+         * For any `a`, `n`, and `m`:
+         *
+         * * `Step.backwardChecked(a, n).andThen(| x | Step.backwardChecked(x, m)) == n.checkedAdd(m).andThen(| x | Step.backwardChecked(a, x))`
+         * * `Step.backwardChecked(a, n).andThen(| x | Step.backwardChecked(x, m)) == try ( Step.backwardChecked(a, n.checkedAdd(m)) )`
+         *
+         * For any `a` and `n`:
+         *
+         * * `Step.backwardChecked(a, n) == (0 .. n).tryFold(a, | x, _ | Step.backwardChecked(x, 1))`
+         *   * Corollary: `Step.backwardChecked(a, 0) == Some(a)`
+         */
+        public fun <T : Step<T>> backwardChecked(start: T, count: Int): T? = start.backwardChecked(start, count)
+        /**
+         * Returns the value that would be obtained by taking the *successor*
+         * of `self` `count` times along with a boolean tracking whether overflow
+         * occurred.
+         *
+         * If this would overflow the range of values supported by `Self`, the
+         * value returned is unspecified and should not be relied on, though
+         * typically wrapping (modular arithmetic) is the most effective
+         * implementation to enable optimizations.
+         *
+         * # Invariants
+         *
+         * For any `a`, `n`, and `m`, where no overflow occurs:
+         *
+         * * `Step.backwardOverflowing(Step.backwardOverflowing(a, n).0, m) == Step.backwardOverflowing(a, n + m)`
+         *
+         * For any `a` and `n`, where no overflow occurs:
+         *
+         * * `Step.backwardOverflowing(a, n) == (Step.backwardChecked(a, n).unwrap(), false)`
+         *
+         * For any `a` and `n`:
+         *
+         * * `Step.backwardOverflowing(a, n) == (0 .. n).fold((a, false), |(x, y), _ | ( val (s, o) = Step.backwardOverflowing(x, 1); (s, y || o) ))`
+         *   * Corollary: `Step.backwardOverflowing(a, 0) == (a, false)`
+         */
+        public fun <T : Step<T>> backwardOverflowing(start: T, count: Int): Pair<T, Boolean> = start.backwardOverflowing(start, count)
+        /**
+         * Returns the value that would be obtained by taking the *predecessor*
+         * of `self` `count` times.
+         *
+         * If this would overflow the range of values supported by `Self`,
+         * this function is allowed to panic, wrap, or saturate.
+         * The suggested behavior is to panic when debug assertions are enabled,
+         * and to wrap or saturate otherwise.
+         *
+         * Unsafe code should not rely on the correctness of behavior after overflow.
+         *
+         * # Invariants
+         *
+         * For any `a`, `n`, and `m`, where no overflow occurs:
+         *
+         * * `Step.backward(Step.backward(a, n), m) == Step.backward(a, n + m)`
+         *
+         * For any `a` and `n`, where no overflow occurs:
+         *
+         * * `Step.backwardChecked(a, n) == Some(Step.backward(a, n))`
+         * * `Step.backward(a, n) == (0 .. n).fold(a, | x, _ | Step.backward(x, 1))`
+         *   * Corollary: `Step.backward(a, 0) == a`
+         * * `Step.backward(a, n) <= a`
+         * * `Step.forward(Step.backward(a, n), n) == a`
+         */
+        public fun <T : Step<T>> backward(start: T, count: Int): T = start.backward(start, count)
+        /**
+         * Returns the value that would be obtained by taking the *predecessor*
+         * of `self` `count` times.
+         *
+         * # Safety
+         *
+         * It is undefined behavior for this operation to overflow the
+         * range of values supported by `Self`. If you cannot guarantee that this
+         * will not overflow, use `backward` or `backwardChecked` instead.
+         *
+         * # Invariants
+         *
+         * For any `a`:
+         *
+         * * if there exists `b` such that `b<a`, it is safe to call `Step.backwardUnchecked(a, 1)`
+         * * if there exists `b`, `n` such that `stepsBetween(b, a) == (n, Some(n))`,
+         *   it is safe to call `Step.backwardUnchecked(a, m)` for any `m <= n`.
+         *   * Corollary: `Step.backwardUnchecked(a, 0)` is always safe.
+         *
+         * For any `a` and `n`, where no overflow occurs:
+         *
+         * * `Step.backwardUnchecked(a, n)` is equivalent to `Step.backward(a, n)`
+         */
+        public fun <T : Step<T>> backwardUnchecked(start: T, count: Int): T = start.backwardUnchecked(start, count)
+    }
 }
 
 public fun UByte.Companion.forward(start: UByte, n: Int): UByte {
@@ -977,21 +1187,21 @@ public fun stepForwardUncheckedNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner
 public fun stepBackwardUncheckedNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>, n: Int): NonZero<UByte, NonZeroU8Inner> = NonZero.newUnchecked<NonZeroU8Inner, UByte>(start.get().uncheckedSub(n.toUByte()))
 
 public fun stepForwardNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>, n: Int): NonZero<UByte, NonZeroU8Inner> {
-    if (NonZero.forwardChecked(start, n) == null) {
+    if (stepForwardCheckedNonZeroUByte(start, n) == null) {
         UByte.MAX_VALUE + 1u.toUByte()
     }
     return start.saturatingAdd(n.toUByte())
 }
 
 public fun stepBackwardNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>, n: Int): NonZero<UByte, NonZeroU8Inner> {
-    if (NonZero.backwardChecked(start, n) == null) {
+    if (stepBackwardCheckedNonZeroUByte(start, n) == null) {
         UByte.MIN_VALUE - 1u.toUByte()
     }
     return (NonZero.new<NonZeroU8Inner, UByte>(start.get().saturatingSub(n.toUByte())) ?: NonZero.MIN)
 }
 
 public fun stepForwardOverflowingNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>, n: Int): Pair<NonZero<UByte, NonZeroU8Inner>, Boolean> =
-    when (val matchVal = Step.forwardChecked(start, n)) {
+    when (val matchVal = stepForwardCheckedNonZeroUByte(start, n)) {
         null -> {
             Pair(NonZero.MAX, true)
         }
@@ -1002,7 +1212,7 @@ public fun stepForwardOverflowingNonZeroUByte(start: NonZero<UByte, NonZeroU8Inn
     }
 
 public fun stepBackwardOverflowingNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>, n: Int): Pair<NonZero<UByte, NonZeroU8Inner>, Boolean> =
-    when (val matchVal = Step.backwardChecked(start, n)) {
+    when (val matchVal = stepBackwardCheckedNonZeroUByte(start, n)) {
         null -> {
             Pair(NonZero.MIN, true)
         }
@@ -1054,21 +1264,21 @@ public fun stepForwardUncheckedNonZeroUShort(start: NonZero<UShort, NonZeroU16In
 public fun stepBackwardUncheckedNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>, n: Int): NonZero<UShort, NonZeroU16Inner> = NonZero.newUnchecked<NonZeroU16Inner, UShort>(start.get().uncheckedSub(n.toUShort()))
 
 public fun stepForwardNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>, n: Int): NonZero<UShort, NonZeroU16Inner> {
-    if (NonZero.forwardChecked(start, n) == null) {
+    if (stepForwardCheckedNonZeroUShort(start, n) == null) {
         UShort.MAX_VALUE + 1u.toUShort()
     }
     return start.saturatingAdd(n.toUShort())
 }
 
 public fun stepBackwardNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>, n: Int): NonZero<UShort, NonZeroU16Inner> {
-    if (NonZero.backwardChecked(start, n) == null) {
+    if (stepBackwardCheckedNonZeroUShort(start, n) == null) {
         UShort.MIN_VALUE - 1u.toUShort()
     }
     return (NonZero.new<NonZeroU16Inner, UShort>(start.get().saturatingSub(n.toUShort())) ?: NonZero.MIN)
 }
 
 public fun stepForwardOverflowingNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>, n: Int): Pair<NonZero<UShort, NonZeroU16Inner>, Boolean> =
-    when (val matchVal = Step.forwardChecked(start, n)) {
+    when (val matchVal = stepForwardCheckedNonZeroUShort(start, n)) {
         null -> {
             Pair(NonZero.MAX, true)
         }
@@ -1079,7 +1289,7 @@ public fun stepForwardOverflowingNonZeroUShort(start: NonZero<UShort, NonZeroU16
     }
 
 public fun stepBackwardOverflowingNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>, n: Int): Pair<NonZero<UShort, NonZeroU16Inner>, Boolean> =
-    when (val matchVal = Step.backwardChecked(start, n)) {
+    when (val matchVal = stepBackwardCheckedNonZeroUShort(start, n)) {
         null -> {
             Pair(NonZero.MIN, true)
         }
@@ -1131,21 +1341,21 @@ public fun stepForwardUncheckedNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>
 public fun stepBackwardUncheckedNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, n: Int): NonZero<UInt, NonZeroU32Inner> = NonZero.newUnchecked<NonZeroU32Inner, UInt>(start.get().uncheckedSub(n.toUInt()))
 
 public fun stepForwardNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, n: Int): NonZero<UInt, NonZeroU32Inner> {
-    if (NonZero.forwardChecked(start, n) == null) {
+    if (stepForwardCheckedNonZeroUInt(start, n) == null) {
         UInt.MAX_VALUE + 1u
     }
     return start.saturatingAdd(n.toUInt())
 }
 
 public fun stepBackwardNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, n: Int): NonZero<UInt, NonZeroU32Inner> {
-    if (NonZero.backwardChecked(start, n) == null) {
+    if (stepBackwardCheckedNonZeroUInt(start, n) == null) {
         UInt.MIN_VALUE - 1u
     }
     return (NonZero.new<NonZeroU32Inner, UInt>(start.get().saturatingSub(n.toUInt())) ?: NonZero.MIN)
 }
 
 public fun stepForwardOverflowingNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, n: Int): Pair<NonZero<UInt, NonZeroU32Inner>, Boolean> =
-    when (val matchVal = Step.forwardChecked(start, n)) {
+    when (val matchVal = stepForwardCheckedNonZeroUInt(start, n)) {
         null -> {
             Pair(NonZero.MAX, true)
         }
@@ -1156,7 +1366,7 @@ public fun stepForwardOverflowingNonZeroUInt(start: NonZero<UInt, NonZeroU32Inne
     }
 
 public fun stepBackwardOverflowingNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, n: Int): Pair<NonZero<UInt, NonZeroU32Inner>, Boolean> =
-    when (val matchVal = Step.backwardChecked(start, n)) {
+    when (val matchVal = stepBackwardCheckedNonZeroUInt(start, n)) {
         null -> {
             Pair(NonZero.MIN, true)
         }
@@ -1208,21 +1418,21 @@ public fun stepForwardUncheckedNonZeroULong(start: NonZero<ULong, NonZeroU64Inne
 public fun stepBackwardUncheckedNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, n: Int): NonZero<ULong, NonZeroU64Inner> = NonZero.newUnchecked<NonZeroU64Inner, ULong>(start.get().uncheckedSub(n.toULong()))
 
 public fun stepForwardNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, n: Int): NonZero<ULong, NonZeroU64Inner> {
-    if (NonZero.forwardChecked(start, n) == null) {
+    if (stepForwardCheckedNonZeroULong(start, n) == null) {
         ULong.MAX_VALUE + 1uL
     }
     return start.saturatingAdd(n.toULong())
 }
 
 public fun stepBackwardNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, n: Int): NonZero<ULong, NonZeroU64Inner> {
-    if (NonZero.backwardChecked(start, n) == null) {
+    if (stepBackwardCheckedNonZeroULong(start, n) == null) {
         ULong.MIN_VALUE - 1uL
     }
     return (NonZero.new<NonZeroU64Inner, ULong>(start.get().saturatingSub(n.toULong())) ?: NonZero.MIN)
 }
 
 public fun stepForwardOverflowingNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, n: Int): Pair<NonZero<ULong, NonZeroU64Inner>, Boolean> =
-    when (val matchVal = Step.forwardChecked(start, n)) {
+    when (val matchVal = stepForwardCheckedNonZeroULong(start, n)) {
         null -> {
             Pair(NonZero.MAX, true)
         }
@@ -1233,7 +1443,7 @@ public fun stepForwardOverflowingNonZeroULong(start: NonZero<ULong, NonZeroU64In
     }
 
 public fun stepBackwardOverflowingNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, n: Int): Pair<NonZero<ULong, NonZeroU64Inner>, Boolean> =
-    when (val matchVal = Step.backwardChecked(start, n)) {
+    when (val matchVal = stepBackwardCheckedNonZeroULong(start, n)) {
         null -> {
             Pair(NonZero.MIN, true)
         }
@@ -1285,21 +1495,21 @@ public fun stepForwardUncheckedNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>
 public fun stepBackwardUncheckedNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int): NonZero<Int, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Int>(start.get().uncheckedSub(n))
 
 public fun stepForwardNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int): NonZero<Int, NonZeroUsizeInner> {
-    if (NonZero.forwardChecked(start, n) == null) {
+    if (stepForwardCheckedNonZeroInt(start, n) == null) {
         Int.MAX_VALUE + 1
     }
     return start.saturatingAdd(n)
 }
 
 public fun stepBackwardNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int): NonZero<Int, NonZeroUsizeInner> {
-    if (NonZero.backwardChecked(start, n) == null) {
+    if (stepBackwardCheckedNonZeroInt(start, n) == null) {
         0 - 1
     }
     return (NonZero.new<NonZeroUsizeInner, Int>(start.get().saturatingSub(n)) ?: NonZero.MIN)
 }
 
 public fun stepForwardOverflowingNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int): Pair<NonZero<Int, NonZeroUsizeInner>, Boolean> =
-    when (val matchVal = Step.forwardChecked(start, n)) {
+    when (val matchVal = stepForwardCheckedNonZeroInt(start, n)) {
         null -> {
             Pair(NonZero.MAX, true)
         }
@@ -1310,7 +1520,7 @@ public fun stepForwardOverflowingNonZeroInt(start: NonZero<Int, NonZeroUsizeInne
     }
 
 public fun stepBackwardOverflowingNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int): Pair<NonZero<Int, NonZeroUsizeInner>, Boolean> =
-    when (val matchVal = Step.backwardChecked(start, n)) {
+    when (val matchVal = stepBackwardCheckedNonZeroInt(start, n)) {
         null -> {
             Pair(NonZero.MIN, true)
         }
@@ -1362,21 +1572,21 @@ public fun stepForwardUncheckedNonZeroU128(start: NonZero<U128, NonZeroU128Inner
 public fun stepBackwardUncheckedNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: Int): NonZero<U128, NonZeroU128Inner> = NonZero.newUnchecked<NonZeroU128Inner, U128>(start.get().uncheckedSub(U128.fromInt(n)))
 
 public fun stepForwardNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: Int): NonZero<U128, NonZeroU128Inner> {
-    if (NonZero.forwardChecked(start, n) == null) {
+    if (stepForwardCheckedNonZeroU128(start, n) == null) {
         U128.MAX_VALUE + U128(0x0uL, 0x1uL)
     }
     return start.saturatingAdd(U128.fromInt(n))
 }
 
 public fun stepBackwardNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: Int): NonZero<U128, NonZeroU128Inner> {
-    if (NonZero.backwardChecked(start, n) == null) {
+    if (stepBackwardCheckedNonZeroU128(start, n) == null) {
         U128.MIN_VALUE - U128(0x0uL, 0x1uL)
     }
     return (NonZero.new<NonZeroU128Inner, U128>(start.get().saturatingSub(U128.fromInt(n))) ?: NonZero.MIN)
 }
 
 public fun stepForwardOverflowingNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: Int): Pair<NonZero<U128, NonZeroU128Inner>, Boolean> =
-    when (val matchVal = Step.forwardChecked(start, n)) {
+    when (val matchVal = stepForwardCheckedNonZeroU128(start, n)) {
         null -> {
             Pair(NonZero.MAX, true)
         }
@@ -1387,7 +1597,7 @@ public fun stepForwardOverflowingNonZeroU128(start: NonZero<U128, NonZeroU128Inn
     }
 
 public fun stepBackwardOverflowingNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: Int): Pair<NonZero<U128, NonZeroU128Inner>, Boolean> =
-    when (val matchVal = Step.backwardChecked(start, n)) {
+    when (val matchVal = stepBackwardCheckedNonZeroU128(start, n)) {
         null -> {
             Pair(NonZero.MIN, true)
         }
@@ -1449,9 +1659,9 @@ public fun Char.Companion.stepsBetween(start: Char, end: Char): Pair<Int, Int?> 
 
 public fun Char.Companion.forwardChecked(start: Char, count: Int): Char? {
     val start1 = start.code.toUInt()
-    var res = (Step.forwardChecked(start1, count) ?: return null)
+    var res = (Char.forwardChecked(start1, count) ?: return null)
     if (start1 < 0xD800u && 0xD800 <= res) {
-        res = (Step.forwardChecked(res, 0x800) ?: return null)
+        res = (Char.forwardChecked(res, 0x800) ?: return null)
     }
     return if (res <= Char.MAX_VALUE.toUInt()) {
         // SAFETY: res is a valid unicode scalar
@@ -1464,9 +1674,9 @@ public fun Char.Companion.forwardChecked(start: Char, count: Int): Char? {
 
 public fun Char.Companion.backwardChecked(start: Char, count: Int): Char? {
     val start1 = start.code.toUInt()
-    var res = (Step.backwardChecked(start1, count) ?: return null)
+    var res = (Char.backwardChecked(start1, count) ?: return null)
     if (start1 >= 0xE000u && 0xE000 > res) {
-        res = (Step.backwardChecked(res, 0x800) ?: return null)
+        res = (Char.backwardChecked(res, 0x800) ?: return null)
     }
     // SAFETY: res is a valid unicode scalar
     // (below 0x110000 and not in 0xD800..0xE000)
@@ -1478,7 +1688,7 @@ public fun Char.Companion.backwardChecked(start: Char, count: Int): Char? {
 // yielded marginally simpler assembly, but none resulted in the same
 // loop -> arithmetic optimizations seen with the bare integers.
 public fun Char.Companion.forwardOverflowing(start: Char, count: Int): Pair<Char, Boolean> =
-    when (val matchVal = Step.forwardChecked(start, count)) {
+    when (val matchVal = Char.forwardChecked(start, count)) {
         null -> {
             Pair(Char.MAX, true)
         }
@@ -1489,7 +1699,7 @@ public fun Char.Companion.forwardOverflowing(start: Char, count: Int): Pair<Char
     }
 
 public fun Char.Companion.backwardOverflowing(start: Char, count: Int): Pair<Char, Boolean> =
-    when (val matchVal = Step.backwardChecked(start, count)) {
+    when (val matchVal = Char.backwardChecked(start, count)) {
         null -> {
             Pair(Char.MIN, true)
         }
@@ -1503,11 +1713,11 @@ public fun Char.Companion.forwardUnchecked(start: Char, count: Int): Char {
     val start1 = start.code.toUInt()
     // SAFETY: the caller must guarantee that this doesn't overflow
     // the range of values for a char.
-    var res = Step.forwardUnchecked(start1, count)
+    var res = Char.forwardUnchecked(start1, count)
     if (start1 < 0xD800u && 0xD800 <= res) {
         // SAFETY: the caller must guarantee that this doesn't overflow
         // the range of values for a char.
-        res = Step.forwardUnchecked(res, 0x800)
+        res = Char.forwardUnchecked(res, 0x800)
     }
     // SAFETY: because of the previous contract, this is guaranteed
     // by the caller to be a valid char.
@@ -1518,26 +1728,26 @@ public fun Char.Companion.backwardUnchecked(start: Char, count: Int): Char {
     val start1 = start.code.toUInt()
     // SAFETY: the caller must guarantee that this doesn't overflow
     // the range of values for a char.
-    var res = Step.backwardUnchecked(start1, count)
+    var res = Char.backwardUnchecked(start1, count)
     if (start1 >= 0xE000u && 0xE000 > res) {
         // SAFETY: the caller must guarantee that this doesn't overflow
         // the range of values for a char.
-        res = Step.backwardUnchecked(res, 0x800)
+        res = Char.backwardUnchecked(res, 0x800)
     }
     // SAFETY: because of the previous contract, this is guaranteed
     // by the caller to be a valid char.
     return res.toInt().toChar()
 }
 
-public fun stepStepsBetweenAsciiChar(start: AsciiChar, end: AsciiChar): Pair<Int, Int?> = Step.stepsBetween(start.toU8(), end.toU8())
+public fun stepStepsBetweenAsciiChar(start: AsciiChar, end: AsciiChar): Pair<Int, Int?> = stepStepsBetweenAsciiChar(start.toU8(), end.toU8())
 
 public fun stepForwardCheckedAsciiChar(start: AsciiChar, count: Int): AsciiChar? {
-    val end = (Step.forwardChecked(start.toU8(), count) ?: return null)
+    val end = (stepForwardCheckedAsciiChar(start.toU8(), count) ?: return null)
     return AsciiChar.fromU8(end)
 }
 
 public fun stepBackwardCheckedAsciiChar(start: AsciiChar, count: Int): AsciiChar? {
-    val end = (Step.backwardChecked(start.toU8(), count) ?: return null)
+    val end = (stepBackwardCheckedAsciiChar(start.toU8(), count) ?: return null)
     // SAFETY: Values below that of a valid ASCII character are also valid ASCII
     return AsciiChar.fromU8Unchecked(end)
 }
@@ -1559,7 +1769,7 @@ public fun stepBackwardOverflowingAsciiChar(start: AsciiChar, count: Int): Pair<
 public fun stepForwardUncheckedAsciiChar(start: AsciiChar, count: Int): AsciiChar {
     // SAFETY: Caller asserts that result is a valid ASCII character,
     // and therefore it is a valid u8.
-    val end = Step.forwardUnchecked(start.toU8(), count)
+    val end = stepForwardUncheckedAsciiChar(start.toU8(), count)
     // SAFETY: Caller asserts that result is a valid ASCII character.
     return AsciiChar.fromU8Unchecked(end)
 }
@@ -1567,7 +1777,7 @@ public fun stepForwardUncheckedAsciiChar(start: AsciiChar, count: Int): AsciiCha
 public fun stepBackwardUncheckedAsciiChar(start: AsciiChar, count: Int): AsciiChar {
     // SAFETY: Caller asserts that result is a valid ASCII character,
     // and therefore it is a valid u8.
-    val end = Step.backwardUnchecked(start.toU8(), count)
+    val end = stepBackwardUncheckedAsciiChar(start.toU8(), count)
     // SAFETY: Caller asserts that result is a valid ASCII character.
     return AsciiChar.fromU8Unchecked(end)
 }
