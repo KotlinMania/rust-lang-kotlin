@@ -128,10 +128,10 @@ public fun <U, T> Pair<U, T>.cmp(other: Pair<U, T>): Ordering =
 
 public fun <U, T> defaultUT(defaultUFn: () -> U, defaultTFn: () -> T): Pair<U, T> =
     Pair(run {
-        val x: U = defaultUT()
+        val x: U = defaultUFn()
         x
     }, run {
-        val x1: T = defaultUT()
+        val x1: T = defaultTFn()
         x1
     })
 
@@ -297,13 +297,13 @@ public fun <V, U, T> Triple<V, U, T>.cmp(other: Triple<V, U, T>): Ordering =
 
 public fun <V, U, T> defaultVUT(defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): Triple<V, U, T> =
     Triple(run {
-        val x: V = defaultVUT()
+        val x: V = defaultVFn()
         x
     }, run {
-        val x1: U = defaultVUT()
+        val x1: U = defaultUFn()
         x1
     }, run {
-        val x2: T = defaultVUT()
+        val x2: T = defaultTFn()
         x2
     })
 
@@ -525,16 +525,16 @@ public fun <W, V, U, T> List<Any?>.cmp(other: List<Any?>): Ordering =
 
 public fun <W, V, U, T> defaultWVUT(defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
-        val x: W = defaultWVUT()
+        val x: W = defaultWFn()
         x
     }, run {
-        val x1: V = defaultWVUT()
+        val x1: V = defaultVFn()
         x1
     }, run {
-        val x2: U = defaultWVUT()
+        val x2: U = defaultUFn()
         x2
     }, run {
-        val x3: T = defaultWVUT()
+        val x3: T = defaultTFn()
         x3
     })
 
@@ -819,19 +819,19 @@ public fun <X, W, V, U, T> List<Any?>.cmpFromXWVUT(other: List<Any?>): Ordering 
 
 public fun <X, W, V, U, T> defaultXWVUT(defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
-        val x: X = defaultXWVUT()
+        val x: X = defaultXFn()
         x
     }, run {
-        val x1: W = defaultXWVUT()
+        val x1: W = defaultWFn()
         x1
     }, run {
-        val x2: V = defaultXWVUT()
+        val x2: V = defaultVFn()
         x2
     }, run {
-        val x3: U = defaultXWVUT()
+        val x3: U = defaultUFn()
         x3
     }, run {
-        val x4: T = defaultXWVUT()
+        val x4: T = defaultTFn()
         x4
     })
 
@@ -1174,22 +1174,22 @@ public fun <Y, X, W, V, U, T> List<Any?>.cmpFromYXWVUT(other: List<Any?>): Order
 
 public fun <Y, X, W, V, U, T> defaultYXWVUT(defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
-        val x: Y = defaultYXWVUT()
+        val x: Y = defaultYFn()
         x
     }, run {
-        val x1: X = defaultYXWVUT()
+        val x1: X = defaultXFn()
         x1
     }, run {
-        val x2: W = defaultYXWVUT()
+        val x2: W = defaultWFn()
         x2
     }, run {
-        val x3: V = defaultYXWVUT()
+        val x3: V = defaultVFn()
         x3
     }, run {
-        val x4: U = defaultYXWVUT()
+        val x4: U = defaultUFn()
         x4
     }, run {
-        val x5: T = defaultYXWVUT()
+        val x5: T = defaultTFn()
         x5
     })
 
@@ -1595,25 +1595,25 @@ public fun <Z, Y, X, W, V, U, T> List<Any?>.cmpFromZYXWVUT(other: List<Any?>): O
 
 public fun <Z, Y, X, W, V, U, T> defaultZYXWVUT(defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
-        val x: Z = defaultZYXWVUT()
+        val x: Z = defaultZFn()
         x
     }, run {
-        val x1: Y = defaultZYXWVUT()
+        val x1: Y = defaultYFn()
         x1
     }, run {
-        val x2: X = defaultZYXWVUT()
+        val x2: X = defaultXFn()
         x2
     }, run {
-        val x3: W = defaultZYXWVUT()
+        val x3: W = defaultWFn()
         x3
     }, run {
-        val x4: V = defaultZYXWVUT()
+        val x4: V = defaultVFn()
         x4
     }, run {
-        val x5: U = defaultZYXWVUT()
+        val x5: U = defaultUFn()
         x5
     }, run {
-        val x6: T = defaultZYXWVUT()
+        val x6: T = defaultTFn()
         x6
     })
 
@@ -2078,28 +2078,28 @@ public fun <A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromAZYXWVUT(other: List<Any?>
 
 public fun <A, Z, Y, X, W, V, U, T> defaultAZYXWVUT(defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
-        val x: A = defaultAZYXWVUT()
+        val x: A = defaultAFn()
         x
     }, run {
-        val x1: Z = defaultAZYXWVUT()
+        val x1: Z = defaultZFn()
         x1
     }, run {
-        val x2: Y = defaultAZYXWVUT()
+        val x2: Y = defaultYFn()
         x2
     }, run {
-        val x3: X = defaultAZYXWVUT()
+        val x3: X = defaultXFn()
         x3
     }, run {
-        val x4: W = defaultAZYXWVUT()
+        val x4: W = defaultWFn()
         x4
     }, run {
-        val x5: V = defaultAZYXWVUT()
+        val x5: V = defaultVFn()
         x5
     }, run {
-        val x6: U = defaultAZYXWVUT()
+        val x6: U = defaultUFn()
         x6
     }, run {
-        val x7: T = defaultAZYXWVUT()
+        val x7: T = defaultTFn()
         x7
     })
 
@@ -2623,31 +2623,31 @@ public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromBAZYXWVUT(other: List<A
 
 public fun <B, A, Z, Y, X, W, V, U, T> defaultBAZYXWVUT(defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
-        val x: B = defaultBAZYXWVUT()
+        val x: B = defaultBFn()
         x
     }, run {
-        val x1: A = defaultBAZYXWVUT()
+        val x1: A = defaultAFn()
         x1
     }, run {
-        val x2: Z = defaultBAZYXWVUT()
+        val x2: Z = defaultZFn()
         x2
     }, run {
-        val x3: Y = defaultBAZYXWVUT()
+        val x3: Y = defaultYFn()
         x3
     }, run {
-        val x4: X = defaultBAZYXWVUT()
+        val x4: X = defaultXFn()
         x4
     }, run {
-        val x5: W = defaultBAZYXWVUT()
+        val x5: W = defaultWFn()
         x5
     }, run {
-        val x6: V = defaultBAZYXWVUT()
+        val x6: V = defaultVFn()
         x6
     }, run {
-        val x7: U = defaultBAZYXWVUT()
+        val x7: U = defaultUFn()
         x7
     }, run {
-        val x8: T = defaultBAZYXWVUT()
+        val x8: T = defaultTFn()
         x8
     })
 
@@ -3230,34 +3230,34 @@ public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromCBAZYXWVUT(other: Li
 
 public fun <C, B, A, Z, Y, X, W, V, U, T> defaultCBAZYXWVUT(defaultCFn: () -> C, defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
-        val x: C = defaultCBAZYXWVUT()
+        val x: C = defaultCFn()
         x
     }, run {
-        val x1: B = defaultCBAZYXWVUT()
+        val x1: B = defaultBFn()
         x1
     }, run {
-        val x2: A = defaultCBAZYXWVUT()
+        val x2: A = defaultAFn()
         x2
     }, run {
-        val x3: Z = defaultCBAZYXWVUT()
+        val x3: Z = defaultZFn()
         x3
     }, run {
-        val x4: Y = defaultCBAZYXWVUT()
+        val x4: Y = defaultYFn()
         x4
     }, run {
-        val x5: X = defaultCBAZYXWVUT()
+        val x5: X = defaultXFn()
         x5
     }, run {
-        val x6: W = defaultCBAZYXWVUT()
+        val x6: W = defaultWFn()
         x6
     }, run {
-        val x7: V = defaultCBAZYXWVUT()
+        val x7: V = defaultVFn()
         x7
     }, run {
-        val x8: U = defaultCBAZYXWVUT()
+        val x8: U = defaultUFn()
         x8
     }, run {
-        val x9: T = defaultCBAZYXWVUT()
+        val x9: T = defaultTFn()
         x9
     })
 
@@ -3899,37 +3899,37 @@ public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromDCBAZYXWVUT(other
 
 public fun <D, C, B, A, Z, Y, X, W, V, U, T> defaultDCBAZYXWVUT(defaultDFn: () -> D, defaultCFn: () -> C, defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
-        val x: D = defaultDCBAZYXWVUT()
+        val x: D = defaultDFn()
         x
     }, run {
-        val x1: C = defaultDCBAZYXWVUT()
+        val x1: C = defaultCFn()
         x1
     }, run {
-        val x2: B = defaultDCBAZYXWVUT()
+        val x2: B = defaultBFn()
         x2
     }, run {
-        val x3: A = defaultDCBAZYXWVUT()
+        val x3: A = defaultAFn()
         x3
     }, run {
-        val x4: Z = defaultDCBAZYXWVUT()
+        val x4: Z = defaultZFn()
         x4
     }, run {
-        val x5: Y = defaultDCBAZYXWVUT()
+        val x5: Y = defaultYFn()
         x5
     }, run {
-        val x6: X = defaultDCBAZYXWVUT()
+        val x6: X = defaultXFn()
         x6
     }, run {
-        val x7: W = defaultDCBAZYXWVUT()
+        val x7: W = defaultWFn()
         x7
     }, run {
-        val x8: V = defaultDCBAZYXWVUT()
+        val x8: V = defaultVFn()
         x8
     }, run {
-        val x9: U = defaultDCBAZYXWVUT()
+        val x9: U = defaultUFn()
         x9
     }, run {
-        val x10: T = defaultDCBAZYXWVUT()
+        val x10: T = defaultTFn()
         x10
     })
 
@@ -4630,40 +4630,40 @@ public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromEDCBAZYXWVUT(o
 
 public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> defaultEDCBAZYXWVUT(defaultEFn: () -> E, defaultDFn: () -> D, defaultCFn: () -> C, defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
-        val x: E = defaultEDCBAZYXWVUT()
+        val x: E = defaultEFn()
         x
     }, run {
-        val x1: D = defaultEDCBAZYXWVUT()
+        val x1: D = defaultDFn()
         x1
     }, run {
-        val x2: C = defaultEDCBAZYXWVUT()
+        val x2: C = defaultCFn()
         x2
     }, run {
-        val x3: B = defaultEDCBAZYXWVUT()
+        val x3: B = defaultBFn()
         x3
     }, run {
-        val x4: A = defaultEDCBAZYXWVUT()
+        val x4: A = defaultAFn()
         x4
     }, run {
-        val x5: Z = defaultEDCBAZYXWVUT()
+        val x5: Z = defaultZFn()
         x5
     }, run {
-        val x6: Y = defaultEDCBAZYXWVUT()
+        val x6: Y = defaultYFn()
         x6
     }, run {
-        val x7: X = defaultEDCBAZYXWVUT()
+        val x7: X = defaultXFn()
         x7
     }, run {
-        val x8: W = defaultEDCBAZYXWVUT()
+        val x8: W = defaultWFn()
         x8
     }, run {
-        val x9: V = defaultEDCBAZYXWVUT()
+        val x9: V = defaultVFn()
         x9
     }, run {
-        val x10: U = defaultEDCBAZYXWVUT()
+        val x10: U = defaultUFn()
         x10
     }, run {
-        val x11: T = defaultEDCBAZYXWVUT()
+        val x11: T = defaultTFn()
         x11
     })
 

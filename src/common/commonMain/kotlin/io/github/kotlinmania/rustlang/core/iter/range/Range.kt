@@ -22,8 +22,6 @@ import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroU32Inner
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroU64Inner
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroU8Inner
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
-import io.github.kotlinmania.rustlang.core.num.nonzero.MAX
-import io.github.kotlinmania.rustlang.core.num.nonzero.MIN
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
 import io.github.kotlinmania.rustlang.core.num.nonzero.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.overflowingAdd
@@ -1197,13 +1195,13 @@ public fun stepBackwardNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>, n: In
     if (stepBackwardCheckedNonZeroUByte(start, n) == null) {
         UByte.MIN_VALUE - 1u.toUByte()
     }
-    return (NonZero.new<NonZeroU8Inner, UByte>(start.get().saturatingSub(n.toUByte())) ?: NonZero.MIN)
+    return (NonZero.new<NonZeroU8Inner, UByte>(start.get().saturatingSub(n.toUByte())) ?: NonZero.newUnchecked<NonZeroU8Inner, UByte>(1u.toUByte()))
 }
 
 public fun stepForwardOverflowingNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>, n: Int): Pair<NonZero<UByte, NonZeroU8Inner>, Boolean> =
     when (val matchVal = stepForwardCheckedNonZeroUByte(start, n)) {
         null -> {
-            Pair(NonZero.MAX, true)
+            Pair(NonZero.newUnchecked<NonZeroU8Inner, UByte>(UByte.MAX_VALUE), true)
         }
         else -> {
             val s = matchVal
@@ -1214,7 +1212,7 @@ public fun stepForwardOverflowingNonZeroUByte(start: NonZero<UByte, NonZeroU8Inn
 public fun stepBackwardOverflowingNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>, n: Int): Pair<NonZero<UByte, NonZeroU8Inner>, Boolean> =
     when (val matchVal = stepBackwardCheckedNonZeroUByte(start, n)) {
         null -> {
-            Pair(NonZero.MIN, true)
+            Pair(NonZero.newUnchecked<NonZeroU8Inner, UByte>(1u.toUByte()), true)
         }
         else -> {
             val s = matchVal
@@ -1274,13 +1272,13 @@ public fun stepBackwardNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>, n:
     if (stepBackwardCheckedNonZeroUShort(start, n) == null) {
         UShort.MIN_VALUE - 1u.toUShort()
     }
-    return (NonZero.new<NonZeroU16Inner, UShort>(start.get().saturatingSub(n.toUShort())) ?: NonZero.MIN)
+    return (NonZero.new<NonZeroU16Inner, UShort>(start.get().saturatingSub(n.toUShort())) ?: NonZero.newUnchecked<NonZeroU16Inner, UShort>(1u.toUShort()))
 }
 
 public fun stepForwardOverflowingNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>, n: Int): Pair<NonZero<UShort, NonZeroU16Inner>, Boolean> =
     when (val matchVal = stepForwardCheckedNonZeroUShort(start, n)) {
         null -> {
-            Pair(NonZero.MAX, true)
+            Pair(NonZero.newUnchecked<NonZeroU16Inner, UShort>(UShort.MAX_VALUE), true)
         }
         else -> {
             val s = matchVal
@@ -1291,7 +1289,7 @@ public fun stepForwardOverflowingNonZeroUShort(start: NonZero<UShort, NonZeroU16
 public fun stepBackwardOverflowingNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>, n: Int): Pair<NonZero<UShort, NonZeroU16Inner>, Boolean> =
     when (val matchVal = stepBackwardCheckedNonZeroUShort(start, n)) {
         null -> {
-            Pair(NonZero.MIN, true)
+            Pair(NonZero.newUnchecked<NonZeroU16Inner, UShort>(1u.toUShort()), true)
         }
         else -> {
             val s = matchVal
@@ -1351,13 +1349,13 @@ public fun stepBackwardNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, n: Int
     if (stepBackwardCheckedNonZeroUInt(start, n) == null) {
         UInt.MIN_VALUE - 1u
     }
-    return (NonZero.new<NonZeroU32Inner, UInt>(start.get().saturatingSub(n.toUInt())) ?: NonZero.MIN)
+    return (NonZero.new<NonZeroU32Inner, UInt>(start.get().saturatingSub(n.toUInt())) ?: NonZero.newUnchecked<NonZeroU32Inner, UInt>(1u))
 }
 
 public fun stepForwardOverflowingNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, n: Int): Pair<NonZero<UInt, NonZeroU32Inner>, Boolean> =
     when (val matchVal = stepForwardCheckedNonZeroUInt(start, n)) {
         null -> {
-            Pair(NonZero.MAX, true)
+            Pair(NonZero.newUnchecked<NonZeroU32Inner, UInt>(UInt.MAX_VALUE), true)
         }
         else -> {
             val s = matchVal
@@ -1368,7 +1366,7 @@ public fun stepForwardOverflowingNonZeroUInt(start: NonZero<UInt, NonZeroU32Inne
 public fun stepBackwardOverflowingNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, n: Int): Pair<NonZero<UInt, NonZeroU32Inner>, Boolean> =
     when (val matchVal = stepBackwardCheckedNonZeroUInt(start, n)) {
         null -> {
-            Pair(NonZero.MIN, true)
+            Pair(NonZero.newUnchecked<NonZeroU32Inner, UInt>(1u), true)
         }
         else -> {
             val s = matchVal
@@ -1428,13 +1426,13 @@ public fun stepBackwardNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, n: I
     if (stepBackwardCheckedNonZeroULong(start, n) == null) {
         ULong.MIN_VALUE - 1uL
     }
-    return (NonZero.new<NonZeroU64Inner, ULong>(start.get().saturatingSub(n.toULong())) ?: NonZero.MIN)
+    return (NonZero.new<NonZeroU64Inner, ULong>(start.get().saturatingSub(n.toULong())) ?: NonZero.newUnchecked<NonZeroU64Inner, ULong>(1uL))
 }
 
 public fun stepForwardOverflowingNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, n: Int): Pair<NonZero<ULong, NonZeroU64Inner>, Boolean> =
     when (val matchVal = stepForwardCheckedNonZeroULong(start, n)) {
         null -> {
-            Pair(NonZero.MAX, true)
+            Pair(NonZero.newUnchecked<NonZeroU64Inner, ULong>(ULong.MAX_VALUE), true)
         }
         else -> {
             val s = matchVal
@@ -1445,7 +1443,7 @@ public fun stepForwardOverflowingNonZeroULong(start: NonZero<ULong, NonZeroU64In
 public fun stepBackwardOverflowingNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, n: Int): Pair<NonZero<ULong, NonZeroU64Inner>, Boolean> =
     when (val matchVal = stepBackwardCheckedNonZeroULong(start, n)) {
         null -> {
-            Pair(NonZero.MIN, true)
+            Pair(NonZero.newUnchecked<NonZeroU64Inner, ULong>(1uL), true)
         }
         else -> {
             val s = matchVal
@@ -1505,13 +1503,13 @@ public fun stepBackwardNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int
     if (stepBackwardCheckedNonZeroInt(start, n) == null) {
         0 - 1
     }
-    return (NonZero.new<NonZeroUsizeInner, Int>(start.get().saturatingSub(n)) ?: NonZero.MIN)
+    return (NonZero.new<NonZeroUsizeInner, Int>(start.get().saturatingSub(n)) ?: NonZero.newUnchecked<NonZeroUsizeInner, Int>(1))
 }
 
 public fun stepForwardOverflowingNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int): Pair<NonZero<Int, NonZeroUsizeInner>, Boolean> =
     when (val matchVal = stepForwardCheckedNonZeroInt(start, n)) {
         null -> {
-            Pair(NonZero.MAX, true)
+            Pair(NonZero.newUnchecked<NonZeroUsizeInner, Int>(Int.MAX_VALUE), true)
         }
         else -> {
             val s = matchVal
@@ -1522,7 +1520,7 @@ public fun stepForwardOverflowingNonZeroInt(start: NonZero<Int, NonZeroUsizeInne
 public fun stepBackwardOverflowingNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int): Pair<NonZero<Int, NonZeroUsizeInner>, Boolean> =
     when (val matchVal = stepBackwardCheckedNonZeroInt(start, n)) {
         null -> {
-            Pair(NonZero.MIN, true)
+            Pair(NonZero.newUnchecked<NonZeroUsizeInner, Int>(1), true)
         }
         else -> {
             val s = matchVal
@@ -1582,13 +1580,13 @@ public fun stepBackwardNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: In
     if (stepBackwardCheckedNonZeroU128(start, n) == null) {
         U128.MIN_VALUE - U128(0x0uL, 0x1uL)
     }
-    return (NonZero.new<NonZeroU128Inner, U128>(start.get().saturatingSub(U128.fromInt(n))) ?: NonZero.MIN)
+    return (NonZero.new<NonZeroU128Inner, U128>(start.get().saturatingSub(U128.fromInt(n))) ?: NonZero.newUnchecked<NonZeroU128Inner, U128>(U128.ONE))
 }
 
 public fun stepForwardOverflowingNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: Int): Pair<NonZero<U128, NonZeroU128Inner>, Boolean> =
     when (val matchVal = stepForwardCheckedNonZeroU128(start, n)) {
         null -> {
-            Pair(NonZero.MAX, true)
+            Pair(NonZero.newUnchecked<NonZeroU128Inner, U128>(U128.MAX_VALUE), true)
         }
         else -> {
             val s = matchVal
@@ -1599,7 +1597,7 @@ public fun stepForwardOverflowingNonZeroU128(start: NonZero<U128, NonZeroU128Inn
 public fun stepBackwardOverflowingNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: Int): Pair<NonZero<U128, NonZeroU128Inner>, Boolean> =
     when (val matchVal = stepBackwardCheckedNonZeroU128(start, n)) {
         null -> {
-            Pair(NonZero.MIN, true)
+            Pair(NonZero.newUnchecked<NonZeroU128Inner, U128>(U128.ONE), true)
         }
         else -> {
             val s = matchVal
