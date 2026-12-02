@@ -13,9 +13,6 @@ import io.github.kotlinmania.rustlang.core.iter.traits.marker.TrustedStep
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.component6
-import io.github.kotlinmania.rustlang.core.mem.component7
-import io.github.kotlinmania.rustlang.core.mem.component8
 import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
 import io.github.kotlinmania.rustlang.core.net.displaybuffer.DisplayBuffer
 import io.github.kotlinmania.rustlang.core.num.fromBeUShort
@@ -1432,7 +1429,15 @@ public open class Ipv6Addr(
     public open fun segments(): UShortArray {
         // All elements in `self.octets` must be big endian.
         // SAFETY: `[UByte; 16]` is always safe to reinterpret to `[UShort; 8]`.
-        val (a, b, c, d, e, f, g, h) = transmuteWithLayouts<UByteArray, UShortArray>(this.octets, UnresolvedTypeLayout<UByteArray>(), PrimitiveArrayLayouts.uShortArray((8).toInt()))
+        val sliceVal = transmuteWithLayouts<UByteArray, UShortArray>(this.octets, UnresolvedTypeLayout<UByteArray>(), PrimitiveArrayLayouts.uShortArray((8).toInt()))
+        val a = sliceVal[0]
+        val b = sliceVal[1]
+        val c = sliceVal[2]
+        val d = sliceVal[3]
+        val e = sliceVal[4]
+        val f = sliceVal[5]
+        val g = sliceVal[6]
+        val h = sliceVal[7]
         // We want native endian u16
         return listOf(fromBeUShort(a), fromBeUShort(b), fromBeUShort(c), fromBeUShort(d), fromBeUShort(e), fromBeUShort(f), fromBeUShort(g), fromBeUShort(h))
     }
@@ -2285,8 +2290,15 @@ public open class Ipv6Addr(
          * ```
          */
         public fun fromSegments(segments: UShortArray): Ipv6Addr {
-            val (a, b, c, d, e, f, g, h) = segments
-            return Ipv6Addr.new(a, b, c, d, e.toUShort(), f, g, h)
+            val a = segments[0]
+            val b = segments[1]
+            val c = segments[2]
+            val d = segments[3]
+            val e = segments[4]
+            val f = segments[5]
+            val g = segments[6]
+            val h = segments[7]
+            return Ipv6Addr.new(a, b, c, d, e, f, g, h)
         }
 
         /**
@@ -2347,8 +2359,15 @@ public open class Ipv6Addr(
          * ```
          */
         public fun from(segments: UShortArray): Ipv6Addr {
-            val (a, b, c, d, e, f, g, h) = segments
-            return Ipv6Addr.new(a, b, c, d, e.toUShort(), f, g, h)
+            val a = segments[0]
+            val b = segments[1]
+            val c = segments[2]
+            val d = segments[3]
+            val e = segments[4]
+            val f = segments[5]
+            val g = segments[6]
+            val h = segments[7]
+            return Ipv6Addr.new(a, b, c, d, e, f, g, h)
         }
     }
 }

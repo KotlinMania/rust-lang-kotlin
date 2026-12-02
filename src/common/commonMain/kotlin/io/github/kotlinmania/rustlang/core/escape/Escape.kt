@@ -1,6 +1,7 @@
 // port-lint: source escape.rs
 package io.github.kotlinmania.rustlang.core.escape
 
+import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
 import io.github.kotlinmania.rustlang.core.convert.num.from
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBackBy
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBy
@@ -16,17 +17,17 @@ import io.github.kotlinmania.rustlang.core.str.len
 
 // Helper code for character escaping.
 
-public val HEX_DIGITS: List<io.github.kotlinmania.rustlang.core.ascii.Char> = "0123456789abcdef".encodeToByteArray().asAscii().unwrap()
+public val HEX_DIGITS: List<AsciiChar> = "0123456789abcdef".encodeToByteArray().asAscii().unwrap()
 
 /**
  * Escapes a character with `\x` representation.
  *
  * Returns a buffer with the escaped representation and its corresponding range.
  */
-public fun backslash(a: io.github.kotlinmania.rustlang.core.ascii.Char, n: Int = 0): Pair<List<io.github.kotlinmania.rustlang.core.ascii.Char>, Range<UByte>> {
+public fun backslash(a: AsciiChar, n: Int = 0): Pair<List<AsciiChar>, Range<UByte>> {
     check(n >= 2)
-    val output = MutableList(n) { io.github.kotlinmania.rustlang.core.ascii.Char.Null }
-    output[0] = io.github.kotlinmania.rustlang.core.ascii.Char.ReverseSolidus
+    val output = MutableList(n) { AsciiChar.Null }
+    output[0] = AsciiChar.ReverseSolidus
     output[1] = a
     return Pair(output, 0 until 2)
 }
@@ -36,13 +37,13 @@ public fun backslash(a: io.github.kotlinmania.rustlang.core.ascii.Char, n: Int =
  *
  * Returns a buffer with the escaped representation and its corresponding range.
  */
-public fun hexEscape(byte: UByte, n: Int = 0): Pair<List<io.github.kotlinmania.rustlang.core.ascii.Char>, Range<UByte>> {
+public fun hexEscape(byte: UByte, n: Int = 0): Pair<List<AsciiChar>, Range<UByte>> {
     check(n >= 4)
-    val output = MutableList(n) { io.github.kotlinmania.rustlang.core.ascii.Char.Null }
+    val output = MutableList(n) { AsciiChar.Null }
     val hi = HEX_DIGITS[((byte.toUInt() shr 4).toUByte()).toInt()]
     val lo = HEX_DIGITS[(byte and 0xfu.toUByte()).toInt()]
-    output[0] = io.github.kotlinmania.rustlang.core.ascii.Char.ReverseSolidus
-    output[1] = io.github.kotlinmania.rustlang.core.ascii.Char.SmallX
+    output[0] = AsciiChar.ReverseSolidus
+    output[1] = AsciiChar.SmallX
     output[2] = hi
     output[3] = lo
     return Pair(output, 0 until 4)
@@ -51,9 +52,9 @@ public fun hexEscape(byte: UByte, n: Int = 0): Pair<List<io.github.kotlinmania.r
 /**
  * Returns a buffer with the verbatim character and its corresponding range.
  */
-public fun verbatim(a: io.github.kotlinmania.rustlang.core.ascii.Char, n: Int = 0): Pair<List<io.github.kotlinmania.rustlang.core.ascii.Char>, Range<UByte>> {
+public fun verbatim(a: AsciiChar, n: Int = 0): Pair<List<AsciiChar>, Range<UByte>> {
     check(n >= 1)
-    val output = MutableList(n) { io.github.kotlinmania.rustlang.core.ascii.Char.Null }
+    val output = MutableList(n) { AsciiChar.Null }
     output[0] = a
     return Pair(output, 0 until 1)
 }
@@ -63,24 +64,20 @@ public fun verbatim(a: io.github.kotlinmania.rustlang.core.ascii.Char, n: Int = 
  *
  * Returns a buffer with the escaped representation and its corresponding range.
  */
-public fun escapeAscii(byte: UByte, n: Int = 0): Pair<List<io.github.kotlinmania.rustlang.core.ascii.Char>, Range<UByte>> {
+public fun escapeAscii(byte: UByte, n: Int = 0): Pair<List<AsciiChar>, Range<UByte>> {
     check(n >= 4)
     return when (byte) {
-        9u.toUByte() -> backslash(io.github.kotlinmania.rustlang.core.ascii.Char.SmallT, n)
-        13u.toUByte() -> backslash(io.github.kotlinmania.rustlang.core.ascii.Char.SmallR, n)
-        10u.toUByte() -> backslash(io.github.kotlinmania.rustlang.core.ascii.Char.SmallN, n)
-        92u.toUByte() -> backslash(io.github.kotlinmania.rustlang.core.ascii.Char.ReverseSolidus, n)
-        39u.toUByte() -> backslash(io.github.kotlinmania.rustlang.core.ascii.Char.Apostrophe, n)
+        9u.toUByte() -> backslash(AsciiChar.SmallT, n)
+        13u.toUByte() -> backslash(AsciiChar.SmallR, n)
+        10u.toUByte() -> backslash(AsciiChar.SmallN, n)
+        92u.toUByte() -> backslash(AsciiChar.ReverseSolidus, n)
+        39u.toUByte() -> backslash(AsciiChar.Apostrophe, n)
         34u.toUByte() -> {
-            backslash(io.github.kotlinmania.rustlang.core.ascii.Char.QuotationMark, n)
+            backslash(AsciiChar.QuotationMark, n)
         }
         in 0x00u.toUByte()..0x1Fu.toUByte(), 0x7Fu.toUByte() -> hexEscape(byte, n)
         else ->
-            when (
-                val matchVal =
-                    io.github.kotlinmania.rustlang.core.ascii.Char
-                        .fromU8(byte)
-            ) {
+            when (val matchVal = AsciiChar.fromU8(byte)) {
                 null -> hexEscape(byte, n)
                 else -> {
                     val a = matchVal
@@ -95,28 +92,28 @@ public fun escapeAscii(byte: UByte, n: Int = 0): Pair<List<io.github.kotlinmania
  *
  * Returns a buffer with the escaped representation and its corresponding range.
  */
-public fun escapeUnicode(c: Char, n: Int = 0): Pair<List<io.github.kotlinmania.rustlang.core.ascii.Char>, Range<UByte>> {
+public fun escapeUnicode(c: Char, n: Int = 0): Pair<List<AsciiChar>, Range<UByte>> {
     check(n >= 10 && n < UByte.MAX_VALUE.toInt())
     val c1 = c.code.toUInt()
     // OR-ing `1` ensures that for `c == 0` the code computes that
     // one digit should be printed.
     val start = (c1 or 1u).leadingZeros().toInt() / 4 - 2
-    val output = MutableList(n) { io.github.kotlinmania.rustlang.core.ascii.Char.Null }
+    val output = MutableList(n) { AsciiChar.Null }
     output[3] = HEX_DIGITS[((c1 shr 20) and 15u).toInt()]
     output[4] = HEX_DIGITS[((c1 shr 16) and 15u).toInt()]
     output[5] = HEX_DIGITS[((c1 shr 12) and 15u).toInt()]
     output[6] = HEX_DIGITS[((c1 shr 8) and 15u).toInt()]
     output[7] = HEX_DIGITS[((c1 shr 4) and 15u).toInt()]
     output[8] = HEX_DIGITS[((c1 shr 0) and 15u).toInt()]
-    output[9] = io.github.kotlinmania.rustlang.core.ascii.Char.RightCurlyBracket
-    output[start + 0] = io.github.kotlinmania.rustlang.core.ascii.Char.ReverseSolidus
-    output[start + 1] = io.github.kotlinmania.rustlang.core.ascii.Char.SmallU
-    output[start + 2] = io.github.kotlinmania.rustlang.core.ascii.Char.LeftCurlyBracket
+    output[9] = AsciiChar.RightCurlyBracket
+    output[start + 0] = AsciiChar.ReverseSolidus
+    output[start + 1] = AsciiChar.SmallU
+    output[start + 2] = AsciiChar.LeftCurlyBracket
     return Pair(output, (start.toUByte()) until (n.toUByte()))
 }
 
 public open class MaybeEscapedCharacter(
-    public var escapeSeq: List<io.github.kotlinmania.rustlang.core.ascii.Char>? = null,
+    public var escapeSeq: List<AsciiChar>? = null,
     public var literal: Char? = null,
 )
 
@@ -192,7 +189,7 @@ public fun <Escaping> EscapeIterInner.Companion.new(data: MaybeEscapedCharacter,
     return EscapeIterInner<Escaping>(data = data, alive = alive, escaping = Unit)
 }
 
-public fun <Escaping> EscapeIterInner.Companion.backslash(c: io.github.kotlinmania.rustlang.core.ascii.Char, n: Int = 0): EscapeIterInner<Escaping> {
+public fun <Escaping> EscapeIterInner.Companion.backslash(c: AsciiChar, n: Int = 0): EscapeIterInner<Escaping> {
     val (escapeSeq, alive) = backslash(c, n)
     // SAFETY: `escapeSeq` contains an escape sequence in the range given by `alive`.
     return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = escapeSeq), alive, n)
@@ -212,7 +209,7 @@ public fun <Escaping> EscapeIterInner.Companion.unicode(c: Char, n: Int = 0): Es
 
 public fun <Escaping> EscapeIterInner.Companion.empty(n: Int = 0): EscapeIterInner<Escaping> {
     // SAFETY: `0 .. 0` ensures an empty escape sequence.
-    return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = List(n) { io.github.kotlinmania.rustlang.core.ascii.Char.Null }), 0 until 0, n)
+    return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = List(n) { AsciiChar.Null }), 0 until 0, n)
 }
 
 public fun <Escaping> EscapeIterInner<Escaping>.len(n: Int = 0): Int = Int.from(this.alive.end - this.alive.start)

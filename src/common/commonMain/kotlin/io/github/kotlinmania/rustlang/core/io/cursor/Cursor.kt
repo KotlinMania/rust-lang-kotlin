@@ -10,7 +10,6 @@ import io.github.kotlinmania.rustlang.core.io.error.Error
 import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
 import io.github.kotlinmania.rustlang.core.io.error.Result
 import io.github.kotlinmania.rustlang.core.io.error.SimpleMessage
-import io.github.kotlinmania.rustlang.core.io.error.WRITE_ALL_EOF
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
 import io.github.kotlinmania.rustlang.core.io.seek.SeekFrom
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
@@ -297,7 +296,7 @@ public fun sliceWriteAll(posMut: RustMutableReference<ULong>, slice: MutableList
             is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(tryResult.errValue())
         }
     return if (n < buf.size) {
-        RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(WRITE_ALL_EOF)
+        RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Error.WRITE_ALL_EOF)
     } else {
         RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Unit)
     }
@@ -315,7 +314,7 @@ public fun sliceWriteAllVectored(posMut: RustMutableReference<ULong>, slice: Mut
                 is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(tryResult.errValue())
             }
         if (n < buf.len()) {
-            return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(WRITE_ALL_EOF)
+            return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Error.WRITE_ALL_EOF)
         }
     }
     return RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Unit)

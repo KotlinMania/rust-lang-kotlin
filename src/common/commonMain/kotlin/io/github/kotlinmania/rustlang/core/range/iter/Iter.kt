@@ -17,6 +17,7 @@ import io.github.kotlinmania.rustlang.core.iter.range.sizeHint
 import io.github.kotlinmania.rustlang.core.mem.replace
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
+import io.github.kotlinmania.rustlang.core.ops.range.isEmpty
 import io.github.kotlinmania.rustlang.core.range.Range
 import io.github.kotlinmania.rustlang.core.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.range.RangeInclusive

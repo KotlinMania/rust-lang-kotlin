@@ -30,19 +30,19 @@ public open class Repr internal constructor(
 
     public open fun data(): ErrorData<Custom> =
         when (val matchVal = this.value) {
-            is Inner.Os<*> -> {
+            is ErrorData.Os<*> -> {
                 val (c) = matchVal
                 ErrorData.Os(c)
             }
-            is Inner.Simple<*> -> {
+            is ErrorData.Simple<*> -> {
                 val (k) = matchVal
                 ErrorData.Simple(k)
             }
-            is Inner.SimpleMessage<*> -> {
+            is ErrorData.SimpleMessage<*> -> {
                 val (m) = matchVal
                 ErrorData.SimpleMessage(m)
             }
-            is Inner.Custom<*> -> {
+            is ErrorData.Custom<*> -> {
                 val (m1) = matchVal
                 ErrorData.Custom(m1.customRef())
             }
@@ -50,19 +50,19 @@ public open class Repr internal constructor(
 
     public open fun dataMut(): ErrorData<Custom> =
         when (val matchVal = this.value) {
-            is Inner.Os<*> -> {
+            is ErrorData.Os<*> -> {
                 val (c) = matchVal
                 ErrorData.Os(c)
             }
-            is Inner.Simple<*> -> {
+            is ErrorData.Simple<*> -> {
                 val (k) = matchVal
                 ErrorData.Simple(k)
             }
-            is Inner.SimpleMessage<*> -> {
+            is ErrorData.SimpleMessage<*> -> {
                 val (m) = matchVal
                 ErrorData.SimpleMessage(m)
             }
-            is Inner.Custom<*> -> {
+            is ErrorData.Custom<*> -> {
                 val (m1) = matchVal
                 ErrorData.Custom(m1.customMut())
             }

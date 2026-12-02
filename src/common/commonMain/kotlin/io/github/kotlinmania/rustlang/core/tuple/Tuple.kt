@@ -1570,8 +1570,13 @@ public fun <Y, X, W, V, U, T> defaultYXWVUT(defaultYFn: () -> Y, defaultXFn: () 
     )
 
 public fun <T> fromTTTTTT(array: List<T>): List<Any?> {
-    val (Y, X, W, V, U, T) = array
-    return listOf(Y, X, W, V, U, T)
+    val y = array[0]
+    val x = array[1]
+    val w = array[2]
+    val v = array[3]
+    val u = array[4]
+    val t = array[5]
+    return listOf(y, x, w, v, u, t)
 }
 
 public fun <T> fromTArray6(tuple: List<Any?>): List<T> {
@@ -2118,8 +2123,14 @@ public fun <Z, Y, X, W, V, U, T> defaultZYXWVUT(defaultZFn: () -> Z, defaultYFn:
     )
 
 public fun <T> fromTTTTTTT(array: List<T>): List<Any?> {
-    val (Z, Y, X, W, V, U, T) = array
-    return listOf(Z, Y, X, W, V, U, T)
+    val z = array[0]
+    val y = array[1]
+    val x = array[2]
+    val w = array[3]
+    val v = array[4]
+    val u = array[5]
+    val t = array[6]
+    return listOf(z, y, x, w, v, u, t)
 }
 
 public fun <T> fromTArray7(tuple: List<Any?>): List<T> {
@@ -2746,8 +2757,15 @@ public fun <A, Z, Y, X, W, V, U, T> defaultAZYXWVUT(defaultAFn: () -> A, default
     )
 
 public fun <T> fromTTTTTTTT(array: List<T>): List<Any?> {
-    val (A, Z, Y, X, W, V, U, T) = array
-    return listOf(A, Z, Y, X, W, V, U, T)
+    val a = array[0]
+    val z = array[1]
+    val y = array[2]
+    val x = array[3]
+    val w = array[4]
+    val v = array[5]
+    val u = array[6]
+    val t = array[7]
+    return listOf(a, z, y, x, w, v, u, t)
 }
 
 public fun <T> fromTArray8(tuple: List<Any?>): List<T> {
@@ -3454,8 +3472,16 @@ public fun <B, A, Z, Y, X, W, V, U, T> defaultBAZYXWVUT(defaultBFn: () -> B, def
     )
 
 public fun <T> fromTTTTTTTTT(array: List<T>): List<Any?> {
-    val (B, A, Z, Y, X, W, V, U, T) = array
-    return listOf(B, A, Z, Y, X, W, V, U, T)
+    val b = array[0]
+    val a = array[1]
+    val z = array[2]
+    val y = array[3]
+    val x = array[4]
+    val w = array[5]
+    val v = array[6]
+    val u = array[7]
+    val t = array[8]
+    return listOf(b, a, z, y, x, w, v, u, t)
 }
 
 public fun <T> fromTArray9(tuple: List<Any?>): List<T> {
@@ -4242,8 +4268,17 @@ public fun <C, B, A, Z, Y, X, W, V, U, T> defaultCBAZYXWVUT(defaultCFn: () -> C,
     )
 
 public fun <T> fromTTTTTTTTTT(array: List<T>): List<Any?> {
-    val (C, B, A, Z, Y, X, W, V, U, T) = array
-    return listOf(C, B, A, Z, Y, X, W, V, U, T)
+    val c = array[0]
+    val b = array[1]
+    val a = array[2]
+    val z = array[3]
+    val y = array[4]
+    val x = array[5]
+    val w = array[6]
+    val v = array[7]
+    val u = array[8]
+    val t = array[9]
+    return listOf(c, b, a, z, y, x, w, v, u, t)
 }
 
 public fun <T> fromTArray10(tuple: List<Any?>): List<T> {
@@ -5110,8 +5145,18 @@ public fun <D, C, B, A, Z, Y, X, W, V, U, T> defaultDCBAZYXWVUT(defaultDFn: () -
     )
 
 public fun <T> fromTTTTTTTTTTT(array: List<T>): List<Any?> {
-    val (D, C, B, A, Z, Y, X, W, V, U, T) = array
-    return listOf(D, C, B, A, Z, Y, X, W, V, U, T)
+    val d = array[0]
+    val c = array[1]
+    val b = array[2]
+    val a = array[3]
+    val z = array[4]
+    val y = array[5]
+    val x = array[6]
+    val w = array[7]
+    val v = array[8]
+    val u = array[9]
+    val t = array[10]
+    return listOf(d, c, b, a, z, y, x, w, v, u, t)
 }
 
 public fun <T> fromTArray11(tuple: List<Any?>): List<T> {
@@ -6058,8 +6103,19 @@ public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> defaultEDCBAZYXWVUT(defaultEFn: 
     )
 
 public fun <T> fromTTTTTTTTTTTT(array: List<T>): List<Any?> {
-    val (E, D, C, B, A, Z, Y, X, W, V, U, T) = array
-    return listOf(E, D, C, B, A, Z, Y, X, W, V, U, T)
+    val e = array[0]
+    val d = array[1]
+    val c = array[2]
+    val b = array[3]
+    val a = array[4]
+    val z = array[5]
+    val y = array[6]
+    val x = array[7]
+    val w = array[8]
+    val v = array[9]
+    val u = array[10]
+    val t = array[11]
+    return listOf(e, d, c, b, a, z, y, x, w, v, u, t)
 }
 
 public fun <T> fromTArray12(tuple: List<Any?>): List<T> {

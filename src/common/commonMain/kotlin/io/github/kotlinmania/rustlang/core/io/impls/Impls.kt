@@ -1,13 +1,12 @@
 // port-lint: source io/impls.rs
 package io.github.kotlinmania.rustlang.core.io.impls
 
-import io.github.kotlinmania.rustlang.core.error.Error
 import io.github.kotlinmania.rustlang.core.fmt.Arguments
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedCursor
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.append
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.capacity
+import io.github.kotlinmania.rustlang.core.io.error.Error
 import io.github.kotlinmania.rustlang.core.io.error.Result
-import io.github.kotlinmania.rustlang.core.io.error.WRITE_ALL_EOF
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
 import io.github.kotlinmania.rustlang.core.io.write.defaultWriteFmt
 import io.github.kotlinmania.rustlang.core.mem.take
@@ -71,7 +70,7 @@ public fun MutableList<UByte>.writeAll(data: List<UByte>): Result<Unit> {
             is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(tryResult.errValue())
         } < data.size
     ) {
-        RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(WRITE_ALL_EOF)
+        RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Error.WRITE_ALL_EOF)
     } else {
         RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Unit)
     }
@@ -84,7 +83,7 @@ public fun MutableList<UByte>.writeAllVectored(bufs: MutableList<IoSlice>): Resu
                 is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(tryResult.errValue())
             } < buf.len()
         ) {
-            return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(WRITE_ALL_EOF)
+            return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Error.WRITE_ALL_EOF)
         }
     }
     return RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Unit)
@@ -122,7 +121,7 @@ public fun BorrowedCursor<UByte>.writeAll(buf: List<UByte>): Result<Unit> {
             is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(tryResult.errValue())
         } < buf.size
     ) {
-        RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(WRITE_ALL_EOF)
+        RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Error.WRITE_ALL_EOF)
     } else {
         RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Unit)
     }
@@ -135,7 +134,7 @@ public fun BorrowedCursor<UByte>.writeAllVectored(bufs: MutableList<IoSlice>): R
                 is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(tryResult.errValue())
             } < buf.len()
         ) {
-            return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(WRITE_ALL_EOF)
+            return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Error.WRITE_ALL_EOF)
         }
     }
     return RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.error.Error>(Unit)
