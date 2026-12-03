@@ -1756,9 +1756,40 @@ private fun nativePtrFromList(values: List<*>): MutPtr {
     }
 }
 
+private var nextObjectPtrAddr: Long = 0x4000_0000_0000_0000L
+private val objectPtrByAddr: MutableMap<Long, Any> = HashMap()
+private val objectPtrEntries: MutableList<Pair<Long, Any>> = ArrayList()
+
+private fun registerObjectPtr(obj: Any): Long {
+    for (i in 0 until objectPtrEntries.size) {
+        val entry = objectPtrEntries[i]
+        if (entry.second === obj) {
+            return entry.first
+        }
+    }
+    val addr = nextObjectPtrAddr
+    nextObjectPtrAddr += 8L
+    objectPtrByAddr[addr] = obj
+    objectPtrEntries.add(addr to obj)
+    return addr
+}
+
+private fun lookupObjectPtr(addr: Long): Any =
+    objectPtrByAddr[addr]
+        ?: throw IllegalStateException("Invalid object pointer address: 0x${addr.toULong().toString(16)}")
+
+@Suppress("UNCHECKED_CAST")
+public fun <T> rustDerefPtr(ptr: MutPtr): T =
+    lookupObjectPtr(ptr.rawAddress) as T
+
+@Suppress("UNCHECKED_CAST")
+public fun <T> rustDerefPtr(ptr: ConstPtr): T =
+    lookupObjectPtr(ptr.rawAddress) as T
+
 @OptIn(ExperimentalUnsignedTypes::class)
 public fun mutPtrFromRustCast(value: Any?): MutPtr =
     when (value) {
+        null -> MutPtr(0L, 0L)
         is ConstPtr -> MutPtr(value.rawAddress, value.rawMeta)
         is MutPtr -> MutPtr(value.rawAddress, value.rawMeta)
         is LinearSliceView<*> -> MutPtr(value.pointer.rawAddress, value.size.toLong())
@@ -1782,9 +1813,7 @@ public fun mutPtrFromRustCast(value: Any?): MutPtr =
                 AddressableArrayLocal.fromByteArray(bytes).let { MutPtr(it.rawAddress, it.length.toLong()) }
             }
         is List<*> -> nativePtrFromList(value)
-        else -> throw UnsupportedOperationException(
-            "Cannot convert ${value?.let { it::class.simpleName } ?: "null"} to raw native pointer",
-        )
+        else -> MutPtr(registerObjectPtr(value), 0L)
     }
 
 public fun constPtrFromRustCast(value: Any?): ConstPtr {
