@@ -1368,7 +1368,7 @@ public open class Ipv6Addr(
     public open fun segments(): UShortArray {
         // All elements in `self.octets` must be big endian.
         // SAFETY: `[UByte; 16]` is always safe to reinterpret to `[UShort; 8]`.
-        val sliceVal = transmuteWithLayouts<UByteArray, UShortArray>(this.octets, UnresolvedTypeLayout<UByteArray>(), PrimitiveArrayLayouts.uShortArray((8).toInt()))
+        val sliceVal = transmuteWithLayouts<UByteArray, UShortArray>(this.octets, PrimitiveArrayLayouts.uByteArray((16).toInt()), PrimitiveArrayLayouts.uShortArray((8).toInt()))
         val a = sliceVal[0]
         val b = sliceVal[1]
         val c = sliceVal[2]

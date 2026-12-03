@@ -1,8 +1,10 @@
 // port-lint: source io/io_slice/repr_iovec.rs
 package io.github.kotlinmania.rustlang.core.io.ioslice.repriovec
 
+import io.github.kotlinmania.rustlang.core.ffi.CVoid
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
+import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
@@ -70,7 +72,7 @@ public open class IoSlice(
         // * The allocation pointed to by `iovBase` is valid up to `iovBase + iovLen`.
         run {
             this.vec.iovLen -= n
-            this.vec.iovBase = this.vec.iovBase.add(n, PrimitiveLayouts.U8)
+            this.vec.iovBase = this.vec.iovBase.add(n, UnresolvedTypeLayout<CVoid>())
         }
     }
 
@@ -120,7 +122,7 @@ public open class IoSliceMut(
         // * The allocation pointed to by `iovBase` is valid up to `iovBase + iovLen`.
         run {
             this.vec.iovLen -= n
-            this.vec.iovBase = this.vec.iovBase.add(n, PrimitiveLayouts.U8)
+            this.vec.iovBase = this.vec.iovBase.add(n, UnresolvedTypeLayout<CVoid>())
         }
     }
 

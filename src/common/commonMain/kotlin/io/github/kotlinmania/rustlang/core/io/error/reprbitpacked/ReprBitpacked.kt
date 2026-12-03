@@ -308,7 +308,7 @@ public fun <C> decodeRepr(ptr: NonNull, makeCustom: (MutPtr) -> C): ErrorData<C>
         TAG_SIMPLE -> {
             val kindBits = (bits shr 32).toUInt()
             val kind =
-                ErrorKind.fromPrim(kindBits).unwrapOrElse({
+                (ErrorKind.fromPrim(kindBits) ?: run {
                     if (false) {
                         check(false) { "Invalid io::error::Repr bits: `Repr($bits)`" }
                     }

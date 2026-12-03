@@ -5,30 +5,25 @@ import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.addrOf
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
-import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitMut
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitRef
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.sliceAsMaybeUninitMut
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.writeCopyOfSlice
-import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.writeDefault
+import io.github.kotlinmania.rustlang.core.mem.rustDerefPtr
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.add
 import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.eq
 import io.github.kotlinmania.rustlang.core.ptr.fromMut
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asMut
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.writeBytes
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.ptr.writeBytes
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -168,7 +163,7 @@ public open class BorrowedBuf<T>(
         /**
          * Creates a new `BorrowedBuf` from a fully initialized slice.
          */
-        public fun <T> from(slice: MutableList<T>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): BorrowedBuf<T> = BorrowedBuf(buf = RustMutableReference(MutPtr((((mutPtrFromRustCast(slice)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })).rawAddress), UnresolvedTypeLayout<List<MaybeUninit<T>>>()), filled = 0, init = true)
+        public fun <T> from(slice: MutableList<T>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): BorrowedBuf<T> = BorrowedBuf(buf = sliceAsMaybeUninitMut(slice), filled = 0, init = true)
 
         /**
          * Creates a new `BorrowedBuf` from an uninitialized buffer.
@@ -288,14 +283,14 @@ public open class BorrowedCursor<T> internal constructor(
     public open fun bufMut(): MutableList<MaybeUninit<T>> {
         val len = this.bufLen()
         // SAFETY: `buf` points to `len` elements that this cursor borrows exclusively.
-        return linearMutSliceView(this.buf.asPtr(), len.toInt(), PrimitiveLayouts.U8)
+        return linearMutSliceView(this.buf.asPtr(), len.toInt(), UnresolvedTypeLayout<MaybeUninit<T>>())
     }
 
     public open fun bufLen(): Int {
         // SAFETY: We read just the metadata of `buf` and avoid retagging the reference.
         return run {
             val borrowedBuf = this.borrowedBuf.asPtr()
-            val bufPtr: ConstPtr = addrOf(borrowedBuf.buf)
+            val bufPtr: ConstPtr = addrOf(rustDerefPtr<BorrowedBuf<T>>(borrowedBuf).buf)
             // Same layout:
             // https://doc.rust-lang.org/reference/type-layout.html#r-layout.pointer.intro
             val bufPtr1: ConstPtr = bufPtr.cast()
@@ -312,12 +307,12 @@ public open class BorrowedCursor<T> internal constructor(
 
     public open fun filled(): Int {
         // SAFETY: We access just `filled` and avoid foreign read on `buf`.
-        return this.borrowedBuf.asPtr().filled
+        return rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).filled
     }
 
     public open fun isBufInit(): Boolean {
         // SAFETY: We access just `init` and avoid foreign read on `buf`.
-        return this.borrowedBuf.asPtr().init
+        return rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).init
     }
 
     /**
@@ -328,7 +323,7 @@ public open class BorrowedCursor<T> internal constructor(
     public open fun setBufInit(init: Boolean) {
         // SAFETY: We access just `init` and avoid foreign read on `buf`.
         run {
-            this.borrowedBuf.asPtr().init = init
+            rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).init = init
         }
     }
 
@@ -340,7 +335,7 @@ public open class BorrowedCursor<T> internal constructor(
     public open fun addFilled(n: Int) {
         // SAFETY: We access just `filled` and avoid foreign read on `buf`.
         run {
-            this.borrowedBuf.asPtr().filled += n
+            rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).filled += n
         }
     }
 
@@ -446,7 +441,7 @@ public open class BorrowedCursor<T> internal constructor(
         check(this.capacity() >= buf.size)
         // SAFETY: we do not de-initialize any of the elements of the slice
         run {
-            this.asMut()[0 until buf.size].writeCopyOfSlice(buf)
+            ((this.asMut()).subList(0, buf.size)).writeCopyOfSlice(buf)
         }
         // SAFETY: these elements have just been initialized.
         this.advance(buf.size)
@@ -489,9 +484,9 @@ public open class BorrowedCursor<T> internal constructor(
      * Initializes all elements in the cursor with their default value and
      * returns them.
      */
-    public open fun ensureInit(): MutableList<T> {
+    public open fun ensureInit(defaultTFn: () -> T): MutableList<T> {
         if (!this.isBufInit()) {
-            this.unfilledSlice().writeDefault()
+            this.unfilledSlice().writeDefault(defaultTFn)
             // SAFETY: buf is now initialized.
             this.setBufInit(true)
         }

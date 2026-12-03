@@ -7,7 +7,6 @@ import io.github.kotlinmania.rustlang.core.char.methods.toDigit
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
 import io.github.kotlinmania.rustlang.core.error.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
-import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.net.ipaddr.IpAddr
 import io.github.kotlinmania.rustlang.core.net.ipaddr.Ipv4Addr
 import io.github.kotlinmania.rustlang.core.net.ipaddr.Ipv6Addr
@@ -136,7 +135,7 @@ public open class Parser(
      *
      * `maxDigits` must be in 1..=6.
      */
-    public open fun <T : ReadNumberHelper<T>> readRadixMaxDigits(radix: UInt, maxDigits: UInt, allowZeroPrefix: Boolean): T? {
+    public open fun <T> readRadixMaxDigits(radix: UInt, maxDigits: UInt, allowZeroPrefix: Boolean, tryFromTFn: (UInt) -> Result<T, *>): T? {
         if (false) {
             check(1u <= maxDigits)
         }
@@ -162,7 +161,7 @@ public open class Parser(
             if (!allowZeroPrefix && first == 0u && digitCount > 1u) {
                 null
             } else {
-                result.tryInto().ok()
+                tryFromTFn(result).ok()
             }
         })
     }
@@ -172,16 +171,16 @@ public open class Parser(
      * or eof. Fails if there is no number, or if the number overflows `T`. Allows an arbitrary
      * amount of leading zeros.
      */
-    public open fun <T> readDecimal(zeroTVal: T): T? {
+    public open fun <T> readDecimal(checkedAddTFn: (T, UInt) -> T?, zeroTVal: T, checkedMulTFn: (T, UInt) -> T?): T? {
         return this.readAtomically(closure4@{ p ->
             val first = (((p.readChar() ?: return@closure4 null)).toDigit(10u) ?: return@closure4 null)
-            var result = (zeroTVal.checkedAdd(first) ?: return@closure4 null)
+            var result = (checkedAddTFn(zeroTVal, first) ?: return@closure4 null)
             while (true) {
                 val matchVal = p.readAtomically(closure5@{ p1 -> ((p1.readChar() ?: return@closure5 null)).toDigit(10u) })
                 if (matchVal == null) break
                 val digit = matchVal
-                result = (result.checkedMul(10) ?: return@closure4 null)
-                result = (result.checkedAdd(digit) ?: return@closure4 null)
+                result = (checkedMulTFn(result, 10u) ?: return@closure4 null)
+                result = (checkedAddTFn(result, digit) ?: return@closure4 null)
             }
             result
         })
@@ -192,15 +191,15 @@ public open class Parser(
      */
     public open fun readIpv4Addr(): Ipv4Addr? {
         return this.readAtomically(closure6@{ p ->
-            var groups = MutableList(4) { 0 }
+            var groups = MutableList(4) { 0u.toUByte() }
             for (i in groups.indices) {
                 groups[i] = (p.readSeparator('.', i, { p1 ->
                     // Disallow octal number in IP string.
                     // https://tools.ietf.org/html/rfc6943#section-3.1.1
-                    p1.readRadixMaxDigits(10u, 3u, false)
+                    p1.readRadixMaxDigits(10u, 3u, false, { wArg0 -> UByte.tryFrom(wArg0) })
                 }) ?: return@closure6 null)
             }
-            groups.into()
+            Ipv4Addr.from(groups.toUByteArray())
         })
     }
 
@@ -230,7 +229,7 @@ public open class Parser(
                         return Pair(i + 2, true)
                     }
                 }
-                val group = p.readSeparator(':', i, { p1 -> p1.readRadixMaxDigits(16u, 4u, true) })
+                val group = p.readSeparator(':', i, { p1 -> p1.readRadixMaxDigits(16u, 4u, true, { wArg0 -> UShort.tryFrom(wArg0) }) })
                 when (group) {
                     null -> { return Pair(i, false) }
                     else -> {
@@ -247,7 +246,7 @@ public open class Parser(
             var head = MutableList(8) { 0u.toUShort() }
             val (headSize, headIpv4) = readGroups(p, head)
             if (headSize == 8) {
-                return@closure9 head.into()
+                return@closure9 Ipv6Addr.from(head.toUShortArray())
             }
             // IPv4 part is not allowed before `.`
             if (headIpv4) {
@@ -259,12 +258,12 @@ public open class Parser(
             (p.readGivenChar(':') ?: return@closure9 null)
             // Read the back part of the address. The :: must contain at least one
             // set of zeroes, so our max length is 7.
-            var tail = MutableList(7) { 0 }
+            var tail = MutableList(7) { 0u.toUShort() }
             val limit = 8 - (headSize + 1)
             val (tailSize, _) = readGroups(p, tail.subList(0, limit))
             // Concat the head and tail of the IP address
-            run { val dstTmp10 = head; val srcTmp10 = tail[0 until tailSize]; for (idxTmp10 in srcTmp10.indices) dstTmp10[((8 - tailSize)) + idxTmp10] = srcTmp10[idxTmp10] }
-            head.into()
+            run { val dstTmp10 = head; val srcTmp10 = ((tail).subList(0, tailSize)); for (idxTmp10 in srcTmp10.indices) dstTmp10[((8 - tailSize)) + idxTmp10] = srcTmp10[idxTmp10] }
+            Ipv6Addr.from(head.toUShortArray())
         })
     }
 
@@ -279,7 +278,7 @@ public open class Parser(
     public open fun readPort(): UShort? {
         return this.readAtomically(closure11@{ p ->
             (p.readGivenChar(':') ?: return@closure11 null)
-            p.readDecimal()
+            p.readDecimal({ wArg0, wArg1 -> wArg0.checkedAdd(wArg1) }, UShort.ZERO, { wArg0, wArg1 -> wArg0.checkedMul(wArg1) })
         })
     }
 
@@ -289,7 +288,7 @@ public open class Parser(
     public open fun readScopeId(): UInt? {
         return this.readAtomically(closure12@{ p ->
             (p.readGivenChar('%') ?: return@closure12 null)
-            p.readDecimal()
+            p.readDecimal({ wArg0, wArg1 -> wArg0.checkedAdd(wArg1) }, UInt.ZERO, { wArg0, wArg1 -> wArg0.checkedMul(wArg1) })
         })
     }
 
