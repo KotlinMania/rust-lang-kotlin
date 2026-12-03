@@ -39,6 +39,9 @@ import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.num.wrappingAddUnsigned
 import io.github.kotlinmania.rustlang.core.num.wrappingSub
 import io.github.kotlinmania.rustlang.core.num.wrappingSubUnsigned
+import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
+import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Break
+import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Continue
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
@@ -2043,74 +2046,74 @@ public interface RangeInclusiveIteratorImpl<Item> {
     public fun <Residual, B, R> specTryRfold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual>
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryFold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual> {
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryFold(init: B, f: (B, A) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
     if (this.isEmpty()) {
-        return init
+        return fromOutputRFn(init)
     }
     var accum = init
     while ((kmCompareValues(this.start, this.end) < 0)) {
         val n = (Step.forwardChecked(this.start.clone(), 1) ?: error("`Step` invariants not upheld"))
         val n1 = replace(this.start, n)
-        accum = when (val tryResult = f(accum, n1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum = when (val tryBranch = f(accum, n1).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
     }
     this.exhausted = true
     if (this.start == this.end) {
-        accum = when (val tryResult = f(accum, this.start.clone())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum = when (val tryBranch = f(accum, this.start.clone()).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
     }
-    return accum
+    return fromOutputRFn(accum)
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryRfold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual> {
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryRfold(init: B, f: (B, A) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
     if (this.isEmpty()) {
-        return init
+        return fromOutputRFn(init)
     }
     var accum = init
     while ((kmCompareValues(this.start, this.end) < 0)) {
         val n = (Step.backwardChecked(this.end.clone(), 1) ?: error("`Step` invariants not upheld"))
         val n1 = replace(this.end, n)
-        accum = when (val tryResult = f(accum, n1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum = when (val tryBranch = f(accum, n1).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
     }
     this.exhausted = true
     if (this.start == this.end) {
-        accum = when (val tryResult = f(accum, this.start.clone())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum = when (val tryBranch = f(accum, this.start.clone()).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
     }
-    return accum
+    return fromOutputRFn(accum)
 }
 
-public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryFold(init: B, f: (B, T) -> R): R where R : Try<R, B, Residual> {
+public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryFold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
     if (this.isEmpty()) {
-        return init
+        return fromOutputRFn(init)
     }
     var accum = init
     while ((kmCompareValues(this.start, this.end) < 0)) {
         // SAFETY: just checked precondition
         val n = Step.forwardUnchecked(this.start, 1)
         val n1 = replace(this.start, n)
-        accum = when (val tryResult = f(accum, n1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum = when (val tryBranch = f(accum, n1).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
     }
     this.exhausted = true
     if (this.start == this.end) {
-        accum = when (val tryResult = f(accum, this.start)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum = when (val tryBranch = f(accum, this.start).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
     }
-    return accum
+    return fromOutputRFn(accum)
 }
 
-public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryRfold(init: B, f: (B, T) -> R): R where R : Try<R, B, Residual> {
+public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryRfold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
     if (this.isEmpty()) {
-        return init
+        return fromOutputRFn(init)
     }
     var accum = init
     while ((kmCompareValues(this.start, this.end) < 0)) {
         // SAFETY: just checked precondition
         val n = Step.backwardUnchecked(this.end, 1)
         val n1 = replace(this.end, n)
-        accum = when (val tryResult = f(accum, n1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum = when (val tryBranch = f(accum, n1).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
     }
     this.exhausted = true
     if (this.start == this.end) {
-        accum = when (val tryResult = f(accum, this.start)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum = when (val tryBranch = f(accum, this.start).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
     }
-    return accum
+    return fromOutputRFn(accum)
 }
 
 public fun <A : Step<A>> RangeInclusive<A>.next(): A? {
@@ -2152,9 +2155,9 @@ public fun <A : Step<A>> RangeInclusive<A>.nth(n: Int): A? {
     }
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryFold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual> = this.specTryFold(init, f)
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryFold(init: B, f: (B, A) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> = this.specTryFold(init, f, fromOutputRFn, fromResidualRFn)
 
-public fun <A : Step<A>, Aaa> RangeInclusive<A>.fold(init: Aaa, fold: (Aaa, A) -> Aaa): Aaa = this.tryFold(init, NeverShortCircuit.wrapMut2(fold)).first
+public fun <A : Step<A>, Aaa> RangeInclusive<A>.fold(init: Aaa, fold: (Aaa, A) -> Aaa): Aaa = this.tryFold(init, NeverShortCircuit.wrapMut2(fold), { wArg0 -> NeverShortCircuit.fromOutput(wArg0) }, { wArg0 -> NeverShortCircuit.fromResidual(wArg0) }).value
 
 public fun <A : Step<A>> RangeInclusive<A>.last(): A? = this.nextBack()
 
@@ -2188,8 +2191,8 @@ public fun <A : Step<A>> RangeInclusive<A>.nthBack(n: Int): A? {
     }
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryRfold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual> = this.specTryRfold(init, f)
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryRfold(init: B, f: (B, A) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> = this.specTryRfold(init, f, fromOutputRFn, fromResidualRFn)
 
-public fun <A : Step<A>, Aaa> RangeInclusive<A>.rfold(init: Aaa, fold: (Aaa, Item) -> Aaa): Aaa = this.tryRfold(init, NeverShortCircuit.wrapMut2(fold)).first
+public fun <A : Step<A>, Aaa> RangeInclusive<A>.rfold(init: Aaa, fold: (Aaa, A) -> Aaa): Aaa = this.tryRfold(init, NeverShortCircuit.wrapMut2(fold), { wArg0 -> NeverShortCircuit.fromOutput(wArg0) }, { wArg0 -> NeverShortCircuit.fromResidual(wArg0) }).value
 
 // Safety: See above implementation for `ops.Range<A>`

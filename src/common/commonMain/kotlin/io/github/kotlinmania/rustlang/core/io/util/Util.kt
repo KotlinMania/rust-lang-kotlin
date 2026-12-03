@@ -11,9 +11,12 @@ import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
 import io.github.kotlinmania.rustlang.core.io.seek.Seek
 import io.github.kotlinmania.rustlang.core.io.seek.SeekFrom
 import io.github.kotlinmania.rustlang.core.io.sizehint.SizeHint
+import io.github.kotlinmania.rustlang.core.io.sizehint.lowerBound
+import io.github.kotlinmania.rustlang.core.io.sizehint.upperBound
 import io.github.kotlinmania.rustlang.core.io.write.Write
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedAddSigned
+import io.github.kotlinmania.rustlang.core.num.checkedSignedDiff
 import io.github.kotlinmania.rustlang.core.num.wrappingSub
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
@@ -495,7 +498,7 @@ public fun <T : Seek> Take<T>.streamLen(): Result<ULong> = RustResult.Ok<ULong, 
 public fun <T : Seek> Take<T>.streamPosition(): Result<ULong> = RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(this.position())
 
 public fun <T : Seek> Take<T>.seekRelative(offset: Long): Result<Unit> {
-    if (!this.position().checkedAddSigned(offset).isSomeAnd({ p -> p <= this.len })) {
+    if (!(this.position().checkedAddSigned(offset)?.let({ p -> p <= this.len }) == true)) {
         return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(ErrorKind.InvalidInput.into())
     }
     when (val tryResult = this.inner.seekRelative(offset)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }

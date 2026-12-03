@@ -157,7 +157,7 @@ public interface Any {
      * check(isString("cookie monster".toString()) == true)
      * ```
      */
-    public fun typeId(): TypeId
+    public fun typeId(): TypeId = RustTypeId.of<T>()
 }
 
 public fun <T> T.typeId(): TypeId = RustTypeId.of<T>()

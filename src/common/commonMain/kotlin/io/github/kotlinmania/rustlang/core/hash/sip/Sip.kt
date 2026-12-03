@@ -49,14 +49,14 @@ public open class SipHasher13 internal constructor(
     public open fun clone(): SipHasher13 = SipHasher13(hasher)
 
     public open fun write(msg: List<UByte>) {
-        this.hasher.write(msg, { wArg0 -> Sip13Rounds.cRounds(wArg0) })
+        this.hasher.write(msg)
     }
 
     public open fun writeStr(s: String) {
-        this.hasher.writeStr(s, { wArg0 -> Sip13Rounds.cRounds(wArg0) })
+        this.hasher.writeStr(s)
     }
 
-    public open fun finish(): ULong = this.hasher.finish({ wArg0 -> Sip13Rounds.cRounds(wArg0) }, { wArg0 -> Sip13Rounds.dRounds(wArg0) })
+    public open fun finish(): ULong = this.hasher.finish()
 
     public companion object {
         public operator fun invoke(
@@ -125,14 +125,14 @@ public open class SipHasher(
     public open fun clone(): SipHasher = SipHasher(value)
 
     public open fun write(msg: List<UByte>) {
-        this.value.hasher.write(msg, { wArg0 -> Sip24Rounds.cRounds(wArg0) })
+        this.value.hasher.write(msg)
     }
 
     public open fun writeStr(s: String) {
-        this.value.hasher.writeStr(s, { wArg0 -> Sip24Rounds.cRounds(wArg0) })
+        this.value.hasher.writeStr(s)
     }
 
-    public open fun finish(): ULong = this.value.hasher.finish({ wArg0 -> Sip24Rounds.cRounds(wArg0) }, { wArg0 -> Sip24Rounds.dRounds(wArg0) })
+    public open fun finish(): ULong = this.value.hasher.finish()
 
     public companion object {
         /**
@@ -225,10 +225,10 @@ public open class Hasher<S : Sip>(
         this.ntail = left
     }
 
-    public open fun writeStr(s: String, cRoundsSFn: (State) -> Unit) {
+    public open fun writeStr(s: String) {
         // This hasher works byte-wise, and `0xFF` cannot show up in a `String`,
         // so just hashing the one extra byte is enough to be prefix-free.
-        this.write(s.encodeToByteArray().map { it.toUByte() }, cRoundsSFn)
+        this.write(s.encodeToByteArray().map { it.toUByte() })
         this.writeU8(0xFFu.toUByte())
     }
 
