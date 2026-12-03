@@ -17,10 +17,11 @@ import io.github.kotlinmania.rustlang.core.iter.range.sizeHint
 import io.github.kotlinmania.rustlang.core.mem.replace
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
+import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
+import io.github.kotlinmania.rustlang.core.ops.range.Range
+import io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
 import io.github.kotlinmania.rustlang.core.ops.range.isEmpty
-import io.github.kotlinmania.rustlang.core.range.Range
 import io.github.kotlinmania.rustlang.core.range.RangeFrom
-import io.github.kotlinmania.rustlang.core.range.RangeInclusive
 import io.github.kotlinmania.rustlang.core.result.Result
 
 // Safety: This macro must only be used on types that are `Copy` and result in ranges
@@ -88,7 +89,7 @@ public fun <A : Step<A>> RangeIter<A>.iteratorGetUnchecked(idx: Int): A {
     // that is in bounds.
     // Additionally Self: TrustedRandomAccess is only implemented for Copy types
     // which means even repeated reads of the same index would be safe.
-    return Step.forwardUnchecked(this.value.start.clone(), idx)
+    return UShort.forwardUnchecked(this.value.start.clone(), idx)
 }
 
 public fun <A : Step<A>> RangeIter<A>.nextBack(): A? = this.value.nextBack()

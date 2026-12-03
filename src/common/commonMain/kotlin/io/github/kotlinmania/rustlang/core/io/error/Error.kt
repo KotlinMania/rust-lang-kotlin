@@ -8,10 +8,10 @@ import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.fmt.writeFmt
 import io.github.kotlinmania.rustlang.core.hint.mustUse
 import io.github.kotlinmania.rustlang.core.hint.unreachableUnchecked
-import io.github.kotlinmania.rustlang.core.io.error.osfunctionsatomic.decodeErrorKind
-import io.github.kotlinmania.rustlang.core.io.error.osfunctionsatomic.formatOsError
-import io.github.kotlinmania.rustlang.core.io.error.osfunctionsatomic.isInterrupted
-import io.github.kotlinmania.rustlang.core.io.error.osfunctionsatomic.setFunctions
+import io.github.kotlinmania.rustlang.core.io.error.osfunctions.decodeErrorKind
+import io.github.kotlinmania.rustlang.core.io.error.osfunctions.formatOsError
+import io.github.kotlinmania.rustlang.core.io.error.osfunctions.isInterrupted
+import io.github.kotlinmania.rustlang.core.io.error.osfunctions.setFunctions
 import io.github.kotlinmania.rustlang.core.io.error.reprbitpacked.Repr
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
@@ -102,8 +102,8 @@ public open class Error(
             is ErrorData.Custom<*> -> true
             else -> false
         }) {
-            val c = this.repr.intoData() ?: // SAFETY: Checked above using `matches`.
-unreachableUnchecked()
+            val c = when (val tryVariant = this.repr.intoData()) { is ErrorData.Custom<*> -> tryVariant.value; else -> // SAFETY: Checked above using `matches`.
+unreachableUnchecked() }
             RustResult.Ok<CustomOwner, Error>(c)
         } else {
             RustResult.Err<CustomOwner, Error>(this)

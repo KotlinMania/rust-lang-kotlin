@@ -110,7 +110,7 @@ public sealed class SocketAddr {
                     a1.setIp(newIp2)
                 }
                 else -> {
-                    val selfRef = matchVal.first
+                    var selfRef = matchVal.first
                     val newIp3 = matchVal.second
                     selfRef = SocketAddr.new(newIp3, selfRef.port())
                 }
