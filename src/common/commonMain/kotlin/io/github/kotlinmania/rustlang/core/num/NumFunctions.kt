@@ -2600,3 +2600,147 @@ public fun Long.checkedSubUnsigned(rhs: ULong): Long? {
     val maxSub = this.toULong() - Long.MIN_VALUE.toULong()
     return if (rhs > maxSub) null else (this.toULong() - rhs).toLong()
 }
+
+public fun Byte.checkedAddUnsigned(rhs: UByte): Byte? {
+    val res = this.toInt() + rhs.toInt()
+    return if (res < Byte.MIN_VALUE.toInt() || res > Byte.MAX_VALUE.toInt()) null else res.toByte()
+}
+
+public fun Byte.checkedSubUnsigned(rhs: UByte): Byte? {
+    val res = this.toInt() - rhs.toInt()
+    return if (res < Byte.MIN_VALUE.toInt() || res > Byte.MAX_VALUE.toInt()) null else res.toByte()
+}
+
+public fun Short.checkedAddUnsigned(rhs: UShort): Short? {
+    val res = this.toInt() + rhs.toInt()
+    return if (res < Short.MIN_VALUE.toInt() || res > Short.MAX_VALUE.toInt()) null else res.toShort()
+}
+
+public fun Short.checkedSubUnsigned(rhs: UShort): Short? {
+    val res = this.toInt() - rhs.toInt()
+    return if (res < Short.MIN_VALUE.toInt() || res > Short.MAX_VALUE.toInt()) null else res.toShort()
+}
+
+public fun UByte.checkedAddSigned(rhs: Byte): UByte? {
+    val res = this.toInt() + rhs.toInt()
+    return if (res < 0 || res > UByte.MAX_VALUE.toInt()) null else res.toUByte()
+}
+
+public fun UByte.checkedSubSigned(rhs: Byte): UByte? {
+    val res = this.toInt() - rhs.toInt()
+    return if (res < 0 || res > UByte.MAX_VALUE.toInt()) null else res.toUByte()
+}
+
+public fun UShort.checkedAddSigned(rhs: Short): UShort? {
+    val res = this.toInt() + rhs.toInt()
+    return if (res < 0 || res > UShort.MAX_VALUE.toInt()) null else res.toUShort()
+}
+
+public fun UShort.checkedSubSigned(rhs: Short): UShort? {
+    val res = this.toInt() - rhs.toInt()
+    return if (res < 0 || res > UShort.MAX_VALUE.toInt()) null else res.toUShort()
+}
+
+public fun UInt.checkedAddSigned(rhs: Int): UInt? {
+    val res = this.toLong() + rhs.toLong()
+    return if (res < 0L || res > UInt.MAX_VALUE.toLong()) null else res.toUInt()
+}
+
+public fun UInt.checkedSubSigned(rhs: Int): UInt? {
+    val res = this.toLong() - rhs.toLong()
+    return if (res < 0L || res > UInt.MAX_VALUE.toLong()) null else res.toUInt()
+}
+
+public fun ULong.checkedAddSigned(rhs: Long): ULong? =
+    if (rhs >= 0L) {
+        val mag = rhs.toULong()
+        val res = this + mag
+        if (res < this) null else res
+    } else {
+        val mag = rhs.toULong().inv() + 1uL
+        if (this < mag) null else this - mag
+    }
+
+public fun ULong.checkedSubSigned(rhs: Long): ULong? =
+    if (rhs >= 0L) {
+        val mag = rhs.toULong()
+        if (this < mag) null else this - mag
+    } else {
+        val mag = rhs.toULong().inv() + 1uL
+        val res = this + mag
+        if (res < this) null else res
+    }
+
+public fun Byte.wrappingAddUnsigned(rhs: UByte): Byte = (this.toInt() + rhs.toInt()).toByte()
+
+public fun Byte.wrappingSubUnsigned(rhs: UByte): Byte = (this.toInt() - rhs.toInt()).toByte()
+
+public fun Byte.overflowingAddUnsigned(rhs: UByte): Pair<Byte, Boolean> {
+    val res = this.toInt() + rhs.toInt()
+    return Pair(res.toByte(), res < Byte.MIN_VALUE.toInt() || res > Byte.MAX_VALUE.toInt())
+}
+
+public fun Byte.overflowingSubUnsigned(rhs: UByte): Pair<Byte, Boolean> {
+    val res = this.toInt() - rhs.toInt()
+    return Pair(res.toByte(), res < Byte.MIN_VALUE.toInt() || res > Byte.MAX_VALUE.toInt())
+}
+
+public fun Short.wrappingAddUnsigned(rhs: UShort): Short = (this.toInt() + rhs.toInt()).toShort()
+
+public fun Short.wrappingSubUnsigned(rhs: UShort): Short = (this.toInt() - rhs.toInt()).toShort()
+
+public fun Short.overflowingAddUnsigned(rhs: UShort): Pair<Short, Boolean> {
+    val res = this.toInt() + rhs.toInt()
+    return Pair(res.toShort(), res < Short.MIN_VALUE.toInt() || res > Short.MAX_VALUE.toInt())
+}
+
+public fun Short.overflowingSubUnsigned(rhs: UShort): Pair<Short, Boolean> {
+    val res = this.toInt() - rhs.toInt()
+    return Pair(res.toShort(), res < Short.MIN_VALUE.toInt() || res > Short.MAX_VALUE.toInt())
+}
+
+public fun Int.wrappingAddUnsigned(rhs: UInt): Int = (this.toUInt() + rhs).toInt()
+
+public fun Int.wrappingSubUnsigned(rhs: UInt): Int = (this.toUInt() - rhs).toInt()
+
+public fun Int.overflowingAddUnsigned(rhs: UInt): Pair<Int, Boolean> {
+    val res = this.toLong() + rhs.toLong()
+    return Pair(res.toInt(), res < Int.MIN_VALUE.toLong() || res > Int.MAX_VALUE.toLong())
+}
+
+public fun Int.overflowingSubUnsigned(rhs: UInt): Pair<Int, Boolean> {
+    val res = this.toLong() - rhs.toLong()
+    return Pair(res.toInt(), res < Int.MIN_VALUE.toLong() || res > Int.MAX_VALUE.toLong())
+}
+
+public fun Long.wrappingAddUnsigned(rhs: ULong): Long = (this.toULong() + rhs).toLong()
+
+public fun Long.wrappingSubUnsigned(rhs: ULong): Long = (this.toULong() - rhs).toLong()
+
+public fun Long.overflowingAddUnsigned(rhs: ULong): Pair<Long, Boolean> {
+    val maxDelta = Long.MAX_VALUE.toULong() - this.toULong()
+    return Pair((this.toULong() + rhs).toLong(), rhs > maxDelta)
+}
+
+public fun Long.overflowingSubUnsigned(rhs: ULong): Pair<Long, Boolean> {
+    val maxDelta = this.toULong() - Long.MIN_VALUE.toULong()
+    return Pair((this.toULong() - rhs).toLong(), rhs > maxDelta)
+}
+
+public fun I128.wrappingAddUnsigned(rhs: U128): I128 = (this.toU128() + rhs).toI128()
+
+public fun I128.wrappingSubUnsigned(rhs: U128): I128 = (this.toU128() - rhs).toI128()
+
+public fun I128.overflowingAddUnsigned(rhs: U128): Pair<I128, Boolean> {
+    val maxDelta = I128.MAX.toU128() - this.toU128()
+    return Pair((this.toU128() + rhs).toI128(), rhs > maxDelta)
+}
+
+public fun I128.overflowingSubUnsigned(rhs: U128): Pair<I128, Boolean> {
+    val maxDelta = this.toU128() - I128.MIN.toU128()
+    return Pair((this.toU128() - rhs).toI128(), rhs > maxDelta)
+}
+
+public fun I128.checkedAddUnsigned(rhs: U128): I128? = overflowingAddUnsigned(rhs).let { if (it.second) null else it.first }
+
+public fun I128.checkedSubUnsigned(rhs: U128): I128? = overflowingSubUnsigned(rhs).let { if (it.second) null else it.first }
