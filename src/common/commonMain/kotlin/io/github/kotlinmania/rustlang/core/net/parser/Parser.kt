@@ -19,6 +19,8 @@ import io.github.kotlinmania.rustlang.core.num.checkedMul
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitFirst
 import kotlin.experimental.or
+import io.github.kotlinmania.rustlang.core.num.checkedAdd as coreNumCheckedAdd
+import io.github.kotlinmania.rustlang.core.num.checkedMul as coreNumCheckedMul
 
 // A private parser implementation of IPv4, IPv6, and socket addresses.
 //
@@ -36,31 +38,31 @@ public interface ReadNumberHelper<T> {
 public val UByte.Companion.ZERO: UByte get() = 0u.toUByte()
 
 public fun UByte.checkedMul(other: UInt): UByte? {
-    return UByte.checkedMul(this, (UByte.tryFrom(other).ok() ?: return null))
+    return this.coreNumCheckedMul(((UByte.tryFrom(other).ok() ?: return null)).toUByte())
 }
 
 public fun UByte.checkedAdd(other: UInt): UByte? {
-    return UByte.checkedAdd(this, (UByte.tryFrom(other).ok() ?: return null))
+    return this.coreNumCheckedAdd(((UByte.tryFrom(other).ok() ?: return null)).toUByte())
 }
 
 public val UShort.Companion.ZERO: UShort get() = 0u.toUShort()
 
 public fun UShort.checkedMul(other: UInt): UShort? {
-    return UShort.checkedMul(this, (UShort.tryFrom(other).ok() ?: return null))
+    return this.coreNumCheckedMul(((UShort.tryFrom(other).ok() ?: return null)).toUShort())
 }
 
 public fun UShort.checkedAdd(other: UInt): UShort? {
-    return UShort.checkedAdd(this, (UShort.tryFrom(other).ok() ?: return null))
+    return this.coreNumCheckedAdd(((UShort.tryFrom(other).ok() ?: return null)).toUShort())
 }
 
 public val UInt.Companion.ZERO: UInt get() = 0u
 
 public fun UInt.checkedMul(other: UInt): UInt? {
-    return UInt.checkedMul(this, (Result.Ok<UInt, kotlin.Nothing>(other).ok() ?: return null))
+    return this.coreNumCheckedMul(((Result.Ok<UInt, kotlin.Nothing>(other).ok() ?: return null)).toUInt())
 }
 
 public fun UInt.checkedAdd(other: UInt): UInt? {
-    return UInt.checkedAdd(this, (Result.Ok<UInt, kotlin.Nothing>(other).ok() ?: return null))
+    return this.coreNumCheckedAdd(((Result.Ok<UInt, kotlin.Nothing>(other).ok() ?: return null)).toUInt())
 }
 
 public open class Parser(
@@ -269,7 +271,7 @@ public open class Parser(
     /**
      * Reads an IP address, either IPv4 or IPv6.
      */
-    public open fun readIpAddr(): IpAddr? = (this.readIpv4Addr()?.let(IpAddr.V4) ?: this.readIpv6Addr()?.let(IpAddr.V6))
+    public open fun readIpAddr(): IpAddr? = (this.readIpv4Addr()?.let({ IpAddr.V4(it) }) ?: this.readIpv6Addr()?.let({ IpAddr.V6(it) }))
 
     /**
      * Reads a `:` followed by a port in base 10.
@@ -319,7 +321,7 @@ public open class Parser(
     /**
      * Reads an IP address with a port.
      */
-    public open fun readSocketAddr(): SocketAddr? = (this.readSocketAddrV4()?.let(SocketAddr.V4) ?: this.readSocketAddrV6()?.let(SocketAddr.V6))
+    public open fun readSocketAddr(): SocketAddr? = (this.readSocketAddrV4()?.let({ SocketAddr.V4(it) }) ?: this.readSocketAddrV6()?.let({ SocketAddr.V6(it) }))
 
     public companion object {
         public fun new(input: List<UByte>): Parser = Parser(state = input)

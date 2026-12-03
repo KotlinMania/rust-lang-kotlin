@@ -31,19 +31,19 @@ public open class Repr internal constructor(
     public open fun data(): ErrorData<Custom> =
         when (val matchVal = this.value) {
             is ErrorData.Os<*> -> {
-                val (c) = matchVal
+                val (c) = matchVal as ErrorData.Os<CustomOwner>
                 ErrorData.Os(c)
             }
             is ErrorData.Simple<*> -> {
-                val (k) = matchVal
+                val (k) = matchVal as ErrorData.Simple<CustomOwner>
                 ErrorData.Simple(k)
             }
             is ErrorData.SimpleMessage<*> -> {
-                val (m) = matchVal
+                val (m) = matchVal as ErrorData.SimpleMessage<CustomOwner>
                 ErrorData.SimpleMessage(m)
             }
             is ErrorData.Custom<*> -> {
-                val (m1) = matchVal
+                val (m1) = matchVal as ErrorData.Custom<CustomOwner>
                 ErrorData.Custom(m1.customRef())
             }
         }
@@ -51,19 +51,19 @@ public open class Repr internal constructor(
     public open fun dataMut(): ErrorData<Custom> =
         when (val matchVal = this.value) {
             is ErrorData.Os<*> -> {
-                val (c) = matchVal
+                val (c) = matchVal as ErrorData.Os<CustomOwner>
                 ErrorData.Os(c)
             }
             is ErrorData.Simple<*> -> {
-                val (k) = matchVal
+                val (k) = matchVal as ErrorData.Simple<CustomOwner>
                 ErrorData.Simple(k)
             }
             is ErrorData.SimpleMessage<*> -> {
-                val (m) = matchVal
+                val (m) = matchVal as ErrorData.SimpleMessage<CustomOwner>
                 ErrorData.SimpleMessage(m)
             }
             is ErrorData.Custom<*> -> {
-                val (m1) = matchVal
+                val (m1) = matchVal as ErrorData.Custom<CustomOwner>
                 ErrorData.Custom(m1.customMut())
             }
         }

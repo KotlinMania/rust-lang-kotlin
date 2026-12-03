@@ -2037,12 +2037,12 @@ public fun <A : Step<A>> RangeFrom<A>.nth(n: Int): A? {
 // Safety: See above implementation for `ops.Range<A>`
 
 public interface RangeInclusiveIteratorImpl<Item> {
-    public fun <Residual, B, R> specTryFold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?>
+    public fun <Residual, B, R> specTryFold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual>
 
-    public fun <Residual, B, R> specTryRfold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?>
+    public fun <Residual, B, R> specTryRfold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual>
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryFold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> {
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryFold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual> {
     if (this.isEmpty()) {
         return init
     }
@@ -2059,7 +2059,7 @@ public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryFold(init: B, 
     return accum
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryRfold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> {
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryRfold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual> {
     if (this.isEmpty()) {
         return init
     }
@@ -2076,7 +2076,7 @@ public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryRfold(init: B,
     return accum
 }
 
-public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryFold(init: B, f: (B, T) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> {
+public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryFold(init: B, f: (B, T) -> R): R where R : Try<R, B, Residual> {
     if (this.isEmpty()) {
         return init
     }
@@ -2094,7 +2094,7 @@ public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryFold(in
     return accum
 }
 
-public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryRfold(init: B, f: (B, T) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> {
+public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryRfold(init: B, f: (B, T) -> R): R where R : Try<R, B, Residual> {
     if (this.isEmpty()) {
         return init
     }
@@ -2151,7 +2151,7 @@ public fun <A : Step<A>> RangeInclusive<A>.nth(n: Int): A? {
     }
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryFold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> = this.specTryFold(init, f)
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryFold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual> = this.specTryFold(init, f)
 
 public fun <A : Step<A>, Aaa> RangeInclusive<A>.fold(init: Aaa, fold: (Aaa, A) -> Aaa): Aaa = this.tryFold(init, NeverShortCircuit.wrapMut2(fold)).first
 
@@ -2187,7 +2187,7 @@ public fun <A : Step<A>> RangeInclusive<A>.nthBack(n: Int): A? {
     }
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryRfold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> = this.specTryRfold(init, f)
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryRfold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual> = this.specTryRfold(init, f)
 
 public fun <A : Step<A>, Aaa> RangeInclusive<A>.rfold(init: Aaa, fold: (Aaa, Item) -> Aaa): Aaa = this.tryRfold(init, NeverShortCircuit.wrapMut2(fold)).first
 

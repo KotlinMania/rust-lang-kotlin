@@ -15,6 +15,7 @@ import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
 import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.range.Range
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.asAscii
 import io.github.kotlinmania.rustlang.core.slice.getUnchecked
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
@@ -211,7 +212,7 @@ public fun <Escaping> EscapeIterInner.Companion.unicode(c: Char, n: Int = 0): Es
 
 public fun <Escaping> EscapeIterInner.Companion.empty(n: Int = 0): EscapeIterInner<Escaping> {
     // SAFETY: `0 .. 0` ensures an empty escape sequence.
-    return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = List<AsciiChar>(n) { AsciiChar.Null }), 0 until 0, n)
+    return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = List<AsciiChar>(n) { AsciiChar.Null }), Range(start = 0u.toUByte(), end = 0u.toUByte()), n)
 }
 
 public fun <Escaping> EscapeIterInner<Escaping>.len(n: Int = 0): Int = Int.from(this.alive.end - this.alive.start)

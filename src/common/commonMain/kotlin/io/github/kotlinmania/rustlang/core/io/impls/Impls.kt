@@ -45,7 +45,7 @@ public fun MutableList<UByte>.write(data: List<UByte>): Result<Int> {
 public fun MutableList<UByte>.writeVectored(bufs: List<IoSlice>): Result<Int> {
     var nwritten = 0
     for (buf in bufs) {
-        nwritten += when (val tryResult = this.write(buf)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        nwritten += when (val tryResult = this.write(buf.deref())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
         if (this.isEmpty()) {
             break
         }
@@ -65,7 +65,7 @@ public fun MutableList<UByte>.writeAll(data: List<UByte>): Result<Unit> {
 
 public fun MutableList<UByte>.writeAllVectored(bufs: MutableList<IoSlice>): Result<Unit> {
     for (buf in bufs) {
-        if (when (val tryResult = this.write(buf)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } < buf.deref().size) {
+        if (when (val tryResult = this.write(buf.deref())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } < buf.deref().size) {
             return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
         }
     }
