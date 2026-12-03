@@ -1232,7 +1232,7 @@ public sealed class AsciiChar(
                 this == AsciiChar.ReverseSolidus -> backslash(AsciiChar.ReverseSolidus)
                 this == AsciiChar.Apostrophe -> backslash(AsciiChar.Apostrophe)
                 this.toU8().isAsciiControl() -> {
-                    val HEX_DIGITS: List<AsciiChar> = "0123456789abcdef".encodeToByteArray().asAscii().unwrap()
+                    val HEX_DIGITS: List<AsciiChar> = "0123456789abcdef".encodeToByteArray().asAscii()!!
                     val byte = this.toU8()
                     val hi = HEX_DIGITS[Int.from((byte.toUInt() shr 4).toUByte())]
                     val lo = HEX_DIGITS[Int.from(byte and 0xfu.toUByte())]

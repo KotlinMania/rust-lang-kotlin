@@ -212,7 +212,7 @@ public open class Cursor<T>(
  * }
  * ```
  */
-public fun Cursor<T>.split(): Pair<List<UByte>, List<UByte>> {
+public fun Cursor<List<UByte>>.split(): Pair<List<UByte>, List<UByte>> {
     val slice = this.inner
     val pos = this.pos.min(slice.len().toULong())
     return slice.splitAt(pos.toInt())
@@ -349,7 +349,7 @@ public fun Cursor<UByteArray>.writeAllVectored(bufs: MutableList<IoSlice>, n: In
 
 public fun Cursor<UByteArray>.flush(n: Int = 0): Result<Unit> = RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 
-public fun Cursor<T>.seek(style: SeekFrom): Result<ULong> {
+public fun Cursor<List<UByte>>.seek(style: SeekFrom): Result<ULong> {
     val (basePos, offset) =
         when (style) {
             is SeekFrom.Start -> {
@@ -376,9 +376,9 @@ public fun Cursor<T>.seek(style: SeekFrom): Result<ULong> {
     }
 }
 
-public fun Cursor<T>.streamLen(): Result<ULong> = RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(this.getRef().len().toULong())
+public fun Cursor<List<UByte>>.streamLen(): Result<ULong> = RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(this.getRef().len().toULong())
 
-public fun Cursor<T>.streamPosition(): Result<ULong> = RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(this.position())
+public fun Cursor<List<UByte>>.streamPosition(): Result<ULong> = RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(this.position())
 
 /**
  * Trait used to allow indirect implementation of `Write` for `Cursor<Self>`.

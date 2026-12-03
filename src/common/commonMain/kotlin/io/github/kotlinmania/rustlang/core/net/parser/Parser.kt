@@ -193,8 +193,8 @@ public open class Parser(
     public open fun readIpv4Addr(): Ipv4Addr? {
         return this.readAtomically(closure6@{ p ->
             var groups = MutableList(4) { 0 }
-            for ((i, slot) in ArrayDeque(groups).mapIndexed { index, item -> Pair(index, item) }) {
-                slot = (p.readSeparator('.', i, { p1 ->
+            for (i in groups.indices) {
+                groups[i] = (p.readSeparator('.', i, { p1 ->
                     // Disallow octal number in IP string.
                     // https://tools.ietf.org/html/rfc6943#section-3.1.1
                     p1.readRadixMaxDigits(10u, 3u, false)
@@ -217,7 +217,7 @@ public open class Parser(
          */
         fun readGroups(p: Parser, groups: MutableList<UShort>): Pair<Int, Boolean> {
             val limit = groups.size
-            for ((i, slot) in groups.mapIndexed { index, item -> Pair(index, item) }) {
+            for (i in groups.indices) {
                 // Try to read a trailing embedded IPv4 address. There must be
                 // at least two groups left.
                 if (i < limit - 1) {
@@ -235,7 +235,7 @@ public open class Parser(
                     null -> { return Pair(i, false) }
                     else -> {
                         val g = group
-                        slot = g
+                        groups[i] = g
                     }
                 }
             }

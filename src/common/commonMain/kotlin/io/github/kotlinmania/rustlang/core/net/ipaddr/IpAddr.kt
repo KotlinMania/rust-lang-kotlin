@@ -8,6 +8,7 @@ import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Less
+import io.github.kotlinmania.rustlang.core.cmp.cmp
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.fmt.precision
@@ -699,7 +700,7 @@ public open class Ipv4Addr(
             val matchVal = this.octets()
             when {
                 matchVal.size >= 1 && matchVal[0] == 10u.toUByte() -> true
-                matchVal.size >= 2 && matchVal[0] == 172u.toUByte() && matchVal[1] >= 16 && matchVal[1] <= 31 -> {
+                matchVal.size >= 2 && matchVal[0] == 172u.toUByte() && matchVal[1] >= 16u.toUByte() && matchVal[1] <= 31u.toUByte() -> {
                     val b = matchVal[1]
                     true
                 }
@@ -1377,7 +1378,7 @@ public open class Ipv6Addr(
         val g = sliceVal[6]
         val h = sliceVal[7]
         // We want native endian u16
-        return listOf(fromBeUShort(a), fromBeUShort(b), fromBeUShort(c), fromBeUShort(d), fromBeUShort(e), fromBeUShort(f), fromBeUShort(g), fromBeUShort(h))
+        return ushortArrayOf(fromBeUShort(a), fromBeUShort(b), fromBeUShort(c), fromBeUShort(d), fromBeUShort(e), fromBeUShort(f), fromBeUShort(g), fromBeUShort(h))
     }
 
     /**
@@ -1510,7 +1511,7 @@ public open class Ipv6Addr(
             (run {
                 val matchVal4 = this.segments()
                 when {
-                    matchVal4.size == 8 && matchVal4[0] == 0x2001u.toUShort() && matchVal4[1] < 0x200 -> {
+                    matchVal4.size == 8 && matchVal4[0] == 0x2001u.toUShort() && matchVal4[1] < 0x200u.toUShort() -> {
                         val b = matchVal4[1]
                         true
                     }
@@ -1535,7 +1536,7 @@ public open class Ipv6Addr(
                     run {
                         val matchVal7 = this.segments()
                         when {
-                            matchVal7.size == 8 && matchVal7[0] == 0x2001u.toUShort() && matchVal7[1] >= 0x20 && matchVal7[1] <= 0x3F -> {
+                            matchVal7.size == 8 && matchVal7[0] == 0x2001u.toUShort() && matchVal7[1] >= 0x20u.toUShort() && matchVal7[1] <= 0x3Fu.toUShort() -> {
                                 val b1 = matchVal7[1]
                                 true
                             }
@@ -1987,10 +1988,10 @@ public open class Ipv6Addr(
                     }
                     // Find the inner 0 span
                     val zeroes = run {
-                        var longest = Span.default()
-                        var current = Span.default()
+                        var longest = Span(0, 0)
+                        var current = Span(0, 0)
                         for ((i, segment) in segments.mapIndexed { index, item -> Pair(index, item) }) {
-                            if (segment == 0) {
+                            if (segment == 0u.toUShort()) {
                                 if (current.len == 0) {
                                     current.start = i
                                 }
@@ -1999,7 +2000,7 @@ public open class Ipv6Addr(
                                     longest = current
                                 }
                             } else {
-                                current = Span.default()
+                                current = Span(0, 0)
                             }
                         }
                         longest

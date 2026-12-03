@@ -1,4 +1,6 @@
 // port-lint: source any.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.rustlang.core.any
 
 import io.github.kotlinmania.rustlang.core.RustTypeId
@@ -572,7 +574,7 @@ public open class TypeId internal constructor(
         val bytes = MutableList(16) { 0 }
         // This is a provenance-stripping memcpy.
         for ((i, chunk) in ArrayDeque(this.data).copied().mapIndexed { index, item -> Pair(index, item) }) {
-            val chunk1 = chunk.addr().toNeBytes()
+            val chunk1 = run { val rawBits = chunk.addr().toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }
             val start = i * chunk1.size
             run { val dstTmp0 = bytes; val srcTmp0 = chunk1; for (idxTmp0 in srcTmp0.indices) dstTmp0[(start) + idxTmp0] = srcTmp0[idxTmp0] }
         }

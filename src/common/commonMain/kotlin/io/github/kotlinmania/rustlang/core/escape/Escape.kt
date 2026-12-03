@@ -22,7 +22,7 @@ import io.github.kotlinmania.rustlang.core.str.len
 
 // Helper code for character escaping.
 
-public val HEX_DIGITS: List<AsciiChar> = "0123456789abcdef".encodeToByteArray().asAscii().unwrap()
+public val HEX_DIGITS: List<AsciiChar> = "0123456789abcdef".encodeToByteArray().asAscii()!!
 
 /**
  * Escapes a character with `\x` representation.
