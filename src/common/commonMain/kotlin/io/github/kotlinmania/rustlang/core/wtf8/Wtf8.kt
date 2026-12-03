@@ -13,6 +13,8 @@ import io.github.kotlinmania.rustlang.core.fmt.DebugList
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
+import io.github.kotlinmania.rustlang.core.hash.Hash
+import io.github.kotlinmania.rustlang.core.iter.traits.marker.FusedIterator
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
@@ -70,7 +72,7 @@ import kotlin.experimental.or
  */
 public open class CodePoint(
     public var value: CodePointInner,
-) {
+) : Hash<CodePoint> {
     public var field0: CodePointInner
         get() = value
         set(v) {
@@ -186,7 +188,7 @@ public open class CodePoint(
 public open class Wtf8 internal constructor(
     public val fieldStorage: MutPtr,
     public val fieldLayout: TypeLayout<List<UByte>> = UnresolvedTypeLayout(),
-) : AsRef<List<UByte>>, CloneToUninit {
+) : AsRef<List<UByte>>, Hash<Wtf8>, CloneToUninit {
     public var bytes: List<UByte>
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
         set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
@@ -315,12 +317,12 @@ public open class Wtf8 internal constructor(
         val iter = ArrayDeque(((this.bytes).subList(pos1, (this.bytes).size)))
         while (true) {
             val b = (iter.removeFirstOrNull() ?: return null)
-            if (b < 0x80) {
+            if (b < 0x80u.toUByte()) {
                 pos1 += 1
-            } else if (b < 0xE0) {
+            } else if (b < 0xE0u.toUByte()) {
                 iter.removeFirstOrNull()
                 pos1 += 2
-            } else if (b == 0xED) {
+            } else if (b == 0xEDu.toUByte()) {
                 run {
                     val matchVal = Pair(iter.removeFirstOrNull(), iter.removeFirstOrNull())
                     when {
@@ -332,7 +334,7 @@ public open class Wtf8 internal constructor(
                         else -> pos1 += 3
                     }
                 }
-            } else if (b < 0xF0) {
+            } else if (b < 0xF0u.toUByte()) {
                 iter.removeFirstOrNull()
                 iter.removeFirstOrNull()
                 pos1 += 3
@@ -621,7 +623,7 @@ public fun sliceErrorFail(s: Wtf8, begin: Int, end: Int): Nothing {
  */
 public open class Wtf8CodePoints(
     public var bytes: ArrayDeque<UByte>,
-) : Iterable<CodePoint> {
+) : Iterator<Wtf8CodePoints, CodePoint>, Iterable<CodePoint> {
     override fun iterator(): Iterator<CodePoint> = object : AbstractIterator<CodePoint>() {
         override fun computeNext() {
             when (val v = this@Wtf8CodePoints.next()) {
@@ -633,12 +635,12 @@ public open class Wtf8CodePoints(
 
     public open fun clone(): Wtf8CodePoints = Wtf8CodePoints(bytes)
 
-    public open fun next(): CodePoint? {
+    public override fun next(): CodePoint? {
         // SAFETY: `self.bytes` has been created from a WTF-8 string
         return nextCodePoint(this.bytes)?.let({ c -> CodePoint.fromU32Unchecked(c) })
     }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public override fun sizeHint(): Pair<Int, Int?> {
         val len = this.bytes.size
         return Pair(len.saturatingAdd(3) / 4, len)
     }
@@ -654,7 +656,7 @@ public open class Wtf8CodePoints(
 public open class EncodeWide(
     public var codePoints: Wtf8CodePoints,
     public var extra: UShort,
-) : Iterable<UShort> {
+) : Iterator<EncodeWide, UShort>, FusedIterator<UShort>, Iterable<UShort> {
     override fun iterator(): Iterator<UShort> = object : AbstractIterator<UShort>() {
         override fun computeNext() {
             when (val v = this@EncodeWide.next()) {
@@ -667,7 +669,7 @@ public open class EncodeWide(
     public open fun clone(): EncodeWide = EncodeWide(codePoints, extra)
 
     // Copied from libunicode/uStr.rs
-    public open fun next(): UShort? {
+    public override fun next(): UShort? {
         if (this.extra != 0u.toUShort()) {
             val tmp = this.extra
             this.extra = 0u.toUShort()
@@ -683,7 +685,7 @@ public open class EncodeWide(
         })
     }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public override fun sizeHint(): Pair<Int, Int?> {
         val (low, high) = this.codePoints.sizeHint()
         val ext = (if (this.extra != 0u.toUShort()) 1 else 0)
         // every code point gets either one u16 or two u16,

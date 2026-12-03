@@ -4,6 +4,7 @@
 package io.github.kotlinmania.rustlang.core.net.parser
 
 import io.github.kotlinmania.rustlang.core.char.methods.toDigit
+import io.github.kotlinmania.rustlang.core.convert.TryFrom
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
 import io.github.kotlinmania.rustlang.core.error.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
@@ -136,7 +137,7 @@ public open class Parser(
      *
      * `maxDigits` must be in 1..=6.
      */
-    public open fun <T : ReadNumberHelper<T>> readRadixMaxDigits(radix: UInt, maxDigits: UInt, allowZeroPrefix: Boolean): T? {
+    public open fun <Error, T> readRadixMaxDigits(radix: UInt, maxDigits: UInt, allowZeroPrefix: Boolean): T? where T : ReadNumberHelper<T>, T : TryFrom<UInt, T, Error> {
         if (false) {
             check(1u <= maxDigits)
         }

@@ -4,8 +4,6 @@ package io.github.kotlinmania.rustlang.core.hash
 
 import io.github.kotlinmania.rustlang.core.I128
 import io.github.kotlinmania.rustlang.core.U128
-import io.github.kotlinmania.rustlang.core.hash.sip.finish
-import io.github.kotlinmania.rustlang.core.hash.sip.write
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.component10
 import io.github.kotlinmania.rustlang.core.mem.component11
@@ -108,7 +106,7 @@ import io.github.kotlinmania.rustlang.core.slice.asPtr
  * [hash]: Hash.hash
  * [impl]: ../../std/primitive.str.html#impl-Hash-for-str
  */
-public interface Hash<T> {
+public interface Hash<T : Hash<T>> {
     /**
      * Feeds this value into the given [Hasher].
      *
@@ -162,6 +160,49 @@ public interface Hash<T> {
     public fun <H : Hasher> hashSlice(data: List<T>, state: H) {
         for (piece in data) {
             piece.hash(state)
+        }
+    }
+
+    public companion object {
+        /**
+         * Feeds a slice of this type into the given [Hasher].
+         *
+         * This method is meant as a convenience, but its implementation is
+         * also explicitly left unspecified. It isn't guaranteed to be
+         * equivalent to repeated calls of [hash] and implementations of
+         * [Hash] should keep that in mind and call [hash] themselves
+         * if the slice isn't treated as a whole unit in the [PartialEq]
+         * implementation.
+         *
+         * For example, a [VecDeque] implementation might naïvely call
+         * [asSlices] and then [hashSlice] on each slice, but this
+         * is wrong since the two slices can change with a call to
+         * [makeContiguous] without affecting the [PartialEq]
+         * result. Since these slices aren't treated as singular
+         * units, and instead part of a larger deque, this method cannot
+         * be used.
+         *
+         * # Examples
+         *
+         * ```kotlin
+         * import std.hash.DefaultHasher
+         *
+         * var hasher = DefaultHasher.new()
+         * val numbers = listOf(6, 28, 496, 8128)
+         * Hash.hashSlice(numbers, hasher)
+         * println("Hash is ${hasher.finish()}!")
+         * ```
+         *
+         * [VecDeque]: ../../std/collections/struct.VecDeque.html
+         * [asSlices]: ../../std/collections/struct.VecDeque.html#method.asSlices
+         * [makeContiguous]: ../../std/collections/struct.VecDeque.html#method.makeContiguous
+         * [hash]: Hash.hash
+         * [hashSlice]: Hash.hashSlice
+         */
+        public fun <T : Hash<T>, H : Hasher> hashSlice(data: List<T>, state: H) {
+            for (piece1 in data) {
+                piece1.hash(state)
+            }
         }
     }
 }
@@ -469,7 +510,7 @@ public interface Hasher {
  * [buildHasher]: BuildHasher.buildHasher
  * [HashMap]: ../../std/collections/struct.HashMap.html
  */
-public interface BuildHasher<Hasher> {
+public interface BuildHasher<Hasher> where Hasher : io.github.kotlinmania.rustlang.core.hash.Hasher {
     /**
      * Creates a new hasher.
      *

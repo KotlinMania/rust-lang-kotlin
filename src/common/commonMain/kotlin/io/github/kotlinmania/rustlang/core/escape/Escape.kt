@@ -2,6 +2,7 @@
 package io.github.kotlinmania.rustlang.core.escape
 
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
+import io.github.kotlinmania.rustlang.core.ascii.asciichar.asStr
 import io.github.kotlinmania.rustlang.core.convert.num.from
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
@@ -193,7 +194,7 @@ public fun <Escaping> EscapeIterInner.Companion.new(data: MaybeEscapedCharacter,
 }
 
 public fun <Escaping> EscapeIterInner.Companion.backslash(c: AsciiChar, n: Int = 0): EscapeIterInner<Escaping> {
-    val (escapeSeq, alive) = backslash(c, n)
+    val (escapeSeq, alive) = io.github.kotlinmania.rustlang.core.escape.backslash(c, n)
     // SAFETY: `escapeSeq` contains an escape sequence in the range given by `alive`.
     return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = escapeSeq), alive, n)
 }

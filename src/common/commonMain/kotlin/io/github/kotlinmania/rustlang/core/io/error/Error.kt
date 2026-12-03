@@ -1,6 +1,7 @@
 // port-lint: source io/error.rs
 package io.github.kotlinmania.rustlang.core.io.error
 
+import io.github.kotlinmania.rustlang.core.convert.From
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.fmt.builders.fromFn
@@ -18,6 +19,7 @@ import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
 import io.github.kotlinmania.rustlang.core.mem.forget
+import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.asMut
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
@@ -94,8 +96,14 @@ public typealias Result<T> = io.github.kotlinmania.rustlang.core.result.Result<T
  */
 public open class Error(
     public var repr: Repr,
-) : io.github.kotlinmania.rustlang.core.error.Error {
-    public open fun fmt(f: StringBuilder): RustResult<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append((this.repr).toString()); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+) : From<ErrorKind, Error>, io.github.kotlinmania.rustlang.core.error.Error {
+    public override fun fmt(f: StringBuilder): RustResult<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append((this.repr).toString()); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+
+    /**
+     * Intended for use for errors not exposed to the user, where allocating onto
+     * the heap (for normal construction via Error.new) is too costly.
+     */
+    public override fun from(kind1: ErrorKind): Error = Companion.from(kind1)
 
     public open fun intoCustomOwner(): io.github.kotlinmania.rustlang.core.result.Result<CustomOwner, Error> =
         if (when (val matchVal = this.repr.data()) {
@@ -405,10 +413,6 @@ unreachableUnchecked() }
         public val NO_ADDRESSES: Error = mustUse(Error.fromStaticMessage(SimpleMessage(kind = ErrorKind.InvalidInput, message = "could not resolve to any addresses")))
 
         /**
-         * Intended for use for errors not exposed to the user, where allocating onto
-         * the heap (for normal construction via Error.new) is too costly.
-         */
-        /**
          * Converts an [ErrorKind] into an [Error].
          *
          * This conversion creates a new error with a simple representation of error kind.
@@ -549,7 +553,7 @@ public open class Custom internal constructor(
      * Call to drop a pointer to `Custom`.
      */
     public var outerDrop: CustomOuterDropCallback,
-) : AutoCloseable {
+) : Drop, AutoCloseable {
     // INVARIANT: `error` must be a valid pointer and it must be safe to call `errorDrop`
     // with it once.
 
@@ -569,7 +573,7 @@ public open class Custom internal constructor(
 
     public open fun fmt(f: StringBuilder): RustResult<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { DebugStruct(f, "Custom").field("kind", this.kind).field("error", this.errorRef()).finish(); RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
 
-    public open fun drop() {
+    public override fun drop() {
         // SAFETY: by `Custom` invariants, this is a drop call on a valid pointer.
         run {
             (this.errorDrop)(this.error)
@@ -633,7 +637,7 @@ public open class Custom internal constructor(
 public open class CustomOwner internal constructor(
     public val fieldStorage: MutPtr,
     public val fieldLayout: TypeLayout<NonNull> = UnresolvedTypeLayout(),
-) {
+) : Drop {
     public var field0: NonNull
         get() = value
         set(v) {
@@ -652,7 +656,7 @@ public open class CustomOwner internal constructor(
 
     // SAFETY: Custom is `Sync`
 
-    public open fun drop() {
+    public override fun drop() {
         // SAFETY: by `CustomOwner` invariants, this is a drop call on a valid pointer.
         run {
             (this.value.asRef<Custom>().outerDrop)(this.value)

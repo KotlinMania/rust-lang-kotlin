@@ -2,6 +2,7 @@
 package io.github.kotlinmania.rustlang.core.range.iter
 
 import io.github.kotlinmania.rustlang.core.clone.clone
+import io.github.kotlinmania.rustlang.core.cmp.Ord
 import io.github.kotlinmania.rustlang.core.iter.range.Step
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBackBy
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBy
@@ -76,9 +77,9 @@ public fun <A : Step<A>> RangeIter<A>.nth(n: Int): A? = this.value.nth(n)
 
 public fun <A : Step<A>> RangeIter<A>.last(): A? = this.value.last()
 
-public fun <A : Step<A>> RangeIter<A>.min(): A? = this.value.min()
+public fun <A> RangeIter<A>.min(): A? where A : Step<A>, A : Ord<A> = this.value.min()
 
-public fun <A : Step<A>> RangeIter<A>.max(): A? = this.value.max()
+public fun <A> RangeIter<A>.max(): A? where A : Step<A>, A : Ord<A> = this.value.max()
 
 public fun <A : Step<A>> RangeIter<A>.isSorted(): Boolean = true
 
@@ -154,9 +155,9 @@ public fun <A : Step<A>> RangeInclusiveIter<A>.nth(n: Int): A? = this.value.nth(
 
 public fun <A : Step<A>> RangeInclusiveIter<A>.last(): A? = this.value.last()
 
-public fun <A : Step<A>> RangeInclusiveIter<A>.min(): A? = this.value.min()
+public fun <A> RangeInclusiveIter<A>.min(): A? where A : Step<A>, A : Ord<A> = this.value.min()
 
-public fun <A : Step<A>> RangeInclusiveIter<A>.max(): A? = this.value.max()
+public fun <A> RangeInclusiveIter<A>.max(): A? where A : Step<A>, A : Ord<A> = this.value.max()
 
 public fun <A : Step<A>> RangeInclusiveIter<A>.isSorted(): Boolean = true
 

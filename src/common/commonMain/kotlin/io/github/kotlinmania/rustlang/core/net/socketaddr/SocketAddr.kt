@@ -1,6 +1,7 @@
 // port-lint: source net/socket_addr.rs
 package io.github.kotlinmania.rustlang.core.net.socketaddr
 
+import io.github.kotlinmania.rustlang.core.convert.From
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.fmt.precision
@@ -41,7 +42,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
  * check(socket.isIpv4() == true)
  * ```
  */
-public sealed class SocketAddr {
+public sealed class SocketAddr : From<SocketAddrV4, SocketAddr> {
     /**
      * An IPv4 socket address.
      */
@@ -221,6 +222,10 @@ public sealed class SocketAddr {
             is SocketAddr.V6 -> true
             else -> false
         }
+
+    public override fun from(sock41: SocketAddrV4): SocketAddr = Companion.from(sock41)
+
+    public override fun from(sock61: SocketAddrV6): SocketAddr = Companion.from(sock61)
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         when (this) {

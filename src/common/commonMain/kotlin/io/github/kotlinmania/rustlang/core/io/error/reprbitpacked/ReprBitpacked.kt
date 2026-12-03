@@ -11,6 +11,7 @@ import io.github.kotlinmania.rustlang.core.io.error.SimpleMessage
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
+import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.option.Option
 import io.github.kotlinmania.rustlang.core.panicking.AssertKind
 import io.github.kotlinmania.rustlang.core.panicking.assertFailed
@@ -156,7 +157,7 @@ public val TAG_SIMPLE: Int = 0x3
 public open class Repr internal constructor(
     field0CtorArg: NonNull,
     public var field1: Unit,
-) : AutoCloseable {
+) : Drop, AutoCloseable {
     public var field0: NonNull = field0CtorArg
         internal set
 
@@ -183,7 +184,7 @@ public open class Repr internal constructor(
         return decodeRepr(thisRef.value, { p -> CustomOwner.fromRaw(NonNull.newUnchecked(p)) })
     }
 
-    public open fun drop() {
+    public override fun drop() {
         // SAFETY: We're a Repr, decodeRepr is fine. The `Holder.fromRaw` is
         // safe because we're being dropped.
         run {

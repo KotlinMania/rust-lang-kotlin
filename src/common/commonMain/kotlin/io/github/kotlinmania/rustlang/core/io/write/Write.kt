@@ -384,7 +384,7 @@ public interface Write<T : Write<T>> {
  * in `libstd` for file system implementations of similar methods.
  */
 public fun defaultWriteVectored(write: (List<UByte>) -> Result<Int>, bufs: List<IoSlice>): Result<Int> {
-    val buf = run { val optRecv0 = bufs.find({ b -> !b.deref().isEmpty() }); val optDefault0 = listOf(); if (optRecv0 != null) optRecv0.let({ b -> b }) else optDefault0 }
+    val buf = run { val optRecv0 = bufs.find({ b -> !b.deref().isEmpty() }); val optDefault0 = listOf<UByte>(); if (optRecv0 != null) optRecv0.let({ b -> b.deref() }) else optDefault0 }
     return write(buf)
 }
 

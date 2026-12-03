@@ -4,7 +4,10 @@ package io.github.kotlinmania.rustlang.core.iter.range
 import io.github.kotlinmania.rustlang.core.I128
 import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
+import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.clone.clone
+import io.github.kotlinmania.rustlang.core.cmp.Ord
+import io.github.kotlinmania.rustlang.core.cmp.PartialOrd
 import io.github.kotlinmania.rustlang.core.cmp.max
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
@@ -65,7 +68,7 @@ import kotlin.experimental.or
  * The *successor* operation moves towards values that compare greater.
  * The *predecessor* operation moves towards values that compare lesser.
  */
-public interface Step<T> : Comparable<T> {
+public interface Step<T> : Clone<T>, PartialOrd<T> {
     /**
      * Returns the bounds on the number of *successor* steps required to get from `start` to `end`
      * like [`Iterator.sizeHint`][Iterator.sizeHint].
@@ -513,7 +516,7 @@ public fun UByte.Companion.backwardUnchecked(start: UByte, n: Int): UByte = star
 
 public fun UByte.Companion.stepsBetween(start: UByte, end: UByte): Pair<Int, Int?> =
     if (start <= end) {
-        val steps = (end - start).toInt()
+        val steps = ((end - start).toUByte()).toInt()
         Pair(steps, steps)
     } else {
         Pair(0, null)
@@ -663,7 +666,7 @@ public fun UShort.Companion.backwardUnchecked(start: UShort, n: Int): UShort = s
 
 public fun UShort.Companion.stepsBetween(start: UShort, end: UShort): Pair<Int, Int?> =
     if (start <= end) {
-        val steps = (end - start).toInt()
+        val steps = ((end - start).toUShort()).toInt()
         Pair(steps, steps)
     } else {
         Pair(0, null)
@@ -1936,9 +1939,9 @@ public fun <A : Step<A>> Range<A>.nth(n: Int): A? = this.specNth(n)
 
 public fun <A : Step<A>> Range<A>.last(): A? = this.nextBack()
 
-public fun <A : Step<A>> Range<A>.min(): A? = this.next()
+public fun <A> Range<A>.min(): A? where A : Step<A>, A : Ord<A> = this.next()
 
-public fun <A : Step<A>> Range<A>.max(): A? = this.nextBack()
+public fun <A> Range<A>.max(): A? where A : Step<A>, A : Ord<A> = this.nextBack()
 
 public fun <A : Step<A>> Range<A>.isSorted(): Boolean = true
 
@@ -2157,9 +2160,9 @@ public fun <A : Step<A>, Aaa> RangeInclusive<A>.fold(init: Aaa, fold: (Aaa, A) -
 
 public fun <A : Step<A>> RangeInclusive<A>.last(): A? = this.nextBack()
 
-public fun <A : Step<A>> RangeInclusive<A>.min(): A? = this.next()
+public fun <A> RangeInclusive<A>.min(): A? where A : Step<A>, A : Ord<A> = this.next()
 
-public fun <A : Step<A>> RangeInclusive<A>.max(): A? = this.nextBack()
+public fun <A> RangeInclusive<A>.max(): A? where A : Step<A>, A : Ord<A> = this.nextBack()
 
 public fun <A : Step<A>> RangeInclusive<A>.isSorted(): Boolean = true
 

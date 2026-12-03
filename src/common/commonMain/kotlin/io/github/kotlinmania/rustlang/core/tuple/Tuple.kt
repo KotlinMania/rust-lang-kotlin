@@ -1,12 +1,15 @@
 // port-lint: source tuple.rs
 package io.github.kotlinmania.rustlang.core.tuple
 
+import io.github.kotlinmania.rustlang.core.cmp.Ord
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.*
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Less
+import io.github.kotlinmania.rustlang.core.cmp.PartialOrd
 import io.github.kotlinmania.rustlang.core.cmp.cmp
+import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.mem.kmPartialCompareValues
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
@@ -33,7 +36,7 @@ public fun <T> fromTArray1(tuple: T): List<T> {
     return listOf(T)
 }
 
-public fun <U, T> Pair<U, T>.partialCmp(other: Pair<U, T>): Ordering? =
+public fun <U : PartialOrd<U>, T : PartialOrd<T>> Pair<U, T>.partialCmp(other: Pair<U, T>): Ordering? =
     when (val matchVal = kmPartialCompareValues((this.first), other.first)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> kmPartialCompareValues((this.second), other.second)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }
         else -> {
@@ -42,7 +45,7 @@ public fun <U, T> Pair<U, T>.partialCmp(other: Pair<U, T>): Ordering? =
         }
     }
 
-public fun <U, T> Pair<U, T>.lt(other: Pair<U, T>): Boolean =
+public fun <U : PartialOrd<U>, T : PartialOrd<T>> Pair<U, T>.lt(other: Pair<U, T>): Boolean =
     when (val matchVal = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -54,7 +57,7 @@ public fun <U, T> Pair<U, T>.lt(other: Pair<U, T>): Boolean =
         }
     }
 
-public fun <U, T> Pair<U, T>.le(other: Pair<U, T>): Boolean =
+public fun <U : PartialOrd<U>, T : PartialOrd<T>> Pair<U, T>.le(other: Pair<U, T>): Boolean =
     when (val matchVal = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -66,7 +69,7 @@ public fun <U, T> Pair<U, T>.le(other: Pair<U, T>): Boolean =
         }
     }
 
-public fun <U, T> Pair<U, T>.ge(other: Pair<U, T>): Boolean =
+public fun <U : PartialOrd<U>, T : PartialOrd<T>> Pair<U, T>.ge(other: Pair<U, T>): Boolean =
     when (val matchVal = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -78,7 +81,7 @@ public fun <U, T> Pair<U, T>.ge(other: Pair<U, T>): Boolean =
         }
     }
 
-public fun <U, T> Pair<U, T>.gt(other: Pair<U, T>): Boolean =
+public fun <U : PartialOrd<U>, T : PartialOrd<T>> Pair<U, T>.gt(other: Pair<U, T>): Boolean =
     when (val matchVal = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -90,7 +93,7 @@ public fun <U, T> Pair<U, T>.gt(other: Pair<U, T>): Boolean =
         }
     }
 
-public fun <U, T> Pair<U, T>.chainingLess(other: Pair<U, T>): ControlFlow<Boolean, Unit> {
+public fun <U : PartialOrd<U>, T : PartialOrd<T>> Pair<U, T>.chainingLess(other: Pair<U, T>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }
@@ -104,7 +107,7 @@ public fun <U, T> Pair<U, T>.chainingLess(other: Pair<U, T>): ControlFlow<Boolea
     }
 }
 
-public fun <U, T> Pair<U, T>.chainingGreater(other: Pair<U, T>): ControlFlow<Boolean, Unit> {
+public fun <U : PartialOrd<U>, T : PartialOrd<T>> Pair<U, T>.chainingGreater(other: Pair<U, T>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }
@@ -118,7 +121,7 @@ public fun <U, T> Pair<U, T>.chainingGreater(other: Pair<U, T>): ControlFlow<Boo
     }
 }
 
-public fun <U, T> Pair<U, T>.cmp(other: Pair<U, T>): Ordering =
+public fun <U : Ord<U>, T : Ord<T>> Pair<U, T>.cmp(other: Pair<U, T>): Ordering =
     when (val matchVal = kmCompareValues((this.first), other.first).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> kmCompareValues((this.second), other.second).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }
         else -> {
@@ -127,7 +130,7 @@ public fun <U, T> Pair<U, T>.cmp(other: Pair<U, T>): Ordering =
         }
     }
 
-public fun <U, T> defaultUT(defaultUFn: () -> U, defaultTFn: () -> T): Pair<U, T> =
+public fun <U : Default<U>, T : Default<T>> defaultUT(defaultUFn: () -> U, defaultTFn: () -> T): Pair<U, T> =
     Pair(run {
         val x: U = defaultUFn()
         x
@@ -146,7 +149,7 @@ public fun <T> fromTArray2(tuple: Pair<T, T>): List<T> {
     return listOf(U, T)
 }
 
-public fun <V, U, T> Triple<V, U, T>.partialCmp(other: Triple<V, U, T>): Ordering? =
+public fun <V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> Triple<V, U, T>.partialCmp(other: Triple<V, U, T>): Ordering? =
     when (val matchVal = kmPartialCompareValues((this.first), other.first)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmPartialCompareValues((this.second), other.second)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> kmPartialCompareValues((this.third), other.third)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }
@@ -161,7 +164,7 @@ public fun <V, U, T> Triple<V, U, T>.partialCmp(other: Triple<V, U, T>): Orderin
         }
     }
 
-public fun <V, U, T> Triple<V, U, T>.lt(other: Triple<V, U, T>): Boolean =
+public fun <V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> Triple<V, U, T>.lt(other: Triple<V, U, T>): Boolean =
     when (val matchVal = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -182,7 +185,7 @@ public fun <V, U, T> Triple<V, U, T>.lt(other: Triple<V, U, T>): Boolean =
         }
     }
 
-public fun <V, U, T> Triple<V, U, T>.le(other: Triple<V, U, T>): Boolean =
+public fun <V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> Triple<V, U, T>.le(other: Triple<V, U, T>): Boolean =
     when (val matchVal = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -203,7 +206,7 @@ public fun <V, U, T> Triple<V, U, T>.le(other: Triple<V, U, T>): Boolean =
         }
     }
 
-public fun <V, U, T> Triple<V, U, T>.ge(other: Triple<V, U, T>): Boolean =
+public fun <V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> Triple<V, U, T>.ge(other: Triple<V, U, T>): Boolean =
     when (val matchVal = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -224,7 +227,7 @@ public fun <V, U, T> Triple<V, U, T>.ge(other: Triple<V, U, T>): Boolean =
         }
     }
 
-public fun <V, U, T> Triple<V, U, T>.gt(other: Triple<V, U, T>): Boolean =
+public fun <V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> Triple<V, U, T>.gt(other: Triple<V, U, T>): Boolean =
     when (val matchVal = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -245,7 +248,7 @@ public fun <V, U, T> Triple<V, U, T>.gt(other: Triple<V, U, T>): Boolean =
         }
     }
 
-public fun <V, U, T> Triple<V, U, T>.chainingLess(other: Triple<V, U, T>): ControlFlow<Boolean, Unit> {
+public fun <V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> Triple<V, U, T>.chainingLess(other: Triple<V, U, T>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }
@@ -263,7 +266,7 @@ public fun <V, U, T> Triple<V, U, T>.chainingLess(other: Triple<V, U, T>): Contr
     }
 }
 
-public fun <V, U, T> Triple<V, U, T>.chainingGreater(other: Triple<V, U, T>): ControlFlow<Boolean, Unit> {
+public fun <V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> Triple<V, U, T>.chainingGreater(other: Triple<V, U, T>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues(this.first, other.first).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }
@@ -281,7 +284,7 @@ public fun <V, U, T> Triple<V, U, T>.chainingGreater(other: Triple<V, U, T>): Co
     }
 }
 
-public fun <V, U, T> Triple<V, U, T>.cmp(other: Triple<V, U, T>): Ordering =
+public fun <V : Ord<V>, U : Ord<U>, T : Ord<T>> Triple<V, U, T>.cmp(other: Triple<V, U, T>): Ordering =
     when (val matchVal = kmCompareValues((this.first), other.first).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmCompareValues((this.second), other.second).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> kmCompareValues((this.third), other.third).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }
@@ -296,7 +299,7 @@ public fun <V, U, T> Triple<V, U, T>.cmp(other: Triple<V, U, T>): Ordering =
         }
     }
 
-public fun <V, U, T> defaultVUT(defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): Triple<V, U, T> =
+public fun <V : Default<V>, U : Default<U>, T : Default<T>> defaultVUT(defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): Triple<V, U, T> =
     Triple(run {
         val x: V = defaultVFn()
         x
@@ -318,7 +321,7 @@ public fun <T> fromTArray3(tuple: Triple<T, T, T>): List<T> {
     return listOf(V, U, T)
 }
 
-public fun <W, V, U, T> List<Any?>.partialCmp(other: List<Any?>): Ordering? =
+public fun <W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.partialCmp(other: List<Any?>): Ordering? =
     when (val matchVal = kmPartialCompareValues(((this[0] as W)), (other[0] as W))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmPartialCompareValues(((this[1] as V)), (other[1] as V))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmPartialCompareValues(((this[2] as U)), (other[2] as U))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -339,7 +342,7 @@ public fun <W, V, U, T> List<Any?>.partialCmp(other: List<Any?>): Ordering? =
         }
     }
 
-public fun <W, V, U, T> List<Any?>.lt(other: List<Any?>): Boolean =
+public fun <W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.lt(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as W), (other[0] as W)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -369,7 +372,7 @@ public fun <W, V, U, T> List<Any?>.lt(other: List<Any?>): Boolean =
         }
     }
 
-public fun <W, V, U, T> List<Any?>.le(other: List<Any?>): Boolean =
+public fun <W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.le(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as W), (other[0] as W)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -399,7 +402,7 @@ public fun <W, V, U, T> List<Any?>.le(other: List<Any?>): Boolean =
         }
     }
 
-public fun <W, V, U, T> List<Any?>.ge(other: List<Any?>): Boolean =
+public fun <W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.ge(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as W), (other[0] as W)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -429,7 +432,7 @@ public fun <W, V, U, T> List<Any?>.ge(other: List<Any?>): Boolean =
         }
     }
 
-public fun <W, V, U, T> List<Any?>.gt(other: List<Any?>): Boolean =
+public fun <W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.gt(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as W), (other[0] as W)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -459,7 +462,7 @@ public fun <W, V, U, T> List<Any?>.gt(other: List<Any?>): Boolean =
         }
     }
 
-public fun <W, V, U, T> List<Any?>.chainingLess(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingLess(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as W), (other[0] as W)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as W), (other[0] as W)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }
@@ -481,7 +484,7 @@ public fun <W, V, U, T> List<Any?>.chainingLess(other: List<Any?>): ControlFlow<
     }
 }
 
-public fun <W, V, U, T> List<Any?>.chainingGreater(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingGreater(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as W), (other[0] as W)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as W), (other[0] as W)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }
@@ -503,7 +506,7 @@ public fun <W, V, U, T> List<Any?>.chainingGreater(other: List<Any?>): ControlFl
     }
 }
 
-public fun <W, V, U, T> List<Any?>.cmp(other: List<Any?>): Ordering =
+public fun <W : Ord<W>, V : Ord<V>, U : Ord<U>, T : Ord<T>> List<Any?>.cmp(other: List<Any?>): Ordering =
     when (val matchVal = kmCompareValues(((this[0] as W)), (other[0] as W)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmCompareValues(((this[1] as V)), (other[1] as V)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmCompareValues(((this[2] as U)), (other[2] as U)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -524,7 +527,7 @@ public fun <W, V, U, T> List<Any?>.cmp(other: List<Any?>): Ordering =
         }
     }
 
-public fun <W, V, U, T> defaultWVUT(defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
+public fun <W : Default<W>, V : Default<V>, U : Default<U>, T : Default<T>> defaultWVUT(defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
         val x: W = defaultWFn()
         x
@@ -556,7 +559,7 @@ public fun <T> fromTArray4(tuple: List<Any?>): List<T> {
     return listOf(w, v, u, t)
 }
 
-public fun <X, W, V, U, T> List<Any?>.partialCmpFromXWVUT(other: List<Any?>): Ordering? =
+public fun <X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.partialCmpFromXWVUT(other: List<Any?>): Ordering? =
     when (val matchVal = kmPartialCompareValues(((this[0] as X)), (other[0] as X))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmPartialCompareValues(((this[1] as W)), (other[1] as W))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmPartialCompareValues(((this[2] as V)), (other[2] as V))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -583,7 +586,7 @@ public fun <X, W, V, U, T> List<Any?>.partialCmpFromXWVUT(other: List<Any?>): Or
         }
     }
 
-public fun <X, W, V, U, T> List<Any?>.ltFromXWVUT(other: List<Any?>): Boolean =
+public fun <X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.ltFromXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as X), (other[0] as X)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -622,7 +625,7 @@ public fun <X, W, V, U, T> List<Any?>.ltFromXWVUT(other: List<Any?>): Boolean =
         }
     }
 
-public fun <X, W, V, U, T> List<Any?>.leFromXWVUT(other: List<Any?>): Boolean =
+public fun <X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.leFromXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as X), (other[0] as X)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -661,7 +664,7 @@ public fun <X, W, V, U, T> List<Any?>.leFromXWVUT(other: List<Any?>): Boolean =
         }
     }
 
-public fun <X, W, V, U, T> List<Any?>.geFromXWVUT(other: List<Any?>): Boolean =
+public fun <X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.geFromXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as X), (other[0] as X)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -700,7 +703,7 @@ public fun <X, W, V, U, T> List<Any?>.geFromXWVUT(other: List<Any?>): Boolean =
         }
     }
 
-public fun <X, W, V, U, T> List<Any?>.gtFromXWVUT(other: List<Any?>): Boolean =
+public fun <X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.gtFromXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as X), (other[0] as X)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -739,7 +742,7 @@ public fun <X, W, V, U, T> List<Any?>.gtFromXWVUT(other: List<Any?>): Boolean =
         }
     }
 
-public fun <X, W, V, U, T> List<Any?>.chainingLessFromXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingLessFromXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as X), (other[0] as X)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as X), (other[0] as X)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }
@@ -765,7 +768,7 @@ public fun <X, W, V, U, T> List<Any?>.chainingLessFromXWVUT(other: List<Any?>): 
     }
 }
 
-public fun <X, W, V, U, T> List<Any?>.chainingGreaterFromXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingGreaterFromXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as X), (other[0] as X)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as X), (other[0] as X)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }
@@ -791,7 +794,7 @@ public fun <X, W, V, U, T> List<Any?>.chainingGreaterFromXWVUT(other: List<Any?>
     }
 }
 
-public fun <X, W, V, U, T> List<Any?>.cmpFromXWVUT(other: List<Any?>): Ordering =
+public fun <X : Ord<X>, W : Ord<W>, V : Ord<V>, U : Ord<U>, T : Ord<T>> List<Any?>.cmpFromXWVUT(other: List<Any?>): Ordering =
     when (val matchVal = kmCompareValues(((this[0] as X)), (other[0] as X)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmCompareValues(((this[1] as W)), (other[1] as W)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmCompareValues(((this[2] as V)), (other[2] as V)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -818,7 +821,7 @@ public fun <X, W, V, U, T> List<Any?>.cmpFromXWVUT(other: List<Any?>): Ordering 
         }
     }
 
-public fun <X, W, V, U, T> defaultXWVUT(defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
+public fun <X : Default<X>, W : Default<W>, V : Default<V>, U : Default<U>, T : Default<T>> defaultXWVUT(defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
         val x: X = defaultXFn()
         x
@@ -855,7 +858,7 @@ public fun <T> fromTArray5(tuple: List<Any?>): List<T> {
     return listOf(x, w, v, u, t)
 }
 
-public fun <Y, X, W, V, U, T> List<Any?>.partialCmpFromYXWVUT(other: List<Any?>): Ordering? =
+public fun <Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.partialCmpFromYXWVUT(other: List<Any?>): Ordering? =
     when (val matchVal = kmPartialCompareValues(((this[0] as Y)), (other[0] as Y))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmPartialCompareValues(((this[1] as X)), (other[1] as X))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmPartialCompareValues(((this[2] as W)), (other[2] as W))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -888,7 +891,7 @@ public fun <Y, X, W, V, U, T> List<Any?>.partialCmpFromYXWVUT(other: List<Any?>)
         }
     }
 
-public fun <Y, X, W, V, U, T> List<Any?>.ltFromYXWVUT(other: List<Any?>): Boolean =
+public fun <Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.ltFromYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as Y), (other[0] as Y)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -936,7 +939,7 @@ public fun <Y, X, W, V, U, T> List<Any?>.ltFromYXWVUT(other: List<Any?>): Boolea
         }
     }
 
-public fun <Y, X, W, V, U, T> List<Any?>.leFromYXWVUT(other: List<Any?>): Boolean =
+public fun <Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.leFromYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as Y), (other[0] as Y)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -984,7 +987,7 @@ public fun <Y, X, W, V, U, T> List<Any?>.leFromYXWVUT(other: List<Any?>): Boolea
         }
     }
 
-public fun <Y, X, W, V, U, T> List<Any?>.geFromYXWVUT(other: List<Any?>): Boolean =
+public fun <Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.geFromYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as Y), (other[0] as Y)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -1032,7 +1035,7 @@ public fun <Y, X, W, V, U, T> List<Any?>.geFromYXWVUT(other: List<Any?>): Boolea
         }
     }
 
-public fun <Y, X, W, V, U, T> List<Any?>.gtFromYXWVUT(other: List<Any?>): Boolean =
+public fun <Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.gtFromYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as Y), (other[0] as Y)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -1080,7 +1083,7 @@ public fun <Y, X, W, V, U, T> List<Any?>.gtFromYXWVUT(other: List<Any?>): Boolea
         }
     }
 
-public fun <Y, X, W, V, U, T> List<Any?>.chainingLessFromYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingLessFromYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as Y), (other[0] as Y)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as Y), (other[0] as Y)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }
@@ -1110,7 +1113,7 @@ public fun <Y, X, W, V, U, T> List<Any?>.chainingLessFromYXWVUT(other: List<Any?
     }
 }
 
-public fun <Y, X, W, V, U, T> List<Any?>.chainingGreaterFromYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingGreaterFromYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as Y), (other[0] as Y)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as Y), (other[0] as Y)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }
@@ -1140,7 +1143,7 @@ public fun <Y, X, W, V, U, T> List<Any?>.chainingGreaterFromYXWVUT(other: List<A
     }
 }
 
-public fun <Y, X, W, V, U, T> List<Any?>.cmpFromYXWVUT(other: List<Any?>): Ordering =
+public fun <Y : Ord<Y>, X : Ord<X>, W : Ord<W>, V : Ord<V>, U : Ord<U>, T : Ord<T>> List<Any?>.cmpFromYXWVUT(other: List<Any?>): Ordering =
     when (val matchVal = kmCompareValues(((this[0] as Y)), (other[0] as Y)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmCompareValues(((this[1] as X)), (other[1] as X)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmCompareValues(((this[2] as W)), (other[2] as W)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -1173,7 +1176,7 @@ public fun <Y, X, W, V, U, T> List<Any?>.cmpFromYXWVUT(other: List<Any?>): Order
         }
     }
 
-public fun <Y, X, W, V, U, T> defaultYXWVUT(defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
+public fun <Y : Default<Y>, X : Default<X>, W : Default<W>, V : Default<V>, U : Default<U>, T : Default<T>> defaultYXWVUT(defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
         val x: Y = defaultYFn()
         x
@@ -1220,7 +1223,7 @@ public fun <T> fromTArray6(tuple: List<Any?>): List<T> {
     return listOf(y, x, w, v, u, t)
 }
 
-public fun <Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromZYXWVUT(other: List<Any?>): Ordering? =
+public fun <Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.partialCmpFromZYXWVUT(other: List<Any?>): Ordering? =
     when (val matchVal = kmPartialCompareValues(((this[0] as Z)), (other[0] as Z))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmPartialCompareValues(((this[1] as Y)), (other[1] as Y))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmPartialCompareValues(((this[2] as X)), (other[2] as X))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -1259,7 +1262,7 @@ public fun <Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromZYXWVUT(other: List<An
         }
     }
 
-public fun <Z, Y, X, W, V, U, T> List<Any?>.ltFromZYXWVUT(other: List<Any?>): Boolean =
+public fun <Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.ltFromZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as Z), (other[0] as Z)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -1316,7 +1319,7 @@ public fun <Z, Y, X, W, V, U, T> List<Any?>.ltFromZYXWVUT(other: List<Any?>): Bo
         }
     }
 
-public fun <Z, Y, X, W, V, U, T> List<Any?>.leFromZYXWVUT(other: List<Any?>): Boolean =
+public fun <Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.leFromZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as Z), (other[0] as Z)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -1373,7 +1376,7 @@ public fun <Z, Y, X, W, V, U, T> List<Any?>.leFromZYXWVUT(other: List<Any?>): Bo
         }
     }
 
-public fun <Z, Y, X, W, V, U, T> List<Any?>.geFromZYXWVUT(other: List<Any?>): Boolean =
+public fun <Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.geFromZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as Z), (other[0] as Z)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -1430,7 +1433,7 @@ public fun <Z, Y, X, W, V, U, T> List<Any?>.geFromZYXWVUT(other: List<Any?>): Bo
         }
     }
 
-public fun <Z, Y, X, W, V, U, T> List<Any?>.gtFromZYXWVUT(other: List<Any?>): Boolean =
+public fun <Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.gtFromZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as Z), (other[0] as Z)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -1487,7 +1490,7 @@ public fun <Z, Y, X, W, V, U, T> List<Any?>.gtFromZYXWVUT(other: List<Any?>): Bo
         }
     }
 
-public fun <Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingLessFromZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as Z), (other[0] as Z)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as Z), (other[0] as Z)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }
@@ -1521,7 +1524,7 @@ public fun <Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromZYXWVUT(other: List<
     }
 }
 
-public fun <Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingGreaterFromZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as Z), (other[0] as Z)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as Z), (other[0] as Z)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }
@@ -1555,7 +1558,7 @@ public fun <Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromZYXWVUT(other: Li
     }
 }
 
-public fun <Z, Y, X, W, V, U, T> List<Any?>.cmpFromZYXWVUT(other: List<Any?>): Ordering =
+public fun <Z : Ord<Z>, Y : Ord<Y>, X : Ord<X>, W : Ord<W>, V : Ord<V>, U : Ord<U>, T : Ord<T>> List<Any?>.cmpFromZYXWVUT(other: List<Any?>): Ordering =
     when (val matchVal = kmCompareValues(((this[0] as Z)), (other[0] as Z)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmCompareValues(((this[1] as Y)), (other[1] as Y)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmCompareValues(((this[2] as X)), (other[2] as X)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -1594,7 +1597,7 @@ public fun <Z, Y, X, W, V, U, T> List<Any?>.cmpFromZYXWVUT(other: List<Any?>): O
         }
     }
 
-public fun <Z, Y, X, W, V, U, T> defaultZYXWVUT(defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
+public fun <Z : Default<Z>, Y : Default<Y>, X : Default<X>, W : Default<W>, V : Default<V>, U : Default<U>, T : Default<T>> defaultZYXWVUT(defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
         val x: Z = defaultZFn()
         x
@@ -1647,7 +1650,7 @@ public fun <T> fromTArray7(tuple: List<Any?>): List<T> {
     return listOf(z, y, x, w, v, u, t)
 }
 
-public fun <A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromAZYXWVUT(other: List<Any?>): Ordering? =
+public fun <A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.partialCmpFromAZYXWVUT(other: List<Any?>): Ordering? =
     when (val matchVal = kmPartialCompareValues(((this[0] as A)), (other[0] as A))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmPartialCompareValues(((this[1] as Z)), (other[1] as Z))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmPartialCompareValues(((this[2] as Y)), (other[2] as Y))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -1692,7 +1695,7 @@ public fun <A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromAZYXWVUT(other: Lis
         }
     }
 
-public fun <A, Z, Y, X, W, V, U, T> List<Any?>.ltFromAZYXWVUT(other: List<Any?>): Boolean =
+public fun <A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.ltFromAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as A), (other[0] as A)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -1758,7 +1761,7 @@ public fun <A, Z, Y, X, W, V, U, T> List<Any?>.ltFromAZYXWVUT(other: List<Any?>)
         }
     }
 
-public fun <A, Z, Y, X, W, V, U, T> List<Any?>.leFromAZYXWVUT(other: List<Any?>): Boolean =
+public fun <A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.leFromAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as A), (other[0] as A)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -1824,7 +1827,7 @@ public fun <A, Z, Y, X, W, V, U, T> List<Any?>.leFromAZYXWVUT(other: List<Any?>)
         }
     }
 
-public fun <A, Z, Y, X, W, V, U, T> List<Any?>.geFromAZYXWVUT(other: List<Any?>): Boolean =
+public fun <A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.geFromAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as A), (other[0] as A)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -1890,7 +1893,7 @@ public fun <A, Z, Y, X, W, V, U, T> List<Any?>.geFromAZYXWVUT(other: List<Any?>)
         }
     }
 
-public fun <A, Z, Y, X, W, V, U, T> List<Any?>.gtFromAZYXWVUT(other: List<Any?>): Boolean =
+public fun <A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.gtFromAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as A), (other[0] as A)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -1956,7 +1959,7 @@ public fun <A, Z, Y, X, W, V, U, T> List<Any?>.gtFromAZYXWVUT(other: List<Any?>)
         }
     }
 
-public fun <A, Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingLessFromAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as A), (other[0] as A)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as A), (other[0] as A)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }
@@ -1994,7 +1997,7 @@ public fun <A, Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromAZYXWVUT(other: L
     }
 }
 
-public fun <A, Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingGreaterFromAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as A), (other[0] as A)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as A), (other[0] as A)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }
@@ -2032,7 +2035,7 @@ public fun <A, Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromAZYXWVUT(other
     }
 }
 
-public fun <A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromAZYXWVUT(other: List<Any?>): Ordering =
+public fun <A : Ord<A>, Z : Ord<Z>, Y : Ord<Y>, X : Ord<X>, W : Ord<W>, V : Ord<V>, U : Ord<U>, T : Ord<T>> List<Any?>.cmpFromAZYXWVUT(other: List<Any?>): Ordering =
     when (val matchVal = kmCompareValues(((this[0] as A)), (other[0] as A)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmCompareValues(((this[1] as Z)), (other[1] as Z)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmCompareValues(((this[2] as Y)), (other[2] as Y)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -2077,7 +2080,7 @@ public fun <A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromAZYXWVUT(other: List<Any?>
         }
     }
 
-public fun <A, Z, Y, X, W, V, U, T> defaultAZYXWVUT(defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
+public fun <A : Default<A>, Z : Default<Z>, Y : Default<Y>, X : Default<X>, W : Default<W>, V : Default<V>, U : Default<U>, T : Default<T>> defaultAZYXWVUT(defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
         val x: A = defaultAFn()
         x
@@ -2136,7 +2139,7 @@ public fun <T> fromTArray8(tuple: List<Any?>): List<T> {
     return listOf(a, z, y, x, w, v, u, t)
 }
 
-public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromBAZYXWVUT(other: List<Any?>): Ordering? =
+public fun <B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.partialCmpFromBAZYXWVUT(other: List<Any?>): Ordering? =
     when (val matchVal = kmPartialCompareValues(((this[0] as B)), (other[0] as B))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmPartialCompareValues(((this[1] as A)), (other[1] as A))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmPartialCompareValues(((this[2] as Z)), (other[2] as Z))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -2187,7 +2190,7 @@ public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromBAZYXWVUT(other:
         }
     }
 
-public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.ltFromBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.ltFromBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as B), (other[0] as B)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -2262,7 +2265,7 @@ public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.ltFromBAZYXWVUT(other: List<An
         }
     }
 
-public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.leFromBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.leFromBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as B), (other[0] as B)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -2337,7 +2340,7 @@ public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.leFromBAZYXWVUT(other: List<An
         }
     }
 
-public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.geFromBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.geFromBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as B), (other[0] as B)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -2412,7 +2415,7 @@ public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.geFromBAZYXWVUT(other: List<An
         }
     }
 
-public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.gtFromBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.gtFromBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as B), (other[0] as B)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -2487,7 +2490,7 @@ public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.gtFromBAZYXWVUT(other: List<An
         }
     }
 
-public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingLessFromBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as B), (other[0] as B)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as B), (other[0] as B)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }
@@ -2529,7 +2532,7 @@ public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromBAZYXWVUT(othe
     }
 }
 
-public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingGreaterFromBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as B), (other[0] as B)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as B), (other[0] as B)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }
@@ -2571,7 +2574,7 @@ public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromBAZYXWVUT(o
     }
 }
 
-public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromBAZYXWVUT(other: List<Any?>): Ordering =
+public fun <B : Ord<B>, A : Ord<A>, Z : Ord<Z>, Y : Ord<Y>, X : Ord<X>, W : Ord<W>, V : Ord<V>, U : Ord<U>, T : Ord<T>> List<Any?>.cmpFromBAZYXWVUT(other: List<Any?>): Ordering =
     when (val matchVal = kmCompareValues(((this[0] as B)), (other[0] as B)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmCompareValues(((this[1] as A)), (other[1] as A)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmCompareValues(((this[2] as Z)), (other[2] as Z)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -2622,7 +2625,7 @@ public fun <B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromBAZYXWVUT(other: List<A
         }
     }
 
-public fun <B, A, Z, Y, X, W, V, U, T> defaultBAZYXWVUT(defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
+public fun <B : Default<B>, A : Default<A>, Z : Default<Z>, Y : Default<Y>, X : Default<X>, W : Default<W>, V : Default<V>, U : Default<U>, T : Default<T>> defaultBAZYXWVUT(defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
         val x: B = defaultBFn()
         x
@@ -2687,7 +2690,7 @@ public fun <T> fromTArray9(tuple: List<Any?>): List<T> {
     return listOf(b, a, z, y, x, w, v, u, t)
 }
 
-public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromCBAZYXWVUT(other: List<Any?>): Ordering? =
+public fun <C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.partialCmpFromCBAZYXWVUT(other: List<Any?>): Ordering? =
     when (val matchVal = kmPartialCompareValues(((this[0] as C)), (other[0] as C))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmPartialCompareValues(((this[1] as B)), (other[1] as B))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmPartialCompareValues(((this[2] as A)), (other[2] as A))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -2744,7 +2747,7 @@ public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromCBAZYXWVUT(ot
         }
     }
 
-public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.ltFromCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.ltFromCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as C), (other[0] as C)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -2828,7 +2831,7 @@ public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.ltFromCBAZYXWVUT(other: Lis
         }
     }
 
-public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.leFromCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.leFromCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as C), (other[0] as C)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -2912,7 +2915,7 @@ public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.leFromCBAZYXWVUT(other: Lis
         }
     }
 
-public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.geFromCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.geFromCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as C), (other[0] as C)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -2996,7 +2999,7 @@ public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.geFromCBAZYXWVUT(other: Lis
         }
     }
 
-public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.gtFromCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.gtFromCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as C), (other[0] as C)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -3080,7 +3083,7 @@ public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.gtFromCBAZYXWVUT(other: Lis
         }
     }
 
-public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingLessFromCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as C), (other[0] as C)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as C), (other[0] as C)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }
@@ -3126,7 +3129,7 @@ public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromCBAZYXWVUT(
     }
 }
 
-public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingGreaterFromCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as C), (other[0] as C)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as C), (other[0] as C)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }
@@ -3172,7 +3175,7 @@ public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromCBAZYXWV
     }
 }
 
-public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromCBAZYXWVUT(other: List<Any?>): Ordering =
+public fun <C : Ord<C>, B : Ord<B>, A : Ord<A>, Z : Ord<Z>, Y : Ord<Y>, X : Ord<X>, W : Ord<W>, V : Ord<V>, U : Ord<U>, T : Ord<T>> List<Any?>.cmpFromCBAZYXWVUT(other: List<Any?>): Ordering =
     when (val matchVal = kmCompareValues(((this[0] as C)), (other[0] as C)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmCompareValues(((this[1] as B)), (other[1] as B)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmCompareValues(((this[2] as A)), (other[2] as A)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -3229,7 +3232,7 @@ public fun <C, B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromCBAZYXWVUT(other: Li
         }
     }
 
-public fun <C, B, A, Z, Y, X, W, V, U, T> defaultCBAZYXWVUT(defaultCFn: () -> C, defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
+public fun <C : Default<C>, B : Default<B>, A : Default<A>, Z : Default<Z>, Y : Default<Y>, X : Default<X>, W : Default<W>, V : Default<V>, U : Default<U>, T : Default<T>> defaultCBAZYXWVUT(defaultCFn: () -> C, defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
         val x: C = defaultCFn()
         x
@@ -3300,7 +3303,7 @@ public fun <T> fromTArray10(tuple: List<Any?>): List<T> {
     return listOf(c, b, a, z, y, x, w, v, u, t)
 }
 
-public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromDCBAZYXWVUT(other: List<Any?>): Ordering? =
+public fun <D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.partialCmpFromDCBAZYXWVUT(other: List<Any?>): Ordering? =
     when (val matchVal = kmPartialCompareValues(((this[0] as D)), (other[0] as D))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmPartialCompareValues(((this[1] as C)), (other[1] as C))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmPartialCompareValues(((this[2] as B)), (other[2] as B))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -3363,7 +3366,7 @@ public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromDCBAZYXWVU
         }
     }
 
-public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.ltFromDCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.ltFromDCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as D), (other[0] as D)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -3456,7 +3459,7 @@ public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.ltFromDCBAZYXWVUT(other:
         }
     }
 
-public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.leFromDCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.leFromDCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as D), (other[0] as D)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -3549,7 +3552,7 @@ public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.leFromDCBAZYXWVUT(other:
         }
     }
 
-public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.geFromDCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.geFromDCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as D), (other[0] as D)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -3642,7 +3645,7 @@ public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.geFromDCBAZYXWVUT(other:
         }
     }
 
-public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.gtFromDCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.gtFromDCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as D), (other[0] as D)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -3735,7 +3738,7 @@ public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.gtFromDCBAZYXWVUT(other:
         }
     }
 
-public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromDCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingLessFromDCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as D), (other[0] as D)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as D), (other[0] as D)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }
@@ -3785,7 +3788,7 @@ public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromDCBAZYXW
     }
 }
 
-public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromDCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingGreaterFromDCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as D), (other[0] as D)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as D), (other[0] as D)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }
@@ -3835,7 +3838,7 @@ public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromDCBAZ
     }
 }
 
-public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromDCBAZYXWVUT(other: List<Any?>): Ordering =
+public fun <D : Ord<D>, C : Ord<C>, B : Ord<B>, A : Ord<A>, Z : Ord<Z>, Y : Ord<Y>, X : Ord<X>, W : Ord<W>, V : Ord<V>, U : Ord<U>, T : Ord<T>> List<Any?>.cmpFromDCBAZYXWVUT(other: List<Any?>): Ordering =
     when (val matchVal = kmCompareValues(((this[0] as D)), (other[0] as D)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmCompareValues(((this[1] as C)), (other[1] as C)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmCompareValues(((this[2] as B)), (other[2] as B)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -3898,7 +3901,7 @@ public fun <D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromDCBAZYXWVUT(other
         }
     }
 
-public fun <D, C, B, A, Z, Y, X, W, V, U, T> defaultDCBAZYXWVUT(defaultDFn: () -> D, defaultCFn: () -> C, defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
+public fun <D : Default<D>, C : Default<C>, B : Default<B>, A : Default<A>, Z : Default<Z>, Y : Default<Y>, X : Default<X>, W : Default<W>, V : Default<V>, U : Default<U>, T : Default<T>> defaultDCBAZYXWVUT(defaultDFn: () -> D, defaultCFn: () -> C, defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
         val x: D = defaultDFn()
         x
@@ -3975,7 +3978,7 @@ public fun <T> fromTArray11(tuple: List<Any?>): List<T> {
     return listOf(d, c, b, a, z, y, x, w, v, u, t)
 }
 
-public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromEDCBAZYXWVUT(other: List<Any?>): Ordering? =
+public fun <E : PartialOrd<E>, D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.partialCmpFromEDCBAZYXWVUT(other: List<Any?>): Ordering? =
     when (val matchVal = kmPartialCompareValues(((this[0] as E)), (other[0] as E))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmPartialCompareValues(((this[1] as D)), (other[1] as D))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmPartialCompareValues(((this[2] as C)), (other[2] as C))?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -4044,7 +4047,7 @@ public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.partialCmpFromEDCBAZY
         }
     }
 
-public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.ltFromEDCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <E : PartialOrd<E>, D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.ltFromEDCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as E), (other[0] as E)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -4146,7 +4149,7 @@ public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.ltFromEDCBAZYXWVUT(ot
         }
     }
 
-public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.leFromEDCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <E : PartialOrd<E>, D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.leFromEDCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as E), (other[0] as E)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -4248,7 +4251,7 @@ public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.leFromEDCBAZYXWVUT(ot
         }
     }
 
-public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.geFromEDCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <E : PartialOrd<E>, D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.geFromEDCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as E), (other[0] as E)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -4350,7 +4353,7 @@ public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.geFromEDCBAZYXWVUT(ot
         }
     }
 
-public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.gtFromEDCBAZYXWVUT(other: List<Any?>): Boolean =
+public fun <E : PartialOrd<E>, D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.gtFromEDCBAZYXWVUT(other: List<Any?>): Boolean =
     when (val matchVal = kmPartialCompareValues((this[0] as E), (other[0] as E)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }) {
         is ControlFlow.Break<*, *> -> {
             val value = matchVal.cfBreakValue()
@@ -4452,7 +4455,7 @@ public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.gtFromEDCBAZYXWVUT(ot
         }
     }
 
-public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromEDCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <E : PartialOrd<E>, D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingLessFromEDCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as E), (other[0] as E)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as E), (other[0] as E)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign < 0) }
@@ -4506,7 +4509,7 @@ public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingLessFromEDCBA
     }
 }
 
-public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromEDCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
+public fun <E : PartialOrd<E>, D : PartialOrd<D>, C : PartialOrd<C>, B : PartialOrd<B>, A : PartialOrd<A>, Z : PartialOrd<Z>, Y : PartialOrd<Y>, X : PartialOrd<X>, W : PartialOrd<W>, V : PartialOrd<V>, U : PartialOrd<U>, T : PartialOrd<T>> List<Any?>.chainingGreaterFromEDCBAZYXWVUT(other: List<Any?>): ControlFlow<Boolean, Unit> {
     return run {
         if (kmPartialCompareValues((this[0] as E), (other[0] as E)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) } is ControlFlow.Break<*, *>) {
             val r = kmPartialCompareValues((this[0] as E), (other[0] as E)).let { cmpSign -> if (cmpSign == 0) ControlFlow.Continue<Boolean, Unit>(Unit) else ControlFlow.Break<Boolean, Unit>(cmpSign != null && cmpSign > 0) }
@@ -4560,7 +4563,7 @@ public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.chainingGreaterFromED
     }
 }
 
-public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromEDCBAZYXWVUT(other: List<Any?>): Ordering =
+public fun <E : Ord<E>, D : Ord<D>, C : Ord<C>, B : Ord<B>, A : Ord<A>, Z : Ord<Z>, Y : Ord<Y>, X : Ord<X>, W : Ord<W>, V : Ord<V>, U : Ord<U>, T : Ord<T>> List<Any?>.cmpFromEDCBAZYXWVUT(other: List<Any?>): Ordering =
     when (val matchVal = kmCompareValues(((this[0] as E)), (other[0] as E)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
         Ordering.Equal -> when (val matchVal1 = kmCompareValues(((this[1] as D)), (other[1] as D)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
             Ordering.Equal -> when (val matchVal2 = kmCompareValues(((this[2] as C)), (other[2] as C)).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
@@ -4629,7 +4632,7 @@ public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> List<Any?>.cmpFromEDCBAZYXWVUT(o
         }
     }
 
-public fun <E, D, C, B, A, Z, Y, X, W, V, U, T> defaultEDCBAZYXWVUT(defaultEFn: () -> E, defaultDFn: () -> D, defaultCFn: () -> C, defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
+public fun <E : Default<E>, D : Default<D>, C : Default<C>, B : Default<B>, A : Default<A>, Z : Default<Z>, Y : Default<Y>, X : Default<X>, W : Default<W>, V : Default<V>, U : Default<U>, T : Default<T>> defaultEDCBAZYXWVUT(defaultEFn: () -> E, defaultDFn: () -> D, defaultCFn: () -> C, defaultBFn: () -> B, defaultAFn: () -> A, defaultZFn: () -> Z, defaultYFn: () -> Y, defaultXFn: () -> X, defaultWFn: () -> W, defaultVFn: () -> V, defaultUFn: () -> U, defaultTFn: () -> T): List<Any?> =
     listOf(run {
         val x: E = defaultEFn()
         x

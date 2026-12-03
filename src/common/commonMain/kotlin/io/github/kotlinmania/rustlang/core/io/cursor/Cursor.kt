@@ -3,6 +3,7 @@
 
 package io.github.kotlinmania.rustlang.core.io.cursor
 
+import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.convert.AsMut
@@ -162,13 +163,6 @@ public open class Cursor<T>(
 
     public open fun intoPartsMut(): Pair<RustMutableReference<ULong>, T> = Pair(this.pos, this.inner)
 
-    public open fun clone(): Cursor<T> = Cursor(inner = this.inner.clone(), pos = this.pos)
-
-    public open fun cloneFrom(other: Cursor<T>) {
-        this.inner = other.inner
-        this.pos = other.pos
-    }
-
     public companion object {
         // Note(#74481): Hard-links required to link from `core` to `alloc`
 
@@ -242,6 +236,13 @@ public fun <T> Cursor<T>.splitMut(): Pair<MutableList<UByte>, MutableList<UByte>
     val slice = this.inner.asMut()
     val pos = this.pos.min(slice.len().toULong())
     return slice.splitAtMut(pos.toInt())
+}
+
+public fun <T> Cursor<T>.clone(): Cursor<T> where T : Clone<T> = Cursor(inner = this.inner.clone(), pos = this.pos)
+
+public fun <T> Cursor<T>.cloneFrom(other: Cursor<T>) where T : Clone<T> {
+    this.inner = other.inner
+    this.pos = other.pos
 }
 
 /**
@@ -327,24 +328,24 @@ public fun Cursor<MutableList<UByte>>.flush(): Result<Unit> = RustResult.Ok<Unit
 
 public fun Cursor<UByteArray>.write(buf: List<UByte>, n: Int = 0): Result<Int> {
     val (pos, inner) = this.intoPartsMut()
-    return sliceWrite(pos, inner.asList(), buf)
+    return sliceWrite(pos, inner.toMutableList(), buf)
 }
 
 public fun Cursor<UByteArray>.writeVectored(bufs: List<IoSlice>, n: Int = 0): Result<Int> {
     val (pos, inner) = this.intoPartsMut()
-    return sliceWriteVectored(pos, inner.asList(), bufs)
+    return sliceWriteVectored(pos, inner.toMutableList(), bufs)
 }
 
 public fun Cursor<UByteArray>.isWriteVectored(n: Int = 0): Boolean = true
 
 public fun Cursor<UByteArray>.writeAll(buf: List<UByte>, n: Int = 0): Result<Unit> {
     val (pos, inner) = this.intoPartsMut()
-    return sliceWriteAll(pos, inner.asList(), buf)
+    return sliceWriteAll(pos, inner.toMutableList(), buf)
 }
 
 public fun Cursor<UByteArray>.writeAllVectored(bufs: MutableList<IoSlice>, n: Int = 0): Result<Unit> {
     val (pos, inner) = this.intoPartsMut()
-    return sliceWriteAllVectored(pos, inner.asList(), bufs)
+    return sliceWriteAllVectored(pos, inner.toMutableList(), bufs)
 }
 
 public fun Cursor<UByteArray>.flush(n: Int = 0): Result<Unit> = RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)

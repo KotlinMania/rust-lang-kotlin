@@ -1,6 +1,9 @@
 // port-lint: source hash/sip.rs
 package io.github.kotlinmania.rustlang.core.hash.sip
 
+import io.github.kotlinmania.rustlang.core.clone.Clone
+import io.github.kotlinmania.rustlang.core.default.Default
+import io.github.kotlinmania.rustlang.core.default.default
 import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
@@ -159,7 +162,7 @@ public open class Hasher<S : Sip>(
     public var ntail: Int,
     // how many bytes in tail are valid
     public var marker: Unit,
-) {
+) : Clone<Hasher<S>>, Default<Hasher<S>> {
     public open fun reset() {
         this.length = 0
         this.state.v0 = this.k0 xor 0x736f6d6570736575uL
@@ -243,7 +246,9 @@ public open class Hasher<S : Sip>(
         return state.v0 xor state.v1 xor state.v2 xor state.v3
     }
 
-    public open fun clone(): Hasher<S> = Hasher<S>(k0 = this.k0, k1 = this.k1, length = this.length, state = this.state, tail = this.tail, ntail = this.ntail, marker = this.marker)
+    public override fun clone(): Hasher<S> = Hasher<S>(k0 = this.k0, k1 = this.k1, length = this.length, state = this.state, tail = this.tail, ntail = this.ntail, marker = this.marker)
+
+    public override fun default(): Hasher<S> = Companion.default()
 
     public companion object {
         public fun <S : Sip> typeLayout(): TypeLayout<Hasher<S>> =

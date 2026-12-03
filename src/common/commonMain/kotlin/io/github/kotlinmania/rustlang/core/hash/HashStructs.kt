@@ -1,5 +1,10 @@
 package io.github.kotlinmania.rustlang.core.hash
 
+import io.github.kotlinmania.rustlang.core.clone.Clone
+import io.github.kotlinmania.rustlang.core.cmp.Eq
+import io.github.kotlinmania.rustlang.core.cmp.PartialEq
+import io.github.kotlinmania.rustlang.core.default.Default
+import io.github.kotlinmania.rustlang.core.default.default
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -51,7 +56,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
  */
 public open class BuildHasherDefault<H>(
     public var value: Unit,
-) : BuildHasher<H> {
+) : Clone<BuildHasherDefault<H>>, Default<BuildHasherDefault<H>>, PartialEq<BuildHasherDefault<H>>, Eq {
     public var field0: Unit
         get() = value
         set(v) {
@@ -60,11 +65,11 @@ public open class BuildHasherDefault<H>(
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "BuildHasherDefault").finish(); Result.Ok<Unit, Error>(Unit) }
 
-    public override fun buildHasher(defaultHFn: () -> H): H = defaultHFn()
+    public override fun clone(): BuildHasherDefault<H> = BuildHasherDefault(Unit)
 
-    public open fun clone(): BuildHasherDefault<H> = BuildHasherDefault(Unit)
+    public override fun default(): BuildHasherDefault<H> = Companion.default()
 
-    public open fun eq(other: BuildHasherDefault<H>): Boolean = true
+    public override fun eq(other: BuildHasherDefault<H>): Boolean = true
 
     public companion object {
         public fun <H> typeLayout(): TypeLayout<BuildHasherDefault<H>> =
@@ -95,3 +100,5 @@ public open class BuildHasherDefault<H>(
         public fun <H> default(): BuildHasherDefault<H> = BuildHasherDefault.new()
     }
 }
+
+public fun <H> BuildHasherDefault<H>.buildHasher(defaultHFn: () -> H): H where H : Default<H>, H : Hasher = defaultHFn()
