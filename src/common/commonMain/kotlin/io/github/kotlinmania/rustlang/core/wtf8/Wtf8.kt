@@ -4,6 +4,7 @@ package io.github.kotlinmania.rustlang.core.wtf8
 import io.github.kotlinmania.rustlang.core.char.methods.EscapeDebugExtArgs
 import io.github.kotlinmania.rustlang.core.char.methods.encodeUtf16Raw
 import io.github.kotlinmania.rustlang.core.char.methods.eqIgnoreAsciiCase
+import io.github.kotlinmania.rustlang.core.char.methods.escapeDebugExt
 import io.github.kotlinmania.rustlang.core.char.methods.fromU32
 import io.github.kotlinmania.rustlang.core.char.methods.isAscii
 import io.github.kotlinmania.rustlang.core.char.methods.makeAsciiLowercase
