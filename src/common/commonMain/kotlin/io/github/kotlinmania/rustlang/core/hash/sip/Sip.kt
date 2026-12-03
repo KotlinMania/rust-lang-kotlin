@@ -8,7 +8,6 @@ import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.num.rotateLeft
 import io.github.kotlinmania.rustlang.core.num.toLe
 import io.github.kotlinmania.rustlang.core.num.wrappingAdd
-import io.github.kotlinmania.rustlang.core.option.Option
 import io.github.kotlinmania.rustlang.core.panicking.AssertKind
 import io.github.kotlinmania.rustlang.core.panicking.assertFailed
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
@@ -49,14 +48,14 @@ public open class SipHasher13 internal constructor(
     public open fun clone(): SipHasher13 = SipHasher13(hasher)
 
     public open fun write(msg: List<UByte>) {
-        this.hasher.write(msg)
+        this.hasher.write(msg, { wArg0 -> Sip13Rounds.cRounds(wArg0) })
     }
 
     public open fun writeStr(s: String) {
-        this.hasher.writeStr(s)
+        this.hasher.writeStr(s, { wArg0 -> Sip13Rounds.cRounds(wArg0) })
     }
 
-    public open fun finish(): ULong = this.hasher.finish()
+    public open fun finish(): ULong = this.hasher.finish({ wArg0 -> Sip13Rounds.cRounds(wArg0) }, { wArg0 -> Sip13Rounds.dRounds(wArg0) })
 
     public companion object {
         public operator fun invoke(
@@ -125,14 +124,14 @@ public open class SipHasher(
     public open fun clone(): SipHasher = SipHasher(value)
 
     public open fun write(msg: List<UByte>) {
-        this.value.hasher.write(msg)
+        this.value.hasher.write(msg, { wArg0 -> Sip24Rounds.cRounds(wArg0) })
     }
 
     public open fun writeStr(s: String) {
-        this.value.hasher.writeStr(s)
+        this.value.hasher.writeStr(s, { wArg0 -> Sip24Rounds.cRounds(wArg0) })
     }
 
-    public open fun finish(): ULong = this.value.hasher.finish()
+    public open fun finish(): ULong = this.value.hasher.finish({ wArg0 -> Sip24Rounds.cRounds(wArg0) }, { wArg0 -> Sip24Rounds.dRounds(wArg0) })
 
     public companion object {
         /**
@@ -225,11 +224,11 @@ public open class Hasher<S : Sip>(
         this.ntail = left
     }
 
-    public open fun writeStr(s: String) {
+    public open fun writeStr(s: String, cRoundsSFn: (State) -> Unit) {
         // This hasher works byte-wise, and `0xFF` cannot show up in a `String`,
         // so just hashing the one extra byte is enough to be prefix-free.
-        this.write(s.encodeToByteArray().map { it.toUByte() })
-        this.writeU8(0xFFu.toUByte())
+        this.write(s.encodeToByteArray().map { it.toUByte() }, cRoundsSFn)
+        this.writeU8(0xFFu.toUByte(), cRoundsSFn)
     }
 
     public open fun finish(cRoundsSFn: (State) -> Unit, dRoundsSFn: (State) -> Unit): ULong {
@@ -241,6 +240,13 @@ public open class Hasher<S : Sip>(
         state.v2 = state.v2 xor 0xffuL
         dRoundsSFn(state)
         return state.v0 xor state.v1 xor state.v2 xor state.v3
+    }
+
+    /**
+     * Writes a single `UByte` into this hasher.
+     */
+    public open fun writeU8(i: UByte, cRoundsSFn: (State) -> Unit) {
+        this.write(listOf(i), cRoundsSFn)
     }
 
     public open fun clone(): Hasher<S> = Hasher<S>(k0 = this.k0, k1 = this.k1, length = this.length, state = this.state, tail = this.tail, ntail = this.ntail, marker = this.marker)
@@ -404,7 +410,7 @@ public fun u8to64Le(buf: List<UByte>, start: Int, len: Int): ULong {
                 val rightVal = matchVal.second
                 if (!(leftVal == rightVal)) {
                     val kind = AssertKind.Eq
-                    assertFailed(kind, leftVal, rightVal, Option.None())
+                    assertFailed(kind, leftVal, rightVal, null)
                 }
             }
         }

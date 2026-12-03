@@ -8,7 +8,6 @@ import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
-import io.github.kotlinmania.rustlang.core.intrinsics.reflection.typeId
 import io.github.kotlinmania.rustlang.core.intrinsics.reflection.typeIdEq
 import io.github.kotlinmania.rustlang.core.intrinsics.reflection.typeIdVtable
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -157,7 +156,7 @@ public interface Any {
      * check(isString("cookie monster".toString()) == true)
      * ```
      */
-    public fun typeId(): TypeId = RustTypeId.of<T>()
+    public fun typeId(): TypeId
 }
 
 public fun <T> T.typeId(): TypeId = RustTypeId.of<T>()
@@ -538,7 +537,7 @@ public open class TypeId internal constructor(
     public open fun <T : TryAsDynCompatible> traitInfoOf(): TraitImpl<T>? {
         // SAFETY: The vtable was obtained for `T`, so it is guaranteed to be `DynMetadata<T>`.
         // The intrinsic can't infer this because it is designed to work with arbitrary TypeIds.
-        return transmuteWithLayouts<TraitImpl<ConstPtr>?, TraitImpl<T>?>(this.traitInfoOfTraitTypeId(TypeId<T>()), UnresolvedTypeLayout<TraitImpl<ConstPtr>?>(), UnresolvedTypeLayout<TraitImpl<T>?>())
+        return transmuteWithLayouts<TraitImpl<ConstPtr>?, TraitImpl<T>?>(this.traitInfoOfTraitTypeId(RustTypeId.of<T>()), UnresolvedTypeLayout<TraitImpl<ConstPtr>?>(), UnresolvedTypeLayout<TraitImpl<T>?>())
     }
 
     /**
@@ -642,7 +641,7 @@ public open class TypeId internal constructor(
          * check(isString("cookie monster".toString()) == true)
          * ```
          */
-        public fun <T> of(): TypeId = typeId<T>()
+        public fun <T> of(): TypeId = RustTypeId.of<T>()
     }
 }
 
@@ -899,7 +898,7 @@ public fun <T, U : TryAsDynCompatible> tryAsDyn(t: T): U? {
     // For unsized `T`, `traitInfoOf` always returns `None` (vtable lookup is
     // only supported for sized types). The function therefore unconditionally
     // returns `None` in that case.
-    val vtable: DynMetadata<U>? = TypeId<T>().traitInfoOf<U>()?.let(TraitImpl::getVtable)
+    val vtable: DynMetadata<U>? = RustTypeId.of<T>().traitInfoOf<U>()?.let(TraitImpl::getVtable)
     return when (vtable) {
         null -> null
         else -> {
@@ -923,7 +922,7 @@ public fun <T, U : TryAsDynCompatible> tryAsDynMut(t: T): U? {
     // For unsized `T`, `traitInfoOf` always returns `None` (vtable lookup is
     // only supported for sized types). The function therefore unconditionally
     // returns `None` in that case.
-    val vtable: DynMetadata<U>? = TypeId<T>().traitInfoOf<U>()?.let(TraitImpl::getVtable)
+    val vtable: DynMetadata<U>? = RustTypeId.of<T>().traitInfoOf<U>()?.let(TraitImpl::getVtable)
     return when (vtable) {
         null -> null
         else -> {

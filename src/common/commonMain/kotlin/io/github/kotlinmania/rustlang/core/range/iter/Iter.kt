@@ -6,7 +6,6 @@ import io.github.kotlinmania.rustlang.core.iter.range.Step
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBackBy
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBy
 import io.github.kotlinmania.rustlang.core.iter.range.count
-import io.github.kotlinmania.rustlang.core.iter.range.isEmpty
 import io.github.kotlinmania.rustlang.core.iter.range.last
 import io.github.kotlinmania.rustlang.core.iter.range.max
 import io.github.kotlinmania.rustlang.core.iter.range.min
@@ -20,8 +19,10 @@ import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
 import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.ops.range.Range
-import io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
 import io.github.kotlinmania.rustlang.core.range.RangeFrom
+import io.github.kotlinmania.rustlang.core.range.RangeInclusive
+import io.github.kotlinmania.rustlang.core.range.fromRangeInclusiveT
+import io.github.kotlinmania.rustlang.core.range.fromRangeT
 import io.github.kotlinmania.rustlang.core.result.Result
 
 // Safety: This macro must only be used on types that are `Copy` and result in ranges
@@ -98,15 +99,15 @@ public fun <A : Step<A>> RangeIter<A>.nthBack(n: Int): A? = this.value.nthBack(n
 
 public fun <A : Step<A>> RangeIter<A>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBackBy(n)
 
-public fun <A : Step<A>> io.github.kotlinmania.rustlang.core.range.Range<A>.intoIter(): RangeIter<A> = RangeIter(this.into())
+public fun <A : Step<A>> io.github.kotlinmania.rustlang.core.range.Range<A>.intoIter(): RangeIter<A> = RangeIter(fromRangeT(this))
 
 /**
  * By-value [RangeInclusive] iterator.
  */
 public open class RangeInclusiveIter<A>(
-    public var value: RangeInclusive<A>,
+    public var value: io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive<A>,
 ) {
-    public var field0: RangeInclusive<A>
+    public var field0: io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive<A>
         get() = value
         set(v) {
             value = v
@@ -137,11 +138,11 @@ public open class RangeInclusiveIter<A>(
  * }
  * ```
  */
-public fun <A : Step<A>> RangeInclusiveIter<A>.remainder(): io.github.kotlinmania.rustlang.core.range.RangeInclusive<A>? {
+public fun <A : Step<A>> RangeInclusiveIter<A>.remainder(): RangeInclusive<A>? {
     if (this.value.isEmpty()) {
         return null
     }
-    return io.github.kotlinmania.rustlang.core.range.RangeInclusive(start = this.value.start, last = this.value.end)
+    return RangeInclusive(start = this.value.start, last = this.value.end)
 }
 
 public fun <A : Step<A>> RangeInclusiveIter<A>.next(): A? = this.value.next()
@@ -168,7 +169,7 @@ public fun <A : Step<A>> RangeInclusiveIter<A>.nthBack(n: Int): A? = this.value.
 
 public fun <A : Step<A>> RangeInclusiveIter<A>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBackBy(n)
 
-public fun <A : Step<A>> io.github.kotlinmania.rustlang.core.range.RangeInclusive<A>.intoIter(): RangeInclusiveIter<A> = RangeInclusiveIter(this.into())
+public fun <A : Step<A>> RangeInclusive<A>.intoIter(): RangeInclusiveIter<A> = RangeInclusiveIter(fromRangeInclusiveT(this))
 
 /**
  * By-value [RangeFrom] iterator.

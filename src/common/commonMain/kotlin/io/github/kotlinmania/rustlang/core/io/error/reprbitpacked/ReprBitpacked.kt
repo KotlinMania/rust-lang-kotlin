@@ -10,8 +10,8 @@ import io.github.kotlinmania.rustlang.core.io.error.RawOsError
 import io.github.kotlinmania.rustlang.core.io.error.SimpleMessage
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
+import io.github.kotlinmania.rustlang.core.mem.rustDerefPtr
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
-import io.github.kotlinmania.rustlang.core.option.Option
 import io.github.kotlinmania.rustlang.core.panicking.AssertKind
 import io.github.kotlinmania.rustlang.core.panicking.assertFailed
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
@@ -168,26 +168,26 @@ public open class Repr internal constructor(
 
     public open fun data(): ErrorData<Custom> {
         // SAFETY: We're a Repr, decodeRepr is fine.
-        return decodeRepr(this.field0, { c -> c })
+        return decodeRepr(this.field0, { c: MutPtr -> rustDerefPtr<Custom>(c) })
     }
 
     public open fun dataMut(): ErrorData<Custom> {
         // SAFETY: We're a Repr, decodeRepr is fine.
-        return decodeRepr(this.field0, { c -> c })
+        return decodeRepr(this.field0, { c: MutPtr -> rustDerefPtr<Custom>(c) })
     }
 
     public open fun intoData(): ErrorData<CustomOwner> {
         val thisRef = this
         // SAFETY: We're a Repr, decodeRepr is fine. The `Holder.fromRaw` is
         // safe because we prevent double-drop using `ManuallyDrop`.
-        return decodeRepr(thisRef.value, { p -> CustomOwner.fromRaw(NonNull.newUnchecked(p)) })
+        return decodeRepr(thisRef.field0, { p: MutPtr -> CustomOwner.fromRaw(NonNull.newUnchecked(p)) })
     }
 
     public open fun drop() {
         // SAFETY: We're a Repr, decodeRepr is fine. The `Holder.fromRaw` is
         // safe because we're being dropped.
         run {
-            decodeRepr(this.field0, { p ->
+            decodeRepr(this.field0, { p: MutPtr ->
                 CustomOwner.fromRaw(NonNull.newUnchecked(p))
             })
         }
@@ -211,7 +211,7 @@ public open class Repr internal constructor(
                         val rightVal = matchVal.second
                         if (!(leftVal == rightVal)) {
                             val kind = AssertKind.Eq
-                            assertFailed(kind, leftVal, rightVal, Option.None())
+                            assertFailed(kind, leftVal, rightVal, null)
                         }
                     }
                 }
@@ -324,7 +324,7 @@ public fun <C> decodeRepr(ptr: NonNull, makeCustom: (MutPtr) -> C): ErrorData<C>
         }
         TAG_SIMPLE_MESSAGE -> {
             // SAFETY: per tag
-            ErrorData.SimpleMessage(ptr.cast().asPtr())
+            ErrorData.SimpleMessage(rustDerefPtr<SimpleMessage>(ptr.cast().asPtr()))
         }
         TAG_CUSTOM -> {
             // It would be correct for us to use `ptr.byteSub` here (see the

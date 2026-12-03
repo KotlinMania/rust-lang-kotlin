@@ -469,7 +469,7 @@ public fun <T : Seek> Take<T>.seek(pos: SeekFrom): Result<ULong> {
                 val v3 = newPosition
                 v3
             }
-            else -> { return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(ErrorKind.InvalidInput.into()) }
+            else -> { return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.from(ErrorKind.InvalidInput)) }
         }
     while (newPosition1 != this.position()) {
         when (val matchVal = newPosition1.checkedSignedDiff(this.position())) {
@@ -499,7 +499,7 @@ public fun <T : Seek> Take<T>.streamPosition(): Result<ULong> = RustResult.Ok<UL
 
 public fun <T : Seek> Take<T>.seekRelative(offset: Long): Result<Unit> {
     if (!(this.position().checkedAddSigned(offset)?.let({ p -> p <= this.len }) == true)) {
-        return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(ErrorKind.InvalidInput.into())
+        return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.from(ErrorKind.InvalidInput))
     }
     when (val tryResult = this.inner.seekRelative(offset)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
     this.limit = this.limit.wrappingSub(offset.toULong())

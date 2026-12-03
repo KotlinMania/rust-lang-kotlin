@@ -12,7 +12,9 @@ import io.github.kotlinmania.rustlang.core.io.error.Result
 import io.github.kotlinmania.rustlang.core.io.error.SimpleMessage
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
 import io.github.kotlinmania.rustlang.core.io.seek.SeekFrom
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
+import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
 import io.github.kotlinmania.rustlang.core.num.checkedAddSigned
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.splitAt
@@ -160,7 +162,7 @@ public open class Cursor<T>(
         this.pos = pos
     }
 
-    public open fun intoPartsMut(): Pair<RustMutableReference<ULong>, T> = Pair(this.pos, this.inner)
+    public open fun intoPartsMut(): Pair<RustMutableReference<ULong>, T> = Pair(RustMutableReference(allocateNativeCell(this.pos, PrimitiveLayouts.U64), PrimitiveLayouts.U64), this.inner)
 
     public open fun clone(): Cursor<T> = Cursor(inner = this.inner.clone(), pos = this.pos)
 

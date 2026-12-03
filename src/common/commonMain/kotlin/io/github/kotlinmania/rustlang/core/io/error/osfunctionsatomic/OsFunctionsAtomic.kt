@@ -6,7 +6,7 @@ import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
 import io.github.kotlinmania.rustlang.core.io.error.OsFunctions
 import io.github.kotlinmania.rustlang.core.io.error.RawOsError
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
+import io.github.kotlinmania.rustlang.core.mem.rustDerefPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicPtr
@@ -25,7 +25,7 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.store
 /**
  * These default functions are not reachable, but have them just to be safe.
  */
-public var OS_FUNCTIONS: AtomicPtr = AtomicPtr.new((ConstPtr(OsFunctions.DEFAULT.toLong())).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
+public var OS_FUNCTIONS: AtomicPtr = AtomicPtr.new((constPtrFromRustCast(OsFunctions.DEFAULT)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
 
 public fun getOsFunctions(): OsFunctions {
     // SAFETY:
@@ -35,7 +35,7 @@ public fun getOsFunctions(): OsFunctions {
     // * `Relaxed` ordering is sufficient as the only way to write to `OS_FUNCTIONS` is through
     // `setFunctions`, which has as a safety precondition that any value passed in must
     // be constant and not created during runtime.
-    return OS_FUNCTIONS.load(Ordering.Relaxed)
+    return rustDerefPtr<OsFunctions>(OS_FUNCTIONS.load(Ordering.Relaxed))
 }
 
 /**

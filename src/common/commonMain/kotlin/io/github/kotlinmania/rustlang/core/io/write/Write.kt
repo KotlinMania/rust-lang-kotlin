@@ -132,7 +132,7 @@ public interface Write<T : Write<T>> {
      *
      * [write]: Write.write
      */
-    public fun writeVectored(bufs: List<IoSlice>): Result<Int> = defaultWriteVectored({ b -> this.write(b) }, bufs)
+    public fun writeVectored(bufs: List<IoSlice>): Result<Int> = defaultWriteVectored({ b: List<UByte> -> this.write(b) }, bufs)
 
     /**
      * Determines if this `Write`r has an efficient [writeVectored]
