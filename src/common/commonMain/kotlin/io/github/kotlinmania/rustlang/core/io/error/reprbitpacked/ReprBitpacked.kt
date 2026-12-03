@@ -247,7 +247,7 @@ public open class Repr internal constructor(
         }
 
         public fun newOs(code: RawOsError): Repr {
-            val utagged = ((code.toInt()) shl 32) or TAG_OS
+            val utagged = ((code) shl 32) or TAG_OS
             // SAFETY: `TAG_OS` is not zero, so the result of the `|` is not 0.
             val utagged1 = NonZeroUsize.newUnchecked(utagged)
             val res = Repr(NonNull.withoutProvenance(utagged1), Unit)
@@ -302,7 +302,7 @@ public fun <C> decodeRepr(ptr: NonNull, makeCustom: (MutPtr) -> C): ErrorData<C>
     val bits = ptr.asPtr().addr()
     return when (bits and TAG_MASK) {
         TAG_OS -> {
-            val code = ((((bits.toLong()) shr 32) as Any?) as RawOsError)
+            val code = ((bits.toLong()) shr 32).toInt()
             ErrorData.Os(code)
         }
         TAG_SIMPLE -> {

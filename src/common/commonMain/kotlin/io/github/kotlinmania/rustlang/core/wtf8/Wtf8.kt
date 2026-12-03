@@ -489,7 +489,7 @@ public open class Wtf8 internal constructor(
                     return Result.Ok<Unit, Utf8BoundaryError>(Unit)
                 }
                 matchVal != null -> { return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.NotABoundary) }
-                matchVal == null && index == this.len() -> { return Result.Ok<Unit, Utf8BoundaryError>(Unit) }
+                index == this.len() -> { return Result.Ok<Unit, Utf8BoundaryError>(Unit) }
                 else -> { return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.OutOfBounds) }
             }
         }
@@ -509,9 +509,9 @@ public open class Wtf8 internal constructor(
         return state
     }
 
-    public override fun cloneToUninit(dst: MutPtr) {
+    public override fun cloneToUninit(dest: MutPtr) {
         // SAFETY: we're just a transparent wrapper around [u8]
-        this.bytes.cloneToUninit(dst)
+        this.bytes.cloneToUninit(dest)
     }
 
     public companion object {
@@ -597,7 +597,7 @@ public fun sliceUnchecked(s: Wtf8, begin: Int, end: Int): Wtf8 {
     return run {
         val len = end - begin
         val start = s.asBytes().asPtr().add(begin, PrimitiveLayouts.U8)
-        Wtf8.fromBytesUnchecked(linearSliceView(start, len.toInt(), PrimitiveLayouts.U8))
+        Wtf8.fromBytesUnchecked(linearSliceView(start, len, PrimitiveLayouts.U8))
     }
 }
 

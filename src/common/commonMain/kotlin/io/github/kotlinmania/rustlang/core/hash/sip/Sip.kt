@@ -427,12 +427,12 @@ public interface Sip {
 public open class Sip13Rounds : Sip {
     public open fun clone(): Sip13Rounds = Sip13Rounds()
 
-    public override fun cRounds(state1: State) {
-        Companion.cRounds(state1)
+    public override fun cRounds(arg0: State) {
+        Companion.cRounds(arg0)
     }
 
-    public override fun dRounds(state1: State) {
-        Companion.dRounds(state1)
+    public override fun dRounds(arg0: State) {
+        Companion.dRounds(arg0)
     }
 
     public companion object {
@@ -525,12 +525,12 @@ public open class Sip13Rounds : Sip {
 public open class Sip24Rounds : Sip {
     public open fun clone(): Sip24Rounds = Sip24Rounds()
 
-    public override fun cRounds(state1: State) {
-        Companion.cRounds(state1)
+    public override fun cRounds(arg0: State) {
+        Companion.cRounds(arg0)
     }
 
-    public override fun dRounds(state1: State) {
-        Companion.dRounds(state1)
+    public override fun dRounds(arg0: State) {
+        Companion.dRounds(arg0)
     }
 
     public companion object {

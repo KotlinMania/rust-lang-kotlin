@@ -179,7 +179,7 @@ public open class BorrowedBuf<T>(
             val filled = buf.filled()
             val init = buf.isBufInit()
             val len = buf.bufLen()
-            return BorrowedBuf(buf = linearMutSliceView(buf.buf.asPtr().add(filled), (len - filled).toInt(), UnresolvedTypeLayout<MaybeUninit<T>>()), filled = 0, init = init)
+            return BorrowedBuf(buf = linearMutSliceView(buf.buf.asPtr().add(filled), len - filled, UnresolvedTypeLayout<MaybeUninit<T>>()), filled = 0, init = init)
         }
     }
 }
@@ -283,7 +283,7 @@ public open class BorrowedCursor<T> internal constructor(
     public open fun bufMut(): MutableList<MaybeUninit<T>> {
         val len = this.bufLen()
         // SAFETY: `buf` points to `len` elements that this cursor borrows exclusively.
-        return linearMutSliceView(this.buf.asPtr(), len.toInt(), UnresolvedTypeLayout<MaybeUninit<T>>())
+        return linearMutSliceView(this.buf.asPtr(), len, UnresolvedTypeLayout<MaybeUninit<T>>())
     }
 
     public open fun bufLen(): Int {

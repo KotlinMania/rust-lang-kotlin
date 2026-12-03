@@ -37,31 +37,31 @@ public interface ReadNumberHelper<T> {
 public val UByte.Companion.ZERO: UByte get() = 0u.toUByte()
 
 public fun UByte.checkedMul(other: UInt): UByte? {
-    return this.coreNumCheckedMul(((UByte.tryFrom(other).ok() ?: return null)).toUByte())
+    return this.coreNumCheckedMul((UByte.tryFrom(other).ok() ?: return null))
 }
 
 public fun UByte.checkedAdd(other: UInt): UByte? {
-    return this.coreNumCheckedAdd(((UByte.tryFrom(other).ok() ?: return null)).toUByte())
+    return this.coreNumCheckedAdd((UByte.tryFrom(other).ok() ?: return null))
 }
 
 public val UShort.Companion.ZERO: UShort get() = 0u.toUShort()
 
 public fun UShort.checkedMul(other: UInt): UShort? {
-    return this.coreNumCheckedMul(((UShort.tryFrom(other).ok() ?: return null)).toUShort())
+    return this.coreNumCheckedMul((UShort.tryFrom(other).ok() ?: return null))
 }
 
 public fun UShort.checkedAdd(other: UInt): UShort? {
-    return this.coreNumCheckedAdd(((UShort.tryFrom(other).ok() ?: return null)).toUShort())
+    return this.coreNumCheckedAdd((UShort.tryFrom(other).ok() ?: return null))
 }
 
 public val UInt.Companion.ZERO: UInt get() = 0u
 
 public fun UInt.checkedMul(other: UInt): UInt? {
-    return this.coreNumCheckedMul(((Result.Ok<UInt, kotlin.Nothing>(other).ok() ?: return null)).toUInt())
+    return this.coreNumCheckedMul((Result.Ok<UInt, kotlin.Nothing>(other).ok() ?: return null))
 }
 
 public fun UInt.checkedAdd(other: UInt): UInt? {
-    return this.coreNumCheckedAdd(((Result.Ok<UInt, kotlin.Nothing>(other).ok() ?: return null)).toUInt())
+    return this.coreNumCheckedAdd((Result.Ok<UInt, kotlin.Nothing>(other).ok() ?: return null))
 }
 
 public open class Parser(

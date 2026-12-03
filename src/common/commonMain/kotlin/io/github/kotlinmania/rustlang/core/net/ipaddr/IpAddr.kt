@@ -88,11 +88,11 @@ public sealed class IpAddr {
     public open fun isUnspecified(): Boolean =
         when (this) {
             is IpAddr.V4 -> {
-                val (ip) = this as IpAddr.V4
+                val (ip) = this
                 ip.isUnspecified()
             }
             is IpAddr.V6 -> {
-                val (ip1) = this as IpAddr.V6
+                val (ip1) = this
                 ip1.isUnspecified()
             }
         }
@@ -117,11 +117,11 @@ public sealed class IpAddr {
     public open fun isLoopback(): Boolean =
         when (this) {
             is IpAddr.V4 -> {
-                val (ip) = this as IpAddr.V4
+                val (ip) = this
                 ip.isLoopback()
             }
             is IpAddr.V6 -> {
-                val (ip1) = this as IpAddr.V6
+                val (ip1) = this
                 ip1.isLoopback()
             }
         }
@@ -149,11 +149,11 @@ public sealed class IpAddr {
     public open fun isGlobal(): Boolean =
         when (this) {
             is IpAddr.V4 -> {
-                val (ip) = this as IpAddr.V4
+                val (ip) = this
                 ip.isGlobal()
             }
             is IpAddr.V6 -> {
-                val (ip1) = this as IpAddr.V6
+                val (ip1) = this
                 ip1.isGlobal()
             }
         }
@@ -178,11 +178,11 @@ public sealed class IpAddr {
     public open fun isMulticast(): Boolean =
         when (this) {
             is IpAddr.V4 -> {
-                val (ip) = this as IpAddr.V4
+                val (ip) = this
                 ip.isMulticast()
             }
             is IpAddr.V6 -> {
-                val (ip1) = this as IpAddr.V6
+                val (ip1) = this
                 ip1.isMulticast()
             }
         }
@@ -210,11 +210,11 @@ public sealed class IpAddr {
     public open fun isDocumentation(): Boolean =
         when (this) {
             is IpAddr.V4 -> {
-                val (ip) = this as IpAddr.V4
+                val (ip) = this
                 ip.isDocumentation()
             }
             is IpAddr.V6 -> {
-                val (ip1) = this as IpAddr.V6
+                val (ip1) = this
                 ip1.isDocumentation()
             }
         }
@@ -242,11 +242,11 @@ public sealed class IpAddr {
     public open fun isBenchmarking(): Boolean =
         when (this) {
             is IpAddr.V4 -> {
-                val (ip) = this as IpAddr.V4
+                val (ip) = this
                 ip.isBenchmarking()
             }
             is IpAddr.V6 -> {
-                val (ip1) = this as IpAddr.V6
+                val (ip1) = this
                 ip1.isBenchmarking()
             }
         }
@@ -320,7 +320,7 @@ public sealed class IpAddr {
         when (this) {
             is IpAddr.V4 -> this
             is IpAddr.V6 -> {
-                val (v6) = this as IpAddr.V6
+                val (v6) = this
                 v6.toCanonical()
             }
         }
@@ -345,11 +345,11 @@ public sealed class IpAddr {
     public open fun asOctets(): List<UByte> =
         when (this) {
             is IpAddr.V4 -> {
-                val (ip) = this as IpAddr.V4
+                val (ip) = this
                 ip.asOctets().asList()
             }
             is IpAddr.V6 -> {
-                val (ip1) = this as IpAddr.V6
+                val (ip1) = this
                 ip1.asOctets().asList()
             }
         }
@@ -357,11 +357,11 @@ public sealed class IpAddr {
     public open fun fmt(fmt: StringBuilder): Result<Unit, Error> =
         when (this) {
             is IpAddr.V4 -> {
-                val (ip) = this as IpAddr.V4
+                val (ip) = this
                 ip.fmt(fmt)
             }
             is IpAddr.V6 -> {
-                val (ip1) = this as IpAddr.V6
+                val (ip1) = this
                 ip1.fmt(fmt)
             }
         }
@@ -371,7 +371,7 @@ public sealed class IpAddr {
     public open fun eq(other: Ipv4Addr): Boolean =
         when (this) {
             is IpAddr.V4 -> {
-                val (v4) = this as IpAddr.V4
+                val (v4) = this
                 v4 == other
             }
             is IpAddr.V6 -> false
@@ -380,7 +380,7 @@ public sealed class IpAddr {
     public open fun partialCmp(other: Ipv4Addr): Ordering? =
         when (this) {
             is IpAddr.V4 -> {
-                val (v4) = this as IpAddr.V4
+                val (v4) = this
                 v4.partialCmp(other)
             }
             is IpAddr.V6 -> Ordering.Greater
@@ -390,7 +390,7 @@ public sealed class IpAddr {
         when (this) {
             is IpAddr.V4 -> false
             is IpAddr.V6 -> {
-                val (v6) = this as IpAddr.V6
+                val (v6) = this
                 v6 == other
             }
         }
@@ -399,7 +399,7 @@ public sealed class IpAddr {
         when (this) {
             is IpAddr.V4 -> Ordering.Less
             is IpAddr.V6 -> {
-                val (v6) = this as IpAddr.V6
+                val (v6) = this
                 v6.partialCmp(other)
             }
         }
@@ -588,14 +588,14 @@ public open class Ipv4Addr(
      * import std.net.Ipv4Addr
      *
      * val addr = Ipv4Addr.new(0x12, 0x34, 0x56, 0x78)
-     * check(0x12345678uL == addr.toBits())
+     * check(0x12345678 == addr.toBits())
      * ```
      *
      * ```kotlin
      * import std.net.Ipv4Addr
      *
      * val addr = Ipv4Addr.new(0x12, 0x34, 0x56, 0x78)
-     * val addrBits = addr.toBits() and 0xffffff00uL
+     * val addrBits = addr.toBits() and 0xffffff00
      * check(Ipv4Addr.new(0x12, 0x34, 0x56, 0x00) == Ipv4Addr.fromBits(addrBits))
      * ```
      */
@@ -1348,7 +1348,7 @@ public open class Ipv6Addr(
      * import std.net.Ipv6Addr
      *
      * val addr = Ipv6Addr.new(0x1020, 0x3040, 0x5060, 0x7080, 0x90A0, 0xB0C0, 0xD0E0, 0xF00D)
-     * val addrBits = addr.toBits() and (U128(0xffffffffffffffffuL, 0xffffffffffff0000uL)).toULong()
+     * val addrBits = addr.toBits() and U128(0xffffffffffffffffuL, 0xffffffffffff0000uL)
      * check(Ipv6Addr.new(0x1020, 0x3040, 0x5060, 0x7080, 0x90A0, 0xB0C0, 0xD0E0, 0x0000) == Ipv6Addr.fromBits(addrBits))
      * ```
      */
@@ -2441,7 +2441,7 @@ public sealed class Ipv6MulticastScope(
 /**
  * Uses [Ipv4Addr.toBits] to convert an IPv4 address to a host byte order `UInt`.
  */
-public fun UInt.Companion.from(ip: Ipv4Addr): UInt = ip.toBits().toUInt()
+public fun UInt.Companion.from(ip: Ipv4Addr): UInt = ip.toBits()
 
 /**
  * Uses [Ipv6Addr.toBits] to convert an IPv6 address to a host byte order `ULong`.

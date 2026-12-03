@@ -528,7 +528,7 @@ public fun UByte.Companion.forwardChecked(start: UByte, n: Int): UByte? =
         val matchVal = UByte.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.checkedAdd(n1.toUByte())
+            start.checkedAdd(n1)
         }; is Result.Err<*, *> -> {
             null
         } }
@@ -539,7 +539,7 @@ public fun UByte.Companion.backwardChecked(start: UByte, n: Int): UByte? =
         val matchVal = UByte.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.checkedSub(n1.toUByte())
+            start.checkedSub(n1)
         }; is Result.Err<*, *> -> {
             null
         } }
@@ -550,7 +550,7 @@ public fun UByte.Companion.forwardOverflowing(start: UByte, n: Int): Pair<UByte,
         val matchVal = UByte.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.overflowingAdd(n1.toUByte())
+            start.overflowingAdd(n1)
         }; is Result.Err<*, *> -> {
             Pair(start.wrappingAdd(n.toUByte()), true)
         } }
@@ -561,7 +561,7 @@ public fun UByte.Companion.backwardOverflowing(start: UByte, n: Int): Pair<UByte
         val matchVal = UByte.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.overflowingSub(n1.toUByte())
+            start.overflowingSub(n1)
         }; is Result.Err<*, *> -> {
             Pair(start.wrappingSub(n.toUByte()), true)
         } }
@@ -678,7 +678,7 @@ public fun UShort.Companion.forwardChecked(start: UShort, n: Int): UShort? =
         val matchVal = UShort.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.checkedAdd(n1.toUShort())
+            start.checkedAdd(n1)
         }; is Result.Err<*, *> -> {
             null
         } }
@@ -689,7 +689,7 @@ public fun UShort.Companion.backwardChecked(start: UShort, n: Int): UShort? =
         val matchVal = UShort.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.checkedSub(n1.toUShort())
+            start.checkedSub(n1)
         }; is Result.Err<*, *> -> {
             null
         } }
@@ -700,7 +700,7 @@ public fun UShort.Companion.forwardOverflowing(start: UShort, n: Int): Pair<USho
         val matchVal = UShort.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.overflowingAdd(n1.toUShort())
+            start.overflowingAdd(n1)
         }; is Result.Err<*, *> -> {
             Pair(start.wrappingAdd(n.toUShort()), true)
         } }
@@ -711,7 +711,7 @@ public fun UShort.Companion.backwardOverflowing(start: UShort, n: Int): Pair<USh
         val matchVal = UShort.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.overflowingSub(n1.toUShort())
+            start.overflowingSub(n1)
         }; is Result.Err<*, *> -> {
             Pair(start.wrappingSub(n.toUShort()), true)
         } }
@@ -828,7 +828,7 @@ public fun UInt.Companion.forwardChecked(start: UInt, n: Int): UInt? =
         val matchVal = UInt.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.checkedAdd(n1.toUInt())
+            start.checkedAdd(n1)
         }; is Result.Err<*, *> -> {
             null
         } }
@@ -839,7 +839,7 @@ public fun UInt.Companion.backwardChecked(start: UInt, n: Int): UInt? =
         val matchVal = UInt.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.checkedSub(n1.toUInt())
+            start.checkedSub(n1)
         }; is Result.Err<*, *> -> {
             null
         } }
@@ -850,7 +850,7 @@ public fun UInt.Companion.forwardOverflowing(start: UInt, n: Int): Pair<UInt, Bo
         val matchVal = UInt.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.overflowingAdd(n1.toUInt())
+            start.overflowingAdd(n1)
         }; is Result.Err<*, *> -> {
             Pair(start.wrappingAdd(n.toUInt()), true)
         } }
@@ -861,7 +861,7 @@ public fun UInt.Companion.backwardOverflowing(start: UInt, n: Int): Pair<UInt, B
         val matchVal = UInt.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.overflowingSub(n1.toUInt())
+            start.overflowingSub(n1)
         }; is Result.Err<*, *> -> {
             Pair(start.wrappingSub(n.toUInt()), true)
         } }
@@ -978,7 +978,7 @@ public fun ULong.Companion.forwardChecked(start: ULong, n: Int): ULong? =
         val matchVal = ULong.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.checkedAdd(n1.toULong())
+            start.checkedAdd(n1)
         }; is Result.Err<*, *> -> {
             null
         } }
@@ -989,7 +989,7 @@ public fun ULong.Companion.backwardChecked(start: ULong, n: Int): ULong? =
         val matchVal = ULong.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.checkedSub(n1.toULong())
+            start.checkedSub(n1)
         }; is Result.Err<*, *> -> {
             null
         } }
@@ -1000,7 +1000,7 @@ public fun ULong.Companion.forwardOverflowing(start: ULong, n: Int): Pair<ULong,
         val matchVal = ULong.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.overflowingAdd(n1.toULong())
+            start.overflowingAdd(n1)
         }; is Result.Err<*, *> -> {
             Pair(start.wrappingAdd(n.toULong()), true)
         } }
@@ -1011,7 +1011,7 @@ public fun ULong.Companion.backwardOverflowing(start: ULong, n: Int): Pair<ULong
         val matchVal = ULong.tryFrom(n)
         when (matchVal) { is Result.Ok<*, *> -> {
             val n1 = matchVal.okValue()
-            start.overflowingSub(n1.toULong())
+            start.overflowingSub(n1)
         }; is Result.Err<*, *> -> {
             Pair(start.wrappingSub(n.toULong()), true)
         } }

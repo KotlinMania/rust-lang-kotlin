@@ -561,17 +561,17 @@ public open class TypeId internal constructor(
                 override val sizeBytes: Long = alignUpBytes(((16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L))).toLong() * (PrimitiveLayouts.constPtrLayout(64)).strideBytes), 8L)
                 override fun readNative(addr: Long): TypeId =
                     TypeId(
-                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), (16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L))).toInt())).readNative(addr),
+                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).readNative(addr),
                     )
                 override fun writeNative(addr: Long, value: TypeId) {
-                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), (16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L))).toInt())).writeNative(addr, value.data)
+                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).writeNative(addr, value.data)
                 }
                 override fun readBytes(buf: ByteArray, offset: Int): TypeId =
                     TypeId(
-                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), (16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L))).toInt())).readBytes(buf, offset),
+                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).readBytes(buf, offset),
                     )
                 override fun writeBytes(buf: ByteArray, offset: Int, value: TypeId) {
-                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), (16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L))).toInt())).writeBytes(buf, offset, value.data)
+                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).writeBytes(buf, offset, value.data)
                 }
             }
 

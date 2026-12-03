@@ -70,11 +70,11 @@ public sealed class SocketAddr {
     public open fun ip(): IpAddr =
         when (this) {
             is SocketAddr.V4 -> {
-                val (a) = this as SocketAddr.V4
+                val (a) = this
                 IpAddr.V4(a.ip())
             }
             is SocketAddr.V6 -> {
-                val (a1) = this as SocketAddr.V6
+                val (a1) = this
                 IpAddr.V6(a1.ip())
             }
         }
@@ -135,11 +135,11 @@ public sealed class SocketAddr {
     public open fun port(): UShort =
         when (this) {
             is SocketAddr.V4 -> {
-                val (a) = this as SocketAddr.V4
+                val (a) = this
                 a.port()
             }
             is SocketAddr.V6 -> {
-                val (a1) = this as SocketAddr.V6
+                val (a1) = this
                 a1.port()
             }
         }
@@ -162,11 +162,11 @@ public sealed class SocketAddr {
     public open fun setPort(newPort: UShort) {
         when (this) {
             is SocketAddr.V4 -> {
-                val (a) = this as SocketAddr.V4
+                val (a) = this
                 a.setPort(newPort)
             }
             is SocketAddr.V6 -> {
-                val (a1) = this as SocketAddr.V6
+                val (a1) = this
                 a1.setPort(newPort)
             }
         }
@@ -225,11 +225,11 @@ public sealed class SocketAddr {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         when (this) {
             is SocketAddr.V4 -> {
-                val (a) = this as SocketAddr.V4
+                val (a) = this
                 a.fmt(f)
             }
             is SocketAddr.V6 -> {
-                val (a1) = this as SocketAddr.V6
+                val (a1) = this
                 a1.fmt(f)
             }
         }
