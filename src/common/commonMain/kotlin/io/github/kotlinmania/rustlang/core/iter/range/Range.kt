@@ -4,14 +4,12 @@ package io.github.kotlinmania.rustlang.core.iter.range
 import io.github.kotlinmania.rustlang.core.I128
 import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
-import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.clone.clone
-import io.github.kotlinmania.rustlang.core.cmp.Ord
-import io.github.kotlinmania.rustlang.core.cmp.PartialOrd
 import io.github.kotlinmania.rustlang.core.cmp.max
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
 import io.github.kotlinmania.rustlang.core.iter.traits.marker.TrustedStep
+import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.mem.replace
 import io.github.kotlinmania.rustlang.core.net.ipaddr.Ipv4Addr
 import io.github.kotlinmania.rustlang.core.net.ipaddr.Ipv6Addr
@@ -68,7 +66,7 @@ import kotlin.experimental.or
  * The *successor* operation moves towards values that compare greater.
  * The *predecessor* operation moves towards values that compare lesser.
  */
-public interface Step<T> : Clone<T>, PartialOrd<T> {
+public interface Step<T> : Comparable<T> {
     /**
      * Returns the bounds on the number of *successor* steps required to get from `start` to `end`
      * like [`Iterator.sizeHint`][Iterator.sizeHint].
@@ -1858,7 +1856,7 @@ public interface RangeIteratorImpl<out Item> {
 }
 
 public fun <A : Step<A>> Range<A>.specNext(): A? =
-    if (this.start < this.end) {
+    if ((kmCompareValues(this.start, this.end) < 0)) {
         val n = (Step.forwardChecked(this.start.clone(), 1) ?: error("`Step` invariants not upheld"))
         replace(this.start, n)
     } else {
@@ -1870,7 +1868,7 @@ public fun <A : Step<A>> Range<A>.specNth(n: Int): A? {
         null -> {}
         else -> {
             val plusN = matchVal
-            if (plusN < this.end) {
+            if ((kmCompareValues(plusN, this.end) < 0)) {
                 this.start = (Step.forwardChecked(plusN.clone(), 1) ?: error("`Step` invariants not upheld"))
                 return plusN
             }
@@ -1889,7 +1887,7 @@ public fun <A : Step<A>> Range<A>.specAdvanceBy(n: Int): Result<Unit, NonZero<In
 }
 
 public fun <A : Step<A>> Range<A>.specNextBack(): A? =
-    if (this.start < this.end) {
+    if ((kmCompareValues(this.start, this.end) < 0)) {
         this.end = (Step.backwardChecked(this.end.clone(), 1) ?: error("`Step` invariants not upheld"))
         this.end.clone()
     } else {
@@ -1901,7 +1899,7 @@ public fun <A : Step<A>> Range<A>.specNthBack(n: Int): A? {
         null -> {}
         else -> {
             val minusN = matchVal
-            if (minusN > this.start) {
+            if ((kmCompareValues(minusN, this.start) > 0)) {
                 this.end = (Step.backwardChecked(minusN, 1) ?: error("`Step` invariants not upheld"))
                 return this.end.clone()
             }
@@ -1922,14 +1920,14 @@ public fun <A : Step<A>> Range<A>.specAdvanceBackBy(n: Int): Result<Unit, NonZer
 public fun <A : Step<A>> Range<A>.next(): A? = this.specNext()
 
 public fun <A : Step<A>> Range<A>.sizeHint(): Pair<Int, Int?> =
-    if (this.start < this.end) {
+    if ((kmCompareValues(this.start, this.end) < 0)) {
         Step.stepsBetween(this.start, this.end)
     } else {
         Pair(0, 0)
     }
 
 public fun <A : Step<A>> Range<A>.count(): Int =
-    if (this.start < this.end) {
+    if ((kmCompareValues(this.start, this.end) < 0)) {
         (Step.stepsBetween(this.start, this.end).second ?: error("count overflowed usize"))
     } else {
         0
@@ -1939,9 +1937,9 @@ public fun <A : Step<A>> Range<A>.nth(n: Int): A? = this.specNth(n)
 
 public fun <A : Step<A>> Range<A>.last(): A? = this.nextBack()
 
-public fun <A> Range<A>.min(): A? where A : Step<A>, A : Ord<A> = this.next()
+public fun <A : Step<A>> Range<A>.min(): A? = this.next()
 
-public fun <A> Range<A>.max(): A? where A : Step<A>, A : Ord<A> = this.nextBack()
+public fun <A : Step<A>> Range<A>.max(): A? = this.nextBack()
 
 public fun <A : Step<A>> Range<A>.isSorted(): Boolean = true
 
@@ -2050,7 +2048,7 @@ public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryFold(init: B, 
         return init
     }
     var accum = init
-    while (this.start < this.end) {
+    while ((kmCompareValues(this.start, this.end) < 0)) {
         val n = (Step.forwardChecked(this.start.clone(), 1) ?: error("`Step` invariants not upheld"))
         val n1 = replace(this.start, n)
         accum = when (val tryResult = f(accum, n1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
@@ -2067,7 +2065,7 @@ public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryRfold(init: B,
         return init
     }
     var accum = init
-    while (this.start < this.end) {
+    while ((kmCompareValues(this.start, this.end) < 0)) {
         val n = (Step.backwardChecked(this.end.clone(), 1) ?: error("`Step` invariants not upheld"))
         val n1 = replace(this.end, n)
         accum = when (val tryResult = f(accum, n1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
@@ -2084,7 +2082,7 @@ public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryFold(in
         return init
     }
     var accum = init
-    while (this.start < this.end) {
+    while ((kmCompareValues(this.start, this.end) < 0)) {
         // SAFETY: just checked precondition
         val n = Step.forwardUnchecked(this.start, 1)
         val n1 = replace(this.start, n)
@@ -2102,7 +2100,7 @@ public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryRfold(i
         return init
     }
     var accum = init
-    while (this.start < this.end) {
+    while ((kmCompareValues(this.start, this.end) < 0)) {
         // SAFETY: just checked precondition
         val n = Step.backwardUnchecked(this.end, 1)
         val n1 = replace(this.end, n)
@@ -2147,7 +2145,7 @@ public fun <A : Step<A>> RangeInclusive<A>.nth(n: Int): A? {
     val (plus1, o1) = Step.forwardOverflowing(plusN.clone(), 1)
     this.start = plus1
     this.exhausted = on or o1
-    return if (!on && plusN <= this.end) {
+    return if (!on && (kmCompareValues(plusN, this.end) <= 0)) {
         plusN
     } else {
         null
@@ -2160,9 +2158,9 @@ public fun <A : Step<A>, Aaa> RangeInclusive<A>.fold(init: Aaa, fold: (Aaa, A) -
 
 public fun <A : Step<A>> RangeInclusive<A>.last(): A? = this.nextBack()
 
-public fun <A> RangeInclusive<A>.min(): A? where A : Step<A>, A : Ord<A> = this.next()
+public fun <A : Step<A>> RangeInclusive<A>.min(): A? = this.next()
 
-public fun <A> RangeInclusive<A>.max(): A? where A : Step<A>, A : Ord<A> = this.nextBack()
+public fun <A : Step<A>> RangeInclusive<A>.max(): A? = this.nextBack()
 
 public fun <A : Step<A>> RangeInclusive<A>.isSorted(): Boolean = true
 
@@ -2183,7 +2181,7 @@ public fun <A : Step<A>> RangeInclusive<A>.nthBack(n: Int): A? {
     val (minus1, o1) = Step.backwardOverflowing(minusN.clone(), 1)
     this.end = minus1
     this.exhausted = on or o1
-    return if (!on && minusN >= this.start) {
+    return if (!on && (kmCompareValues(minusN, this.start) >= 0)) {
         minusN
     } else {
         null

@@ -5,8 +5,6 @@ import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.mem.take
 import io.github.kotlinmania.rustlang.core.num.checkedSub
-import io.github.kotlinmania.rustlang.core.ops.deref.Deref
-import io.github.kotlinmania.rustlang.core.ops.deref.DerefMut
 import io.github.kotlinmania.rustlang.core.result.Result
 
 /**
@@ -18,7 +16,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
  */
 public open class IoSliceMut(
     public var value: io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSliceMut,
-) : Deref<List<UByte>>, DerefMut<List<UByte>> {
+) {
     public var field0: io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSliceMut
         get() = value
         set(v) {
@@ -72,9 +70,9 @@ public open class IoSliceMut(
      */
     public open fun intoSlice(): MutableList<UByte> = this.value.intoSlice()
 
-    public override fun deref(): List<UByte> = this.value.asSlice()
+    public open fun deref(): List<UByte> = this.value.asSlice()
 
-    public override fun derefMut(): MutableList<UByte> = this.value.asMutSlice()
+    public open fun derefMut(): MutableList<UByte> = this.value.asMutSlice()
 
     public companion object {
         /**
@@ -152,7 +150,7 @@ public open class IoSliceMut(
  */
 public open class IoSlice(
     public var value: io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSlice,
-) : Deref<List<UByte>> {
+) {
     public var field0: io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSlice
         get() = value
         set(v) {
@@ -213,7 +211,7 @@ public open class IoSlice(
      */
     public open fun asSlice(): List<UByte> = this.value.asSlice()
 
-    public override fun deref(): List<UByte> = this.value.asSlice()
+    public open fun deref(): List<UByte> = this.value.asSlice()
 
     public companion object {
         /**

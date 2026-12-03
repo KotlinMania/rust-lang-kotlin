@@ -12,9 +12,6 @@ import io.github.kotlinmania.rustlang.core.escape.next
 import io.github.kotlinmania.rustlang.core.escape.nextBack
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
-import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
-import io.github.kotlinmania.rustlang.core.iter.traits.marker.FusedIterator
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
 import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
@@ -39,7 +36,7 @@ import io.github.kotlinmania.rustlang.core.str.len
  */
 public open class EscapeDefault internal constructor(
     valueCtorArg: EscapeIterInner<AlwaysEscaped>,
-) : Iterator<EscapeDefault, UByte>, DoubleEndedIterator<UByte>, ExactSizeIterator<UByte>, FusedIterator<UByte>, Iterable<UByte> {
+) : Iterable<UByte> {
     public var value: EscapeIterInner<AlwaysEscaped> = valueCtorArg
         internal set
 
@@ -60,24 +57,24 @@ public open class EscapeDefault internal constructor(
 
     public open fun clone(): EscapeDefault = EscapeDefault(value)
 
-    public override fun next(): UByte? = this.value.next()
+    public open fun next(): UByte? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<Int, Int?> {
         val n = this.value.len()
         return Pair(n, n)
     }
 
-    public override fun count(): Int = this.value.len()
+    public open fun count(): Int = this.value.len()
 
-    public override fun last(): UByte? = this.value.nextBack()
+    public open fun last(): UByte? = this.value.nextBack()
 
-    public override fun advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBy(n)
+    public open fun advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBy(n)
 
-    public override fun nextBack(): UByte? = this.value.nextBack()
+    public open fun nextBack(): UByte? = this.value.nextBack()
 
-    public override fun advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBackBy(n)
+    public open fun advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBackBy(n)
 
-    public override fun len(): Int = this.value.len()
+    public open fun len(): Int = this.value.len()
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append((this.value).toString()); Result.Ok<Unit, Error>(Unit) }
 

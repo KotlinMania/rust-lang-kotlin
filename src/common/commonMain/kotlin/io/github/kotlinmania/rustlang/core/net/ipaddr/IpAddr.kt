@@ -4,21 +4,16 @@
 package io.github.kotlinmania.rustlang.core.net.ipaddr
 
 import io.github.kotlinmania.rustlang.core.U128
-import io.github.kotlinmania.rustlang.core.cmp.Ord
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Less
-import io.github.kotlinmania.rustlang.core.cmp.PartialEq
-import io.github.kotlinmania.rustlang.core.cmp.PartialOrd
 import io.github.kotlinmania.rustlang.core.cmp.cmp
-import io.github.kotlinmania.rustlang.core.convert.From
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.fmt.precision
 import io.github.kotlinmania.rustlang.core.fmt.width
 import io.github.kotlinmania.rustlang.core.fmt.writeFmt
-import io.github.kotlinmania.rustlang.core.hash.Hash
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
@@ -61,7 +56,7 @@ import kotlin.experimental.or
  * check(localhostV4.isIpv4() == true)
  * ```
  */
-public sealed class IpAddr : From<Ipv4Addr, IpAddr>, PartialEq<Ipv4Addr>, PartialOrd<Ipv4Addr> {
+public sealed class IpAddr {
     /**
      * An IPv4 address.
      */
@@ -373,11 +368,7 @@ public sealed class IpAddr : From<Ipv4Addr, IpAddr>, PartialEq<Ipv4Addr>, Partia
 
     public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
 
-    public override fun from(ipv41: Ipv4Addr): IpAddr = Companion.from(ipv41)
-
-    public override fun from(ipv61: Ipv6Addr): IpAddr = Companion.from(ipv61)
-
-    public override fun eq(other: Ipv4Addr): Boolean =
+    public open fun eq(other: Ipv4Addr): Boolean =
         when (this) {
             is IpAddr.V4 -> {
                 val (v4) = this as IpAddr.V4
@@ -386,7 +377,7 @@ public sealed class IpAddr : From<Ipv4Addr, IpAddr>, PartialEq<Ipv4Addr>, Partia
             is IpAddr.V6 -> false
         }
 
-    public override fun partialCmp(other: Ipv4Addr): Ordering? =
+    public open fun partialCmp(other: Ipv4Addr): Ordering? =
         when (this) {
             is IpAddr.V4 -> {
                 val (v4) = this as IpAddr.V4
@@ -395,9 +386,7 @@ public sealed class IpAddr : From<Ipv4Addr, IpAddr>, PartialEq<Ipv4Addr>, Partia
             is IpAddr.V6 -> Ordering.Greater
         }
 
-    public override fun from(octets1: UByteArray): IpAddr = Companion.from(octets1)
-
-    public override fun eq(other: Ipv6Addr): Boolean =
+    public open fun eq(other: Ipv6Addr): Boolean =
         when (this) {
             is IpAddr.V4 -> false
             is IpAddr.V6 -> {
@@ -406,7 +395,7 @@ public sealed class IpAddr : From<Ipv4Addr, IpAddr>, PartialEq<Ipv4Addr>, Partia
             }
         }
 
-    public override fun partialCmp(other: Ipv6Addr): Ordering? =
+    public open fun partialCmp(other: Ipv6Addr): Ordering? =
         when (this) {
             is IpAddr.V4 -> Ordering.Less
             is IpAddr.V6 -> {
@@ -414,8 +403,6 @@ public sealed class IpAddr : From<Ipv4Addr, IpAddr>, PartialEq<Ipv4Addr>, Partia
                 v6.partialCmp(other)
             }
         }
-
-    public override fun from(segments1: UShortArray): IpAddr = Companion.from(segments1)
 
     public companion object {
         /**
@@ -574,7 +561,7 @@ public sealed class IpAddr : From<Ipv4Addr, IpAddr>, PartialEq<Ipv4Addr>, Partia
  */
 public open class Ipv4Addr(
     public var octets: UByteArray,
-) : Hash<Ipv4Addr>, PartialEq<IpAddr>, PartialOrd<Ipv4Addr>, Ord<Ipv4Addr>, From<UInt, Ipv4Addr>, Not<Ipv4Addr>, BitAndAssign<Ipv4Addr>, BitAnd<Ipv4Addr, Ipv4Addr>, BitOrAssign<Ipv4Addr>, BitOr<Ipv4Addr, Ipv4Addr> {
+) : Not<Ipv4Addr>, BitAndAssign<Ipv4Addr>, BitAnd<Ipv4Addr, Ipv4Addr>, BitOrAssign<Ipv4Addr>, BitOr<Ipv4Addr, Ipv4Addr> {
     public open fun clone(): Ipv4Addr = Ipv4Addr(octets)
 
     public override fun hashCode(): Int {
@@ -1037,7 +1024,7 @@ public open class Ipv4Addr(
 
     public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
 
-    public override fun eq(other: IpAddr): Boolean =
+    public open fun eq(other: IpAddr): Boolean =
         when (other) {
             is IpAddr.V4 -> {
                 val (v4) = other
@@ -1046,9 +1033,9 @@ public open class Ipv4Addr(
             is IpAddr.V6 -> false
         }
 
-    public override fun partialCmp(other: Ipv4Addr): Ordering? = this.cmp(other)
+    public open fun partialCmp(other: Ipv4Addr): Ordering? = this.cmp(other)
 
-    public override fun partialCmp(other: IpAddr): Ordering? =
+    public open fun partialCmp(other: IpAddr): Ordering? =
         when (other) {
             is IpAddr.V4 -> {
                 val (v4) = other
@@ -1057,11 +1044,7 @@ public open class Ipv4Addr(
             is IpAddr.V6 -> Ordering.Less
         }
 
-    public override fun cmp(other: Ipv4Addr): Ordering = this.octets.cmp(other.octets)
-
-    public override fun from(ip1: UInt): Ipv4Addr = Companion.from(ip1)
-
-    public override fun from(octets1: UByteArray): Ipv4Addr = Companion.from(octets1)
+    public open fun cmp(other: Ipv4Addr): Ordering = this.octets.cmp(other.octets)
 
     public override operator fun not(): Ipv4Addr {
         var idx = 0
@@ -1331,7 +1314,7 @@ public open class Ipv4Addr(
  */
 public open class Ipv6Addr(
     public var octets: UByteArray,
-) : Hash<Ipv6Addr>, PartialEq<IpAddr>, PartialOrd<Ipv6Addr>, Ord<Ipv6Addr>, From<U128, Ipv6Addr>, Not<Ipv6Addr>, BitAndAssign<Ipv6Addr>, BitAnd<Ipv6Addr, Ipv6Addr>, BitOrAssign<Ipv6Addr>, BitOr<Ipv6Addr, Ipv6Addr> {
+) : Not<Ipv6Addr>, BitAndAssign<Ipv6Addr>, BitAnd<Ipv6Addr, Ipv6Addr>, BitOrAssign<Ipv6Addr>, BitOr<Ipv6Addr, Ipv6Addr> {
     public open fun clone(): Ipv6Addr = Ipv6Addr(octets)
 
     public override fun hashCode(): Int {
@@ -2046,7 +2029,7 @@ public open class Ipv6Addr(
 
     public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
 
-    public override fun eq(other: IpAddr): Boolean =
+    public open fun eq(other: IpAddr): Boolean =
         when (other) {
             is IpAddr.V4 -> false
             is IpAddr.V6 -> {
@@ -2055,9 +2038,9 @@ public open class Ipv6Addr(
             }
         }
 
-    public override fun partialCmp(other: Ipv6Addr): Ordering? = this.cmp(other)
+    public open fun partialCmp(other: Ipv6Addr): Ordering? = this.cmp(other)
 
-    public override fun partialCmp(other: IpAddr): Ordering? =
+    public open fun partialCmp(other: IpAddr): Ordering? =
         when (other) {
             is IpAddr.V4 -> Ordering.Greater
             is IpAddr.V6 -> {
@@ -2066,13 +2049,7 @@ public open class Ipv6Addr(
             }
         }
 
-    public override fun cmp(other: Ipv6Addr): Ordering = this.segments().cmp(other.segments())
-
-    public override fun from(ip1: U128): Ipv6Addr = Companion.from(ip1)
-
-    public override fun from(octets1: UByteArray): Ipv6Addr = Companion.from(octets1)
-
-    public override fun from(segments1: UShortArray): Ipv6Addr = Companion.from(segments1)
+    public open fun cmp(other: Ipv6Addr): Ordering = this.segments().cmp(other.segments())
 
     public override operator fun not(): Ipv6Addr {
         var idx = 0

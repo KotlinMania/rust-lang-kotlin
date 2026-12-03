@@ -216,7 +216,7 @@ public fun <Escaping> EscapeIterInner.Companion.empty(n: Int = 0): EscapeIterInn
     return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = List<AsciiChar>(n) { AsciiChar.Null }), Range(start = 0u.toUByte(), end = 0u.toUByte()), n)
 }
 
-public fun <Escaping> EscapeIterInner<Escaping>.len(n: Int = 0): Int = Int.from(this.alive.end - this.alive.start)
+public fun <Escaping> EscapeIterInner<Escaping>.len(n: Int = 0): Int = Int.from((this.alive.end - this.alive.start).toUByte())
 
 public fun <Escaping> EscapeIterInner<Escaping>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.alive.advanceBy(n)
 

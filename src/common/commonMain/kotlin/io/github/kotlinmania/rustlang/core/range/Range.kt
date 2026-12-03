@@ -2,7 +2,6 @@
 package io.github.kotlinmania.rustlang.core.range
 
 import io.github.kotlinmania.rustlang.core.clone.clone
-import io.github.kotlinmania.rustlang.core.cmp.PartialOrd
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.iter.range.Step
@@ -81,6 +80,53 @@ public open class Range<Idx>(
         return Result.Ok<Unit, Error>(Unit)
     }
 
+    /**
+     * Returns `true` if `item` is contained in the range.
+     *
+     * # Examples
+     *
+     * ```kotlin
+     * import core.range.Range
+     *
+     * check(!Range.from(3 until 5).contains(2))
+     * check(Range.from(3 until 5).contains(3))
+     * check(Range.from(3 until 5).contains(4))
+     * check(!Range.from(3 until 5).contains(5))
+     * check(!Range.from(3 until 3).contains(3))
+     * check(!Range.from(3 until 2).contains(3))
+     * check(Range.from(0.0 until 1.0).contains(0.5))
+     * check(!Range.from(0.0 until 1.0).contains(Float.NaN))
+     * check(!Range.from(0.0 until Float.NaN).contains(0.5))
+     * check(!Range.from(Float.NaN until 1.0).contains(0.5))
+     * ```
+     */
+    public open fun <U> contains(item: U): Boolean = (when (val startBound0 = this.startBound()) { is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0; is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0; is Bound.Unbounded<*> -> true }) && (when (val endBound0 = this.endBound()) { is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0; is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0; is Bound.Unbounded<*> -> true })
+
+    /**
+     * Returns `true` if the range contains no items.
+     *
+     * # Examples
+     *
+     * ```kotlin
+     * import core.range.Range
+     *
+     * check(!Range.from(3 until 5).isEmpty())
+     * check(Range.from(3 until 3).isEmpty())
+     * check(Range.from(3 until 2).isEmpty())
+     * ```
+     *
+     * The range is empty if either side is incomparable:
+     *
+     * ```kotlin
+     * import core.range.Range
+     *
+     * check(!Range.from(3.0 until 5.0).isEmpty())
+     * check(Range.from(3.0 until Float.NaN).isEmpty())
+     * check(Range.from(Float.NaN until 5.0).isEmpty())
+     * ```
+     */
+    public open fun isEmpty(): Boolean = !((kmCompareValues(this.start, this.end) < 0))
+
     public companion object
 }
 
@@ -101,53 +147,6 @@ public open class Range<Idx>(
  * ```
  */
 public fun <Idx : Step<Idx>> Range<Idx>.iter(): RangeIter<Idx> = this.clone().intoIter()
-
-/**
- * Returns `true` if `item` is contained in the range.
- *
- * # Examples
- *
- * ```kotlin
- * import core.range.Range
- *
- * check(!Range.from(3 until 5).contains(2))
- * check(Range.from(3 until 5).contains(3))
- * check(Range.from(3 until 5).contains(4))
- * check(!Range.from(3 until 5).contains(5))
- * check(!Range.from(3 until 3).contains(3))
- * check(!Range.from(3 until 2).contains(3))
- * check(Range.from(0.0 until 1.0).contains(0.5))
- * check(!Range.from(0.0 until 1.0).contains(Float.NaN))
- * check(!Range.from(0.0 until Float.NaN).contains(0.5))
- * check(!Range.from(Float.NaN until 1.0).contains(0.5))
- * ```
- */
-public fun <Idx, U> Range<Idx>.contains(item: U): Boolean where Idx : PartialOrd<Idx>, Idx : PartialOrd<U>, U : PartialOrd<Idx> = (when (val startBound0 = this.startBound()) { is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0; is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0; is Bound.Unbounded<*> -> true }) && (when (val endBound0 = this.endBound()) { is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0; is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0; is Bound.Unbounded<*> -> true })
-
-/**
- * Returns `true` if the range contains no items.
- *
- * # Examples
- *
- * ```kotlin
- * import core.range.Range
- *
- * check(!Range.from(3 until 5).isEmpty())
- * check(Range.from(3 until 3).isEmpty())
- * check(Range.from(3 until 2).isEmpty())
- * ```
- *
- * The range is empty if either side is incomparable:
- *
- * ```kotlin
- * import core.range.Range
- *
- * check(!Range.from(3.0 until 5.0).isEmpty())
- * check(Range.from(3.0 until Float.NaN).isEmpty())
- * check(Range.from(Float.NaN until 5.0).isEmpty())
- * ```
- */
-public fun <Idx> Range<Idx>.isEmpty(): Boolean where Idx : PartialOrd<Idx> = !((kmCompareValues(this.start, this.end) < 0))
 
 public fun <T> Range<T>.startBound(): Bound<T> = Included(this.start)
 
@@ -211,56 +210,56 @@ public open class RangeInclusive<Idx>(
         return Result.Ok<Unit, Error>(Unit)
     }
 
+    /**
+     * Returns `true` if `item` is contained in the range.
+     *
+     * # Examples
+     *
+     * ```kotlin
+     * import core.range.RangeInclusive
+     *
+     * check(!RangeInclusive.from(3..5).contains(2))
+     * check(RangeInclusive.from(3..5).contains(3))
+     * check(RangeInclusive.from(3..5).contains(4))
+     * check(RangeInclusive.from(3..5).contains(5))
+     * check(!RangeInclusive.from(3..5).contains(6))
+     * check(RangeInclusive.from(3..3).contains(3))
+     * check(!RangeInclusive.from(3..2).contains(3))
+     * check(RangeInclusive.from(0.0..1.0).contains(1.0))
+     * check(!RangeInclusive.from(0.0..1.0).contains(Float.NaN))
+     * check(!RangeInclusive.from(0.0..Float.NaN).contains(0.0))
+     * check(!RangeInclusive.from(Float.NaN..1.0).contains(1.0))
+     * ```
+     */
+    public open fun <U> contains(item: U): Boolean = (when (val startBound0 = this.startBound()) { is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0; is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0; is Bound.Unbounded<*> -> true }) && (when (val endBound0 = this.endBound()) { is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0; is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0; is Bound.Unbounded<*> -> true })
+
+    /**
+     * Returns `true` if the range contains no items.
+     *
+     * # Examples
+     *
+     * ```kotlin
+     * import core.range.RangeInclusive
+     *
+     * check(!RangeInclusive.from(3..5).isEmpty())
+     * check(!RangeInclusive.from(3..3).isEmpty())
+     * check(RangeInclusive.from(3..2).isEmpty())
+     * ```
+     *
+     * The range is empty if either side is incomparable:
+     *
+     * ```kotlin
+     * import core.range.RangeInclusive
+     *
+     * check(!RangeInclusive.from(3.0..5.0).isEmpty())
+     * check(RangeInclusive.from(3.0..Float.NaN).isEmpty())
+     * check(RangeInclusive.from(Float.NaN..5.0).isEmpty())
+     * ```
+     */
+    public open fun isEmpty(): Boolean = !((kmCompareValues(this.start, this.last) <= 0))
+
     public companion object
 }
-
-/**
- * Returns `true` if `item` is contained in the range.
- *
- * # Examples
- *
- * ```kotlin
- * import core.range.RangeInclusive
- *
- * check(!RangeInclusive.from(3..5).contains(2))
- * check(RangeInclusive.from(3..5).contains(3))
- * check(RangeInclusive.from(3..5).contains(4))
- * check(RangeInclusive.from(3..5).contains(5))
- * check(!RangeInclusive.from(3..5).contains(6))
- * check(RangeInclusive.from(3..3).contains(3))
- * check(!RangeInclusive.from(3..2).contains(3))
- * check(RangeInclusive.from(0.0..1.0).contains(1.0))
- * check(!RangeInclusive.from(0.0..1.0).contains(Float.NaN))
- * check(!RangeInclusive.from(0.0..Float.NaN).contains(0.0))
- * check(!RangeInclusive.from(Float.NaN..1.0).contains(1.0))
- * ```
- */
-public fun <Idx, U> RangeInclusive<Idx>.contains(item: U): Boolean where Idx : PartialOrd<Idx>, Idx : PartialOrd<U>, U : PartialOrd<Idx> = (when (val startBound0 = this.startBound()) { is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0; is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0; is Bound.Unbounded<*> -> true }) && (when (val endBound0 = this.endBound()) { is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0; is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0; is Bound.Unbounded<*> -> true })
-
-/**
- * Returns `true` if the range contains no items.
- *
- * # Examples
- *
- * ```kotlin
- * import core.range.RangeInclusive
- *
- * check(!RangeInclusive.from(3..5).isEmpty())
- * check(!RangeInclusive.from(3..3).isEmpty())
- * check(RangeInclusive.from(3..2).isEmpty())
- * ```
- *
- * The range is empty if either side is incomparable:
- *
- * ```kotlin
- * import core.range.RangeInclusive
- *
- * check(!RangeInclusive.from(3.0..5.0).isEmpty())
- * check(RangeInclusive.from(3.0..Float.NaN).isEmpty())
- * check(RangeInclusive.from(Float.NaN..5.0).isEmpty())
- * ```
- */
-public fun <Idx> RangeInclusive<Idx>.isEmpty(): Boolean where Idx : PartialOrd<Idx> = !((kmCompareValues(this.start, this.last) <= 0))
 
 /**
  * Creates an iterator over the elements within this range.
@@ -383,6 +382,24 @@ public open class RangeFrom<Idx>(
         return Result.Ok<Unit, Error>(Unit)
     }
 
+    /**
+     * Returns `true` if `item` is contained in the range.
+     *
+     * # Examples
+     *
+     * ```kotlin
+     * import core.range.RangeFrom
+     *
+     * check(!RangeFrom.from(3 until Int.MAX_VALUE).contains(2))
+     * check(RangeFrom.from(3 until Int.MAX_VALUE).contains(3))
+     * check(RangeFrom.from(3 until Int.MAX_VALUE).contains(1000000000))
+     * check(RangeFrom.from(0.0 until Int.MAX_VALUE).contains(0.5))
+     * check(!RangeFrom.from(0.0 until Int.MAX_VALUE).contains(Float.NaN))
+     * check(!RangeFrom.from(Float.NaN until Int.MAX_VALUE).contains(0.5))
+     * ```
+     */
+    public open fun <U> contains(item: U): Boolean = (when (val startBound0 = this.startBound()) { is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0; is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0; is Bound.Unbounded<*> -> true }) && (when (val endBound0 = this.endBound()) { is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0; is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0; is Bound.Unbounded<*> -> true })
+
     public companion object
 }
 
@@ -403,24 +420,6 @@ public open class RangeFrom<Idx>(
  * ```
  */
 public fun <Idx : Step<Idx>> RangeFrom<Idx>.iter(): RangeFromIter<Idx> = this.clone().intoIter()
-
-/**
- * Returns `true` if `item` is contained in the range.
- *
- * # Examples
- *
- * ```kotlin
- * import core.range.RangeFrom
- *
- * check(!RangeFrom.from(3 until Int.MAX_VALUE).contains(2))
- * check(RangeFrom.from(3 until Int.MAX_VALUE).contains(3))
- * check(RangeFrom.from(3 until Int.MAX_VALUE).contains(1000000000))
- * check(RangeFrom.from(0.0 until Int.MAX_VALUE).contains(0.5))
- * check(!RangeFrom.from(0.0 until Int.MAX_VALUE).contains(Float.NaN))
- * check(!RangeFrom.from(Float.NaN until Int.MAX_VALUE).contains(0.5))
- * ```
- */
-public fun <Idx, U> RangeFrom<Idx>.contains(item: U): Boolean where Idx : PartialOrd<Idx>, Idx : PartialOrd<U>, U : PartialOrd<Idx> = (when (val startBound0 = this.startBound()) { is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0; is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0; is Bound.Unbounded<*> -> true }) && (when (val endBound0 = this.endBound()) { is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0; is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0; is Bound.Unbounded<*> -> true })
 
 public fun <T> RangeFrom<T>.startBound(): Bound<T> = Included(this.start)
 
@@ -506,24 +505,24 @@ public open class RangeToInclusive<Idx>(
         return Result.Ok<Unit, Error>(Unit)
     }
 
+    /**
+     * Returns `true` if `item` is contained in the range.
+     *
+     * # Examples
+     *
+     * ```kotlin
+     * check((0..5).contains(-1000000000))
+     * check((0..5).contains(5))
+     * check(!(0..5).contains(6))
+     * check((0..1.0).contains(1.0))
+     * check(!(0..1.0).contains(Float.NaN))
+     * check(!(0..Float.NaN).contains(0.5))
+     * ```
+     */
+    public open fun <U> contains(item: U): Boolean = (when (val startBound0 = this.startBound()) { is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0; is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0; is Bound.Unbounded<*> -> true }) && (when (val endBound0 = this.endBound()) { is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0; is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0; is Bound.Unbounded<*> -> true })
+
     public companion object
 }
-
-/**
- * Returns `true` if `item` is contained in the range.
- *
- * # Examples
- *
- * ```kotlin
- * check((0..5).contains(-1000000000))
- * check((0..5).contains(5))
- * check(!(0..5).contains(6))
- * check((0..1.0).contains(1.0))
- * check(!(0..1.0).contains(Float.NaN))
- * check(!(0..Float.NaN).contains(0.5))
- * ```
- */
-public fun <Idx, U> RangeToInclusive<Idx>.contains(item: U): Boolean where Idx : PartialOrd<Idx>, Idx : PartialOrd<U>, U : PartialOrd<Idx> = (when (val startBound0 = this.startBound()) { is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0; is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0; is Bound.Unbounded<*> -> true }) && (when (val endBound0 = this.endBound()) { is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0; is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0; is Bound.Unbounded<*> -> true })
 
 public fun <T> fromRangeToInclusiveT(value: io.github.kotlinmania.rustlang.core.ops.range.RangeToInclusive<T>): RangeToInclusive<T> = RangeToInclusive(last = value.end)
 

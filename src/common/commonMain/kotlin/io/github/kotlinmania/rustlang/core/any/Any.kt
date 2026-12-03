@@ -5,7 +5,6 @@ package io.github.kotlinmania.rustlang.core.any
 
 import io.github.kotlinmania.rustlang.core.RustTypeId
 import io.github.kotlinmania.rustlang.core.U128
-import io.github.kotlinmania.rustlang.core.cmp.PartialEq
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
@@ -502,7 +501,7 @@ public inline fun <reified T> Any.downcastUncheckedMut(): T {
  */
 public open class TypeId internal constructor(
     dataCtorArg: List<ConstPtr>,
-) : PartialEq<TypeId> {
+) {
     /**
      * This needs to be an array of pointers, since there is provenance
      * in the first array field. This provenance knows exactly which type
@@ -519,7 +518,7 @@ public open class TypeId internal constructor(
 
     // SAFETY: the raw pointer is always an integer
 
-    public override fun eq(other: TypeId): Boolean = typeIdEq(this, other)
+    public open fun eq(other: TypeId): Boolean = typeIdEq(this, other)
 
     /**
      * Checks if the [TypeId] implements the trait. If it does it returns [TraitImpl] which can be used to build a fat pointer.

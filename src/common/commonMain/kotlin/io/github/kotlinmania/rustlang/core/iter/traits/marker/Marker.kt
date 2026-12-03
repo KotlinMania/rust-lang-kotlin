@@ -2,7 +2,6 @@
 package io.github.kotlinmania.rustlang.core.iter.traits.marker
 
 import io.github.kotlinmania.rustlang.core.iter.range.Step
-import io.github.kotlinmania.rustlang.core.marker.Copy
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
 import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
@@ -113,4 +112,4 @@ public interface InPlaceIterable {
  * invariants of all methods are upheld. See the [Step] trait's documentation
  * for details. Consumers are free to rely on the invariants in unchecked code.
  */
-public interface TrustedStep<T> : Step<T>, Copy
+public interface TrustedStep<T> : Step<T>

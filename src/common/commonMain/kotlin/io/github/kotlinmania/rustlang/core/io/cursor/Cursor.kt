@@ -3,7 +3,6 @@
 
 package io.github.kotlinmania.rustlang.core.io.cursor
 
-import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.convert.AsMut
@@ -163,6 +162,13 @@ public open class Cursor<T>(
 
     public open fun intoPartsMut(): Pair<RustMutableReference<ULong>, T> = Pair(this.pos, this.inner)
 
+    public open fun clone(): Cursor<T> = Cursor(inner = this.inner.clone(), pos = this.pos)
+
+    public open fun cloneFrom(other: Cursor<T>) {
+        this.inner = other.inner
+        this.pos = other.pos
+    }
+
     public companion object {
         // Note(#74481): Hard-links required to link from `core` to `alloc`
 
@@ -236,13 +242,6 @@ public fun <T> Cursor<T>.splitMut(): Pair<MutableList<UByte>, MutableList<UByte>
     val slice = this.inner.asMut()
     val pos = this.pos.min(slice.len().toULong())
     return slice.splitAtMut(pos.toInt())
-}
-
-public fun <T> Cursor<T>.clone(): Cursor<T> where T : Clone<T> = Cursor(inner = this.inner.clone(), pos = this.pos)
-
-public fun <T> Cursor<T>.cloneFrom(other: Cursor<T>) where T : Clone<T> {
-    this.inner = other.inner
-    this.pos = other.pos
 }
 
 /**

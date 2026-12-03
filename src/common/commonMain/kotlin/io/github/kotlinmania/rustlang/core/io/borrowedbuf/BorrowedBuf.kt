@@ -1,18 +1,16 @@
 // port-lint: source io/borrowed_buf.rs
 package io.github.kotlinmania.rustlang.core.io.borrowedbuf
 
-import io.github.kotlinmania.rustlang.core.default.Default
-import io.github.kotlinmania.rustlang.core.fmt.Debug
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
-import io.github.kotlinmania.rustlang.core.marker.Copy
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.addrOf
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
+import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitMut
@@ -74,8 +72,8 @@ public open class BorrowedBuf<T>(
      * Whether the entire unfilled part of `self.buf` has explicitly been initialized.
      */
     public var init: Boolean,
-) : Debug {
-    public override fun fmt(f: StringBuilder): Result<Unit, Error> = BorrowedBufDebug(init = this.init, filled = this.filled, capacity = this.capacity()).fmt(f)
+) {
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> = BorrowedBufDebug(init = this.init, filled = this.filled, capacity = this.capacity()).fmt(f)
 
     /**
      * Returns the total capacity of the buffer.
@@ -92,15 +90,111 @@ public open class BorrowedBuf<T>(
      */
     public open fun isInit(): Boolean = this.init
 
-    public companion object
+    /**
+     * Returns a shared reference to the filled portion of the buffer.
+     */
+    public open fun filled(): List<T> {
+        // SAFETY: We only slice the filled part of the buffer, which is always valid
+        return run {
+            val buf = this.buf.getUnchecked(0 until this.filled)
+            buf.assumeInitRef()
+        }
+    }
+
+    /**
+     * Returns a mutable reference to the filled portion of the buffer.
+     */
+    public open fun filledMut(): MutableList<T> {
+        // SAFETY: We only slice the filled part of the buffer, which is always valid
+        return run {
+            val buf = this.buf.getUncheckedMut(0 until this.filled)
+            buf.assumeInitMut()
+        }
+    }
+
+    /**
+     * Returns a shared reference to the filled portion of the buffer with its original scope.
+     */
+    public open fun intoFilled(): List<T> {
+        // SAFETY: We only slice the filled part of the buffer, which is always valid
+        return run {
+            val buf = this.buf.getUnchecked(0 until this.filled)
+            buf.assumeInitRef()
+        }
+    }
+
+    /**
+     * Returns a mutable reference to the filled portion of the buffer with its original scope.
+     */
+    public open fun intoFilledMut(): MutableList<T> {
+        // SAFETY: We only slice the filled part of the buffer, which is always valid
+        return run {
+            val buf = this.buf.getUncheckedMut(0 until this.filled)
+            buf.assumeInitMut()
+        }
+    }
+
+    /**
+     * Returns a cursor over the unfilled part of the buffer.
+     */
+    public open fun unfilled(): BorrowedCursor<T> {
+        val borrowedBuf = NonNull.fromMut(this)
+        return BorrowedCursor<T>(buf = NonNull.fromMut(this.buf).cast(), borrowedBuf = borrowedBuf)
+    }
+
+    /**
+     * Clears the buffer, resetting the filled region to empty.
+     *
+     * The contents of the buffer are not modified.
+     */
+    public open fun clear(): BorrowedBuf<T> {
+        this.filled = 0
+        return this
+    }
+
+    /**
+     * Asserts that the unfilled part of the buffer is initialized.
+     *
+     * # Safety
+     *
+     * All the elements of the buffer must be initialized.
+     */
+    public open fun setInit(): BorrowedBuf<T> {
+        this.init = true
+        return this
+    }
+
+    public companion object {
+        /**
+         * Creates a new `BorrowedBuf` from a fully initialized slice.
+         */
+        public fun <T> from(slice: MutableList<T>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): BorrowedBuf<T> = BorrowedBuf(buf = RustMutableReference(MutPtr((((mutPtrFromRustCast(slice)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })).rawAddress), UnresolvedTypeLayout<List<MaybeUninit<T>>>()), filled = 0, init = true)
+
+        /**
+         * Creates a new `BorrowedBuf` from an uninitialized buffer.
+         */
+        public fun <T> from(buf: MutableList<MaybeUninit<T>>): BorrowedBuf<T> = BorrowedBuf(buf = buf, filled = 0, init = false)
+
+        /**
+         * Creates a new `BorrowedBuf` from a cursor.
+         *
+         * Use `BorrowedCursor.withUnfilledBuf` instead for a safer alternative.
+         */
+        public fun <T> from(buf: BorrowedCursor<T>): BorrowedBuf<T> {
+            val filled = buf.filled()
+            val init = buf.isBufInit()
+            val len = buf.bufLen()
+            return BorrowedBuf(buf = linearMutSliceView(buf.buf.asPtr().add(filled), (len - filled).toInt(), UnresolvedTypeLayout<MaybeUninit<T>>()), filled = 0, init = init)
+        }
+    }
 }
 
 public open class BorrowedBufDebug(
     public var init: Boolean,
     public var filled: Int,
     public var capacity: Int,
-) : Debug {
-    public override fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "BorrowedBuf").field("init", this.init).field("filled", this.filled).field("capacity", this.capacity).finish(); Result.Ok<Unit, Error>(Unit) }
+) {
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "BorrowedBuf").field("init", this.init).field("filled", this.filled).field("capacity", this.capacity).finish(); Result.Ok<Unit, Error>(Unit) }
 
     public companion object {
         public fun typeLayout(): TypeLayout<BorrowedBufDebug> =
@@ -134,102 +228,6 @@ public open class BorrowedBufDebug(
 }
 
 /**
- * Creates a new `BorrowedBuf` from a fully initialized slice.
- */
-public fun <T : Copy> fromBorrowedBufT(slice: MutableList<T>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): BorrowedBuf<T> = BorrowedBuf(buf = RustMutableReference(MutPtr((((mutPtrFromRustCast(slice)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })).rawAddress), UnresolvedTypeLayout<List<MaybeUninit<T>>>()), filled = 0, init = true)
-
-/**
- * Creates a new `BorrowedBuf` from an uninitialized buffer.
- */
-public fun <T : Copy> fromBorrowedBufT(buf: MutableList<MaybeUninit<T>>): BorrowedBuf<T> = BorrowedBuf(buf = buf, filled = 0, init = false)
-
-/**
- * Creates a new `BorrowedBuf` from a cursor.
- *
- * Use `BorrowedCursor.withUnfilledBuf` instead for a safer alternative.
- */
-public fun <T : Copy> fromBorrowedBufT(buf: BorrowedCursor<T>): BorrowedBuf<T> {
-    val filled = buf.filled()
-    val init = buf.isBufInit()
-    val len = buf.bufLen()
-    return BorrowedBuf(buf = linearMutSliceView(buf.buf.asPtr().add(filled), (len - filled).toInt(), UnresolvedTypeLayout<MaybeUninit<T>>()), filled = 0, init = init)
-}
-
-/**
- * Returns a shared reference to the filled portion of the buffer.
- */
-public fun <T : Copy> BorrowedBuf<T>.filled(): List<T> {
-    // SAFETY: We only slice the filled part of the buffer, which is always valid
-    return run {
-        val buf = this.buf.getUnchecked(0 until this.filled)
-        buf.assumeInitRef()
-    }
-}
-
-/**
- * Returns a mutable reference to the filled portion of the buffer.
- */
-public fun <T : Copy> BorrowedBuf<T>.filledMut(): MutableList<T> {
-    // SAFETY: We only slice the filled part of the buffer, which is always valid
-    return run {
-        val buf = this.buf.getUncheckedMut(0 until this.filled)
-        buf.assumeInitMut()
-    }
-}
-
-/**
- * Returns a shared reference to the filled portion of the buffer with its original scope.
- */
-public fun <T : Copy> BorrowedBuf<T>.intoFilled(): List<T> {
-    // SAFETY: We only slice the filled part of the buffer, which is always valid
-    return run {
-        val buf = this.buf.getUnchecked(0 until this.filled)
-        buf.assumeInitRef()
-    }
-}
-
-/**
- * Returns a mutable reference to the filled portion of the buffer with its original scope.
- */
-public fun <T : Copy> BorrowedBuf<T>.intoFilledMut(): MutableList<T> {
-    // SAFETY: We only slice the filled part of the buffer, which is always valid
-    return run {
-        val buf = this.buf.getUncheckedMut(0 until this.filled)
-        buf.assumeInitMut()
-    }
-}
-
-/**
- * Returns a cursor over the unfilled part of the buffer.
- */
-public fun <T : Copy> BorrowedBuf<T>.unfilled(): BorrowedCursor<T> {
-    val borrowedBuf = NonNull.fromMut(this)
-    return BorrowedCursor<T>(buf = NonNull.fromMut(this.buf).cast(), borrowedBuf = borrowedBuf)
-}
-
-/**
- * Clears the buffer, resetting the filled region to empty.
- *
- * The contents of the buffer are not modified.
- */
-public fun <T : Copy> BorrowedBuf<T>.clear(): BorrowedBuf<T> {
-    this.filled = 0
-    return this
-}
-
-/**
- * Asserts that the unfilled part of the buffer is initialized.
- *
- * # Safety
- *
- * All the elements of the buffer must be initialized.
- */
-public fun <T : Copy> BorrowedBuf<T>.setInit(): BorrowedBuf<T> {
-    this.init = true
-    return this
-}
-
-/**
  * A writeable view of the unfilled portion of a [BorrowedBuf].
  *
  * The unfilled portion may be uninitialized; see [BorrowedBuf] for details.
@@ -249,7 +247,7 @@ public fun <T : Copy> BorrowedBuf<T>.setInit(): BorrowedBuf<T> {
 public open class BorrowedCursor<T> internal constructor(
     bufCtorArg: NonNull,
     borrowedBufCtorArg: NonNull,
-) : Debug {
+) {
     /**
      * The start of the elements of the buffer this cursor was created from.
      * Safety invariant: this points to the start of the *whole* buffer of `* borrowedBuf` and is
@@ -281,7 +279,7 @@ public open class BorrowedCursor<T> internal constructor(
 
     // SAFETY: See the `Send` impl above.
 
-    public override fun fmt(f: StringBuilder): Result<Unit, Error> {
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> {
         val buf = BorrowedBufDebug(init = this.isBufInit(), filled = this.filled(), capacity = this.bufLen())
         return run { DebugStruct(f, "BorrowedCursor").field("buf", buf).finish(); Result.Ok<Unit, Error>(Unit) }
     }
@@ -346,6 +344,161 @@ public open class BorrowedCursor<T> internal constructor(
         }
     }
 
+    /**
+     * Reborrows this cursor by cloning it with a smaller scope.
+     *
+     * Since a cursor maintains unique access to its underlying buffer, the borrowed cursor is
+     * not accessible while the new cursor exists.
+     */
+    public open fun reborrow(): BorrowedCursor<T> = BorrowedCursor<T>(buf = this.buf, borrowedBuf = this.borrowedBuf)
+
+    /**
+     * Returns the available space in the cursor.
+     */
+    public open fun capacity(): Int = this.bufLen() - this.filled()
+
+    /**
+     * Returns the number of elements written to the `BorrowedBuf` this cursor was created from.
+     *
+     * In particular, the count returned is shared by all reborrows of the cursor.
+     */
+    public open fun written(): Int = this.filled()
+
+    /**
+     * Returns `true` if the buffer is initialized.
+     */
+    public open fun isInit(): Boolean = this.isBufInit()
+
+    /**
+     * Set the buffer as fully initialized.
+     *
+     * # Safety
+     *
+     * All the elements of the cursor must be initialized.
+     */
+    public open fun setInit() {
+        // SAFETY: the caller guarantees that all the elements of the cursor are initialized.
+        this.setBufInit(true)
+    }
+
+    /**
+     * Returns a mutable reference to the whole cursor.
+     *
+     * # Safety
+     *
+     * The caller must not uninitialize any elements of the cursor if it is initialized.
+     */
+    public open fun asMut(): MutableList<MaybeUninit<T>> = this.unfilledSlice()
+
+    /**
+     * Advances the cursor by asserting that `n` elements have been filled.
+     *
+     * After advancing, the `n` elements are no longer accessible via the cursor and can only be
+     * accessed via the underlying buffer. I.e., the buffer's filled portion grows by `n` elements
+     * and its unfilled portion (and the capacity of this cursor) shrinks by `n` elements.
+     *
+     * If less than `n` elements initialized (by the cursor's point of view), `setInit` should be
+     * called first.
+     *
+     * # Panics
+     *
+     * Panics if there are less than `n` elements initialized.
+     */
+    public open fun advanceChecked(n: Int): BorrowedCursor<T> {
+        // The subtraction cannot underflow by invariant of this type.
+        val initUnfilled =
+            if (this.isBufInit()) {
+                this.bufLen() - this.filled()
+            } else {
+                0
+            }
+        check(n <= initUnfilled)
+        // SAFETY: the next `n` elements are initialized, as asserted above.
+        this.advance(n)
+        return this
+    }
+
+    /**
+     * Advances the cursor by asserting that `n` elements have been filled.
+     *
+     * After advancing, the `n` elements are no longer accessible via the cursor and can only be
+     * accessed via the underlying buffer. I.e., the buffer's filled portion grows by `n` elements
+     * and its unfilled portion (and the capacity of this cursor) shrinks by `n` elements.
+     *
+     * # Safety
+     *
+     * The caller must ensure that the first `n` elements of the cursor have been initialized.
+     */
+    public open fun advance(n: Int): BorrowedCursor<T> {
+        // SAFETY: the caller guarantees that the first `n` elements of the cursor are initialized.
+        this.addFilled(n)
+        return this
+    }
+
+    /**
+     * Append elements to the cursor, advancing position within its buffer.
+     *
+     * # Panics
+     *
+     * Panics if `self.capacity()` is less than `buf.len()`.
+     */
+    public open fun append(buf: List<T>) {
+        check(this.capacity() >= buf.size)
+        // SAFETY: we do not de-initialize any of the elements of the slice
+        run {
+            this.asMut()[0 until buf.size].writeCopyOfSlice(buf)
+        }
+        // SAFETY: these elements have just been initialized.
+        this.advance(buf.size)
+    }
+
+    /**
+     * Runs the given closure with a `BorrowedBuf` containing the unfilled part
+     * of the cursor.
+     *
+     * This enables inspecting what was written to the cursor.
+     *
+     * # Panics
+     *
+     * Panics if the `BorrowedBuf` given to the closure is replaced by another
+     * one.
+     */
+    public open fun <R> withUnfilledBuf(f: (BorrowedBuf<T>) -> R): R {
+        val buf = BorrowedBuf.from(this.reborrow())
+        val prevPtr = constPtrFromRustCast(buf.buf)
+        val res = f(buf)
+        // Check that the caller didn't replace the `BorrowedBuf`.
+        // This is necessary for the safety of the code below: if the check wasn't
+        // there, one could mark some elements as initialized even though they aren't.
+        check(eq(prevPtr, NonNull.from(buf.buf).asPtr().asConstPtr()))
+        val filled = buf.filled
+        val init = buf.init
+        // Update `init` and `filled` fields with what was written to the buffer.
+        // `self.buf.filled` was the starting length of the `BorrowedBuf`.
+        //
+        // SAFETY: These elements were initialized/filled in the `BorrowedBuf`, and therefore they
+        // are initialized/filled in the cursor too, because the buffer wasn't replaced.
+        run {
+            this.setBufInit(init)
+            this.advance(filled)
+        }
+        return res
+    }
+
+    /**
+     * Initializes all elements in the cursor with their default value and
+     * returns them.
+     */
+    public open fun ensureInit(): MutableList<T> {
+        if (!this.isBufInit()) {
+            this.unfilledSlice().writeDefault()
+            // SAFETY: buf is now initialized.
+            this.setBufInit(true)
+        }
+        // SAFETY: these elements have just been initialized if they weren't before
+        return this.unfilledSlice().assumeInitMut()
+    }
+
     public companion object {
         public operator fun <T> invoke(
             buf: NonNull,
@@ -355,159 +508,4 @@ public open class BorrowedCursor<T> internal constructor(
             borrowedBufCtorArg = borrowedBuf,
         )
     }
-}
-
-/**
- * Reborrows this cursor by cloning it with a smaller scope.
- *
- * Since a cursor maintains unique access to its underlying buffer, the borrowed cursor is
- * not accessible while the new cursor exists.
- */
-public fun <T : Copy> BorrowedCursor<T>.reborrow(): BorrowedCursor<T> = BorrowedCursor<T>(buf = this.buf, borrowedBuf = this.borrowedBuf)
-
-/**
- * Returns the available space in the cursor.
- */
-public fun <T : Copy> BorrowedCursor<T>.capacity(): Int = this.bufLen() - this.filled()
-
-/**
- * Returns the number of elements written to the `BorrowedBuf` this cursor was created from.
- *
- * In particular, the count returned is shared by all reborrows of the cursor.
- */
-public fun <T : Copy> BorrowedCursor<T>.written(): Int = this.filled()
-
-/**
- * Returns `true` if the buffer is initialized.
- */
-public fun <T : Copy> BorrowedCursor<T>.isInit(): Boolean = this.isBufInit()
-
-/**
- * Set the buffer as fully initialized.
- *
- * # Safety
- *
- * All the elements of the cursor must be initialized.
- */
-public fun <T : Copy> BorrowedCursor<T>.setInit() {
-    // SAFETY: the caller guarantees that all the elements of the cursor are initialized.
-    this.setBufInit(true)
-}
-
-/**
- * Returns a mutable reference to the whole cursor.
- *
- * # Safety
- *
- * The caller must not uninitialize any elements of the cursor if it is initialized.
- */
-public fun <T : Copy> BorrowedCursor<T>.asMut(): MutableList<MaybeUninit<T>> = this.unfilledSlice()
-
-/**
- * Advances the cursor by asserting that `n` elements have been filled.
- *
- * After advancing, the `n` elements are no longer accessible via the cursor and can only be
- * accessed via the underlying buffer. I.e., the buffer's filled portion grows by `n` elements
- * and its unfilled portion (and the capacity of this cursor) shrinks by `n` elements.
- *
- * If less than `n` elements initialized (by the cursor's point of view), `setInit` should be
- * called first.
- *
- * # Panics
- *
- * Panics if there are less than `n` elements initialized.
- */
-public fun <T : Copy> BorrowedCursor<T>.advanceChecked(n: Int): BorrowedCursor<T> {
-    // The subtraction cannot underflow by invariant of this type.
-    val initUnfilled =
-        if (this.isBufInit()) {
-            this.bufLen() - this.filled()
-        } else {
-            0
-        }
-    check(n <= initUnfilled)
-    // SAFETY: the next `n` elements are initialized, as asserted above.
-    this.advance(n)
-    return this
-}
-
-/**
- * Advances the cursor by asserting that `n` elements have been filled.
- *
- * After advancing, the `n` elements are no longer accessible via the cursor and can only be
- * accessed via the underlying buffer. I.e., the buffer's filled portion grows by `n` elements
- * and its unfilled portion (and the capacity of this cursor) shrinks by `n` elements.
- *
- * # Safety
- *
- * The caller must ensure that the first `n` elements of the cursor have been initialized.
- */
-public fun <T : Copy> BorrowedCursor<T>.advance(n: Int): BorrowedCursor<T> {
-    // SAFETY: the caller guarantees that the first `n` elements of the cursor are initialized.
-    this.addFilled(n)
-    return this
-}
-
-/**
- * Append elements to the cursor, advancing position within its buffer.
- *
- * # Panics
- *
- * Panics if `self.capacity()` is less than `buf.len()`.
- */
-public fun <T : Copy> BorrowedCursor<T>.append(buf: List<T>) {
-    check(this.capacity() >= buf.size)
-    // SAFETY: we do not de-initialize any of the elements of the slice
-    run {
-        ((this.asMut()).subList(0, buf.size)).writeCopyOfSlice(buf)
-    }
-    // SAFETY: these elements have just been initialized.
-    this.advance(buf.size)
-}
-
-/**
- * Runs the given closure with a `BorrowedBuf` containing the unfilled part
- * of the cursor.
- *
- * This enables inspecting what was written to the cursor.
- *
- * # Panics
- *
- * Panics if the `BorrowedBuf` given to the closure is replaced by another
- * one.
- */
-public fun <T : Copy, R> BorrowedCursor<T>.withUnfilledBuf(f: (BorrowedBuf<T>) -> R): R {
-    val buf = BorrowedBuf.from(this.reborrow())
-    val prevPtr = constPtrFromRustCast(buf.buf)
-    val res = f(buf)
-    // Check that the caller didn't replace the `BorrowedBuf`.
-    // This is necessary for the safety of the code below: if the check wasn't
-    // there, one could mark some elements as initialized even though they aren't.
-    check(eq(prevPtr, NonNull.from(buf.buf).asPtr().asConstPtr()))
-    val filled = buf.filled
-    val init = buf.init
-    // Update `init` and `filled` fields with what was written to the buffer.
-    // `self.buf.filled` was the starting length of the `BorrowedBuf`.
-    //
-    // SAFETY: These elements were initialized/filled in the `BorrowedBuf`, and therefore they
-    // are initialized/filled in the cursor too, because the buffer wasn't replaced.
-    run {
-        this.setBufInit(init)
-        this.advance(filled)
-    }
-    return res
-}
-
-/**
- * Initializes all elements in the cursor with their default value and
- * returns them.
- */
-public fun <T> BorrowedCursor<T>.ensureInit(): MutableList<T> where T : Default<T>, T : Copy {
-    if (!this.isBufInit()) {
-        this.unfilledSlice().writeDefault()
-        // SAFETY: buf is now initialized.
-        this.setBufInit(true)
-    }
-    // SAFETY: these elements have just been initialized if they weren't before
-    return this.unfilledSlice().assumeInitMut()
 }
