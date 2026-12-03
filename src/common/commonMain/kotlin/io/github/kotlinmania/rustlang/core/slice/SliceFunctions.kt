@@ -571,12 +571,17 @@ public fun <T> List<T>.getMut(range: IntRange): MutableList<T>? =
 
 public fun <T> List<T>.getUnchecked(index: Int): T = this[index]
 
-public fun <T> List<T>.getUnchecked(range: IntRange): List<T> = this.subList(range.first, range.last + 1)
+public fun <T> List<T>.getUnchecked(range: IntRange): List<T> {
+    val endExclusive = if (range.last == Int.MAX_VALUE - 1) this.size else range.last + 1
+    return this.subList(range.first, endExclusive)
+}
 
 public fun <T> List<T>.getUncheckedMut(index: Int): T = this[index]
 
-public fun <T> List<T>.getUncheckedMut(range: IntRange): List<T> =
-    (this as? MutableList<T>)?.subList(range.first, range.last + 1) ?: this.subList(range.first, range.last + 1).toMutableList()
+public fun <T> List<T>.getUncheckedMut(range: IntRange): MutableList<T> {
+    val endExclusive = if (range.last == Int.MAX_VALUE - 1) this.size else range.last + 1
+    return (this as? MutableList<T>)?.subList(range.first, endExclusive) ?: this.subList(range.first, endExclusive).toMutableList()
+}
 
 /**
  * Returns a raw pointer to the slice's buffer.

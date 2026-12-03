@@ -1414,8 +1414,35 @@ public fun <T> MutableList<MaybeUninit<T>>.writeWith(f: (Int) -> T): MutableList
  * }
  * ```
  */
-public fun <T> MutableList<MaybeUninit<T>>.writeDefault(defaultTFn: () -> T, writeDefaultTFn: (List<MaybeUninit<T>>) -> MutableList<T>): MutableList<T> =
-    writeDefaultTFn(this)
+public fun <T> MutableList<MaybeUninit<T>>.writeDefault(defaultTFn: () -> T): MutableList<T> {
+    for (i in this.indices) {
+        this[i] = MaybeUninit.new(defaultTFn())
+    }
+    return this.assumeInitMut()
+}
+
+/**
+ * Exposes a mutable slice of initialized elements as a mutable slice of `MaybeUninit<T>`
+ * backed by the same underlying list.
+ */
+public fun <T> sliceAsMaybeUninitMut(slice: MutableList<T>): MutableList<MaybeUninit<T>> =
+    object : AbstractMutableList<MaybeUninit<T>>() {
+        override val size: Int get() = slice.size
+
+        override fun get(index: Int): MaybeUninit<T> = MaybeUninit.new(slice[index])
+
+        override fun set(index: Int, element: MaybeUninit<T>): MaybeUninit<T> {
+            val prev = MaybeUninit.new(slice[index])
+            slice[index] = element.assumeInit()
+            return prev
+        }
+
+        override fun add(index: Int, element: MaybeUninit<T>): Unit =
+            throw UnsupportedOperationException("slice length is fixed")
+
+        override fun removeAt(index: Int): MaybeUninit<T> =
+            throw UnsupportedOperationException("slice length is fixed")
+    }
 
 /**
  * Fills a slice with elements yielded by an iterator until either all elements have been
