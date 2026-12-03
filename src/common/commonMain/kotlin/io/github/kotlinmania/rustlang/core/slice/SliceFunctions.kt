@@ -1,6 +1,7 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.slice
 
+import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
 import io.github.kotlinmania.rustlang.core.clone.TrivialClone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
@@ -3789,3 +3790,21 @@ public fun Int.isOverlapping(other: Int): Boolean = this == other
 public fun IntRange.isInBounds(len: Int): Boolean = (this.first <= this.last + 1) && (this.last + 1 <= len)
 
 public fun IntRange.isOverlapping(other: IntRange): Boolean = (this.first < other.last + 1) && (other.first < this.last + 1)
+
+public fun List<UByte>.asAscii(): List<AsciiChar>? {
+    val out = ArrayList<AsciiChar>(this.size)
+    for (b in this) {
+        val ch = AsciiChar.fromU8(b) ?: return null
+        out.add(ch)
+    }
+    return out
+}
+
+public fun ByteArray.asAscii(): List<AsciiChar>? {
+    val out = ArrayList<AsciiChar>(this.size)
+    for (b in this) {
+        val ch = AsciiChar.fromU8(b.toUByte()) ?: return null
+        out.add(ch)
+    }
+    return out
+}
