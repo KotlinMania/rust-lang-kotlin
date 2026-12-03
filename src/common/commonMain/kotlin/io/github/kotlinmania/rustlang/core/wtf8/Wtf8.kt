@@ -6,6 +6,8 @@ import io.github.kotlinmania.rustlang.core.char.methods.encodeUtf16Raw
 import io.github.kotlinmania.rustlang.core.char.methods.eqIgnoreAsciiCase
 import io.github.kotlinmania.rustlang.core.char.methods.fromU32
 import io.github.kotlinmania.rustlang.core.char.methods.isAscii
+import io.github.kotlinmania.rustlang.core.char.methods.makeAsciiLowercase
+import io.github.kotlinmania.rustlang.core.char.methods.makeAsciiUppercase
 import io.github.kotlinmania.rustlang.core.clone.CloneToUninit
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.convert.AsRef
@@ -36,11 +38,11 @@ import io.github.kotlinmania.rustlang.core.ptr.constptr.add
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.chars
+import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.fromUtf8Unchecked
 import io.github.kotlinmania.rustlang.core.str.len
@@ -324,7 +326,7 @@ public open class Wtf8 internal constructor(
                 run {
                     val matchVal = Pair(iter.removeFirstOrNull(), iter.removeFirstOrNull())
                     when {
-                        matchVal.first != null && matchVal.second != null && matchVal.first >= 0xA0 -> {
+                        matchVal.first != null && matchVal.second != null && matchVal.first!! >= 0xA0u.toUByte() -> {
                             val b2 = matchVal.first!!
                             val b3 = matchVal.second!!
                             return Pair(pos1, decodeSurrogate(b2, b3))
@@ -500,7 +502,7 @@ public open class Wtf8 internal constructor(
 
     public override fun hashCode(): Int {
         var state = 0
-        state.write(this.bytes)
+        state = 31 * state + (this.bytes).hashCode()
         state = 31 * state + (0xfeu.toUByte()).hashCode()
         return state
     }
@@ -673,7 +675,7 @@ public open class EncodeWide(
             this.extra = 0u.toUShort()
             return tmp
         }
-        val buf = MutableList(2) { 0 }
+        val buf = MutableList(2) { 0u.toUShort() }
         return this.codePoints.next()?.let({ codePoint ->
             val n = encodeUtf16Raw(codePoint.toU32(), buf).size
             if (n == 2) {
