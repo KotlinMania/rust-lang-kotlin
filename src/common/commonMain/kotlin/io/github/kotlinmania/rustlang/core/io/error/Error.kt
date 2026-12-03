@@ -102,7 +102,7 @@ public open class Error(
             is ErrorData.Custom<*> -> true
             else -> false
         }) {
-            val c = when (val tryVariant = this.repr.intoData()) { is ErrorData.Custom<*> -> tryVariant.value; else -> // SAFETY: Checked above using `matches`.
+            val c = when (val tryVariant = this.repr.intoData()) { is ErrorData.Custom<*> -> (tryVariant as ErrorData.Custom<CustomOwner>).value; else -> // SAFETY: Checked above using `matches`.
 unreachableUnchecked() }
             RustResult.Ok<CustomOwner, Error>(c)
         } else {

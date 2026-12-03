@@ -2,8 +2,6 @@
 package io.github.kotlinmania.rustlang.core.io.impls
 
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedCursor
-import io.github.kotlinmania.rustlang.core.io.borrowedbuf.append
-import io.github.kotlinmania.rustlang.core.io.borrowedbuf.capacity
 import io.github.kotlinmania.rustlang.core.io.error.Error
 import io.github.kotlinmania.rustlang.core.io.error.Result
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice

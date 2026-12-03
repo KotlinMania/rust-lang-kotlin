@@ -392,11 +392,11 @@ public open class Wtf8 internal constructor(
      * or point beyond the end of the string.
      */
     public open fun index(range: Range<Int>): Wtf8 =
-        if (range.start <= range.end && this.isCodePointBoundary(range.start.toInt()) && this.isCodePointBoundary(range.end)) {
+        if (range.start <= range.end && this.isCodePointBoundary(range.start) && this.isCodePointBoundary(range.end)) {
             // SAFETY: isCodePointBoundary checks that the index is valid
-            sliceUnchecked(this, range.start.toInt(), range.end)
+            sliceUnchecked(this, range.start, range.end)
         } else {
-            sliceErrorFail(this, range.start.toInt(), range.end)
+            sliceErrorFail(this, range.start, range.end)
         }
 
     /**

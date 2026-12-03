@@ -41,7 +41,6 @@ import io.github.kotlinmania.rustlang.core.num.wrappingSubUnsigned
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
-import io.github.kotlinmania.rustlang.core.ops.range.isEmpty
 import io.github.kotlinmania.rustlang.core.ops.trytrait.NeverShortCircuit
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -1663,7 +1662,7 @@ public fun Char.Companion.forwardChecked(start: Char, count: Int): Char? {
     if (start1 < 0xD800u && 0xD800u <= res) {
         res = (UInt.forwardChecked(res, 0x800) ?: return null)
     }
-    return if (res <= Char.MAX_VALUE.toUInt()) {
+    return if (res <= Char.MAX_VALUE.code.toUInt()) {
         // SAFETY: res is a valid unicode scalar
         // (below 0x110000 and not in 0xD800..0xE000)
         res.toInt().toChar()
@@ -1784,9 +1783,9 @@ public fun stepBackwardUncheckedAsciiChar(start: AsciiChar, count: Int): AsciiCh
 
 public fun stepStepsBetweenIpv4Addr(start: Ipv4Addr, end: Ipv4Addr): Pair<Int, Int?> = UInt.stepsBetween(start.toBits(), end.toBits())
 
-public fun stepForwardCheckedIpv4Addr(start: Ipv4Addr, count: Int): Ipv4Addr? = UInt.forwardChecked(start.toBits(), count).map(Ipv4Addr::fromBits)
+public fun stepForwardCheckedIpv4Addr(start: Ipv4Addr, count: Int): Ipv4Addr? = UInt.forwardChecked(start.toBits(), count)?.let({ Ipv4Addr.fromBits(it) })
 
-public fun stepBackwardCheckedIpv4Addr(start: Ipv4Addr, count: Int): Ipv4Addr? = UInt.backwardChecked(start.toBits(), count).map(Ipv4Addr::fromBits)
+public fun stepBackwardCheckedIpv4Addr(start: Ipv4Addr, count: Int): Ipv4Addr? = UInt.backwardChecked(start.toBits(), count)?.let({ Ipv4Addr.fromBits(it) })
 
 public fun stepForwardOverflowingIpv4Addr(start: Ipv4Addr, count: Int): Pair<Ipv4Addr, Boolean> {
     val (s, o) = UInt.forwardOverflowing(start.toBits(), count)
@@ -1812,9 +1811,9 @@ public fun stepBackwardUncheckedIpv4Addr(start: Ipv4Addr, count: Int): Ipv4Addr 
 
 public fun stepStepsBetweenIpv6Addr(start: Ipv6Addr, end: Ipv6Addr): Pair<Int, Int?> = U128.stepsBetween(start.toBits(), end.toBits())
 
-public fun stepForwardCheckedIpv6Addr(start: Ipv6Addr, count: Int): Ipv6Addr? = U128.forwardChecked(start.toBits(), count).map(Ipv6Addr::fromBits)
+public fun stepForwardCheckedIpv6Addr(start: Ipv6Addr, count: Int): Ipv6Addr? = U128.forwardChecked(start.toBits(), count)?.let({ Ipv6Addr.fromBits(it) })
 
-public fun stepBackwardCheckedIpv6Addr(start: Ipv6Addr, count: Int): Ipv6Addr? = U128.backwardChecked(start.toBits(), count).map(Ipv6Addr::fromBits)
+public fun stepBackwardCheckedIpv6Addr(start: Ipv6Addr, count: Int): Ipv6Addr? = U128.backwardChecked(start.toBits(), count)?.let({ Ipv6Addr.fromBits(it) })
 
 public fun stepForwardOverflowingIpv6Addr(start: Ipv6Addr, count: Int): Pair<Ipv6Addr, Boolean> {
     val (s, o) = U128.forwardOverflowing(start.toBits(), count)
@@ -1857,19 +1856,19 @@ public interface RangeIteratorImpl<out Item> {
 
 public fun <A : Step<A>> Range<A>.specNext(): A? =
     if (this.start < this.end) {
-        val n = (UShort.forwardChecked(this.start.clone(), 1) ?: error("`Step` invariants not upheld"))
+        val n = (Step.forwardChecked(this.start.clone(), 1) ?: error("`Step` invariants not upheld"))
         replace(this.start, n)
     } else {
         null
     }
 
 public fun <A : Step<A>> Range<A>.specNth(n: Int): A? {
-    when (val matchVal = UShort.forwardChecked(this.start.clone(), n)) {
+    when (val matchVal = Step.forwardChecked(this.start.clone(), n)) {
         null -> {}
         else -> {
             val plusN = matchVal
             if (plusN < this.end) {
-                this.start = (UShort.forwardChecked(plusN.clone(), 1) ?: error("`Step` invariants not upheld"))
+                this.start = (Step.forwardChecked(plusN.clone(), 1) ?: error("`Step` invariants not upheld"))
                 return plusN
             }
         }
@@ -1879,10 +1878,10 @@ public fun <A : Step<A>> Range<A>.specNth(n: Int): A? {
 }
 
 public fun <A : Step<A>> Range<A>.specAdvanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
-    val steps = UShort.stepsBetween(this.start, this.end)
+    val steps = Step.stepsBetween(this.start, this.end)
     val available = (steps.second ?: steps.first)
     val taken = available.min(n)
-    this.start = (UShort.forwardChecked(this.start.clone(), taken) ?: error("`Step` invariants not upheld"))
+    this.start = (Step.forwardChecked(this.start.clone(), taken) ?: error("`Step` invariants not upheld"))
     return run { val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n - taken); val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv0 != null) optRecv0.let({ Result.Err(it) }) else optDefault0 }
 }
 
@@ -1910,7 +1909,7 @@ public fun <A : Step<A>> Range<A>.specNthBack(n: Int): A? {
 }
 
 public fun <A : Step<A>> Range<A>.specAdvanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
-    val steps = UShort.stepsBetween(this.start, this.end)
+    val steps = Step.stepsBetween(this.start, this.end)
     val available = (steps.second ?: steps.first)
     val taken = available.min(n)
     this.end = (Step.backwardChecked(this.end.clone(), taken) ?: error("`Step` invariants not upheld"))
@@ -1921,14 +1920,14 @@ public fun <A : Step<A>> Range<A>.next(): A? = this.specNext()
 
 public fun <A : Step<A>> Range<A>.sizeHint(): Pair<Int, Int?> =
     if (this.start < this.end) {
-        UShort.stepsBetween(this.start, this.end)
+        Step.stepsBetween(this.start, this.end)
     } else {
         Pair(0, 0)
     }
 
 public fun <A : Step<A>> Range<A>.count(): Int =
     if (this.start < this.end) {
-        (UShort.stepsBetween(this.start, this.end).second ?: error("count overflowed usize"))
+        (Step.stepsBetween(this.start, this.end).second ?: error("count overflowed usize"))
     } else {
         0
     }
@@ -1950,7 +1949,7 @@ public fun <A : Step<A>> Range<A>.iteratorGetUnchecked(idx: Int): A {
     // that is in bounds.
     // Additionally Self: TrustedRandomAccess is only implemented for Copy types
     // which means even repeated reads of the same index would be safe.
-    return UShort.forwardUnchecked(this.start.clone(), idx)
+    return Step.forwardUnchecked(this.start.clone(), idx)
 }
 
 // These are incorrect per the reasoning above,

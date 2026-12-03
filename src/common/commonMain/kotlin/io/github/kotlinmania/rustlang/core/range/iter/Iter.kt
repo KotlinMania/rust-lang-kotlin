@@ -6,6 +6,7 @@ import io.github.kotlinmania.rustlang.core.iter.range.Step
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBackBy
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBy
 import io.github.kotlinmania.rustlang.core.iter.range.count
+import io.github.kotlinmania.rustlang.core.iter.range.isEmpty
 import io.github.kotlinmania.rustlang.core.iter.range.last
 import io.github.kotlinmania.rustlang.core.iter.range.max
 import io.github.kotlinmania.rustlang.core.iter.range.min
@@ -20,7 +21,6 @@ import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
 import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
-import io.github.kotlinmania.rustlang.core.ops.range.isEmpty
 import io.github.kotlinmania.rustlang.core.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.result.Result
 
@@ -59,7 +59,7 @@ public open class RangeIter<A>(
      * }
      * ```
      */
-    public open fun remainder(): io.github.kotlinmania.rustlang.core.range.Range<A> = Range(start = this.value.start, end = this.value.end)
+    public open fun remainder(): io.github.kotlinmania.rustlang.core.range.Range<A> = io.github.kotlinmania.rustlang.core.range.Range(start = this.value.start, end = this.value.end)
 
     public companion object
 }
@@ -89,7 +89,7 @@ public fun <A : Step<A>> RangeIter<A>.iteratorGetUnchecked(idx: Int): A {
     // that is in bounds.
     // Additionally Self: TrustedRandomAccess is only implemented for Copy types
     // which means even repeated reads of the same index would be safe.
-    return UShort.forwardUnchecked(this.value.start.clone(), idx)
+    return Step.forwardUnchecked(this.value.start.clone(), idx)
 }
 
 public fun <A : Step<A>> RangeIter<A>.nextBack(): A? = this.value.nextBack()
@@ -141,7 +141,7 @@ public fun <A : Step<A>> RangeInclusiveIter<A>.remainder(): io.github.kotlinmani
     if (this.value.isEmpty()) {
         return null
     }
-    return RangeInclusive(start = this.value.start, last = this.value.end)
+    return io.github.kotlinmania.rustlang.core.range.RangeInclusive(start = this.value.start, last = this.value.end)
 }
 
 public fun <A : Step<A>> RangeInclusiveIter<A>.next(): A? = this.value.next()
