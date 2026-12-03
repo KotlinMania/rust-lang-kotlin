@@ -1,5 +1,7 @@
 // rust-kotlin: manual
 // port-lint: source cmp.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.rustlang.core.cmp
 
 import io.github.kotlinmania.rustlang.core.F128
@@ -2931,6 +2933,40 @@ public fun I128.max(other: I128): I128 = integerMax(this, other)
 public fun List<UByte>.partialCmp(other: List<UByte>): Ordering? = cmp(other)
 
 public fun List<UByte>.cmp(other: List<UByte>): Ordering {
+    val n = minOf(this.size, other.size)
+    for (i in 0 until n) {
+        val a = this[i]
+        val b = other[i]
+        if (a < b) return Ordering.Less
+        if (a > b) return Ordering.Greater
+    }
+    return when {
+        this.size < other.size -> Ordering.Less
+        this.size > other.size -> Ordering.Greater
+        else -> Ordering.Equal
+    }
+}
+
+public fun UByteArray.partialCmp(other: UByteArray): Ordering? = cmp(other)
+
+public fun UByteArray.cmp(other: UByteArray): Ordering {
+    val n = minOf(this.size, other.size)
+    for (i in 0 until n) {
+        val a = this[i]
+        val b = other[i]
+        if (a < b) return Ordering.Less
+        if (a > b) return Ordering.Greater
+    }
+    return when {
+        this.size < other.size -> Ordering.Less
+        this.size > other.size -> Ordering.Greater
+        else -> Ordering.Equal
+    }
+}
+
+public fun UShortArray.partialCmp(other: UShortArray): Ordering? = cmp(other)
+
+public fun UShortArray.cmp(other: UShortArray): Ordering {
     val n = minOf(this.size, other.size)
     for (i in 0 until n) {
         val a = this[i]
