@@ -10,6 +10,7 @@ import io.github.kotlinmania.rustlang.core.char.methods.makeAsciiLowercase
 import io.github.kotlinmania.rustlang.core.char.methods.makeAsciiUppercase
 import io.github.kotlinmania.rustlang.core.clone.CloneToUninit
 import io.github.kotlinmania.rustlang.core.clone.clone
+import io.github.kotlinmania.rustlang.core.clone.cloneToUninit
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.fmt.DebugList
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
@@ -41,11 +42,11 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.chars
 import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.fromUtf8Unchecked
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.str.rustChars
 import io.github.kotlinmania.rustlang.core.str.validations.nextCodePoint
 import kotlin.experimental.and
 import kotlin.experimental.or
@@ -206,7 +207,7 @@ public open class Wtf8 internal constructor(
      */
     public open fun fmt(formatter: StringBuilder): Result<Unit, Error> {
         fun writeStrEscaped(f: StringBuilder, s: String): Result<Unit, Error> {
-            for (c in s.chars().flatMap({ c ->
+            for (c in s.rustChars().flatMap({ c ->
                 c.escapeDebugExt(EscapeDebugExtArgs(escapeSingleQuote = false, escapeDoubleQuote = true))
             })) {
                 f.append(c)
