@@ -129,6 +129,12 @@ public fun fromRawParts(dataPointer: ConstPtr, metadata: Metadata): ConstPtr = a
  */
 public fun fromRawPartsMut(dataPointer: MutPtr, metadata: Metadata): MutPtr = aggregateRawPtr(dataPointer, metadata)
 
+public fun <Dyn> fromRawParts(dataPointer: ConstPtr, metadata: DynMetadata<Dyn>): ConstPtr =
+    aggregateRawPtr(dataPointer, metadata.vtablePtr().rawAddress.toInt())
+
+public fun <Dyn> fromRawPartsMut(dataPointer: MutPtr, metadata: DynMetadata<Dyn>): MutPtr =
+    aggregateRawPtr(dataPointer, metadata.vtablePtr().rawAddress.toInt())
+
 /**
  * The metadata for a `Dyn = dynamic SomeTrait` trait object type.
  *

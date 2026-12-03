@@ -593,6 +593,10 @@ public fun String.cloneToUninit(dest: MutPtr) {
     copyNonoverlapping(bytes.asPtr(), dest, bytes.size, PrimitiveLayouts.U8)
 }
 
+public fun List<UByte>.cloneToUninit(dest: MutPtr) {
+    copyNonoverlapping(this.asPtr(), dest, this.size, PrimitiveLayouts.U8)
+}
+
 public fun CStr.cloneToUninit(dest: MutPtr) {
     // SAFETY: For now, CStr is just a @repr(trasnsparent) [cChar] with some invariants.
     // And we can cast [cChar] to [u8] on all supported platforms (see: toBytesWithNul).
