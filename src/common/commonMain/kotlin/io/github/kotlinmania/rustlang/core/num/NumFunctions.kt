@@ -2671,6 +2671,27 @@ public fun ULong.checkedSubSigned(rhs: Long): ULong? =
         if (res < this) null else res
     }
 
+public fun UByte.checkedSignedDiff(rhs: UByte): Byte? {
+    val res = this.toInt() - rhs.toInt()
+    return if (res < Byte.MIN_VALUE.toInt() || res > Byte.MAX_VALUE.toInt()) null else res.toByte()
+}
+
+public fun UShort.checkedSignedDiff(rhs: UShort): Short? {
+    val res = this.toInt() - rhs.toInt()
+    return if (res < Short.MIN_VALUE.toInt() || res > Short.MAX_VALUE.toInt()) null else res.toShort()
+}
+
+public fun UInt.checkedSignedDiff(rhs: UInt): Int? {
+    val res = this.toLong() - rhs.toLong()
+    return if (res < Int.MIN_VALUE.toLong() || res > Int.MAX_VALUE.toLong()) null else res.toInt()
+}
+
+public fun ULong.checkedSignedDiff(rhs: ULong): Long? {
+    val res = (this - rhs).toLong()
+    val overflow = (this >= rhs) == (res < 0L)
+    return if (overflow) null else res
+}
+
 public fun Byte.wrappingAddUnsigned(rhs: UByte): Byte = (this.toInt() + rhs.toInt()).toByte()
 
 public fun Byte.wrappingSubUnsigned(rhs: UByte): Byte = (this.toInt() - rhs.toInt()).toByte()
