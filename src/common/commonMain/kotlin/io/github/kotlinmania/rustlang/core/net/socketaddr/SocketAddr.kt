@@ -359,8 +359,8 @@ public sealed class SocketAddr {
  * ```
  */
 public open class SocketAddrV4(
-    public var ip: Ipv4Addr,
-    public var port: UShort,
+    @set:kotlin.jvm.JvmName("assignIpField") public var ip: Ipv4Addr,
+    @set:kotlin.jvm.JvmName("assignPortField") public var port: UShort,
 ) {
     public open fun clone(): SocketAddrV4 = SocketAddrV4(ip, port)
 
@@ -526,10 +526,10 @@ public open class SocketAddrV4(
  * ```
  */
 public open class SocketAddrV6(
-    public var ip: Ipv6Addr,
-    public var port: UShort,
-    public var flowinfo: UInt,
-    public var scopeId: UInt,
+    @set:kotlin.jvm.JvmName("assignIpField") public var ip: Ipv6Addr,
+    @set:kotlin.jvm.JvmName("assignPortField") public var port: UShort,
+    @set:kotlin.jvm.JvmName("assignFlowinfoField") public var flowinfo: UInt,
+    @set:kotlin.jvm.JvmName("assignScopeIdField") public var scopeId: UInt,
 ) {
     public open fun clone(): SocketAddrV6 = SocketAddrV6(ip, port, flowinfo, scopeId)
 

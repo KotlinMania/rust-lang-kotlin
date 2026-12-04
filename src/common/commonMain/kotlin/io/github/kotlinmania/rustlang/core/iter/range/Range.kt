@@ -8,7 +8,6 @@ import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.cmp.max
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
-import io.github.kotlinmania.rustlang.core.iter.traits.marker.TrustedStep
 import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.mem.replace
 import io.github.kotlinmania.rustlang.core.net.ipaddr.Ipv4Addr
@@ -2076,42 +2075,6 @@ public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryRfold(init: B,
     this.exhausted = true
     if (this.start == this.end) {
         accum = when (val tryBranch = f(accum, this.start.clone()).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
-    }
-    return fromOutputRFn(accum)
-}
-
-public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryFold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
-    if (this.isEmpty()) {
-        return fromOutputRFn(init)
-    }
-    var accum = init
-    while ((kmCompareValues(this.start, this.end) < 0)) {
-        // SAFETY: just checked precondition
-        val n = Step.forwardUnchecked(this.start, 1)
-        val n1 = replace(this.start, n)
-        accum = when (val tryBranch = f(accum, n1).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
-    }
-    this.exhausted = true
-    if (this.start == this.end) {
-        accum = when (val tryBranch = f(accum, this.start).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
-    }
-    return fromOutputRFn(accum)
-}
-
-public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryRfold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
-    if (this.isEmpty()) {
-        return fromOutputRFn(init)
-    }
-    var accum = init
-    while ((kmCompareValues(this.start, this.end) < 0)) {
-        // SAFETY: just checked precondition
-        val n = Step.backwardUnchecked(this.end, 1)
-        val n1 = replace(this.end, n)
-        accum = when (val tryBranch = f(accum, n1).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
-    }
-    this.exhausted = true
-    if (this.start == this.end) {
-        accum = when (val tryBranch = f(accum, this.start).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
     }
     return fromOutputRFn(accum)
 }

@@ -66,7 +66,7 @@ public open class BorrowedBuf<T>(
     /**
      * Whether the entire unfilled part of `self.buf` has explicitly been initialized.
      */
-    public var init: Boolean,
+    @set:kotlin.jvm.JvmName("assignInitField") public var init: Boolean,
 ) {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> = BorrowedBufDebug(init = this.init, filled = this.filled, capacity = this.capacity()).fmt(f)
 
