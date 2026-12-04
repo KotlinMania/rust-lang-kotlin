@@ -20,11 +20,11 @@ public open class DisplayBuffer internal constructor(
     public var buf: MutableList<MaybeUninit<UByte>> = bufCtorArg
         internal set
 
-    public override fun append(csq: CharSequence?): Appendable { this.writeStr(csq?.toString() ?: "null"); return this }
+    public override fun append(value: CharSequence?): Appendable { this.writeStr(value?.toString() ?: "null"); return this }
 
-    public override fun append(csq: CharSequence?, start: Int, end: Int): Appendable { this.writeStr((csq ?: "null").subSequence(start, end).toString()); return this }
+    public override fun append(value: CharSequence?, startIndex: Int, endIndex: Int): Appendable { this.writeStr((value ?: "null").subSequence(startIndex, endIndex).toString()); return this }
 
-    public override fun append(c: Char): Appendable { this.writeStr(c.toString()); return this }
+    public override fun append(value: Char): Appendable { this.writeStr(value.toString()); return this }
 
     public open fun writeFmt(s: String): Result<Unit, Error> = this.writeStr(s)
 
