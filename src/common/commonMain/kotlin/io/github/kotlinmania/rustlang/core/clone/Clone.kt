@@ -573,7 +573,7 @@ public interface CloneToUninit {
      * cloned, and the second of the three calls to `Foo.clone()` unwinds, then the first `Foo`
      * cloned should be dropped.)
      */
-    public fun cloneToUninit(dst: MutPtr)
+    public fun cloneToUninit(dest: MutPtr)
 }
 
 public fun <T> T.cloneToUninit(dest: MutPtr, cloneOneTFn: (T, MutPtr) -> Any?) {
@@ -593,8 +593,8 @@ public fun String.cloneToUninit(dest: MutPtr) {
     copyNonoverlapping(bytes.asPtr(), dest, bytes.size, PrimitiveLayouts.U8)
 }
 
-public fun List<UByte>.cloneToUninit(dst: MutPtr) {
-    copyNonoverlapping(this.asPtr(), dst, this.size, PrimitiveLayouts.U8)
+public fun List<UByte>.cloneToUninit(dest: MutPtr) {
+    copyNonoverlapping(this.asPtr(), dest, this.size, PrimitiveLayouts.U8)
 }
 
 public fun CStr.cloneToUninit(dest: MutPtr) {
