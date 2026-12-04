@@ -58,7 +58,11 @@ public open class BuildHasherDefault<H>(
             value = v
         }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "BuildHasherDefault").finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "BuildHasherDefault").finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public open fun clone(): BuildHasherDefault<H> = BuildHasherDefault(Unit)
 

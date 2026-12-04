@@ -164,7 +164,11 @@ public inline fun <reified T> T.typeId(): TypeId = TypeId.of<T>()
 // //////////////////////////////////////////////////////////////////////////
 // Extension methods for Any trait objects.
 // //////////////////////////////////////////////////////////////////////////
-public fun Any.fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Any").finishNonExhaustive(); Result.Ok<Unit, Error>(Unit) }
+public fun Any.fmt(f: StringBuilder): Result<Unit, Error> =
+    run {
+        DebugStruct(f, "Any").finishNonExhaustive()
+        Result.Ok<Unit, Error>(Unit)
+    }
 
 // Ensure that the result of e.g., joining a thread can be printed and
 // hence used with `unwrap`. May eventually no longer be needed if
@@ -509,10 +513,16 @@ public open class TypeId internal constructor(
             return null
         }
         return run {
-            val matchVal = if (when (val matchVal1 = traitRepresentedByTypeId.info().kind) {
-                is TypeKind.DynTrait -> true
-                else -> false
-            }) (typeIdVtable(this, traitRepresentedByTypeId)) else null
+            val matchVal =
+                if (when (val matchVal1 = traitRepresentedByTypeId.info().kind) {
+                        is TypeKind.DynTrait -> true
+                        else -> false
+                    }
+                ) {
+                    (typeIdVtable(this, traitRepresentedByTypeId))
+                } else {
+                    null
+                }
             if (matchVal != null) {
                 val vtable = matchVal
                 TraitImpl(vtable = vtable)
@@ -526,9 +536,17 @@ public open class TypeId internal constructor(
         val bytes = MutableList(16) { 0u.toUByte() }
         // This is a provenance-stripping memcpy.
         for ((i, chunk) in ArrayDeque(this.data).mapIndexed { index, item -> Pair(index, item) }) {
-            val chunk1 = run { val rawBits = chunk.addr().toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }
+            val chunk1 =
+                run {
+                    val rawBits = chunk.addr().toUInt()
+                    ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte())
+                }
             val start = i * chunk1.size
-            run { val dstTmp0 = bytes; val srcTmp0 = chunk1; for (idxTmp0 in srcTmp0.indices) dstTmp0[(start) + idxTmp0] = srcTmp0[idxTmp0] }
+            run {
+                val dstTmp0 = bytes
+                val srcTmp0 = chunk1
+                for (idxTmp0 in srcTmp0.indices) dstTmp0[(start) + idxTmp0] = srcTmp0[idxTmp0]
+            }
         }
         return U128.fromLeBytes(bytes)
     }
@@ -547,12 +565,23 @@ public open class TypeId internal constructor(
         // - It is correct to do so -- only hashing a subset of `self` is still
         // compatible with an `Eq` implementation that considers the entire
         // value, as ours does.
-        val data = readUnaligned<ULong>(this.data.asPtr().cast().offset(1, PrimitiveLayouts.U64), typeLayoutT = PrimitiveLayouts.U64)
+        val data =
+            readUnaligned<ULong>(
+                this.data
+                    .asPtr()
+                    .cast()
+                    .offset(1, PrimitiveLayouts.U64),
+                typeLayoutT = PrimitiveLayouts.U64,
+            )
         state = 31 * state + (data).hashCode()
         return state
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append("TypeId(${this.asU128()})"); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            f.append("TypeId(${this.asU128()})")
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun typeLayout(): TypeLayout<TypeId> =
@@ -577,9 +606,10 @@ public open class TypeId internal constructor(
 
         public operator fun invoke(
             data: List<ConstPtr>,
-        ): TypeId = TypeId(
-            dataCtorArg = data,
-        )
+        ): TypeId =
+            TypeId(
+                dataCtorArg = data,
+            )
 
         /**
          * Returns the `TypeId` of the generic type parameter.

@@ -5,13 +5,6 @@ package io.github.kotlinmania.rustlang.core.hash
 import io.github.kotlinmania.rustlang.core.I128
 import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.component10
-import io.github.kotlinmania.rustlang.core.mem.component11
-import io.github.kotlinmania.rustlang.core.mem.component12
-import io.github.kotlinmania.rustlang.core.mem.component6
-import io.github.kotlinmania.rustlang.core.mem.component7
-import io.github.kotlinmania.rustlang.core.mem.component8
-import io.github.kotlinmania.rustlang.core.mem.component9
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.mem.sizeOfVal
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
@@ -106,7 +99,7 @@ import io.github.kotlinmania.rustlang.core.slice.asPtr
  * [hash]: Hash.hash
  * [impl]: ../../std/primitive.str.html#impl-Hash-for-str
  */
-public interface Hash<T : Hash<T>> {
+public interface Hash<T> {
     /**
      * Feeds this value into the given [Hasher].
      *
@@ -159,7 +152,7 @@ public interface Hash<T : Hash<T>> {
      */
     public fun <H : Hasher> hashSlice(data: List<T>, state: H) {
         for (piece in data) {
-            piece.hash(state)
+            (piece as Hash<*>).hash(state)
         }
     }
 
@@ -199,7 +192,7 @@ public interface Hash<T : Hash<T>> {
          * [hash]: Hash.hash
          * [hashSlice]: Hash.hashSlice
          */
-        public fun <T : Hash<T>, H : Hasher> hashSlice(data: List<T>, state: H) {
+        public fun <T : Hash<*>, H : Hasher> hashSlice(data: List<T>, state: H) {
             for (piece1 in data) {
                 piece1.hash(state)
             }
@@ -312,21 +305,42 @@ public interface Hasher {
      * Writes a single `UShort` into this hasher.
      */
     public fun writeU16(i: UShort) {
-        this.write((run { val rawBits = i.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte()) }).asList())
+        this.write(
+            (
+                run {
+                    val rawBits = i.toUInt()
+                    ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte())
+                }
+            ).asList(),
+        )
     }
 
     /**
      * Writes a single `UInt` into this hasher.
      */
     public fun writeU32(i: UInt) {
-        this.write((run { val rawBits = i; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }).asList())
+        this.write(
+            (
+                run {
+                    val rawBits = i
+                    ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte())
+                }
+            ).asList(),
+        )
     }
 
     /**
      * Writes a single `ULong` into this hasher.
      */
     public fun writeU64(i: ULong) {
-        this.write((run { val rawBits = i; ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte()) }).asList())
+        this.write(
+            (
+                run {
+                    val rawBits = i
+                    ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte())
+                }
+            ).asList(),
+        )
     }
 
     /**
@@ -340,7 +354,14 @@ public interface Hasher {
      * Writes a single `Int` into this hasher.
      */
     public fun writeUsize(i: Int) {
-        this.write((run { val rawBits = i.toUInt(); ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte()) }).asList())
+        this.write(
+            (
+                run {
+                    val rawBits = i.toUInt()
+                    ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte())
+                }
+            ).asList(),
+        )
     }
 
     /**
@@ -407,7 +428,7 @@ public interface Hasher {
      * ```kotlin
      * @feature(hasherPrefixfreeExtras)
      * public fun doctestEntry() {
-     *     fun <T : Hash<T>, H : Hasher> MyCollection<T>.hash(state: H) {
+     *     fun <T : Hash<*>, H : Hasher> MyCollection<T>.hash(state: H) {
      *         state.writeLengthPrefix(this.len())
      *         for (elt in this) {
      *             (elt).hashCode()
@@ -546,7 +567,7 @@ public interface BuildHasher<Hasher> where Hasher : io.github.kotlinmania.rustla
      * import std.cmp.max
      *
      * open class OrderAmbivalentPair<T>(public var field0: T, public var field1: T)
-     * fun <T : Hash<T>, H : Hasher> OrderAmbivalentPair<T>.hash(hasher: H) {
+     * fun <T : Hash<*>, H : Hasher> OrderAmbivalentPair<T>.hash(hasher: H) {
      *     (minOf(this.field0, this.field1)).hashCode()
      *     (max(this.field0, this.field1)).hashCode()
      * }
@@ -556,7 +577,7 @@ public interface BuildHasher<Hasher> where Hasher : io.github.kotlinmania.rustla
      * check(bh.hashOne(OrderAmbivalentPair(10, 2)) == bh.hashOne(OrderAmbivalentPair(2, 10)))
      * ```
      */
-    public fun <T : Hash<T>> hashOne(x: T): ULong {
+    public fun <T : Hash<*>> hashOne(x: T): ULong {
         val hasher = this.buildHasher()
         x.hash(hasher)
         return hasher.finish()
@@ -679,128 +700,191 @@ public fun <H : Hasher> Nothing.hash(arg0: H) {}
 
 public fun <H : Hasher> Unit.hash(state: H) {}
 
-public fun <T : Hash<T>, B : Hash<B>, S : Hasher> Pair<T, B>.hash(state: S) {
+public fun <T : Hash<*>, B : Hash<*>, S : Hasher> Pair<T, B>.hash(state: S) {
     val (T, B) = this
     (T).hashCode()
     (B).hashCode()
 }
 
-public fun <T : Hash<T>, B : Hash<B>, C : Hash<C>, S : Hasher> Triple<T, B, C>.hash(state: S) {
+public fun <T : Hash<*>, B : Hash<*>, C : Hash<*>, S : Hasher> Triple<T, B, C>.hash(state: S) {
     val (T, B, C) = this
     (T).hashCode()
     (B).hashCode()
     (C).hashCode()
 }
 
-public fun <T : Hash<T>, B : Hash<B>, C : Hash<C>, D : Hash<D>, S : Hasher> List<Any?>.hash(state: S) {
-    val (T, B, C, D) = this
-    (T).hashCode()
-    (B).hashCode()
-    (C).hashCode()
-    (D).hashCode()
+public fun <T : Hash<*>, B : Hash<*>, C : Hash<*>, D : Hash<*>, S : Hasher> List<Any?>.hash(state: S) {
+    val t = this[0]
+    val b = this[1]
+    val c = this[2]
+    val d = this[3]
+    (t).hashCode()
+    (b).hashCode()
+    (c).hashCode()
+    (d).hashCode()
 }
 
-public fun <T : Hash<T>, B : Hash<B>, C : Hash<C>, D : Hash<D>, E : Hash<E>, S : Hasher> List<Any?>.hashFromTBCDE(state: S) {
-    val (T, B, C, D, E) = this
-    (T).hashCode()
-    (B).hashCode()
-    (C).hashCode()
-    (D).hashCode()
-    (E).hashCode()
+public fun <T : Hash<*>, B : Hash<*>, C : Hash<*>, D : Hash<*>, E : Hash<*>, S : Hasher> List<Any?>.hashFromTBCDE(state: S) {
+    val t = this[0]
+    val b = this[1]
+    val c = this[2]
+    val d = this[3]
+    val e = this[4]
+    (t).hashCode()
+    (b).hashCode()
+    (c).hashCode()
+    (d).hashCode()
+    (e).hashCode()
 }
 
-public fun <T : Hash<T>, B : Hash<B>, C : Hash<C>, D : Hash<D>, E : Hash<E>, F : Hash<F>, S : Hasher> List<Any?>.hashFromTBCDEF(state: S) {
-    val (T, B, C, D, E, F) = this
-    (T).hashCode()
-    (B).hashCode()
-    (C).hashCode()
-    (D).hashCode()
-    (E).hashCode()
-    (F).hashCode()
+public fun <T : Hash<*>, B : Hash<*>, C : Hash<*>, D : Hash<*>, E : Hash<*>, F : Hash<*>, S : Hasher> List<Any?>.hashFromTBCDEF(state: S) {
+    val t = this[0]
+    val b = this[1]
+    val c = this[2]
+    val d = this[3]
+    val e = this[4]
+    val f = this[5]
+    (t).hashCode()
+    (b).hashCode()
+    (c).hashCode()
+    (d).hashCode()
+    (e).hashCode()
+    (f).hashCode()
 }
 
-public fun <T : Hash<T>, B : Hash<B>, C : Hash<C>, D : Hash<D>, E : Hash<E>, F : Hash<F>, G : Hash<G>, S : Hasher> List<Any?>.hashFromTBCDEFG(state: S) {
-    val (T, B, C, D, E, F, G) = this
-    (T).hashCode()
-    (B).hashCode()
-    (C).hashCode()
-    (D).hashCode()
-    (E).hashCode()
-    (F).hashCode()
-    (G).hashCode()
+public fun <T : Hash<*>, B : Hash<*>, C : Hash<*>, D : Hash<*>, E : Hash<*>, F : Hash<*>, G : Hash<*>, S : Hasher> List<Any?>.hashFromTBCDEFG(state: S) {
+    val t = this[0]
+    val b = this[1]
+    val c = this[2]
+    val d = this[3]
+    val e = this[4]
+    val f = this[5]
+    val g = this[6]
+    (t).hashCode()
+    (b).hashCode()
+    (c).hashCode()
+    (d).hashCode()
+    (e).hashCode()
+    (f).hashCode()
+    (g).hashCode()
 }
 
-public fun <T : Hash<T>, B : Hash<B>, C : Hash<C>, D : Hash<D>, E : Hash<E>, F : Hash<F>, G : Hash<G>, H : Hash<H>, S : Hasher> List<Any?>.hashFromTBCDEFGH(state: S) {
-    val (T, B, C, D, E, F, G, H) = this
-    (T).hashCode()
-    (B).hashCode()
-    (C).hashCode()
-    (D).hashCode()
-    (E).hashCode()
-    (F).hashCode()
-    (G).hashCode()
-    (H).hashCode()
+public fun <T : Hash<*>, B : Hash<*>, C : Hash<*>, D : Hash<*>, E : Hash<*>, F : Hash<*>, G : Hash<*>, H : Hash<*>, S : Hasher> List<Any?>.hashFromTBCDEFGH(state: S) {
+    val t = this[0]
+    val b = this[1]
+    val c = this[2]
+    val d = this[3]
+    val e = this[4]
+    val f = this[5]
+    val g = this[6]
+    val h = this[7]
+    (t).hashCode()
+    (b).hashCode()
+    (c).hashCode()
+    (d).hashCode()
+    (e).hashCode()
+    (f).hashCode()
+    (g).hashCode()
+    (h).hashCode()
 }
 
-public fun <T : Hash<T>, B : Hash<B>, C : Hash<C>, D : Hash<D>, E : Hash<E>, F : Hash<F>, G : Hash<G>, H : Hash<H>, I : Hash<I>, S : Hasher> List<Any?>.hashFromTBCDEFGHI(state: S) {
-    val (T, B, C, D, E, F, G, H, I) = this
-    (T).hashCode()
-    (B).hashCode()
-    (C).hashCode()
-    (D).hashCode()
-    (E).hashCode()
-    (F).hashCode()
-    (G).hashCode()
-    (H).hashCode()
-    (I).hashCode()
+public fun <T : Hash<*>, B : Hash<*>, C : Hash<*>, D : Hash<*>, E : Hash<*>, F : Hash<*>, G : Hash<*>, H : Hash<*>, I : Hash<*>, S : Hasher> List<Any?>.hashFromTBCDEFGHI(state: S) {
+    val t = this[0]
+    val b = this[1]
+    val c = this[2]
+    val d = this[3]
+    val e = this[4]
+    val f = this[5]
+    val g = this[6]
+    val h = this[7]
+    val i = this[8]
+    (t).hashCode()
+    (b).hashCode()
+    (c).hashCode()
+    (d).hashCode()
+    (e).hashCode()
+    (f).hashCode()
+    (g).hashCode()
+    (h).hashCode()
+    (i).hashCode()
 }
 
-public fun <T : Hash<T>, B : Hash<B>, C : Hash<C>, D : Hash<D>, E : Hash<E>, F : Hash<F>, G : Hash<G>, H : Hash<H>, I : Hash<I>, J : Hash<J>, S : Hasher> List<Any?>.hashFromTBCDEFGHIJ(state: S) {
-    val (T, B, C, D, E, F, G, H, I, J) = this
-    (T).hashCode()
-    (B).hashCode()
-    (C).hashCode()
-    (D).hashCode()
-    (E).hashCode()
-    (F).hashCode()
-    (G).hashCode()
-    (H).hashCode()
-    (I).hashCode()
-    (J).hashCode()
+public fun <T : Hash<*>, B : Hash<*>, C : Hash<*>, D : Hash<*>, E : Hash<*>, F : Hash<*>, G : Hash<*>, H : Hash<*>, I : Hash<*>, J : Hash<*>, S : Hasher> List<Any?>.hashFromTBCDEFGHIJ(state: S) {
+    val t = this[0]
+    val b = this[1]
+    val c = this[2]
+    val d = this[3]
+    val e = this[4]
+    val f = this[5]
+    val g = this[6]
+    val h = this[7]
+    val i = this[8]
+    val j = this[9]
+    (t).hashCode()
+    (b).hashCode()
+    (c).hashCode()
+    (d).hashCode()
+    (e).hashCode()
+    (f).hashCode()
+    (g).hashCode()
+    (h).hashCode()
+    (i).hashCode()
+    (j).hashCode()
 }
 
-public fun <T : Hash<T>, B : Hash<B>, C : Hash<C>, D : Hash<D>, E : Hash<E>, F : Hash<F>, G : Hash<G>, H : Hash<H>, I : Hash<I>, J : Hash<J>, K : Hash<K>, S : Hasher> List<Any?>.hashFromTBCDEFGHIJK(state: S) {
-    val (T, B, C, D, E, F, G, H, I, J, K) = this
-    (T).hashCode()
-    (B).hashCode()
-    (C).hashCode()
-    (D).hashCode()
-    (E).hashCode()
-    (F).hashCode()
-    (G).hashCode()
-    (H).hashCode()
-    (I).hashCode()
-    (J).hashCode()
-    (K).hashCode()
+public fun <T : Hash<*>, B : Hash<*>, C : Hash<*>, D : Hash<*>, E : Hash<*>, F : Hash<*>, G : Hash<*>, H : Hash<*>, I : Hash<*>, J : Hash<*>, K : Hash<*>, S : Hasher> List<Any?>.hashFromTBCDEFGHIJK(state: S) {
+    val t = this[0]
+    val b = this[1]
+    val c = this[2]
+    val d = this[3]
+    val e = this[4]
+    val f = this[5]
+    val g = this[6]
+    val h = this[7]
+    val i = this[8]
+    val j = this[9]
+    val k = this[10]
+    (t).hashCode()
+    (b).hashCode()
+    (c).hashCode()
+    (d).hashCode()
+    (e).hashCode()
+    (f).hashCode()
+    (g).hashCode()
+    (h).hashCode()
+    (i).hashCode()
+    (j).hashCode()
+    (k).hashCode()
 }
 
-public fun <T : Hash<T>, B : Hash<B>, C : Hash<C>, D : Hash<D>, E : Hash<E>, F : Hash<F>, G : Hash<G>, H : Hash<H>, I : Hash<I>, J : Hash<J>, K : Hash<K>, L : Hash<L>, S : Hasher> List<Any?>.hashFromTBCDEFGHIJKL(state: S) {
-    val (T, B, C, D, E, F, G, H, I, J, K, L) = this
-    (T).hashCode()
-    (B).hashCode()
-    (C).hashCode()
-    (D).hashCode()
-    (E).hashCode()
-    (F).hashCode()
-    (G).hashCode()
-    (H).hashCode()
-    (I).hashCode()
-    (J).hashCode()
-    (K).hashCode()
-    (L).hashCode()
+public fun <T : Hash<*>, B : Hash<*>, C : Hash<*>, D : Hash<*>, E : Hash<*>, F : Hash<*>, G : Hash<*>, H : Hash<*>, I : Hash<*>, J : Hash<*>, K : Hash<*>, L : Hash<*>, S : Hasher> List<Any?>.hashFromTBCDEFGHIJKL(state: S) {
+    val t = this[0]
+    val b = this[1]
+    val c = this[2]
+    val d = this[3]
+    val e = this[4]
+    val f = this[5]
+    val g = this[6]
+    val h = this[7]
+    val i = this[8]
+    val j = this[9]
+    val k = this[10]
+    val l = this[11]
+    (t).hashCode()
+    (b).hashCode()
+    (c).hashCode()
+    (d).hashCode()
+    (e).hashCode()
+    (f).hashCode()
+    (g).hashCode()
+    (h).hashCode()
+    (i).hashCode()
+    (j).hashCode()
+    (k).hashCode()
+    (l).hashCode()
 }
 
-public fun <T : Hash<T>, H : Hasher> List<T>.hashFromTSlice(state: H) {
+public fun <T : Hash<*>, H : Hasher> List<T>.hashFromTSlice(state: H) {
     state.writeLengthPrefix(this.size)
     Hash.hashSlice(this, state)
 }

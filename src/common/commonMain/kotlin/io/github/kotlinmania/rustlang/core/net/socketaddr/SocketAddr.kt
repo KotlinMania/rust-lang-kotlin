@@ -45,11 +45,16 @@ public sealed class SocketAddr {
     /**
      * An IPv4 socket address.
      */
-    public data class V4(public var value: SocketAddrV4) : SocketAddr()
+    public data class V4(
+        public var value: SocketAddrV4,
+    ) : SocketAddr()
+
     /**
      * An IPv6 socket address.
      */
-    public data class V6(public var value: SocketAddrV6) : SocketAddr()
+    public data class V6(
+        public var value: SocketAddrV6,
+    ) : SocketAddr()
 
     public fun rustEquals(other: SocketAddr): Boolean = this == other
 
@@ -234,7 +239,11 @@ public sealed class SocketAddr {
             }
         }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> =
+        run {
+            fmt.append((this).toString())
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         /**
@@ -434,17 +443,27 @@ public open class SocketAddrV4(
         // If there are no alignment requirements, write the socket address directly to `f`.
         // Otherwise, write it to a local buffer and then use `f.pad`.
         return if (f.precision() == null && f.width() == null) {
-            run { f.append("${this.ip()}:${this.port()}"); Result.Ok<Unit, Error>(Unit) }
+            run {
+                f.append("${this.ip()}:${this.port()}")
+                Result.Ok<Unit, Error>(Unit)
+            }
         } else {
             val LONGEST_IPV4_SOCKET_ADDR: String = "255.255.255.255:65535"
             val buf = DisplayBuffer.buffer(LONGEST_IPV4_SOCKET_ADDR.length)
             val buf1 = DisplayBuffer.new(buf)
             buf1.writeFmt("${this.ip()}:${this.port()}").unwrap()
-            run { f.append(buf1.asStr()); Result.Ok<Unit, Error>(Unit) }
+            run {
+                f.append(buf1.asStr())
+                Result.Ok<Unit, Error>(Unit)
+            }
         }
     }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> =
+        run {
+            fmt.append((this).toString())
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         /**
@@ -689,10 +708,17 @@ public open class SocketAddrV6(
         // Otherwise, write it to a local buffer and then use `f.pad`.
         return if (f.precision() == null && f.width() == null) {
             when (val matchVal = this.scopeId()) {
-                0u -> run { f.append("[${this.ip()}]:${this.port()}"); Result.Ok<Unit, Error>(Unit) }
+                0u ->
+                    run {
+                        f.append("[${this.ip()}]:${this.port()}")
+                        Result.Ok<Unit, Error>(Unit)
+                    }
                 else -> {
                     val scopeId = matchVal
-                    run { f.append("[${this.ip()}%$scopeId]:${this.port()}"); Result.Ok<Unit, Error>(Unit) }
+                    run {
+                        f.append("[${this.ip()}%$scopeId]:${this.port()}")
+                        Result.Ok<Unit, Error>(Unit)
+                    }
                 }
             }
         } else {
@@ -706,11 +732,18 @@ public open class SocketAddrV6(
                     buf1.writeFmt("[${this.ip()}%$scopeId1]:${this.port()}")
                 }
             }.unwrap()
-            run { f.append(buf1.asStr()); Result.Ok<Unit, Error>(Unit) }
+            run {
+                f.append(buf1.asStr())
+                Result.Ok<Unit, Error>(Unit)
+            }
         }
     }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> =
+        run {
+            fmt.append((this).toString())
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         /**

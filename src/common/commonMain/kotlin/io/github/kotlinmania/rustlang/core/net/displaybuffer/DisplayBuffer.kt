@@ -20,11 +20,20 @@ public open class DisplayBuffer internal constructor(
     public var buf: MutableList<MaybeUninit<UByte>> = bufCtorArg
         internal set
 
-    public override fun append(value: CharSequence?): Appendable { this.writeStr(value?.toString() ?: "null"); return this }
+    public override fun append(value: CharSequence?): Appendable {
+        this.writeStr(value?.toString() ?: "null")
+        return this
+    }
 
-    public override fun append(value: CharSequence?, startIndex: Int, endIndex: Int): Appendable { this.writeStr((value ?: "null").subSequence(startIndex, endIndex).toString()); return this }
+    public override fun append(value: CharSequence?, startIndex: Int, endIndex: Int): Appendable {
+        this.writeStr((value ?: "null").subSequence(startIndex, endIndex).toString())
+        return this
+    }
 
-    public override fun append(value: Char): Appendable { this.writeStr(value.toString()); return this }
+    public override fun append(value: Char): Appendable {
+        this.writeStr(value.toString())
+        return this
+    }
 
     public open fun writeFmt(s: String): Result<Unit, Error> = this.writeStr(s)
 
@@ -56,13 +65,18 @@ public open class DisplayBuffer internal constructor(
         public operator fun invoke(
             buf: MutableList<MaybeUninit<UByte>>,
             len: Int,
-        ): DisplayBuffer = DisplayBuffer(
-            bufCtorArg = buf,
-            len = len,
-        )
+        ): DisplayBuffer =
+            DisplayBuffer(
+                bufCtorArg = buf,
+                len = len,
+            )
 
         public fun new(buf: MutableList<MaybeUninit<UByte>>): DisplayBuffer = DisplayBuffer(buf = buf, len = 0)
 
-        public fun buffer(size: Int = 0): MutableList<MaybeUninit<UByte>> = run { val repeatElem0 = MaybeUninit.uninit(PrimitiveLayouts.U8); MutableList(size) { repeatElem0 } }
+        public fun buffer(size: Int = 0): MutableList<MaybeUninit<UByte>> =
+            run {
+                val repeatElem0 = MaybeUninit.uninit(PrimitiveLayouts.U8)
+                MutableList(size) { repeatElem0 }
+            }
     }
 }

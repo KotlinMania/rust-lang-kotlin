@@ -53,7 +53,9 @@ public open class DynTraitInfo(
  * Compile-time type kind descriptor.
  */
 public sealed class TypeKind {
-    public class DynTrait(public var value: DynTraitInfo) : TypeKind()
+    public class DynTrait(
+        public var value: DynTraitInfo,
+    ) : TypeKind()
 
     public data object Tuple : TypeKind()
 

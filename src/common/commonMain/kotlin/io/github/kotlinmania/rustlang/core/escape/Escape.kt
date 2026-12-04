@@ -78,15 +78,18 @@ public fun escapeAscii(byte: UByte, n: Int = 0): Pair<List<AsciiChar>, Range<UBy
         10u.toUByte() -> backslash(AsciiChar.SmallN, n)
         92u.toUByte() -> backslash(AsciiChar.ReverseSolidus, n)
         39u.toUByte() -> backslash(AsciiChar.Apostrophe, n)
-        34u.toUByte() -> { backslash(AsciiChar.QuotationMark, n) }
-        in 0x00u.toUByte()..0x1Fu.toUByte(), 0x7Fu.toUByte() -> hexEscape(byte, n)
-        else -> when (val matchVal = AsciiChar.fromU8(byte)) {
-            null -> hexEscape(byte, n)
-            else -> {
-                val a = matchVal
-                verbatim(a, n)
-            }
+        34u.toUByte() -> {
+            backslash(AsciiChar.QuotationMark, n)
         }
+        in 0x00u.toUByte()..0x1Fu.toUByte(), 0x7Fu.toUByte() -> hexEscape(byte, n)
+        else ->
+            when (val matchVal = AsciiChar.fromU8(byte)) {
+                null -> hexEscape(byte, n)
+                else -> {
+                    val a = matchVal
+                    verbatim(a, n)
+                }
+            }
     }
 }
 
@@ -168,11 +171,12 @@ public open class EscapeIterInner<Escaping> internal constructor(
             data: MaybeEscapedCharacter,
             alive: Range<UByte>,
             escaping: Unit,
-        ): EscapeIterInner<Escaping> = EscapeIterInner<Escaping>(
-            data = data,
-            aliveCtorArg = alive,
-            escaping = escaping,
-        )
+        ): EscapeIterInner<Escaping> =
+            EscapeIterInner<Escaping>(
+                data = data,
+                aliveCtorArg = alive,
+                escaping = escaping,
+            )
     }
 }
 
@@ -194,7 +198,9 @@ public fun <Escaping> EscapeIterInner.Companion.new(data: MaybeEscapedCharacter,
 }
 
 public fun <Escaping> EscapeIterInner.Companion.backslash(c: AsciiChar, n: Int = 0): EscapeIterInner<Escaping> {
-    val (escapeSeq, alive) = io.github.kotlinmania.rustlang.core.escape.backslash(c, n)
+    val (escapeSeq, alive) =
+        io.github.kotlinmania.rustlang.core.escape
+            .backslash(c, n)
     // SAFETY: `escapeSeq` contains an escape sequence in the range given by `alive`.
     return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = escapeSeq), alive, n)
 }
@@ -250,7 +256,9 @@ public fun <Escaping> EscapeIterInner<Escaping>.toStrUnchecked(n: Int = 0): Stri
     // SAFETY: The caller guarantees `self.data` contains printable ASCII
     // characters in its `escapeSeq` variant, and `self.alive` is
     // a valid range for `self.data.escapeSeq`.
-    return this.data.escapeSeq!!.getUnchecked(Int.from(this.alive.start) until Int.from(this.alive.end)).asStr()
+    return this.data.escapeSeq!!
+        .getUnchecked(Int.from(this.alive.start) until Int.from(this.alive.end))
+        .asStr()
 }
 
 public fun EscapeIterInner<AlwaysEscaped>.next(n: Int = 0): UByte? {
@@ -259,7 +267,9 @@ public fun EscapeIterInner<AlwaysEscaped>.next(n: Int = 0): UByte? {
     // contains printable ASCII characters in its `escapeSeq`
     // variant, and `i` is guaranteed to be a valid index for
     // `self.data.escapeSeq`.
-    return this.data.escapeSeq!!.getUnchecked(Int.from(i)).toU8()
+    return this.data.escapeSeq!!
+        .getUnchecked(Int.from(i))
+        .toU8()
 }
 
 public fun EscapeIterInner<AlwaysEscaped>.nextBack(n: Int = 0): UByte? {
@@ -268,7 +278,9 @@ public fun EscapeIterInner<AlwaysEscaped>.nextBack(n: Int = 0): UByte? {
     // contains printable ASCII characters in its `escapeSeq`
     // variant, and `i` is guaranteed to be a valid index for
     // `self.data.escapeSeq`.
-    return this.data.escapeSeq!!.getUnchecked(Int.from(i)).toU8()
+    return this.data.escapeSeq!!
+        .getUnchecked(Int.from(i))
+        .toU8()
 }
 
 // This is the only way to create any `EscapeIterInner` containing a `char` in
@@ -281,5 +293,8 @@ public fun EscapeIterInner<AlwaysEscaped>.fmt(f: StringBuilder, n: Int = 0): Res
     // SAFETY: The `AlwaysEscaped` marker guarantees that `self.data`
     // contains printable ASCII chars, and `self.alive` is
     // guaranteed to be a valid range for `self.data`.
-    return run { f.append(this.toStrUnchecked(n)); Result.Ok<Unit, Error>(Unit) }
+    return run {
+        f.append(this.toStrUnchecked(n))
+        Result.Ok<Unit, Error>(Unit)
+    }
 }

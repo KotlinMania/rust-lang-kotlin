@@ -118,9 +118,7 @@ public open class Cursor<T>(
      * val reference = buff.getMut()
      * ```
      */
-    public open fun getMut(): kotlin.reflect.KMutableProperty0<T> {
-        return this::inner
-    }
+    public open fun getMut(): kotlin.reflect.KMutableProperty0<T> = this::inner
 
     /**
      * Returns the current position of this cursor.
@@ -255,8 +253,16 @@ public fun sliceWrite(posMut: RustMutableReference<ULong>, slice: MutableList<UB
     val pos = minOf((posMut1).read(), slice.size.toULong())
     val dst = slice.subList((pos.toInt()), slice.size)
     val amt = minOf(buf.size, dst.size)
-    run { val dstTmp0 = dst; val srcTmp0 = ((buf).subList(0, amt)); for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
-    (posMut1).let { targetPlace -> var currentValue = targetPlace.read(); currentValue += (amt.toULong()); targetPlace.write(currentValue) }
+    run {
+        val dstTmp0 = dst
+        val srcTmp0 = ((buf).subList(0, amt))
+        for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+    }
+    (posMut1).let { targetPlace ->
+        var currentValue = targetPlace.read()
+        currentValue += (amt.toULong())
+        targetPlace.write(currentValue)
+    }
     return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(amt)
 }
 
@@ -267,7 +273,11 @@ public fun sliceWrite(posMut: RustMutableReference<ULong>, slice: MutableList<UB
 public fun sliceWriteVectored(posMut: RustMutableReference<ULong>, slice: MutableList<UByte>, bufs: List<IoSlice>): Result<Int> {
     var nwritten = 0
     for (buf in bufs) {
-        val n = when (val tryResult = sliceWrite(posMut, slice, buf.deref())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        val n =
+            when (val tryResult = sliceWrite(posMut, slice, buf.deref())) {
+                is RustResult.Ok<*, *> -> tryResult.okValue()
+                is RustResult.Err<*, *> -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
         nwritten += n
         if (n < buf.deref().size) {
             break
@@ -281,7 +291,11 @@ public fun sliceWriteVectored(posMut: RustMutableReference<ULong>, slice: Mutabl
  * Exported for `Cursor<Holder<[UByte], A >>`s implementation of [Write].
  */
 public fun sliceWriteAll(posMut: RustMutableReference<ULong>, slice: MutableList<UByte>, buf: List<UByte>): Result<Unit> {
-    val n = when (val tryResult = sliceWrite(posMut, slice, buf)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    val n =
+        when (val tryResult = sliceWrite(posMut, slice, buf)) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
     return if (n < buf.size) {
         RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
     } else {
@@ -295,7 +309,11 @@ public fun sliceWriteAll(posMut: RustMutableReference<ULong>, slice: MutableList
  */
 public fun sliceWriteAllVectored(posMut: RustMutableReference<ULong>, slice: MutableList<UByte>, bufs: List<IoSlice>): Result<Unit> {
     for (buf in bufs) {
-        val n = when (val tryResult = sliceWrite(posMut, slice, buf.deref())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        val n =
+            when (val tryResult = sliceWrite(posMut, slice, buf.deref())) {
+                is RustResult.Ok<*, *> -> tryResult.okValue()
+                is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
         if (n < buf.deref().size) {
             return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
         }

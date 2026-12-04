@@ -52,7 +52,7 @@ import io.github.kotlinmania.rustlang.core.result.Result as RustResult
  *
  * [writeAll]: Write.writeAll
  */
-public interface Write<T : Write<T>> {
+public interface Write<T> {
     /**
      * Writes a buffer into this writer, returning how many bytes were written.
      *
@@ -342,11 +342,10 @@ public interface Write<T : Write<T>> {
      * }
      * ```
      */
-    @Suppress("UNCHECKED_CAST")
     public fun writeFmt(args: Arguments): Result<Unit> =
         when (val matchVal = args.asStaticallyKnownStr()) {
             null -> {
-                defaultWriteFmt((this as T), args)
+                defaultWriteFmt(this, args)
             }
             else -> {
                 val s = matchVal
@@ -384,42 +383,56 @@ public interface Write<T : Write<T>> {
  * in `libstd` for file system implementations of similar methods.
  */
 public fun defaultWriteVectored(write: (List<UByte>) -> Result<Int>, bufs: List<IoSlice>): Result<Int> {
-    val buf = run { val optRecv0 = bufs.find({ b -> !b.deref().isEmpty() }); val optDefault0 = listOf<UByte>(); if (optRecv0 != null) optRecv0.let({ b -> b.deref() }) else optDefault0 }
+    val buf =
+        run {
+            val optRecv0 = bufs.find({ b -> !b.deref().isEmpty() })
+            val optDefault0 = listOf<UByte>()
+            if (optRecv0 != null) optRecv0.let({ b -> b.deref() }) else optDefault0
+        }
     return write(buf)
 }
 
-public fun <W : Write<W>> defaultWriteFmt(thisRef: W, args: Arguments): Result<Unit> {
+public fun <W : Write<*>> defaultWriteFmt(thisRef: W, args: Arguments): Result<Unit> {
     // Create a shim which translates a `Write` to a `fmt.Write` and saves off
     // I/O errors, instead of discarding them.
     open class Adapter<T>(
         public var inner: T,
         public var error: Result<Unit>,
     )
-    fun <T : Write<T>> Adapter<T>.writeStr(s: String): RustResult<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+    fun <T : Write<*>> Adapter<T>.writeStr(s: String): RustResult<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
         run {
             val matchVal = this.inner.writeAll(s.encodeToByteArray().map { it.toUByte() })
-            when (matchVal) { is RustResult.Ok<*, *> -> {
-                RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
-            }; is RustResult.Err<*, *> -> {
-                val e = matchVal.errValue()
-                this.error = RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
-                RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(io.github.kotlinmania.rustlang.core.fmt.Error())
-            } }
+            when (matchVal) {
+                is RustResult.Ok<*, *> -> {
+                    RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
+                }
+                is RustResult.Err<*, *> -> {
+                    val e = matchVal.errValue()
+                    this.error = RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
+                    RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(
+                        io.github.kotlinmania.rustlang.core.fmt
+                            .Error(),
+                    )
+                }
+            }
         }
     val output = Adapter(inner = thisRef, error = RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit))
     return run {
         val matchVal = write(output, args)
-        when (matchVal) { is RustResult.Ok<*, *> -> {
-            RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
-        }; is RustResult.Err<*, *> -> {
-            // Check whether the error came from the underlying `Write`.
-            if (output.error.isErr()) {
-                output.error
-            } else {
-                // This shouldn't happen: the underlying stream did not error,
-                // but somehow the formatter still errored?
-                error("a formatting trait implementation returned an error when the underlying stream did not")
+        when (matchVal) {
+            is RustResult.Ok<*, *> -> {
+                RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
             }
-        } }
+            is RustResult.Err<*, *> -> {
+                // Check whether the error came from the underlying `Write`.
+                if (output.error.isErr()) {
+                    output.error
+                } else {
+                    // This shouldn't happen: the underlying stream did not error,
+                    // but somehow the formatter still errored?
+                    error("a formatting trait implementation returned an error when the underlying stream did not")
+                }
+            }
+        }
     }
 }
