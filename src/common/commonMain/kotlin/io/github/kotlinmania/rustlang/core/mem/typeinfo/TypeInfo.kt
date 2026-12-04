@@ -18,6 +18,7 @@ public open class Type(
  * Info of a trait implementation, exposing its vtable via [getVtable].
  */
 public open class TraitImpl<T>(
+    @get:kotlin.jvm.JvmName("vtableField")
     public var vtable: DynMetadata<T>,
 ) {
     /**
