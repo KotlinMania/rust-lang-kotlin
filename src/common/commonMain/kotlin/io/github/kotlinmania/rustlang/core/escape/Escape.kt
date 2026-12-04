@@ -275,7 +275,7 @@ public fun EscapeIterInner<AlwaysEscaped>.nextBack(n: Int = 0): UByte? {
 // the `literal` variant of its `self.data`, meaning the `AlwaysEscaped` marker
 // guarantees that `self.data` contains printable ASCII characters in its
 // `escapeSeq` variant.
-public fun EscapeIterInner.Companion.printable(c: Char, n: Int = 0): EscapeIterInner<MaybeEscaped> = EscapeIterInner<MaybeEscaped>(data = MaybeEscapedCharacter(literal = c), alive = Range(start = EscapeIterInner.LITERAL_ESCAPE_START, end = (EscapeIterInner.LITERAL_ESCAPE_START + 1u.toUByte())), escaping = Unit)
+public fun EscapeIterInner.Companion.printable(c: Char, n: Int = 0): EscapeIterInner<MaybeEscaped> = EscapeIterInner<MaybeEscaped>(data = MaybeEscapedCharacter(literal = c), alive = Range(start = EscapeIterInner.LITERAL_ESCAPE_START, end = (EscapeIterInner.LITERAL_ESCAPE_START + 1u.toUByte()).toUByte()), escaping = Unit)
 
 public fun EscapeIterInner<AlwaysEscaped>.fmt(f: StringBuilder, n: Int = 0): Result<Unit, Error> {
     // SAFETY: The `AlwaysEscaped` marker guarantees that `self.data`
