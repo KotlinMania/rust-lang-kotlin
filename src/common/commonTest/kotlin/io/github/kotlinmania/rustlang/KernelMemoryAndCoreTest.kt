@@ -256,7 +256,7 @@ class KernelMemoryAndCoreTest {
         assertEquals(50, sl.first)
         assertEquals(listOf(10, 20, 30, 40), sl.second)
 
-        assertEquals(listOf(20, 30), nums.getMut(1..2))
+        assertEquals<List<Int>?>(listOf(20, 30), nums.getMut(1..2))
         nums.copyWithin(KernelRangeBounds(0, 2), 3)
         assertEquals(listOf(10, 20, 30, 10, 20), nums)
 
