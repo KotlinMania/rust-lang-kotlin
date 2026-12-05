@@ -11,9 +11,12 @@ import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
 import io.github.kotlinmania.rustlang.core.io.seek.Seek
 import io.github.kotlinmania.rustlang.core.io.seek.SeekFrom
 import io.github.kotlinmania.rustlang.core.io.sizehint.SizeHint
+import io.github.kotlinmania.rustlang.core.io.sizehint.lowerBound
+import io.github.kotlinmania.rustlang.core.io.sizehint.upperBound
 import io.github.kotlinmania.rustlang.core.io.write.Write
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedAddSigned
+import io.github.kotlinmania.rustlang.core.num.checkedSignedDiff
 import io.github.kotlinmania.rustlang.core.num.wrappingSub
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
@@ -26,7 +29,10 @@ import io.github.kotlinmania.rustlang.core.result.Result as RustResult
  * This struct is generally created by calling [empty]. Please
  * see the documentation of [empty] for more details.
  */
-public open class Empty : SizeHint, Write<Empty>, Seek {
+public open class Empty :
+    SizeHint,
+    Write<Empty>,
+    Seek {
     public open fun clone(): Empty = Empty()
 
     public override fun upperBound(): Int? = 0
@@ -103,7 +109,11 @@ public open class Repeat(
 
     public override fun upperBound(): Int? = null
 
-    public open fun fmt(f: StringBuilder): RustResult<Unit, Error> = run { DebugStruct(f, "Repeat").finishNonExhaustive(); RustResult.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): RustResult<Unit, Error> =
+        run {
+            DebugStruct(f, "Repeat").finishNonExhaustive()
+            RustResult.Ok<Unit, Error>(Unit)
+        }
 
     public companion object
 }
@@ -290,7 +300,7 @@ public fun <T, U> chain(first: T, second: U): Chain<T, U> = Chain(first = first,
 public open class Take<T>(
     public var inner: T,
     public var len: ULong,
-    public var limit: ULong,
+    internal var limit: ULong,
 ) : SizeHint {
     public override fun lowerBound(): Int = minOf(this.inner.lowerBound().toULong(), this.limit).toInt()
 
@@ -437,9 +447,7 @@ public open class Take<T>(
      * }
      * ```
      */
-    public open fun getMut(): kotlin.reflect.KMutableProperty0<T> {
-        return this::inner
-    }
+    public open fun getMut(): kotlin.reflect.KMutableProperty0<T> = this::inner
 
     public companion object
 }
@@ -466,14 +474,22 @@ public fun <T : Seek> Take<T>.seek(pos: SeekFrom): Result<ULong> {
                 val v3 = newPosition
                 v3
             }
-            else -> { return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(ErrorKind.InvalidInput.into()) }
+            else -> {
+                return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(
+                    io.github.kotlinmania.rustlang.core.io.error.Error
+                        .from(ErrorKind.InvalidInput),
+                )
+            }
         }
     while (newPosition1 != this.position()) {
         when (val matchVal = newPosition1.checkedSignedDiff(this.position())) {
             null -> {}
             else -> {
                 val offset = matchVal
-                when (val tryResult = this.inner.seekRelative(offset)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+                when (val tryResult = this.inner.seekRelative(offset)) {
+                    is RustResult.Ok<*, *> -> tryResult.okValue()
+                    is RustResult.Err<*, *> -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
                 this.limit = this.limit.wrappingSub(offset.toULong())
                 break
             }
@@ -484,7 +500,10 @@ public fun <T : Seek> Take<T>.seek(pos: SeekFrom): Result<ULong> {
             } else {
                 Long.MIN_VALUE
             }
-        when (val tryResult = this.inner.seekRelative(offset1)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        when (val tryResult = this.inner.seekRelative(offset1)) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
         this.limit = this.limit.wrappingSub(offset1.toULong())
     }
     return RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(newPosition1)
@@ -495,10 +514,16 @@ public fun <T : Seek> Take<T>.streamLen(): Result<ULong> = RustResult.Ok<ULong, 
 public fun <T : Seek> Take<T>.streamPosition(): Result<ULong> = RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(this.position())
 
 public fun <T : Seek> Take<T>.seekRelative(offset: Long): Result<Unit> {
-    if (!this.position().checkedAddSigned(offset).isSomeAnd({ p -> p <= this.len })) {
-        return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(ErrorKind.InvalidInput.into())
+    if (!(this.position().checkedAddSigned(offset)?.let({ p -> p <= this.len }) == true)) {
+        return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(
+            io.github.kotlinmania.rustlang.core.io.error.Error
+                .from(ErrorKind.InvalidInput),
+        )
     }
-    when (val tryResult = this.inner.seekRelative(offset)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    when (val tryResult = this.inner.seekRelative(offset)) {
+        is RustResult.Ok<*, *> -> tryResult.okValue()
+        is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+    }
     this.limit = this.limit.wrappingSub(offset.toULong())
     return RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }

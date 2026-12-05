@@ -5,10 +5,9 @@ import io.github.kotlinmania.rustlang.core.I128
 import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
 import io.github.kotlinmania.rustlang.core.clone.clone
-import io.github.kotlinmania.rustlang.core.cmp.max
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
-import io.github.kotlinmania.rustlang.core.iter.traits.marker.TrustedStep
+import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.mem.replace
 import io.github.kotlinmania.rustlang.core.net.ipaddr.Ipv4Addr
 import io.github.kotlinmania.rustlang.core.net.ipaddr.Ipv6Addr
@@ -23,6 +22,8 @@ import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroU64Inner
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroU8Inner
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
+import io.github.kotlinmania.rustlang.core.num.nonzero.checkedAdd
+import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.num.nonzero.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.overflowingAdd
 import io.github.kotlinmania.rustlang.core.num.overflowingAddUnsigned
@@ -36,15 +37,15 @@ import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.num.wrappingAddUnsigned
 import io.github.kotlinmania.rustlang.core.num.wrappingSub
 import io.github.kotlinmania.rustlang.core.num.wrappingSubUnsigned
+import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
+import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Break
+import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Continue
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
-import io.github.kotlinmania.rustlang.core.ops.range.isEmpty
 import io.github.kotlinmania.rustlang.core.ops.trytrait.NeverShortCircuit
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
 import io.github.kotlinmania.rustlang.core.result.Result
-import kotlin.experimental.and
-import kotlin.experimental.or
 
 // Safety: This macro must only be used on types that are `Copy` and result in ranges
 // which have an exact `sizeHint()` where the upper bound must not be `None`.
@@ -280,216 +281,6 @@ public interface Step<T> : Comparable<T> {
      * * `Step.backwardUnchecked(a, n)` is equivalent to `Step.backward(a, n)`
      */
     public fun backwardUnchecked(start: T, count: Int): T
-
-    public companion object {
-        /**
-         * Returns the bounds on the number of *successor* steps required to get from `start` to `end`
-         * like [`Iterator.sizeHint`][Iterator.sizeHint].
-         *
-         * Returns `(Int.MAX, None)` if the number of steps would overflow `Int`, or is infinite.
-         *
-         * # Invariants
-         *
-         * For any `a`, `b`, and `n`:
-         *
-         * * `stepsBetween(a, b) == (n, Some(n))` if and only if `Step.forwardChecked(a, n) == Some(b)`
-         * * `stepsBetween(a, b) == (n, Some(n))` if and only if `Step.backwardChecked(b, n) == Some(a)`
-         * * `stepsBetween(a, b) == (n, Some(n))` only if `a <= b`
-         *   * Corollary: `stepsBetween(a, b) == (0, Some(0))` if and only if `a == b`
-         * * `stepsBetween(a, b) == (0, None)` if `a> b`
-         */
-        public fun <T : Step<T>> stepsBetween(start: T, end: T): Pair<Int, Int?> = start.stepsBetween(start, end)
-        /**
-         * Returns the value that would be obtained by taking the *successor*
-         * of `self` `count` times.
-         *
-         * If this would overflow the range of values supported by `Self`, returns `None`.
-         *
-         * # Invariants
-         *
-         * For any `a`, `n`, and `m`:
-         *
-         * * `Step.forwardChecked(a, n).andThen(| x | Step.forwardChecked(x, m)) == Step.forwardChecked(a, m).andThen(| x | Step.forwardChecked(x, n))`
-         * * `Step.forwardChecked(a, n).andThen(| x | Step.forwardChecked(x, m)) == try ( Step.forwardChecked(a, n.checkedAdd(m)) )`
-         *
-         * For any `a` and `n`:
-         *
-         * * `Step.forwardChecked(a, n) == (0 .. n).tryFold(a, | x, _ | Step.forwardChecked(x, 1))`
-         *   * Corollary: `Step.forwardChecked(a, 0) == Some(a)`
-         */
-        public fun <T : Step<T>> forwardChecked(start: T, count: Int): T? = start.forwardChecked(start, count)
-        /**
-         * Returns the value that would be obtained by taking the *successor*
-         * of `self` `count` times along with a boolean tracking whether overflow
-         * occurred.
-         *
-         * If this would overflow the range of values supported by `Self`, the
-         * value returned is unspecified and should not be relied on, though
-         * typically wrapping (modular arithmetic) is the most effective
-         * implementation to enable optimizations.
-         *
-         * # Invariants
-         *
-         * For any `a`, `n`, and `m`, where no overflow occurs:
-         *
-         * * `Step.forwardOverflowing(Step.forwardOverflowing(a, n).0, m) == Step.forwardOverflowing(a, n + m)`
-         *
-         * For any `a` and `n`, where no overflow occurs:
-         *
-         * * `Step.forwardOverflowing(a, n) == (Step.forwardChecked(a, n).unwrap(), false)`
-         *
-         * For any `a` and `n`:
-         *
-         * * `Step.forwardOverflowing(a, n) == (0 .. n).fold((a, false), |(x, y), _ | ( val (s, o) = Step.forwardOverflowing(x, 1); (s, y || o) ))`
-         *   * Corollary: `Step.forwardOverflowing(a, 0) == (a, false)`
-         */
-        public fun <T : Step<T>> forwardOverflowing(start: T, count: Int): Pair<T, Boolean> = start.forwardOverflowing(start, count)
-        /**
-         * Returns the value that would be obtained by taking the *successor*
-         * of `self` `count` times.
-         *
-         * If this would overflow the range of values supported by `Self`,
-         * this function is allowed to panic, wrap, or saturate.
-         * The suggested behavior is to panic when debug assertions are enabled,
-         * and to wrap or saturate otherwise.
-         *
-         * Unsafe code should not rely on the correctness of behavior after overflow.
-         *
-         * # Invariants
-         *
-         * For any `a`, `n`, and `m`, where no overflow occurs:
-         *
-         * * `Step.forward(Step.forward(a, n), m) == Step.forward(a, n + m)`
-         *
-         * For any `a` and `n`, where no overflow occurs:
-         *
-         * * `Step.forwardChecked(a, n) == Some(Step.forward(a, n))`
-         * * `Step.forward(a, n) == (0 .. n).fold(a, | x, _ | Step.forward(x, 1))`
-         *   * Corollary: `Step.forward(a, 0) == a`
-         * * `Step.forward(a, n) >= a`
-         * * `Step.backward(Step.forward(a, n), n) == a`
-         */
-        public fun <T : Step<T>> forward(start: T, count: Int): T = start.forward(start, count)
-        /**
-         * Returns the value that would be obtained by taking the *successor*
-         * of `self` `count` times.
-         *
-         * # Safety
-         *
-         * It is undefined behavior for this operation to overflow the
-         * range of values supported by `Self`. If you cannot guarantee that this
-         * will not overflow, use `forward` or `forwardChecked` instead.
-         *
-         * # Invariants
-         *
-         * For any `a`:
-         *
-         * * if there exists `b` such that `b> a`, it is safe to call `Step.forwardUnchecked(a, 1)`
-         * * if there exists `b`, `n` such that `stepsBetween(a, b) == Some(n)`,
-         *   it is safe to call `Step.forwardUnchecked(a, m)` for any `m <= n`.
-         *   * Corollary: `Step.forwardUnchecked(a, 0)` is always safe.
-         *
-         * For any `a` and `n`, where no overflow occurs:
-         *
-         * * `Step.forwardUnchecked(a, n)` is equivalent to `Step.forward(a, n)`
-         */
-        public fun <T : Step<T>> forwardUnchecked(start: T, count: Int): T = start.forwardUnchecked(start, count)
-        /**
-         * Returns the value that would be obtained by taking the *predecessor*
-         * of `self` `count` times.
-         *
-         * If this would overflow the range of values supported by `Self`, returns `None`.
-         *
-         * # Invariants
-         *
-         * For any `a`, `n`, and `m`:
-         *
-         * * `Step.backwardChecked(a, n).andThen(| x | Step.backwardChecked(x, m)) == n.checkedAdd(m).andThen(| x | Step.backwardChecked(a, x))`
-         * * `Step.backwardChecked(a, n).andThen(| x | Step.backwardChecked(x, m)) == try ( Step.backwardChecked(a, n.checkedAdd(m)) )`
-         *
-         * For any `a` and `n`:
-         *
-         * * `Step.backwardChecked(a, n) == (0 .. n).tryFold(a, | x, _ | Step.backwardChecked(x, 1))`
-         *   * Corollary: `Step.backwardChecked(a, 0) == Some(a)`
-         */
-        public fun <T : Step<T>> backwardChecked(start: T, count: Int): T? = start.backwardChecked(start, count)
-        /**
-         * Returns the value that would be obtained by taking the *successor*
-         * of `self` `count` times along with a boolean tracking whether overflow
-         * occurred.
-         *
-         * If this would overflow the range of values supported by `Self`, the
-         * value returned is unspecified and should not be relied on, though
-         * typically wrapping (modular arithmetic) is the most effective
-         * implementation to enable optimizations.
-         *
-         * # Invariants
-         *
-         * For any `a`, `n`, and `m`, where no overflow occurs:
-         *
-         * * `Step.backwardOverflowing(Step.backwardOverflowing(a, n).0, m) == Step.backwardOverflowing(a, n + m)`
-         *
-         * For any `a` and `n`, where no overflow occurs:
-         *
-         * * `Step.backwardOverflowing(a, n) == (Step.backwardChecked(a, n).unwrap(), false)`
-         *
-         * For any `a` and `n`:
-         *
-         * * `Step.backwardOverflowing(a, n) == (0 .. n).fold((a, false), |(x, y), _ | ( val (s, o) = Step.backwardOverflowing(x, 1); (s, y || o) ))`
-         *   * Corollary: `Step.backwardOverflowing(a, 0) == (a, false)`
-         */
-        public fun <T : Step<T>> backwardOverflowing(start: T, count: Int): Pair<T, Boolean> = start.backwardOverflowing(start, count)
-        /**
-         * Returns the value that would be obtained by taking the *predecessor*
-         * of `self` `count` times.
-         *
-         * If this would overflow the range of values supported by `Self`,
-         * this function is allowed to panic, wrap, or saturate.
-         * The suggested behavior is to panic when debug assertions are enabled,
-         * and to wrap or saturate otherwise.
-         *
-         * Unsafe code should not rely on the correctness of behavior after overflow.
-         *
-         * # Invariants
-         *
-         * For any `a`, `n`, and `m`, where no overflow occurs:
-         *
-         * * `Step.backward(Step.backward(a, n), m) == Step.backward(a, n + m)`
-         *
-         * For any `a` and `n`, where no overflow occurs:
-         *
-         * * `Step.backwardChecked(a, n) == Some(Step.backward(a, n))`
-         * * `Step.backward(a, n) == (0 .. n).fold(a, | x, _ | Step.backward(x, 1))`
-         *   * Corollary: `Step.backward(a, 0) == a`
-         * * `Step.backward(a, n) <= a`
-         * * `Step.forward(Step.backward(a, n), n) == a`
-         */
-        public fun <T : Step<T>> backward(start: T, count: Int): T = start.backward(start, count)
-        /**
-         * Returns the value that would be obtained by taking the *predecessor*
-         * of `self` `count` times.
-         *
-         * # Safety
-         *
-         * It is undefined behavior for this operation to overflow the
-         * range of values supported by `Self`. If you cannot guarantee that this
-         * will not overflow, use `backward` or `backwardChecked` instead.
-         *
-         * # Invariants
-         *
-         * For any `a`:
-         *
-         * * if there exists `b` such that `b<a`, it is safe to call `Step.backwardUnchecked(a, 1)`
-         * * if there exists `b`, `n` such that `stepsBetween(b, a) == (n, Some(n))`,
-         *   it is safe to call `Step.backwardUnchecked(a, m)` for any `m <= n`.
-         *   * Corollary: `Step.backwardUnchecked(a, 0)` is always safe.
-         *
-         * For any `a` and `n`, where no overflow occurs:
-         *
-         * * `Step.backwardUnchecked(a, n)` is equivalent to `Step.backward(a, n)`
-         */
-        public fun <T : Step<T>> backwardUnchecked(start: T, count: Int): T = start.backwardUnchecked(start, count)
-    }
 }
 
 public fun UByte.Companion.forward(start: UByte, n: Int): UByte {
@@ -512,7 +303,7 @@ public fun UByte.Companion.backwardUnchecked(start: UByte, n: Int): UByte = star
 
 public fun UByte.Companion.stepsBetween(start: UByte, end: UByte): Pair<Int, Int?> =
     if (start <= end) {
-        val steps = (end - start).toInt()
+        val steps = ((end - start).toUByte()).toInt()
         Pair(steps, steps)
     } else {
         Pair(0, null)
@@ -521,45 +312,57 @@ public fun UByte.Companion.stepsBetween(start: UByte, end: UByte): Pair<Int, Int
 public fun UByte.Companion.forwardChecked(start: UByte, n: Int): UByte? =
     run {
         val matchVal = UByte.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedAdd(n1.toUByte())
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun UByte.Companion.backwardChecked(start: UByte, n: Int): UByte? =
     run {
         val matchVal = UByte.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedSub(n1.toUByte())
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedSub(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun UByte.Companion.forwardOverflowing(start: UByte, n: Int): Pair<UByte, Boolean> =
     run {
         val matchVal = UByte.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingAdd(n1.toUByte())
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingAdd(n.toUByte()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingAdd(n.toUByte()), true)
+            }
+        }
     }
 
 public fun UByte.Companion.backwardOverflowing(start: UByte, n: Int): Pair<UByte, Boolean> =
     run {
         val matchVal = UByte.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingSub(n1.toUByte())
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingSub(n.toUByte()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingSub(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingSub(n.toUByte()), true)
+            }
+        }
     }
 
 public fun Byte.Companion.forward(start: Byte, n: Int): Byte {
@@ -591,55 +394,67 @@ public fun Byte.Companion.stepsBetween(start: Byte, end: Byte): Pair<Int, Int?> 
 public fun Byte.Companion.forwardChecked(start: Byte, n: Int): Byte? =
     run {
         val matchVal = UByte.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            val wrapped = start.wrappingAdd(n1.toByte())
-            if (wrapped >= start) {
-                wrapped
-            } else {
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                val wrapped = start.wrappingAdd(n1.toByte())
+                if (wrapped >= start) {
+                    wrapped
+                } else {
+                    null
+                }
+            }
+            is Result.Err<*, *> -> {
                 null
             }
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        }
     }
 
 public fun Byte.Companion.backwardChecked(start: Byte, n: Int): Byte? =
     run {
         val matchVal = UByte.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            val wrapped = start.wrappingSub(n1.toByte())
-            if (wrapped <= start) {
-                wrapped
-            } else {
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                val wrapped = start.wrappingSub(n1.toByte())
+                if (wrapped <= start) {
+                    wrapped
+                } else {
+                    null
+                }
+            }
+            is Result.Err<*, *> -> {
                 null
             }
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        }
     }
 
 public fun Byte.Companion.forwardOverflowing(start: Byte, n: Int): Pair<Byte, Boolean> =
     run {
         val matchVal = UByte.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingAddUnsigned(n1)
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingAddUnsigned(n.toUByte()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingAddUnsigned(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingAddUnsigned(n.toUByte()), true)
+            }
+        }
     }
 
 public fun Byte.Companion.backwardOverflowing(start: Byte, n: Int): Pair<Byte, Boolean> =
     run {
         val matchVal = UByte.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingSubUnsigned(n1)
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingSubUnsigned(n.toUByte()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingSubUnsigned(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingSubUnsigned(n.toUByte()), true)
+            }
+        }
     }
 
 public fun UShort.Companion.forward(start: UShort, n: Int): UShort {
@@ -662,7 +477,7 @@ public fun UShort.Companion.backwardUnchecked(start: UShort, n: Int): UShort = s
 
 public fun UShort.Companion.stepsBetween(start: UShort, end: UShort): Pair<Int, Int?> =
     if (start <= end) {
-        val steps = (end - start).toInt()
+        val steps = ((end - start).toUShort()).toInt()
         Pair(steps, steps)
     } else {
         Pair(0, null)
@@ -671,45 +486,57 @@ public fun UShort.Companion.stepsBetween(start: UShort, end: UShort): Pair<Int, 
 public fun UShort.Companion.forwardChecked(start: UShort, n: Int): UShort? =
     run {
         val matchVal = UShort.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedAdd(n1.toUShort())
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun UShort.Companion.backwardChecked(start: UShort, n: Int): UShort? =
     run {
         val matchVal = UShort.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedSub(n1.toUShort())
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedSub(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun UShort.Companion.forwardOverflowing(start: UShort, n: Int): Pair<UShort, Boolean> =
     run {
         val matchVal = UShort.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingAdd(n1.toUShort())
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingAdd(n.toUShort()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingAdd(n.toUShort()), true)
+            }
+        }
     }
 
 public fun UShort.Companion.backwardOverflowing(start: UShort, n: Int): Pair<UShort, Boolean> =
     run {
         val matchVal = UShort.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingSub(n1.toUShort())
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingSub(n.toUShort()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingSub(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingSub(n.toUShort()), true)
+            }
+        }
     }
 
 public fun Short.Companion.forward(start: Short, n: Int): Short {
@@ -741,55 +568,67 @@ public fun Short.Companion.stepsBetween(start: Short, end: Short): Pair<Int, Int
 public fun Short.Companion.forwardChecked(start: Short, n: Int): Short? =
     run {
         val matchVal = UShort.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            val wrapped = start.wrappingAdd(n1.toShort())
-            if (wrapped >= start) {
-                wrapped
-            } else {
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                val wrapped = start.wrappingAdd(n1.toShort())
+                if (wrapped >= start) {
+                    wrapped
+                } else {
+                    null
+                }
+            }
+            is Result.Err<*, *> -> {
                 null
             }
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        }
     }
 
 public fun Short.Companion.backwardChecked(start: Short, n: Int): Short? =
     run {
         val matchVal = UShort.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            val wrapped = start.wrappingSub(n1.toShort())
-            if (wrapped <= start) {
-                wrapped
-            } else {
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                val wrapped = start.wrappingSub(n1.toShort())
+                if (wrapped <= start) {
+                    wrapped
+                } else {
+                    null
+                }
+            }
+            is Result.Err<*, *> -> {
                 null
             }
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        }
     }
 
 public fun Short.Companion.forwardOverflowing(start: Short, n: Int): Pair<Short, Boolean> =
     run {
         val matchVal = UShort.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingAddUnsigned(n1)
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingAddUnsigned(n.toUShort()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingAddUnsigned(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingAddUnsigned(n.toUShort()), true)
+            }
+        }
     }
 
 public fun Short.Companion.backwardOverflowing(start: Short, n: Int): Pair<Short, Boolean> =
     run {
         val matchVal = UShort.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingSubUnsigned(n1)
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingSubUnsigned(n.toUShort()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingSubUnsigned(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingSubUnsigned(n.toUShort()), true)
+            }
+        }
     }
 
 public fun UInt.Companion.forward(start: UInt, n: Int): UInt {
@@ -821,45 +660,57 @@ public fun UInt.Companion.stepsBetween(start: UInt, end: UInt): Pair<Int, Int?> 
 public fun UInt.Companion.forwardChecked(start: UInt, n: Int): UInt? =
     run {
         val matchVal = UInt.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedAdd(n1.toUInt())
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun UInt.Companion.backwardChecked(start: UInt, n: Int): UInt? =
     run {
         val matchVal = UInt.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedSub(n1.toUInt())
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedSub(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun UInt.Companion.forwardOverflowing(start: UInt, n: Int): Pair<UInt, Boolean> =
     run {
         val matchVal = UInt.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingAdd(n1.toUInt())
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingAdd(n.toUInt()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingAdd(n.toUInt()), true)
+            }
+        }
     }
 
 public fun UInt.Companion.backwardOverflowing(start: UInt, n: Int): Pair<UInt, Boolean> =
     run {
         val matchVal = UInt.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingSub(n1.toUInt())
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingSub(n.toUInt()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingSub(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingSub(n.toUInt()), true)
+            }
+        }
     }
 
 public fun Int.Companion.forward(start: Int, n: Int): Int {
@@ -891,55 +742,67 @@ public fun Int.Companion.stepsBetween(start: Int, end: Int): Pair<Int, Int?> =
 public fun Int.Companion.forwardChecked(start: Int, n: Int): Int? =
     run {
         val matchVal = UInt.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            val wrapped = start.wrappingAdd(n1.toInt())
-            if (wrapped >= start) {
-                wrapped
-            } else {
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                val wrapped = start.wrappingAdd(n1.toInt())
+                if (wrapped >= start) {
+                    wrapped
+                } else {
+                    null
+                }
+            }
+            is Result.Err<*, *> -> {
                 null
             }
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        }
     }
 
 public fun Int.Companion.backwardChecked(start: Int, n: Int): Int? =
     run {
         val matchVal = UInt.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            val wrapped = start.wrappingSub(n1.toInt())
-            if (wrapped <= start) {
-                wrapped
-            } else {
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                val wrapped = start.wrappingSub(n1.toInt())
+                if (wrapped <= start) {
+                    wrapped
+                } else {
+                    null
+                }
+            }
+            is Result.Err<*, *> -> {
                 null
             }
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        }
     }
 
 public fun Int.Companion.forwardOverflowing(start: Int, n: Int): Pair<Int, Boolean> =
     run {
         val matchVal = UInt.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingAddUnsigned(n1)
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingAddUnsigned(n.toUInt()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingAddUnsigned(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingAddUnsigned(n.toUInt()), true)
+            }
+        }
     }
 
 public fun Int.Companion.backwardOverflowing(start: Int, n: Int): Pair<Int, Boolean> =
     run {
         val matchVal = UInt.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingSubUnsigned(n1)
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingSubUnsigned(n.toUInt()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingSubUnsigned(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingSubUnsigned(n.toUInt()), true)
+            }
+        }
     }
 
 public fun ULong.Companion.forward(start: ULong, n: Int): ULong {
@@ -971,45 +834,57 @@ public fun ULong.Companion.stepsBetween(start: ULong, end: ULong): Pair<Int, Int
 public fun ULong.Companion.forwardChecked(start: ULong, n: Int): ULong? =
     run {
         val matchVal = ULong.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedAdd(n1.toULong())
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun ULong.Companion.backwardChecked(start: ULong, n: Int): ULong? =
     run {
         val matchVal = ULong.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedSub(n1.toULong())
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedSub(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun ULong.Companion.forwardOverflowing(start: ULong, n: Int): Pair<ULong, Boolean> =
     run {
         val matchVal = ULong.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingAdd(n1.toULong())
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingAdd(n.toULong()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingAdd(n.toULong()), true)
+            }
+        }
     }
 
 public fun ULong.Companion.backwardOverflowing(start: ULong, n: Int): Pair<ULong, Boolean> =
     run {
         val matchVal = ULong.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingSub(n1.toULong())
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingSub(n.toULong()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingSub(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingSub(n.toULong()), true)
+            }
+        }
     }
 
 public fun Long.Companion.forward(start: Long, n: Int): Long {
@@ -1041,55 +916,67 @@ public fun Long.Companion.stepsBetween(start: Long, end: Long): Pair<Int, Int?> 
 public fun Long.Companion.forwardChecked(start: Long, n: Int): Long? =
     run {
         val matchVal = ULong.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            val wrapped = start.wrappingAdd(n1.toLong())
-            if (wrapped >= start) {
-                wrapped
-            } else {
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                val wrapped = start.wrappingAdd(n1.toLong())
+                if (wrapped >= start) {
+                    wrapped
+                } else {
+                    null
+                }
+            }
+            is Result.Err<*, *> -> {
                 null
             }
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        }
     }
 
 public fun Long.Companion.backwardChecked(start: Long, n: Int): Long? =
     run {
         val matchVal = ULong.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            val wrapped = start.wrappingSub(n1.toLong())
-            if (wrapped <= start) {
-                wrapped
-            } else {
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                val wrapped = start.wrappingSub(n1.toLong())
+                if (wrapped <= start) {
+                    wrapped
+                } else {
+                    null
+                }
+            }
+            is Result.Err<*, *> -> {
                 null
             }
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        }
     }
 
 public fun Long.Companion.forwardOverflowing(start: Long, n: Int): Pair<Long, Boolean> =
     run {
         val matchVal = ULong.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingAddUnsigned(n1)
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingAddUnsigned(n.toULong()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingAddUnsigned(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingAddUnsigned(n.toULong()), true)
+            }
+        }
     }
 
 public fun Long.Companion.backwardOverflowing(start: Long, n: Int): Pair<Long, Boolean> =
     run {
         val matchVal = ULong.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.overflowingSubUnsigned(n1)
-        }; is Result.Err<*, *> -> {
-            Pair(start.wrappingSubUnsigned(n.toULong()), true)
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.overflowingSubUnsigned(n1)
+            }
+            is Result.Err<*, *> -> {
+                Pair(start.wrappingSubUnsigned(n.toULong()), true)
+            }
+        }
     }
 
 public fun U128.Companion.forward(start: U128, n: Int): U128 {
@@ -1238,23 +1125,29 @@ public fun stepStepsBetweenNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>, e
 public fun stepForwardCheckedNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>, n: Int): NonZero<UByte, NonZeroU8Inner>? =
     run {
         val matchVal = UByte.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedAdd(n1)
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun stepBackwardCheckedNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>, n: Int): NonZero<UByte, NonZeroU8Inner>? =
     run {
         val matchVal = UByte.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.get().checkedSub(n1)?.let(NonZero::new)
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.get().checkedSub(n1)?.let({ NonZero.new<NonZeroU8Inner, UByte>(it) })
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun stepForwardUncheckedNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>, n: Int): NonZero<UShort, NonZeroU16Inner> = NonZero.newUnchecked<NonZeroU16Inner, UShort>(start.get().uncheckedAdd(n.toUShort()))
@@ -1315,23 +1208,29 @@ public fun stepStepsBetweenNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>
 public fun stepForwardCheckedNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>, n: Int): NonZero<UShort, NonZeroU16Inner>? =
     run {
         val matchVal = UShort.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedAdd(n1)
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun stepBackwardCheckedNonZeroUShort(start: NonZero<UShort, NonZeroU16Inner>, n: Int): NonZero<UShort, NonZeroU16Inner>? =
     run {
         val matchVal = UShort.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.get().checkedSub(n1)?.let(NonZero::new)
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.get().checkedSub(n1)?.let({ NonZero.new<NonZeroU16Inner, UShort>(it) })
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun stepForwardUncheckedNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, n: Int): NonZero<UInt, NonZeroU32Inner> = NonZero.newUnchecked<NonZeroU32Inner, UInt>(start.get().uncheckedAdd(n.toUInt()))
@@ -1392,23 +1291,29 @@ public fun stepStepsBetweenNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, en
 public fun stepForwardCheckedNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, n: Int): NonZero<UInt, NonZeroU32Inner>? =
     run {
         val matchVal = UInt.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedAdd(n1)
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun stepBackwardCheckedNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, n: Int): NonZero<UInt, NonZeroU32Inner>? =
     run {
         val matchVal = UInt.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.get().checkedSub(n1)?.let(NonZero::new)
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.get().checkedSub(n1)?.let({ NonZero.new<NonZeroU32Inner, UInt>(it) })
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun stepForwardUncheckedNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, n: Int): NonZero<ULong, NonZeroU64Inner> = NonZero.newUnchecked<NonZeroU64Inner, ULong>(start.get().uncheckedAdd(n.toULong()))
@@ -1469,23 +1374,29 @@ public fun stepStepsBetweenNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, 
 public fun stepForwardCheckedNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, n: Int): NonZero<ULong, NonZeroU64Inner>? =
     run {
         val matchVal = ULong.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedAdd(n1)
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun stepBackwardCheckedNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>, n: Int): NonZero<ULong, NonZeroU64Inner>? =
     run {
         val matchVal = ULong.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.get().checkedSub(n1)?.let(NonZero::new)
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.get().checkedSub(n1)?.let({ NonZero.new<NonZeroU64Inner, ULong>(it) })
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun stepForwardUncheckedNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int): NonZero<Int, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Int>(start.get().uncheckedAdd(n))
@@ -1546,23 +1457,29 @@ public fun stepStepsBetweenNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, en
 public fun stepForwardCheckedNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int): NonZero<Int, NonZeroUsizeInner>? =
     run {
         val matchVal = Int.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.checkedAdd(n1)
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.checkedAdd(n1)
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun stepBackwardCheckedNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int): NonZero<Int, NonZeroUsizeInner>? =
     run {
         val matchVal = Int.tryFrom(n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            val n1 = matchVal.okValue()
-            start.get().checkedSub(n1)?.let(NonZero::new)
-        }; is Result.Err<*, *> -> {
-            null
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                val n1 = matchVal.okValue()
+                start.get().checkedSub(n1)?.let({ NonZero.new<NonZeroUsizeInner, Int>(it) })
+            }
+            is Result.Err<*, *> -> {
+                null
+            }
+        }
     }
 
 public fun stepForwardUncheckedNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: Int): NonZero<U128, NonZeroU128Inner> = NonZero.newUnchecked<NonZeroU128Inner, U128>(start.get().uncheckedAdd(U128.fromInt(n)))
@@ -1622,7 +1539,7 @@ public fun stepStepsBetweenNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, e
 
 public fun stepForwardCheckedNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: Int): NonZero<U128, NonZeroU128Inner>? = start.checkedAdd(U128.fromInt(n))
 
-public fun stepBackwardCheckedNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: Int): NonZero<U128, NonZeroU128Inner>? = start.get().checkedSub(U128.fromInt(n))?.let(NonZero::new)
+public fun stepBackwardCheckedNonZeroU128(start: NonZero<U128, NonZeroU128Inner>, n: Int): NonZero<U128, NonZeroU128Inner>? = start.get().checkedSub(U128.fromInt(n))?.let({ NonZero.new<NonZeroU128Inner, U128>(it) })
 
 public fun Char.Companion.stepsBetween(start: Char, end: Char): Pair<Int, Int?> {
     val start1 = start.code.toUInt()
@@ -1657,11 +1574,11 @@ public fun Char.Companion.stepsBetween(start: Char, end: Char): Pair<Int, Int?> 
 
 public fun Char.Companion.forwardChecked(start: Char, count: Int): Char? {
     val start1 = start.code.toUInt()
-    var res = (Char.forwardChecked(start1, count) ?: return null)
-    if (start1 < 0xD800u && 0xD800 <= res) {
-        res = (Char.forwardChecked(res, 0x800) ?: return null)
+    var res = (UInt.forwardChecked(start1, count) ?: return null)
+    if (start1 < 0xD800u && 0xD800u <= res) {
+        res = (UInt.forwardChecked(res, 0x800) ?: return null)
     }
-    return if (res <= Char.MAX_VALUE.toUInt()) {
+    return if (res <= Char.MAX_VALUE.code.toUInt()) {
         // SAFETY: res is a valid unicode scalar
         // (below 0x110000 and not in 0xD800..0xE000)
         res.toInt().toChar()
@@ -1672,9 +1589,9 @@ public fun Char.Companion.forwardChecked(start: Char, count: Int): Char? {
 
 public fun Char.Companion.backwardChecked(start: Char, count: Int): Char? {
     val start1 = start.code.toUInt()
-    var res = (Char.backwardChecked(start1, count) ?: return null)
-    if (start1 >= 0xE000u && 0xE000 > res) {
-        res = (Char.backwardChecked(res, 0x800) ?: return null)
+    var res = (UInt.backwardChecked(start1, count) ?: return null)
+    if (start1 >= 0xE000u && 0xE000u > res) {
+        res = (UInt.backwardChecked(res, 0x800) ?: return null)
     }
     // SAFETY: res is a valid unicode scalar
     // (below 0x110000 and not in 0xD800..0xE000)
@@ -1688,7 +1605,7 @@ public fun Char.Companion.backwardChecked(start: Char, count: Int): Char? {
 public fun Char.Companion.forwardOverflowing(start: Char, count: Int): Pair<Char, Boolean> =
     when (val matchVal = Char.forwardChecked(start, count)) {
         null -> {
-            Pair(Char.MAX, true)
+            Pair(Char.MAX_VALUE, true)
         }
         else -> {
             val c = matchVal
@@ -1699,7 +1616,7 @@ public fun Char.Companion.forwardOverflowing(start: Char, count: Int): Pair<Char
 public fun Char.Companion.backwardOverflowing(start: Char, count: Int): Pair<Char, Boolean> =
     when (val matchVal = Char.backwardChecked(start, count)) {
         null -> {
-            Pair(Char.MIN, true)
+            Pair(Char.MIN_VALUE, true)
         }
         else -> {
             val c = matchVal
@@ -1711,11 +1628,11 @@ public fun Char.Companion.forwardUnchecked(start: Char, count: Int): Char {
     val start1 = start.code.toUInt()
     // SAFETY: the caller must guarantee that this doesn't overflow
     // the range of values for a char.
-    var res = Char.forwardUnchecked(start1, count)
-    if (start1 < 0xD800u && 0xD800 <= res) {
+    var res = UInt.forwardUnchecked(start1, count)
+    if (start1 < 0xD800u && 0xD800u <= res) {
         // SAFETY: the caller must guarantee that this doesn't overflow
         // the range of values for a char.
-        res = Char.forwardUnchecked(res, 0x800)
+        res = UInt.forwardUnchecked(res, 0x800)
     }
     // SAFETY: because of the previous contract, this is guaranteed
     // by the caller to be a valid char.
@@ -1726,26 +1643,26 @@ public fun Char.Companion.backwardUnchecked(start: Char, count: Int): Char {
     val start1 = start.code.toUInt()
     // SAFETY: the caller must guarantee that this doesn't overflow
     // the range of values for a char.
-    var res = Char.backwardUnchecked(start1, count)
-    if (start1 >= 0xE000u && 0xE000 > res) {
+    var res = UInt.backwardUnchecked(start1, count)
+    if (start1 >= 0xE000u && 0xE000u > res) {
         // SAFETY: the caller must guarantee that this doesn't overflow
         // the range of values for a char.
-        res = Char.backwardUnchecked(res, 0x800)
+        res = UInt.backwardUnchecked(res, 0x800)
     }
     // SAFETY: because of the previous contract, this is guaranteed
     // by the caller to be a valid char.
     return res.toInt().toChar()
 }
 
-public fun stepStepsBetweenAsciiChar(start: AsciiChar, end: AsciiChar): Pair<Int, Int?> = stepStepsBetweenAsciiChar(start.toU8(), end.toU8())
+public fun stepStepsBetweenAsciiChar(start: AsciiChar, end: AsciiChar): Pair<Int, Int?> = UByte.stepsBetween(start.toU8(), end.toU8())
 
 public fun stepForwardCheckedAsciiChar(start: AsciiChar, count: Int): AsciiChar? {
-    val end = (stepForwardCheckedAsciiChar(start.toU8(), count) ?: return null)
+    val end = (UByte.forwardChecked(start.toU8(), count) ?: return null)
     return AsciiChar.fromU8(end)
 }
 
 public fun stepBackwardCheckedAsciiChar(start: AsciiChar, count: Int): AsciiChar? {
-    val end = (stepBackwardCheckedAsciiChar(start.toU8(), count) ?: return null)
+    val end = (UByte.backwardChecked(start.toU8(), count) ?: return null)
     // SAFETY: Values below that of a valid ASCII character are also valid ASCII
     return AsciiChar.fromU8Unchecked(end)
 }
@@ -1767,7 +1684,7 @@ public fun stepBackwardOverflowingAsciiChar(start: AsciiChar, count: Int): Pair<
 public fun stepForwardUncheckedAsciiChar(start: AsciiChar, count: Int): AsciiChar {
     // SAFETY: Caller asserts that result is a valid ASCII character,
     // and therefore it is a valid u8.
-    val end = stepForwardUncheckedAsciiChar(start.toU8(), count)
+    val end = UByte.forwardUnchecked(start.toU8(), count)
     // SAFETY: Caller asserts that result is a valid ASCII character.
     return AsciiChar.fromU8Unchecked(end)
 }
@@ -1775,16 +1692,16 @@ public fun stepForwardUncheckedAsciiChar(start: AsciiChar, count: Int): AsciiCha
 public fun stepBackwardUncheckedAsciiChar(start: AsciiChar, count: Int): AsciiChar {
     // SAFETY: Caller asserts that result is a valid ASCII character,
     // and therefore it is a valid u8.
-    val end = stepBackwardUncheckedAsciiChar(start.toU8(), count)
+    val end = UByte.backwardUnchecked(start.toU8(), count)
     // SAFETY: Caller asserts that result is a valid ASCII character.
     return AsciiChar.fromU8Unchecked(end)
 }
 
 public fun stepStepsBetweenIpv4Addr(start: Ipv4Addr, end: Ipv4Addr): Pair<Int, Int?> = UInt.stepsBetween(start.toBits(), end.toBits())
 
-public fun stepForwardCheckedIpv4Addr(start: Ipv4Addr, count: Int): Ipv4Addr? = UInt.forwardChecked(start.toBits(), count).map(Ipv4Addr::fromBits)
+public fun stepForwardCheckedIpv4Addr(start: Ipv4Addr, count: Int): Ipv4Addr? = UInt.forwardChecked(start.toBits(), count)?.let({ Ipv4Addr.fromBits(it) })
 
-public fun stepBackwardCheckedIpv4Addr(start: Ipv4Addr, count: Int): Ipv4Addr? = UInt.backwardChecked(start.toBits(), count).map(Ipv4Addr::fromBits)
+public fun stepBackwardCheckedIpv4Addr(start: Ipv4Addr, count: Int): Ipv4Addr? = UInt.backwardChecked(start.toBits(), count)?.let({ Ipv4Addr.fromBits(it) })
 
 public fun stepForwardOverflowingIpv4Addr(start: Ipv4Addr, count: Int): Pair<Ipv4Addr, Boolean> {
     val (s, o) = UInt.forwardOverflowing(start.toBits(), count)
@@ -1810,9 +1727,9 @@ public fun stepBackwardUncheckedIpv4Addr(start: Ipv4Addr, count: Int): Ipv4Addr 
 
 public fun stepStepsBetweenIpv6Addr(start: Ipv6Addr, end: Ipv6Addr): Pair<Int, Int?> = U128.stepsBetween(start.toBits(), end.toBits())
 
-public fun stepForwardCheckedIpv6Addr(start: Ipv6Addr, count: Int): Ipv6Addr? = U128.forwardChecked(start.toBits(), count).map(Ipv6Addr::fromBits)
+public fun stepForwardCheckedIpv6Addr(start: Ipv6Addr, count: Int): Ipv6Addr? = U128.forwardChecked(start.toBits(), count)?.let({ Ipv6Addr.fromBits(it) })
 
-public fun stepBackwardCheckedIpv6Addr(start: Ipv6Addr, count: Int): Ipv6Addr? = U128.backwardChecked(start.toBits(), count).map(Ipv6Addr::fromBits)
+public fun stepBackwardCheckedIpv6Addr(start: Ipv6Addr, count: Int): Ipv6Addr? = U128.backwardChecked(start.toBits(), count)?.let({ Ipv6Addr.fromBits(it) })
 
 public fun stepForwardOverflowingIpv6Addr(start: Ipv6Addr, count: Int): Pair<Ipv6Addr, Boolean> {
     val (s, o) = U128.forwardOverflowing(start.toBits(), count)
@@ -1854,20 +1771,20 @@ public interface RangeIteratorImpl<out Item> {
 }
 
 public fun <A : Step<A>> Range<A>.specNext(): A? =
-    if (this.start < this.end) {
-        val n = (Step.forwardChecked(this.start.clone(), 1) ?: error("`Step` invariants not upheld"))
+    if ((kmCompareValues(this.start, this.end) < 0)) {
+        val n = (this.start.clone().let { traitRecv0 -> traitRecv0.forwardChecked(traitRecv0, 1) } ?: error("`Step` invariants not upheld"))
         replace(this.start, n)
     } else {
         null
     }
 
 public fun <A : Step<A>> Range<A>.specNth(n: Int): A? {
-    when (val matchVal = Step.forwardChecked(this.start.clone(), n)) {
+    when (val matchVal = this.start.clone().let { traitRecv1 -> traitRecv1.forwardChecked(traitRecv1, n) }) {
         null -> {}
         else -> {
             val plusN = matchVal
-            if (plusN < this.end) {
-                this.start = (Step.forwardChecked(plusN.clone(), 1) ?: error("`Step` invariants not upheld"))
+            if ((kmCompareValues(plusN, this.end) < 0)) {
+                this.start = (plusN.clone().let { traitRecv2 -> traitRecv2.forwardChecked(traitRecv2, 1) } ?: error("`Step` invariants not upheld"))
                 return plusN
             }
         }
@@ -1877,28 +1794,32 @@ public fun <A : Step<A>> Range<A>.specNth(n: Int): A? {
 }
 
 public fun <A : Step<A>> Range<A>.specAdvanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
-    val steps = Step.stepsBetween(this.start, this.end)
+    val steps = this.start.stepsBetween(this.start, this.end)
     val available = (steps.second ?: steps.first)
     val taken = available.min(n)
-    this.start = (Step.forwardChecked(this.start.clone(), taken) ?: error("`Step` invariants not upheld"))
-    return run { val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n - taken); val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv0 != null) optRecv0.let({ Result.Err(it) }) else optDefault0 }
+    this.start = (this.start.clone().let { traitRecv3 -> traitRecv3.forwardChecked(traitRecv3, taken) } ?: error("`Step` invariants not upheld"))
+    return run {
+        val optRecv4 = NonZero.new<NonZeroUsizeInner, Int>(n - taken)
+        val optDefault4 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        if (optRecv4 != null) optRecv4.let({ Result.Err(it) }) else optDefault4
+    }
 }
 
 public fun <A : Step<A>> Range<A>.specNextBack(): A? =
-    if (this.start < this.end) {
-        this.end = (Step.backwardChecked(this.end.clone(), 1) ?: error("`Step` invariants not upheld"))
+    if ((kmCompareValues(this.start, this.end) < 0)) {
+        this.end = (this.end.clone().let { traitRecv5 -> traitRecv5.backwardChecked(traitRecv5, 1) } ?: error("`Step` invariants not upheld"))
         this.end.clone()
     } else {
         null
     }
 
 public fun <A : Step<A>> Range<A>.specNthBack(n: Int): A? {
-    when (val matchVal = Step.backwardChecked(this.end.clone(), n)) {
+    when (val matchVal = this.end.clone().let { traitRecv6 -> traitRecv6.backwardChecked(traitRecv6, n) }) {
         null -> {}
         else -> {
             val minusN = matchVal
-            if (minusN > this.start) {
-                this.end = (Step.backwardChecked(minusN, 1) ?: error("`Step` invariants not upheld"))
+            if ((kmCompareValues(minusN, this.start) > 0)) {
+                this.end = (minusN.backwardChecked(minusN, 1) ?: error("`Step` invariants not upheld"))
                 return this.end.clone()
             }
         }
@@ -1908,25 +1829,29 @@ public fun <A : Step<A>> Range<A>.specNthBack(n: Int): A? {
 }
 
 public fun <A : Step<A>> Range<A>.specAdvanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
-    val steps = Step.stepsBetween(this.start, this.end)
+    val steps = this.start.stepsBetween(this.start, this.end)
     val available = (steps.second ?: steps.first)
     val taken = available.min(n)
-    this.end = (Step.backwardChecked(this.end.clone(), taken) ?: error("`Step` invariants not upheld"))
-    return run { val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n - taken); val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv1 != null) optRecv1.let({ Result.Err(it) }) else optDefault1 }
+    this.end = (this.end.clone().let { traitRecv7 -> traitRecv7.backwardChecked(traitRecv7, taken) } ?: error("`Step` invariants not upheld"))
+    return run {
+        val optRecv8 = NonZero.new<NonZeroUsizeInner, Int>(n - taken)
+        val optDefault8 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        if (optRecv8 != null) optRecv8.let({ Result.Err(it) }) else optDefault8
+    }
 }
 
 public fun <A : Step<A>> Range<A>.next(): A? = this.specNext()
 
 public fun <A : Step<A>> Range<A>.sizeHint(): Pair<Int, Int?> =
-    if (this.start < this.end) {
-        Step.stepsBetween(this.start, this.end)
+    if ((kmCompareValues(this.start, this.end) < 0)) {
+        this.start.stepsBetween(this.start, this.end)
     } else {
         Pair(0, 0)
     }
 
 public fun <A : Step<A>> Range<A>.count(): Int =
-    if (this.start < this.end) {
-        (Step.stepsBetween(this.start, this.end).second ?: error("count overflowed usize"))
+    if ((kmCompareValues(this.start, this.end) < 0)) {
+        (this.start.stepsBetween(this.start, this.end).second ?: error("count overflowed usize"))
     } else {
         0
     }
@@ -1948,7 +1873,7 @@ public fun <A : Step<A>> Range<A>.iteratorGetUnchecked(idx: Int): A {
     // that is in bounds.
     // Additionally Self: TrustedRandomAccess is only implemented for Copy types
     // which means even repeated reads of the same index would be safe.
-    return Step.forwardUnchecked(this.start.clone(), idx)
+    return this.start.clone().let { traitRecv9 -> traitRecv9.forwardUnchecked(traitRecv9, idx) }
 }
 
 // These are incorrect per the reasoning above,
@@ -2021,101 +1946,81 @@ public fun <A : Step<A>> Range<A>.advanceBackBy(n: Int): Result<Unit, NonZero<In
 // the second invariant is upheld.
 
 public fun <A : Step<A>> RangeFrom<A>.next(): A? {
-    val n = Step.forward(this.start.clone(), 1)
+    val n = this.start.clone().let { traitRecv10 -> traitRecv10.forward(traitRecv10, 1) }
     return replace(this.start, n)
 }
 
 public fun <A : Step<A>> RangeFrom<A>.sizeHint(): Pair<Int, Int?> = Pair(Int.MAX_VALUE, null)
 
 public fun <A : Step<A>> RangeFrom<A>.nth(n: Int): A? {
-    val plusN = Step.forward(this.start.clone(), n)
-    this.start = Step.forward(plusN.clone(), 1)
+    val plusN = this.start.clone().let { traitRecv11 -> traitRecv11.forward(traitRecv11, n) }
+    this.start = plusN.clone().let { traitRecv12 -> traitRecv12.forward(traitRecv12, 1) }
     return plusN
 }
 
 // Safety: See above implementation for `ops.Range<A>`
 
 public interface RangeInclusiveIteratorImpl<Item> {
-    public fun <Residual, B, R> specTryFold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?>
+    public fun <Residual, B, R> specTryFold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual>
 
-    public fun <Residual, B, R> specTryRfold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?>
+    public fun <Residual, B, R> specTryRfold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual>
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryFold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> {
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryFold(init: B, f: (B, A) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
     if (this.isEmpty()) {
-        return init
+        return fromOutputRFn(init)
     }
     var accum = init
-    while (this.start < this.end) {
-        val n = (Step.forwardChecked(this.start.clone(), 1) ?: error("`Step` invariants not upheld"))
+    while ((kmCompareValues(this.start, this.end) < 0)) {
+        val n = (this.start.clone().let { traitRecv13 -> traitRecv13.forwardChecked(traitRecv13, 1) } ?: error("`Step` invariants not upheld"))
         val n1 = replace(this.start, n)
-        accum = when (val tryResult = f(accum, n1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum =
+            when (val tryBranch = f(accum, n1).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     this.exhausted = true
     if (this.start == this.end) {
-        accum = when (val tryResult = f(accum, this.start.clone())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum =
+            when (val tryBranch = f(accum, this.start.clone()).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
-    return accum
+    return fromOutputRFn(accum)
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryRfold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> {
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.specTryRfold(init: B, f: (B, A) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
     if (this.isEmpty()) {
-        return init
+        return fromOutputRFn(init)
     }
     var accum = init
-    while (this.start < this.end) {
-        val n = (Step.backwardChecked(this.end.clone(), 1) ?: error("`Step` invariants not upheld"))
+    while ((kmCompareValues(this.start, this.end) < 0)) {
+        val n = (this.end.clone().let { traitRecv14 -> traitRecv14.backwardChecked(traitRecv14, 1) } ?: error("`Step` invariants not upheld"))
         val n1 = replace(this.end, n)
-        accum = when (val tryResult = f(accum, n1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum =
+            when (val tryBranch = f(accum, n1).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     this.exhausted = true
     if (this.start == this.end) {
-        accum = when (val tryResult = f(accum, this.start.clone())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
+        accum =
+            when (val tryBranch = f(accum, this.start.clone()).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
-    return accum
-}
-
-public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryFold(init: B, f: (B, T) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> {
-    if (this.isEmpty()) {
-        return init
-    }
-    var accum = init
-    while (this.start < this.end) {
-        // SAFETY: just checked precondition
-        val n = Step.forwardUnchecked(this.start, 1)
-        val n1 = replace(this.start, n)
-        accum = when (val tryResult = f(accum, n1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
-    }
-    this.exhausted = true
-    if (this.start == this.end) {
-        accum = when (val tryResult = f(accum, this.start)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
-    }
-    return accum
-}
-
-public fun <Residual, T : TrustedStep<T>, B, R> RangeInclusive<T>.specTryRfold(init: B, f: (B, T) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> {
-    if (this.isEmpty()) {
-        return init
-    }
-    var accum = init
-    while (this.start < this.end) {
-        // SAFETY: just checked precondition
-        val n = Step.backwardUnchecked(this.end, 1)
-        val n1 = replace(this.end, n)
-        accum = when (val tryResult = f(accum, n1)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
-    }
-    this.exhausted = true
-    if (this.start == this.end) {
-        accum = when (val tryResult = f(accum, this.start)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()); else -> error("Unexpected Result variant: $tryResult") }
-    }
-    return accum
+    return fromOutputRFn(accum)
 }
 
 public fun <A : Step<A>> RangeInclusive<A>.next(): A? {
     if (this.isEmpty()) {
         return null
     }
-    val (n, o) = Step.forwardOverflowing(this.start.clone(), 1)
+    val (n, o) = this.start.clone().let { traitRecv15 -> traitRecv15.forwardOverflowing(traitRecv15, 1) }
     this.exhausted = o
     return replace(this.start, n)
 }
@@ -2124,7 +2029,7 @@ public fun <A : Step<A>> RangeInclusive<A>.sizeHint(): Pair<Int, Int?> {
     if (this.isEmpty()) {
         return Pair(0, 0)
     }
-    val hint = Step.stepsBetween(this.start, this.end)
+    val hint = this.start.stepsBetween(this.start, this.end)
     return Pair(hint.first.saturatingAdd(1), hint.second?.let({ steps -> steps.checkedAdd(1) }))
 }
 
@@ -2132,27 +2037,27 @@ public fun <A : Step<A>> RangeInclusive<A>.count(): Int {
     if (this.isEmpty()) {
         return 0
     }
-    return ((Step.stepsBetween(this.start, this.end).second)?.let({ steps -> steps.checkedAdd(1) }) ?: error("count overflowed usize"))
+    return ((this.start.stepsBetween(this.start, this.end).second)?.let({ steps -> steps.checkedAdd(1) }) ?: error("count overflowed usize"))
 }
 
 public fun <A : Step<A>> RangeInclusive<A>.nth(n: Int): A? {
     if (this.isEmpty()) {
         return null
     }
-    val (plusN, on) = Step.forwardOverflowing(this.start.clone(), n)
-    val (plus1, o1) = Step.forwardOverflowing(plusN.clone(), 1)
+    val (plusN, on) = this.start.clone().let { traitRecv16 -> traitRecv16.forwardOverflowing(traitRecv16, n) }
+    val (plus1, o1) = plusN.clone().let { traitRecv17 -> traitRecv17.forwardOverflowing(traitRecv17, 1) }
     this.start = plus1
     this.exhausted = on or o1
-    return if (!on && plusN <= this.end) {
+    return if (!on && (kmCompareValues(plusN, this.end) <= 0)) {
         plusN
     } else {
         null
     }
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryFold(init: B, f: (B, A) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> = this.specTryFold(init, f)
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryFold(init: B, f: (B, A) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> = this.specTryFold(init, f, fromOutputRFn, fromResidualRFn)
 
-public fun <A : Step<A>, Aaa> RangeInclusive<A>.fold(init: Aaa, fold: (Aaa, A) -> Aaa): Aaa = this.tryFold(init, NeverShortCircuit.wrapMut2(fold)).first
+public fun <A : Step<A>, Aaa> RangeInclusive<A>.fold(init: Aaa, fold: (Aaa, A) -> Aaa): Aaa = this.tryFold(init, NeverShortCircuit.wrapMut2(fold), { wArg0 -> NeverShortCircuit.fromOutput(wArg0) }, { wArg0 -> NeverShortCircuit.fromResidual(wArg0) }).value
 
 public fun <A : Step<A>> RangeInclusive<A>.last(): A? = this.nextBack()
 
@@ -2166,7 +2071,7 @@ public fun <A : Step<A>> RangeInclusive<A>.nextBack(): A? {
     if (this.isEmpty()) {
         return null
     }
-    val (n, o) = Step.backwardOverflowing(this.end.clone(), 1)
+    val (n, o) = this.end.clone().let { traitRecv18 -> traitRecv18.backwardOverflowing(traitRecv18, 1) }
     this.exhausted = o
     return replace(this.end, n)
 }
@@ -2175,19 +2080,19 @@ public fun <A : Step<A>> RangeInclusive<A>.nthBack(n: Int): A? {
     if (this.isEmpty()) {
         return null
     }
-    val (minusN, on) = Step.backwardOverflowing(this.end.clone(), n)
-    val (minus1, o1) = Step.backwardOverflowing(minusN.clone(), 1)
+    val (minusN, on) = this.end.clone().let { traitRecv19 -> traitRecv19.backwardOverflowing(traitRecv19, n) }
+    val (minus1, o1) = minusN.clone().let { traitRecv20 -> traitRecv20.backwardOverflowing(traitRecv20, 1) }
     this.end = minus1
     this.exhausted = on or o1
-    return if (!on && minusN >= this.start) {
+    return if (!on && (kmCompareValues(minusN, this.start) >= 0)) {
         minusN
     } else {
         null
     }
 }
 
-public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryRfold(init: B, f: (B, Item) -> R): R where R : Try<R, B, Residual>, Residual : Residual<Output, Any?> = this.specTryRfold(init, f)
+public fun <Residual, A : Step<A>, B, R> RangeInclusive<A>.tryRfold(init: B, f: (B, A) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> = this.specTryRfold(init, f, fromOutputRFn, fromResidualRFn)
 
-public fun <A : Step<A>, Aaa> RangeInclusive<A>.rfold(init: Aaa, fold: (Aaa, Item) -> Aaa): Aaa = this.tryRfold(init, NeverShortCircuit.wrapMut2(fold)).first
+public fun <A : Step<A>, Aaa> RangeInclusive<A>.rfold(init: Aaa, fold: (Aaa, A) -> Aaa): Aaa = this.tryRfold(init, NeverShortCircuit.wrapMut2(fold), { wArg0 -> NeverShortCircuit.fromOutput(wArg0) }, { wArg0 -> NeverShortCircuit.fromResidual(wArg0) }).value
 
 // Safety: See above implementation for `ops.Range<A>`

@@ -4,7 +4,6 @@ import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
-import io.github.kotlinmania.rustlang.core.ptr.writeBytes
 import io.github.kotlinmania.rustlang.core.result.Result
 
 /**
@@ -51,16 +50,18 @@ import io.github.kotlinmania.rustlang.core.result.Result
  */
 public open class BuildHasherDefault<H>(
     public var value: Unit,
-) : BuildHasher<H> {
+) {
     public var field0: Unit
         get() = value
         set(v) {
             value = v
         }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "BuildHasherDefault").finish(); Result.Ok<Unit, Error>(Unit) }
-
-    public override fun buildHasher(defaultHFn: () -> H): H = defaultHFn()
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "BuildHasherDefault").finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public open fun clone(): BuildHasherDefault<H> = BuildHasherDefault(Unit)
 
@@ -95,3 +96,5 @@ public open class BuildHasherDefault<H>(
         public fun <H> default(): BuildHasherDefault<H> = BuildHasherDefault.new()
     }
 }
+
+public fun <H : Hasher> BuildHasherDefault<H>.buildHasher(defaultHFn: () -> H): H = defaultHFn()

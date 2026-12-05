@@ -26,7 +26,7 @@ public interface SizeHint {
      * Implementations *must* ensure the returned value is less than or equal to
      * the true element count.
      */
-    public fun lowerBound(): Int
+    public fun lowerBound(): Int = 0
 
     /**
      * Returns an upper bound on the number of elements this container-like item
@@ -38,7 +38,7 @@ public interface SizeHint {
      * Implementations *must* ensure the returned value is greater than or equal
      * to the true element count.
      */
-    public fun upperBound(): Int?
+    public fun upperBound(): Int? = null
 
     /**
      * Returns an estimate for the number of elements this container like type

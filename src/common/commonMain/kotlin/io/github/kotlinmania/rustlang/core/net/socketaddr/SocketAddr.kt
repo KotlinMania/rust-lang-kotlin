@@ -5,7 +5,6 @@ import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.fmt.precision
 import io.github.kotlinmania.rustlang.core.fmt.width
-import io.github.kotlinmania.rustlang.core.fmt.writeFmt
 import io.github.kotlinmania.rustlang.core.net.displaybuffer.DisplayBuffer
 import io.github.kotlinmania.rustlang.core.net.ipaddr.IpAddr
 import io.github.kotlinmania.rustlang.core.net.ipaddr.Ipv4Addr
@@ -45,11 +44,16 @@ public sealed class SocketAddr {
     /**
      * An IPv4 socket address.
      */
-    public data class V4(public var value: SocketAddrV4) : SocketAddr()
+    public data class V4(
+        public var value: SocketAddrV4,
+    ) : SocketAddr()
+
     /**
      * An IPv6 socket address.
      */
-    public data class V6(public var value: SocketAddrV6) : SocketAddr()
+    public data class V6(
+        public var value: SocketAddrV6,
+    ) : SocketAddr()
 
     public fun rustEquals(other: SocketAddr): Boolean = this == other
 
@@ -70,11 +74,11 @@ public sealed class SocketAddr {
     public open fun ip(): IpAddr =
         when (this) {
             is SocketAddr.V4 -> {
-                val (a) = this as SocketAddr.V4
+                val (a) = this
                 IpAddr.V4(a.ip())
             }
             is SocketAddr.V6 -> {
-                val (a1) = this as SocketAddr.V6
+                val (a1) = this
                 IpAddr.V6(a1.ip())
             }
         }
@@ -110,7 +114,7 @@ public sealed class SocketAddr {
                     a1.setIp(newIp2)
                 }
                 else -> {
-                    val selfRef = matchVal.first
+                    var selfRef = matchVal.first
                     val newIp3 = matchVal.second
                     selfRef = SocketAddr.new(newIp3, selfRef.port())
                 }
@@ -135,11 +139,11 @@ public sealed class SocketAddr {
     public open fun port(): UShort =
         when (this) {
             is SocketAddr.V4 -> {
-                val (a) = this as SocketAddr.V4
+                val (a) = this
                 a.port()
             }
             is SocketAddr.V6 -> {
-                val (a1) = this as SocketAddr.V6
+                val (a1) = this
                 a1.port()
             }
         }
@@ -162,11 +166,11 @@ public sealed class SocketAddr {
     public open fun setPort(newPort: UShort) {
         when (this) {
             is SocketAddr.V4 -> {
-                val (a) = this as SocketAddr.V4
+                val (a) = this
                 a.setPort(newPort)
             }
             is SocketAddr.V6 -> {
-                val (a1) = this as SocketAddr.V6
+                val (a1) = this
                 a1.setPort(newPort)
             }
         }
@@ -225,16 +229,20 @@ public sealed class SocketAddr {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         when (this) {
             is SocketAddr.V4 -> {
-                val (a) = this as SocketAddr.V4
+                val (a) = this
                 a.fmt(f)
             }
             is SocketAddr.V6 -> {
-                val (a1) = this as SocketAddr.V6
+                val (a1) = this
                 a1.fmt(f)
             }
         }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> =
+        run {
+            fmt.append((this).toString())
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         /**
@@ -359,8 +367,8 @@ public sealed class SocketAddr {
  * ```
  */
 public open class SocketAddrV4(
-    public var ip: Ipv4Addr,
-    public var port: UShort,
+    internal var ip: Ipv4Addr,
+    internal var port: UShort,
 ) {
     public open fun clone(): SocketAddrV4 = SocketAddrV4(ip, port)
 
@@ -434,17 +442,27 @@ public open class SocketAddrV4(
         // If there are no alignment requirements, write the socket address directly to `f`.
         // Otherwise, write it to a local buffer and then use `f.pad`.
         return if (f.precision() == null && f.width() == null) {
-            run { f.append("${this.ip()}:${this.port()}"); Result.Ok<Unit, Error>(Unit) }
+            run {
+                f.append("${this.ip()}:${this.port()}")
+                Result.Ok<Unit, Error>(Unit)
+            }
         } else {
             val LONGEST_IPV4_SOCKET_ADDR: String = "255.255.255.255:65535"
             val buf = DisplayBuffer.buffer(LONGEST_IPV4_SOCKET_ADDR.length)
             val buf1 = DisplayBuffer.new(buf)
             buf1.writeFmt("${this.ip()}:${this.port()}").unwrap()
-            run { f.append(buf1.asStr()); Result.Ok<Unit, Error>(Unit) }
+            run {
+                f.append(buf1.asStr())
+                Result.Ok<Unit, Error>(Unit)
+            }
         }
     }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> =
+        run {
+            fmt.append((this).toString())
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         /**
@@ -526,10 +544,10 @@ public open class SocketAddrV4(
  * ```
  */
 public open class SocketAddrV6(
-    public var ip: Ipv6Addr,
-    public var port: UShort,
-    public var flowinfo: UInt,
-    public var scopeId: UInt,
+    internal var ip: Ipv6Addr,
+    internal var port: UShort,
+    internal var flowinfo: UInt,
+    internal var scopeId: UInt,
 ) {
     public open fun clone(): SocketAddrV6 = SocketAddrV6(ip, port, flowinfo, scopeId)
 
@@ -689,10 +707,17 @@ public open class SocketAddrV6(
         // Otherwise, write it to a local buffer and then use `f.pad`.
         return if (f.precision() == null && f.width() == null) {
             when (val matchVal = this.scopeId()) {
-                0u -> run { f.append("[${this.ip()}]:${this.port()}"); Result.Ok<Unit, Error>(Unit) }
+                0u ->
+                    run {
+                        f.append("[${this.ip()}]:${this.port()}")
+                        Result.Ok<Unit, Error>(Unit)
+                    }
                 else -> {
                     val scopeId = matchVal
-                    run { f.append("[${this.ip()}%$scopeId]:${this.port()}"); Result.Ok<Unit, Error>(Unit) }
+                    run {
+                        f.append("[${this.ip()}%$scopeId]:${this.port()}")
+                        Result.Ok<Unit, Error>(Unit)
+                    }
                 }
             }
         } else {
@@ -706,11 +731,18 @@ public open class SocketAddrV6(
                     buf1.writeFmt("[${this.ip()}%$scopeId1]:${this.port()}")
                 }
             }.unwrap()
-            run { f.append(buf1.asStr()); Result.Ok<Unit, Error>(Unit) }
+            run {
+                f.append(buf1.asStr())
+                Result.Ok<Unit, Error>(Unit)
+            }
         }
     }
 
-    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> = run { fmt.append((this).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtDebug(fmt: StringBuilder): Result<Unit, Error> =
+        run {
+            fmt.append((this).toString())
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         /**

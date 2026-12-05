@@ -801,6 +801,8 @@ public fun <T> ConstPtr.add(count: Int, typeLayoutT: TypeLayout<T> = UnresolvedT
     return ConstPtr(this.rawAddress + count.toLong() * typeLayoutT.strideBytes, this.rawMeta)
 }
 
+public fun ConstPtr.add(count: Int): ConstPtr = ConstPtr(this.rawAddress + count.toLong(), this.rawMeta)
+
 /**
  * Adds an unsigned offset in bytes to a pointer.
  *

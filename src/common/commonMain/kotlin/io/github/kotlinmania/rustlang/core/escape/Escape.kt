@@ -2,9 +2,9 @@
 package io.github.kotlinmania.rustlang.core.escape
 
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
+import io.github.kotlinmania.rustlang.core.ascii.asciichar.asStr
 import io.github.kotlinmania.rustlang.core.convert.num.from
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBackBy
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBy
 import io.github.kotlinmania.rustlang.core.iter.range.next
@@ -12,15 +12,15 @@ import io.github.kotlinmania.rustlang.core.iter.range.nextBack
 import io.github.kotlinmania.rustlang.core.num.leadingZeros
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
+import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.asAscii
 import io.github.kotlinmania.rustlang.core.slice.getUnchecked
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 // Helper code for character escaping.
 
-public val HEX_DIGITS: List<AsciiChar> = "0123456789abcdef".encodeToByteArray().asAscii().unwrap()
+public val HEX_DIGITS: List<AsciiChar> = "0123456789abcdef".encodeToByteArray().asAscii()!!
 
 /**
  * Escapes a character with `\x` representation.
@@ -75,15 +75,18 @@ public fun escapeAscii(byte: UByte, n: Int = 0): Pair<List<AsciiChar>, Range<UBy
         10u.toUByte() -> backslash(AsciiChar.SmallN, n)
         92u.toUByte() -> backslash(AsciiChar.ReverseSolidus, n)
         39u.toUByte() -> backslash(AsciiChar.Apostrophe, n)
-        34u.toUByte() -> { backslash(AsciiChar.QuotationMark, n) }
-        in 0x00u.toUByte()..0x1Fu.toUByte(), 0x7Fu.toUByte() -> hexEscape(byte, n)
-        else -> when (val matchVal = AsciiChar.fromU8(byte)) {
-            null -> hexEscape(byte, n)
-            else -> {
-                val a = matchVal
-                verbatim(a, n)
-            }
+        34u.toUByte() -> {
+            backslash(AsciiChar.QuotationMark, n)
         }
+        in 0x00u.toUByte()..0x1Fu.toUByte(), 0x7Fu.toUByte() -> hexEscape(byte, n)
+        else ->
+            when (val matchVal = AsciiChar.fromU8(byte)) {
+                null -> hexEscape(byte, n)
+                else -> {
+                    val a = matchVal
+                    verbatim(a, n)
+                }
+            }
     }
 }
 
@@ -165,11 +168,12 @@ public open class EscapeIterInner<Escaping> internal constructor(
             data: MaybeEscapedCharacter,
             alive: Range<UByte>,
             escaping: Unit,
-        ): EscapeIterInner<Escaping> = EscapeIterInner<Escaping>(
-            data = data,
-            aliveCtorArg = alive,
-            escaping = escaping,
-        )
+        ): EscapeIterInner<Escaping> =
+            EscapeIterInner<Escaping>(
+                data = data,
+                aliveCtorArg = alive,
+                escaping = escaping,
+            )
     }
 }
 
@@ -191,7 +195,9 @@ public fun <Escaping> EscapeIterInner.Companion.new(data: MaybeEscapedCharacter,
 }
 
 public fun <Escaping> EscapeIterInner.Companion.backslash(c: AsciiChar, n: Int = 0): EscapeIterInner<Escaping> {
-    val (escapeSeq, alive) = backslash(c, n)
+    val (escapeSeq, alive) =
+        io.github.kotlinmania.rustlang.core.escape
+            .backslash(c, n)
     // SAFETY: `escapeSeq` contains an escape sequence in the range given by `alive`.
     return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = escapeSeq), alive, n)
 }
@@ -210,10 +216,10 @@ public fun <Escaping> EscapeIterInner.Companion.unicode(c: Char, n: Int = 0): Es
 
 public fun <Escaping> EscapeIterInner.Companion.empty(n: Int = 0): EscapeIterInner<Escaping> {
     // SAFETY: `0 .. 0` ensures an empty escape sequence.
-    return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = List<AsciiChar>(n) { AsciiChar.Null }), 0 until 0, n)
+    return EscapeIterInner.new(MaybeEscapedCharacter(escapeSeq = List<AsciiChar>(n) { AsciiChar.Null }), Range(start = 0u.toUByte(), end = 0u.toUByte()), n)
 }
 
-public fun <Escaping> EscapeIterInner<Escaping>.len(n: Int = 0): Int = Int.from(this.alive.end - this.alive.start)
+public fun <Escaping> EscapeIterInner<Escaping>.len(n: Int = 0): Int = Int.from((this.alive.end - this.alive.start).toUByte())
 
 public fun <Escaping> EscapeIterInner<Escaping>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.alive.advanceBy(n)
 
@@ -247,7 +253,9 @@ public fun <Escaping> EscapeIterInner<Escaping>.toStrUnchecked(n: Int = 0): Stri
     // SAFETY: The caller guarantees `self.data` contains printable ASCII
     // characters in its `escapeSeq` variant, and `self.alive` is
     // a valid range for `self.data.escapeSeq`.
-    return this.data.escapeSeq!!.getUnchecked(Int.from(this.alive.start) until Int.from(this.alive.end)).asStr()
+    return this.data.escapeSeq!!
+        .getUnchecked(Int.from(this.alive.start) until Int.from(this.alive.end))
+        .asStr()
 }
 
 public fun EscapeIterInner<AlwaysEscaped>.next(n: Int = 0): UByte? {
@@ -256,7 +264,9 @@ public fun EscapeIterInner<AlwaysEscaped>.next(n: Int = 0): UByte? {
     // contains printable ASCII characters in its `escapeSeq`
     // variant, and `i` is guaranteed to be a valid index for
     // `self.data.escapeSeq`.
-    return this.data.escapeSeq!!.getUnchecked(Int.from(i)).toU8()
+    return this.data.escapeSeq!!
+        .getUnchecked(Int.from(i))
+        .toU8()
 }
 
 public fun EscapeIterInner<AlwaysEscaped>.nextBack(n: Int = 0): UByte? {
@@ -265,18 +275,23 @@ public fun EscapeIterInner<AlwaysEscaped>.nextBack(n: Int = 0): UByte? {
     // contains printable ASCII characters in its `escapeSeq`
     // variant, and `i` is guaranteed to be a valid index for
     // `self.data.escapeSeq`.
-    return this.data.escapeSeq!!.getUnchecked(Int.from(i)).toU8()
+    return this.data.escapeSeq!!
+        .getUnchecked(Int.from(i))
+        .toU8()
 }
 
 // This is the only way to create any `EscapeIterInner` containing a `char` in
 // the `literal` variant of its `self.data`, meaning the `AlwaysEscaped` marker
 // guarantees that `self.data` contains printable ASCII characters in its
 // `escapeSeq` variant.
-public fun EscapeIterInner.Companion.printable(c: Char, n: Int = 0): EscapeIterInner<MaybeEscaped> = EscapeIterInner<MaybeEscaped>(data = MaybeEscapedCharacter(literal = c), alive = Range(start = EscapeIterInner.LITERAL_ESCAPE_START.toUByte(), end = (EscapeIterInner.LITERAL_ESCAPE_START + 1u.toUByte()).toUByte()), escaping = Unit)
+public fun EscapeIterInner.Companion.printable(c: Char, n: Int = 0): EscapeIterInner<MaybeEscaped> = EscapeIterInner<MaybeEscaped>(data = MaybeEscapedCharacter(literal = c), alive = Range(start = EscapeIterInner.LITERAL_ESCAPE_START, end = (EscapeIterInner.LITERAL_ESCAPE_START + 1u.toUByte()).toUByte()), escaping = Unit)
 
 public fun EscapeIterInner<AlwaysEscaped>.fmt(f: StringBuilder, n: Int = 0): Result<Unit, Error> {
     // SAFETY: The `AlwaysEscaped` marker guarantees that `self.data`
     // contains printable ASCII chars, and `self.alive` is
     // guaranteed to be a valid range for `self.data`.
-    return run { f.append(this.toStrUnchecked(n)); Result.Ok<Unit, Error>(Unit) }
+    return run {
+        f.append(this.toStrUnchecked(n))
+        Result.Ok<Unit, Error>(Unit)
+    }
 }

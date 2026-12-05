@@ -1,24 +1,22 @@
 // port-lint: source any.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.rustlang.core.any
 
-import io.github.kotlinmania.rustlang.core.RustTypeId
 import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.intrinsics.reflection.typeId
 import io.github.kotlinmania.rustlang.core.intrinsics.reflection.typeIdEq
 import io.github.kotlinmania.rustlang.core.intrinsics.reflection.typeIdVtable
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignUpBytes
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.fixedListTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
-import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
+import io.github.kotlinmania.rustlang.core.mem.rustDerefPtr
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
 import io.github.kotlinmania.rustlang.core.mem.typeinfo.TraitImpl
@@ -32,12 +30,11 @@ import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.constptr.offset
 import io.github.kotlinmania.rustlang.core.ptr.metadata.DynMetadata
 import io.github.kotlinmania.rustlang.core.ptr.metadata.Pointee
+import io.github.kotlinmania.rustlang.core.ptr.metadata.fromRawParts
+import io.github.kotlinmania.rustlang.core.ptr.metadata.fromRawPartsMut
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.addr
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.offset
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.writeBytes
 import io.github.kotlinmania.rustlang.core.ptr.readUnaligned
-import io.github.kotlinmania.rustlang.core.ptr.writeBytes
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 
@@ -158,12 +155,16 @@ public interface Any {
     public fun typeId(): TypeId
 }
 
-public fun <T> T.typeId(): TypeId = RustTypeId.of<T>()
+public inline fun <reified T> T.typeId(): TypeId = TypeId.of<T>()
 
 // //////////////////////////////////////////////////////////////////////////
 // Extension methods for Any trait objects.
 // //////////////////////////////////////////////////////////////////////////
-public fun Any.fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Any").finishNonExhaustive(); Result.Ok<Unit, Error>(Unit) }
+public fun Any.fmt(f: StringBuilder): Result<Unit, Error> =
+    run {
+        DebugStruct(f, "Any").finishNonExhaustive()
+        Result.Ok<Unit, Error>(Unit)
+    }
 
 // Ensure that the result of e.g., joining a thread can be printed and
 // hence used with `unwrap`. May eventually no longer be needed if
@@ -186,9 +187,9 @@ public fun Any.fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f,
  * isString("cookie monster".toString())
  * ```
  */
-public fun <T> Any.isMatch(): Boolean {
+public inline fun <reified T> Any.isMatch(): Boolean {
     // Get `TypeId` of the type this function is instantiated with.
-    val t = RustTypeId.of<T>()
+    val t = TypeId.of<T>()
     // Get `TypeId` of the type in the trait object (`self`).
     val concrete = this.typeId()
     // Compare both `TypeId`s on equality.
@@ -282,7 +283,7 @@ public inline fun <reified T> Any.downcastMut(): T? =
  * The contained value must be of type `T`. Calling this method
  * with the incorrect type is *undefined behavior*.
  */
-public fun <T> Any.downcastUncheckedRef(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public inline fun <reified T> Any.downcastUncheckedRef(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
     if (false) {
         check(this.isMatch<T>())
     }
@@ -311,63 +312,12 @@ public fun <T> Any.downcastUncheckedRef(typeLayoutT: TypeLayout<T> = UnresolvedT
  * The contained value must be of type `T`. Calling this method
  * with the incorrect type is *undefined behavior*.
  */
-public fun <T> Any.downcastUncheckedMut(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public inline fun <reified T> Any.downcastUncheckedMut(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
     if (false) {
         check(this.isMatch<T>())
     }
     // SAFETY: caller guarantees that T is the correct type
-    return RustMutableReference(MutPtr((((mutPtrFromRustCast(this)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })).rawAddress), typeLayoutT)
-}
-
-/**
- * Forwards to the method defined on the type `dynamic Any`.
- *
- * # Examples
- *
- * ```kotlin
- * @feature(downcastUnchecked)
- * public fun doctestEntry() {
- *     val x: RustAny = RustAny.from(1)
- *     run {
- *         check(x.downcastUncheckedRef<Int>() == 1)
- *     }
- * }
- * ```
- *
- * # Safety
- *
- * The contained value must be of type `T`. Calling this method
- * with the incorrect type is *undefined behavior*.
- */
-public inline fun <reified T> Any.downcastUncheckedRef(): T {
-    // SAFETY: guaranteed by caller
-    return Any.downcastUncheckedRef<T>(this)
-}
-
-/**
- * Forwards to the method defined on the type `dynamic Any`.
- *
- * # Examples
- *
- * ```kotlin
- * @feature(downcastUnchecked)
- * public fun doctestEntry() {
- *     var x: RustAny = RustAny.from(1)
- *     run {
- *         x.downcastUncheckedMut<Int>() += 1
- *     }
- *     check(x.downcastRef<Int>().unwrap() == 2)
- * }
- * ```
- *
- * # Safety
- *
- * The contained value must be of type `T`. Calling this method
- * with the incorrect type is *undefined behavior*.
- */
-public inline fun <reified T> Any.downcastUncheckedMut(): T {
-    // SAFETY: guaranteed by caller
-    return Any.downcastUncheckedMut<T>(this)
+    return (typeLayoutT).readNative((((mutPtrFromRustCast(this)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })).rawAddress)
 }
 
 // //////////////////////////////////////////////////////////////////////////
@@ -533,10 +483,10 @@ public open class TypeId internal constructor(
      * }
      * ```
      */
-    public open fun <T : TryAsDynCompatible> traitInfoOf(): TraitImpl<T>? {
+    public inline fun <reified T : TryAsDynCompatible> traitInfoOf(): TraitImpl<T>? {
         // SAFETY: The vtable was obtained for `T`, so it is guaranteed to be `DynMetadata<T>`.
         // The intrinsic can't infer this because it is designed to work with arbitrary TypeIds.
-        return transmuteWithLayouts<TraitImpl<ConstPtr>?, TraitImpl<T>?>(this.traitInfoOfTraitTypeId(TypeId<T>()), UnresolvedTypeLayout<TraitImpl<ConstPtr>?>(), UnresolvedTypeLayout<TraitImpl<T>?>())
+        return transmuteWithLayouts<TraitImpl<ConstPtr>?, TraitImpl<T>?>(this.traitInfoOfTraitTypeId(typeId<T>()), UnresolvedTypeLayout<TraitImpl<ConstPtr>?>(), UnresolvedTypeLayout<TraitImpl<T>?>())
     }
 
     /**
@@ -558,23 +508,41 @@ public open class TypeId internal constructor(
         if (this.size() == null) {
             return null
         }
-        return if (when (val matchVal = traitRepresentedByTypeId.info().kind) {
-            is TypeKind.DynTrait -> true
-            else -> false
-        } && typeIdVtable(this, traitRepresentedByTypeId) != null) {
-            TraitImpl(vtable = vtable)
-        } else {
-            null
+        return run {
+            val matchVal =
+                if (when (traitRepresentedByTypeId.info().kind) {
+                        is TypeKind.DynTrait -> true
+                        else -> false
+                    }
+                ) {
+                    (typeIdVtable(this, traitRepresentedByTypeId))
+                } else {
+                    null
+                }
+            if (matchVal != null) {
+                val vtable = matchVal
+                TraitImpl(vtable = vtable)
+            } else {
+                null
+            }
         }
     }
 
     public open fun asU128(): U128 {
-        val bytes = MutableList(16) { 0 }
+        val bytes = MutableList(16) { 0u.toUByte() }
         // This is a provenance-stripping memcpy.
-        for ((i, chunk) in ArrayDeque(this.data).copied().mapIndexed { index, item -> Pair(index, item) }) {
-            val chunk1 = chunk.addr().toNeBytes()
+        for ((i, chunk) in ArrayDeque(this.data).mapIndexed { index, item -> Pair(index, item) }) {
+            val chunk1 =
+                run {
+                    val rawBits = chunk.addr().toUInt()
+                    ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte())
+                }
             val start = i * chunk1.size
-            run { val dstTmp0 = bytes; val srcTmp0 = chunk1; for (idxTmp0 in srcTmp0.indices) dstTmp0[(start) + idxTmp0] = srcTmp0[idxTmp0] }
+            run {
+                val dstTmp0 = bytes
+                val srcTmp0 = chunk1
+                for (idxTmp0 in srcTmp0.indices) dstTmp0[(start) + idxTmp0] = srcTmp0[idxTmp0]
+            }
         }
         return U128.fromLeBytes(bytes)
     }
@@ -593,12 +561,23 @@ public open class TypeId internal constructor(
         // - It is correct to do so -- only hashing a subset of `self` is still
         // compatible with an `Eq` implementation that considers the entire
         // value, as ours does.
-        val data = readUnaligned<ULong>(this.data.asPtr().cast().offset(1, PrimitiveLayouts.U64), typeLayoutT = PrimitiveLayouts.U64)
+        val data =
+            readUnaligned<ULong>(
+                this.data
+                    .asPtr()
+                    .cast()
+                    .offset(1, PrimitiveLayouts.U64),
+                typeLayoutT = PrimitiveLayouts.U64,
+            )
         state = 31 * state + (data).hashCode()
         return state
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append("TypeId(${this.asU128()})"); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            f.append("TypeId(${this.asU128()})")
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun typeLayout(): TypeLayout<TypeId> =
@@ -607,25 +586,26 @@ public open class TypeId internal constructor(
                 override val sizeBytes: Long = alignUpBytes(((16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L))).toLong() * (PrimitiveLayouts.constPtrLayout(64)).strideBytes), 8L)
                 override fun readNative(addr: Long): TypeId =
                     TypeId(
-                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), (16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L))).toInt())).readNative(addr),
+                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).readNative(addr),
                     )
                 override fun writeNative(addr: Long, value: TypeId) {
-                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), (16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L))).toInt())).writeNative(addr, value.data)
+                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).writeNative(addr, value.data)
                 }
                 override fun readBytes(buf: ByteArray, offset: Int): TypeId =
                     TypeId(
-                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), (16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L))).toInt())).readBytes(buf, offset),
+                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).readBytes(buf, offset),
                     )
                 override fun writeBytes(buf: ByteArray, offset: Int, value: TypeId) {
-                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), (16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L))).toInt())).writeBytes(buf, offset, value.data)
+                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).writeBytes(buf, offset, value.data)
                 }
             }
 
         public operator fun invoke(
             data: List<ConstPtr>,
-        ): TypeId = TypeId(
-            dataCtorArg = data,
-        )
+        ): TypeId =
+            TypeId(
+                dataCtorArg = data,
+            )
 
         /**
          * Returns the `TypeId` of the generic type parameter.
@@ -633,14 +613,14 @@ public open class TypeId internal constructor(
          * # Examples
          *
          * ```kotlin
-         * fun <T> isString(s: T): Boolean {
+         * inline fun <reified T> isString(s: T): Boolean {
          *     return RustTypeId.of<String>() == RustTypeId.of<T>()
          * }
          * check(isString(0) == false)
          * check(isString("cookie monster".toString()) == true)
          * ```
          */
-        public fun <T> of(): TypeId = typeId<T>()
+        public inline fun <reified T> of(): TypeId = typeId<T>()
     }
 }
 
@@ -893,21 +873,21 @@ public interface TryAsDynCompatible : Pointee<DynMetadata<TryAsDynCompatible>>
  * }
  * ```
  */
-public fun <T, U : TryAsDynCompatible> tryAsDyn(t: T): U? {
+public inline fun <reified T, reified U : TryAsDynCompatible> tryAsDyn(t: T): U? {
     // For unsized `T`, `traitInfoOf` always returns `None` (vtable lookup is
     // only supported for sized types). The function therefore unconditionally
     // returns `None` in that case.
-    val vtable: DynMetadata<U>? = TypeId<T>().traitInfoOf<U>()?.let(TraitImpl::getVtable)
+    val vtable: DynMetadata<U>? = typeId<T>().traitInfoOf<U>()?.let({ it.getVtable() })
     return when (vtable) {
         null -> null
         else -> {
             val dynMetadata = vtable
-            val pointer = linearSliceView((constPtrFromRustCast(t)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, dynMetadata.toInt(), PrimitiveLayouts.UNIT)
+            val pointer = fromRawParts((constPtrFromRustCast(t)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, dynMetadata)
             // SAFETY: `t` is a reference to a type, so we know it is valid.
             // `dynMetadata` is a vtable for T, implementing the trait of `U`.
             // `T` is sized here because `traitInfoOf` only returns `Some` for sized types,
             // so the thin data pointer fully describes the value.
-            pointer
+            rustDerefPtr<U>(pointer)
         }
     }
 }
@@ -917,21 +897,21 @@ public fun <T, U : TryAsDynCompatible> tryAsDyn(t: T): U? {
  *
  * See documentation of [tryAsDyn] for details about the behaviour and limitations.
  */
-public fun <T, U : TryAsDynCompatible> tryAsDynMut(t: T): U? {
+public inline fun <reified T, reified U : TryAsDynCompatible> tryAsDynMut(t: T): U? {
     // For unsized `T`, `traitInfoOf` always returns `None` (vtable lookup is
     // only supported for sized types). The function therefore unconditionally
     // returns `None` in that case.
-    val vtable: DynMetadata<U>? = TypeId<T>().traitInfoOf<U>()?.let(TraitImpl::getVtable)
+    val vtable: DynMetadata<U>? = typeId<T>().traitInfoOf<U>()?.let({ it.getVtable() })
     return when (vtable) {
         null -> null
         else -> {
             val dynMetadata = vtable
-            val pointer = linearMutSliceView((mutPtrFromRustCast(t)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, dynMetadata.toInt(), PrimitiveLayouts.UNIT)
+            val pointer = fromRawPartsMut((mutPtrFromRustCast(t)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, dynMetadata)
             // SAFETY: `t` is a reference to a type, so we know it is valid.
             // `dynMetadata` is a vtable for T, implementing the trait of `U`.
             // `T` is sized here because `traitInfoOf` only returns `Some` for sized types,
             // so the thin data pointer fully describes the value.
-            pointer
+            rustDerefPtr<U>(pointer)
         }
     }
 }

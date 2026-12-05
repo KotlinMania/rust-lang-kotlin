@@ -4,15 +4,17 @@ package io.github.kotlinmania.rustlang.core.wtf8
 import io.github.kotlinmania.rustlang.core.char.methods.EscapeDebugExtArgs
 import io.github.kotlinmania.rustlang.core.char.methods.encodeUtf16Raw
 import io.github.kotlinmania.rustlang.core.char.methods.eqIgnoreAsciiCase
+import io.github.kotlinmania.rustlang.core.char.methods.escapeDebugExt
 import io.github.kotlinmania.rustlang.core.char.methods.fromU32
 import io.github.kotlinmania.rustlang.core.char.methods.isAscii
+import io.github.kotlinmania.rustlang.core.char.methods.makeAsciiLowercase
+import io.github.kotlinmania.rustlang.core.char.methods.makeAsciiUppercase
 import io.github.kotlinmania.rustlang.core.clone.CloneToUninit
-import io.github.kotlinmania.rustlang.core.clone.clone
+import io.github.kotlinmania.rustlang.core.clone.cloneToUninit
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.fmt.DebugList
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
@@ -34,19 +36,16 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.add
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.chars
+import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.fromUtf8Unchecked
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.str.rustChars
 import io.github.kotlinmania.rustlang.core.str.validations.nextCodePoint
-import kotlin.experimental.and
-import kotlin.experimental.or
 
 // Implementation of [the WTF-8 encoding](https://wtf-8.codeberg.page/).
 //
@@ -83,7 +82,11 @@ public open class CodePoint(
      * Format the code point as `U +` followed by four to six hexadecimal digits.
      * Example: `U + 1F4A9`
      */
-    public open fun fmt(formatter: StringBuilder): Result<Unit, Error> = run { formatter.append("U+${this.value.asInner()}"); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(formatter: StringBuilder): Result<Unit, Error> =
+        run {
+            formatter.append("U+${this.value.asInner()}")
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     /**
      * Returns the numeric value of the code point.
@@ -186,10 +189,13 @@ public open class CodePoint(
 public open class Wtf8 internal constructor(
     public val fieldStorage: MutPtr,
     public val fieldLayout: TypeLayout<List<UByte>> = UnresolvedTypeLayout(),
-) : AsRef<List<UByte>>, CloneToUninit {
+) : AsRef<List<UByte>>,
+    CloneToUninit {
     public var bytes: List<UByte>
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(bytes: List<UByte>, fieldLayout: TypeLayout<List<UByte>> = UnresolvedTypeLayout()) : this(allocateNativeCell(bytes, fieldLayout), fieldLayout)
 
@@ -204,7 +210,7 @@ public open class Wtf8 internal constructor(
      */
     public open fun fmt(formatter: StringBuilder): Result<Unit, Error> {
         fun writeStrEscaped(f: StringBuilder, s: String): Result<Unit, Error> {
-            for (c in s.chars().flatMap({ c ->
+            for (c in s.rustChars().flatMap({ c ->
                 c.escapeDebugExt(EscapeDebugExtArgs(escapeSingleQuote = false, escapeDoubleQuote = true))
             })) {
                 f.append(c)
@@ -219,13 +225,22 @@ public open class Wtf8 internal constructor(
             val surrogatePos = matchVal.first
             val surrogate = matchVal.second
             // SAFETY: nextSurrogate provides an index for a range of valid UTF-8 bytes.
-            when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, surrogatePos))))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+            when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, surrogatePos))))) {
+                is Result.Ok<*, *> -> tryResult.okValue()
+                is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
+            }
             formatter.append("\\u{$surrogate}")
             pos = surrogatePos + 3
         }
         // SAFETY: after nextSurrogate returns None, the remainder is valid UTF-8.
-        when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, (this.bytes).size))))) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
-        return run { formatter.append('"'); Result.Ok<Unit, Error>(Unit) }
+        when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, (this.bytes).size))))) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
+        }
+        return run {
+            formatter.append('"')
+            Result.Ok<Unit, Error>(Unit)
+        }
     }
 
     /**
@@ -241,9 +256,15 @@ public open class Wtf8 internal constructor(
                     // SAFETY: after nextSurrogate returns None, the remainder is valid UTF-8.
                     val s = fromUtf8Unchecked(((wtf8Bytes).subList(pos, (wtf8Bytes).size)))
                     if (pos == 0) {
-                        return run { formatter.append(s); Result.Ok<Unit, Error>(Unit) }
+                        return run {
+                            formatter.append(s)
+                            Result.Ok<Unit, Error>(Unit)
+                        }
                     } else {
-                        return run { formatter.append(s); Result.Ok<Unit, Error>(Unit) }
+                        return run {
+                            formatter.append(s)
+                            Result.Ok<Unit, Error>(Unit)
+                        }
                     }
                 }
                 else -> {
@@ -315,16 +336,16 @@ public open class Wtf8 internal constructor(
         val iter = ArrayDeque(((this.bytes).subList(pos1, (this.bytes).size)))
         while (true) {
             val b = (iter.removeFirstOrNull() ?: return null)
-            if (b < 0x80) {
+            if (b < 0x80u.toUByte()) {
                 pos1 += 1
-            } else if (b < 0xE0) {
+            } else if (b < 0xE0u.toUByte()) {
                 iter.removeFirstOrNull()
                 pos1 += 2
-            } else if (b == 0xED) {
+            } else if (b == 0xEDu.toUByte()) {
                 run {
                     val matchVal = Pair(iter.removeFirstOrNull(), iter.removeFirstOrNull())
                     when {
-                        matchVal.first != null && matchVal.second != null && matchVal.first >= 0xA0 -> {
+                        matchVal.first != null && matchVal.second != null && matchVal.first!! >= 0xA0u.toUByte() -> {
                             val b2 = matchVal.first!!
                             val b3 = matchVal.second!!
                             return Pair(pos1, decodeSurrogate(b2, b3))
@@ -332,7 +353,7 @@ public open class Wtf8 internal constructor(
                         else -> pos1 += 3
                     }
                 }
-            } else if (b < 0xF0) {
+            } else if (b < 0xF0u.toUByte()) {
                 iter.removeFirstOrNull()
                 iter.removeFirstOrNull()
                 pos1 += 3
@@ -392,11 +413,11 @@ public open class Wtf8 internal constructor(
      * or point beyond the end of the string.
      */
     public open fun index(range: Range<Int>): Wtf8 =
-        if (range.start <= range.end && this.isCodePointBoundary(range.start.toInt()) && this.isCodePointBoundary(range.end)) {
+        if (range.start <= range.end && this.isCodePointBoundary(range.start) && this.isCodePointBoundary(range.end)) {
             // SAFETY: isCodePointBoundary checks that the index is valid
-            sliceUnchecked(this, range.start.toInt(), range.end)
+            sliceUnchecked(this, range.start, range.end)
         } else {
-            sliceErrorFail(this, range.start.toInt(), range.end)
+            sliceErrorFail(this, range.start, range.end)
         }
 
     /**
@@ -459,7 +480,11 @@ public open class Wtf8 internal constructor(
      * implementation detail.
      */
     public open fun checkUtf8Boundary(index: Int) {
-        val err = when (val tryResult = this.tryCheckUtf8Boundary(index)) { is Result.Err<*, *> -> tryResult.errValue(); is Result.Ok<*, *> -> return }
+        val err =
+            when (val tryResult = this.tryCheckUtf8Boundary(index)) {
+                is Result.Err<*, *> -> tryResult.errValue()
+                is Result.Ok<*, *> -> return
+            }
         when (err) {
             Utf8BoundaryError.NotABoundary -> {
                 error("byte index $index is not a codepoint boundary")
@@ -481,12 +506,17 @@ public open class Wtf8 internal constructor(
                 matchVal != null && matchVal == 0xEDu.toUByte() -> Unit
                 // Might be a surrogate
                 matchVal != null && (matchVal.toByte()) >= (-0x40).toByte() -> {
-                    val b = matchVal
                     return Result.Ok<Unit, Utf8BoundaryError>(Unit)
                 }
-                matchVal != null -> { return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.NotABoundary) }
-                matchVal == null && index == this.len() -> { return Result.Ok<Unit, Utf8BoundaryError>(Unit) }
-                else -> { return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.OutOfBounds) }
+                matchVal != null -> {
+                    return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.NotABoundary)
+                }
+                index == this.len() -> {
+                    return Result.Ok<Unit, Utf8BoundaryError>(Unit)
+                }
+                else -> {
+                    return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.OutOfBounds)
+                }
             }
         }
         if (this.bytes[index + 1] >= 0xA0u.toUByte()) {
@@ -500,14 +530,14 @@ public open class Wtf8 internal constructor(
 
     public override fun hashCode(): Int {
         var state = 0
-        state.write(this.bytes)
+        state = 31 * state + (this.bytes).hashCode()
         state = 31 * state + (0xfeu.toUByte()).hashCode()
         return state
     }
 
-    public override fun cloneToUninit(dst: MutPtr) {
+    public override fun cloneToUninit(dest: MutPtr) {
         // SAFETY: we're just a transparent wrapper around [u8]
-        this.bytes.cloneToUninit(dst)
+        this.bytes.cloneToUninit(dest)
     }
 
     public companion object {
@@ -563,9 +593,9 @@ public sealed class Utf8BoundaryError {
 
     private fun kmDiscriminant(): Int =
         when (this) {
-        NotABoundary -> 0
-        OutOfBounds -> 1
-        BetweenSurrogates -> 2
+            NotABoundary -> 0
+            OutOfBounds -> 1
+            BetweenSurrogates -> 2
         }
 
     public fun toByte(): Byte = kmDiscriminant().toByte()
@@ -593,7 +623,7 @@ public fun sliceUnchecked(s: Wtf8, begin: Int, end: Int): Wtf8 {
     return run {
         val len = end - begin
         val start = s.asBytes().asPtr().add(begin, PrimitiveLayouts.U8)
-        Wtf8.fromBytesUnchecked(linearSliceView(start, len.toInt(), PrimitiveLayouts.U8))
+        Wtf8.fromBytesUnchecked(linearSliceView(start, len, PrimitiveLayouts.U8))
     }
 }
 
@@ -622,14 +652,15 @@ public fun sliceErrorFail(s: Wtf8, begin: Int, end: Int): Nothing {
 public open class Wtf8CodePoints(
     public var bytes: ArrayDeque<UByte>,
 ) : Iterable<CodePoint> {
-    override fun iterator(): Iterator<CodePoint> = object : AbstractIterator<CodePoint>() {
-        override fun computeNext() {
-            when (val v = this@Wtf8CodePoints.next()) {
-                null -> done()
-                else -> setNext(v)
+    override fun iterator(): Iterator<CodePoint> =
+        object : AbstractIterator<CodePoint>() {
+            override fun computeNext() {
+                when (val v = this@Wtf8CodePoints.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
     public open fun clone(): Wtf8CodePoints = Wtf8CodePoints(bytes)
 
@@ -643,7 +674,11 @@ public open class Wtf8CodePoints(
         return Pair(len.saturatingAdd(3) / 4, len)
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugTuple(f, "Wtf8CodePoints").field(Wtf8.fromBytesUnchecked(this.bytes.toList())).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugTuple(f, "Wtf8CodePoints").field(Wtf8.fromBytesUnchecked(this.bytes.toList())).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object
 }
@@ -655,14 +690,15 @@ public open class EncodeWide(
     public var codePoints: Wtf8CodePoints,
     public var extra: UShort,
 ) : Iterable<UShort> {
-    override fun iterator(): Iterator<UShort> = object : AbstractIterator<UShort>() {
-        override fun computeNext() {
-            when (val v = this@EncodeWide.next()) {
-                null -> done()
-                else -> setNext(v)
+    override fun iterator(): Iterator<UShort> =
+        object : AbstractIterator<UShort>() {
+            override fun computeNext() {
+                when (val v = this@EncodeWide.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
     public open fun clone(): EncodeWide = EncodeWide(codePoints, extra)
 
@@ -673,7 +709,7 @@ public open class EncodeWide(
             this.extra = 0u.toUShort()
             return tmp
         }
-        val buf = MutableList(2) { 0 }
+        val buf = MutableList(2) { 0u.toUShort() }
         return this.codePoints.next()?.let({ codePoint ->
             val n = encodeUtf16Raw(codePoint.toU32(), buf).size
             if (n == 2) {
@@ -711,10 +747,17 @@ public open class EncodeWide(
                 // isn't perfect, so if this output isn't suitable, it is open
                 // to being changed (see #140153).
                 return when (val matchVal = Char.fromU32(this.value.toUInt())) {
-                    null -> run { f1.append("0x${this.value}"); Result.Ok<Unit, Error>(Unit) }
+                    null ->
+                        run {
+                            f1.append("0x${this.value}")
+                            Result.Ok<Unit, Error>(Unit)
+                        }
                     else -> {
                         val c = matchVal
-                        run { f1.append("$c"); Result.Ok<Unit, Error>(Unit) }
+                        run {
+                            f1.append("$c")
+                            Result.Ok<Unit, Error>(Unit)
+                        }
                     }
                 }
             }

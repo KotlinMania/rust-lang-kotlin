@@ -1,7 +1,6 @@
 // port-lint: source range.rs
 package io.github.kotlinmania.rustlang.core.range
 
-import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.iter.range.Step
@@ -74,9 +73,15 @@ public open class Range<Idx>(
     public open fun clone(): Range<Idx> = Range(start, end)
 
     public open fun fmt(fmt: StringBuilder): Result<Unit, Error> {
-        when (val tryResult = this.start.fmt(fmt)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+        when (val tryResult = this.start.fmt(fmt)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
+        }
         fmt.append("..")
-        when (val tryResult = this.end.fmt(fmt)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+        when (val tryResult = this.end.fmt(fmt)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
+        }
         return Result.Ok<Unit, Error>(Unit)
     }
 
@@ -100,7 +105,20 @@ public open class Range<Idx>(
      * check(!Range.from(Float.NaN until 1.0).contains(0.5))
      * ```
      */
-    public open fun <U> contains(item: U): Boolean = Range.contains(this, item)
+    public open fun <U> contains(item: U): Boolean =
+        (
+            when (val startBound0 = this.startBound()) {
+                is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0
+                is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0
+                is Bound.Unbounded<*> -> true
+            }
+        ) && (
+            when (val endBound0 = this.endBound()) {
+                is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0
+                is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0
+                is Bound.Unbounded<*> -> true
+            }
+        )
 
     /**
      * Returns `true` if the range contains no items.
@@ -167,7 +185,9 @@ public fun <T> Range<T>.endBoundT(): Bound<T> = Excluded(this.end)
 
 public fun <T> Range<T>.intoBounds(): Pair<Bound<T>, Bound<T>> = Pair(Included(this.start), Excluded(this.end))
 
-public fun <T> fromRangeT(value: Range<T>): io.github.kotlinmania.rustlang.core.ops.range.Range<T> = io.github.kotlinmania.rustlang.core.ops.range.Range(start = value.start, end = value.end)
+public fun <T> fromRangeT(value: Range<T>): io.github.kotlinmania.rustlang.core.ops.range.Range<T> =
+    io.github.kotlinmania.rustlang.core.ops.range
+        .Range(start = value.start, end = value.end)
 
 public fun <T> fromRangeT(value: io.github.kotlinmania.rustlang.core.ops.range.Range<T>): Range<T> = Range(start = value.start, end = value.end)
 
@@ -204,9 +224,15 @@ public open class RangeInclusive<Idx>(
     public open fun clone(): RangeInclusive<Idx> = RangeInclusive(start, last)
 
     public open fun fmt(fmt: StringBuilder): Result<Unit, Error> {
-        when (val tryResult = this.start.fmt(fmt)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+        when (val tryResult = this.start.fmt(fmt)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
+        }
         fmt.append("..=")
-        when (val tryResult = this.last.fmt(fmt)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+        when (val tryResult = this.last.fmt(fmt)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
+        }
         return Result.Ok<Unit, Error>(Unit)
     }
 
@@ -231,7 +257,20 @@ public open class RangeInclusive<Idx>(
      * check(!RangeInclusive.from(Float.NaN..1.0).contains(1.0))
      * ```
      */
-    public open fun <U> contains(item: U): Boolean = RangeInclusive.contains(this, item)
+    public open fun <U> contains(item: U): Boolean =
+        (
+            when (val startBound0 = this.startBound()) {
+                is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0
+                is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0
+                is Bound.Unbounded<*> -> true
+            }
+        ) && (
+            when (val endBound0 = this.endBound()) {
+                is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0
+                is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0
+                is Bound.Unbounded<*> -> true
+            }
+        )
 
     /**
      * Returns `true` if the range contains no items.
@@ -299,7 +338,9 @@ public fun <T> RangeInclusive<T>.endBoundT(): Bound<T> = Included(this.last)
 // @stable(feature = "newRangeInclusiveApi", since = "1.95.0")
 public fun <T> RangeInclusive<T>.intoBounds(): Pair<Bound<T>, Bound<T>> = Pair(Included(this.start), Included(this.last))
 
-public fun <T> fromRangeInclusiveT(value: RangeInclusive<T>): io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive<T> = io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive.new(value.start, value.last)
+public fun <T> fromRangeInclusiveT(value: RangeInclusive<T>): io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive<T> =
+    io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
+        .new(value.start, value.last)
 
 /**
  * Converts from a legacy range to a non-legacy range, potentially panicking.
@@ -377,7 +418,10 @@ public open class RangeFrom<Idx>(
     public open fun clone(): RangeFrom<Idx> = RangeFrom(start)
 
     public open fun fmt(fmt: StringBuilder): Result<Unit, Error> {
-        when (val tryResult = this.start.fmt(fmt)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+        when (val tryResult = this.start.fmt(fmt)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
+        }
         fmt.append("..")
         return Result.Ok<Unit, Error>(Unit)
     }
@@ -398,7 +442,20 @@ public open class RangeFrom<Idx>(
      * check(!RangeFrom.from(Float.NaN until Int.MAX_VALUE).contains(0.5))
      * ```
      */
-    public open fun <U> contains(item: U): Boolean = RangeFrom.contains(this, item)
+    public open fun <U> contains(item: U): Boolean =
+        (
+            when (val startBound0 = this.startBound()) {
+                is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0
+                is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0
+                is Bound.Unbounded<*> -> true
+            }
+        ) && (
+            when (val endBound0 = this.endBound()) {
+                is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0
+                is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0
+                is Bound.Unbounded<*> -> true
+            }
+        )
 
     public companion object
 }
@@ -442,7 +499,9 @@ public fun <T> RangeFrom<T>.intoBounds(): Pair<Bound<T>, Bound<T>> = Pair(Includ
 
 public fun <T> RangeFrom<T>.bound(): Pair<OneSidedRangeBound, T> = Pair(OneSidedRangeBound.StartInclusive, this.start)
 
-public fun <T> fromRangeFromT(value: RangeFrom<T>): io.github.kotlinmania.rustlang.core.ops.range.RangeFrom<T> = io.github.kotlinmania.rustlang.core.ops.range.RangeFrom(start = value.start)
+public fun <T> fromRangeFromT(value: RangeFrom<T>): io.github.kotlinmania.rustlang.core.ops.range.RangeFrom<T> =
+    io.github.kotlinmania.rustlang.core.ops.range
+        .RangeFrom(start = value.start)
 
 public fun <T> fromRangeFromT(value: io.github.kotlinmania.rustlang.core.ops.range.RangeFrom<T>): RangeFrom<T> = RangeFrom(start = value.start)
 
@@ -501,7 +560,10 @@ public open class RangeToInclusive<Idx>(
 
     public open fun fmt(fmt: StringBuilder): Result<Unit, Error> {
         fmt.append("..=")
-        when (val tryResult = this.last.fmt(fmt)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+        when (val tryResult = this.last.fmt(fmt)) {
+            is Result.Ok<*, *> -> tryResult.okValue()
+            is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
+        }
         return Result.Ok<Unit, Error>(Unit)
     }
 
@@ -519,14 +581,29 @@ public open class RangeToInclusive<Idx>(
      * check(!(0..Float.NaN).contains(0.5))
      * ```
      */
-    public open fun <U> contains(item: U): Boolean = RangeToInclusive.contains(this, item)
+    public open fun <U> contains(item: U): Boolean =
+        (
+            when (val startBound0 = this.startBound()) {
+                is Bound.Included<*> -> kmCompareValues(startBound0.value, item) <= 0
+                is Bound.Excluded<*> -> kmCompareValues(startBound0.value, item) < 0
+                is Bound.Unbounded<*> -> true
+            }
+        ) && (
+            when (val endBound0 = this.endBound()) {
+                is Bound.Included<*> -> kmCompareValues(item, endBound0.value) <= 0
+                is Bound.Excluded<*> -> kmCompareValues(item, endBound0.value) < 0
+                is Bound.Unbounded<*> -> true
+            }
+        )
 
     public companion object
 }
 
 public fun <T> fromRangeToInclusiveT(value: io.github.kotlinmania.rustlang.core.ops.range.RangeToInclusive<T>): RangeToInclusive<T> = RangeToInclusive(last = value.end)
 
-public fun <T> fromRangeToInclusiveT(value: RangeToInclusive<T>): io.github.kotlinmania.rustlang.core.ops.range.RangeToInclusive<T> = io.github.kotlinmania.rustlang.core.ops.range.RangeToInclusive(end = value.last)
+public fun <T> fromRangeToInclusiveT(value: RangeToInclusive<T>): io.github.kotlinmania.rustlang.core.ops.range.RangeToInclusive<T> =
+    io.github.kotlinmania.rustlang.core.ops.range
+        .RangeToInclusive(end = value.last)
 
 // RangeToInclusive<Idx> cannot impl From<RangeTo<Idx>>
 // because underflow would be possible with (..0).into()

@@ -17,10 +17,12 @@ import io.github.kotlinmania.rustlang.core.iter.range.sizeHint
 import io.github.kotlinmania.rustlang.core.mem.replace
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.ops.range.isEmpty
-import io.github.kotlinmania.rustlang.core.range.Range
+import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
+import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.range.RangeInclusive
+import io.github.kotlinmania.rustlang.core.range.fromRangeInclusiveT
+import io.github.kotlinmania.rustlang.core.range.fromRangeT
 import io.github.kotlinmania.rustlang.core.result.Result
 
 // Safety: This macro must only be used on types that are `Copy` and result in ranges
@@ -58,7 +60,9 @@ public open class RangeIter<A>(
      * }
      * ```
      */
-    public open fun remainder(): io.github.kotlinmania.rustlang.core.range.Range<A> = Range(start = this.value.start, end = this.value.end)
+    public open fun remainder(): io.github.kotlinmania.rustlang.core.range.Range<A> =
+        io.github.kotlinmania.rustlang.core.range
+            .Range(start = this.value.start, end = this.value.end)
 
     public companion object
 }
@@ -88,7 +92,9 @@ public fun <A : Step<A>> RangeIter<A>.iteratorGetUnchecked(idx: Int): A {
     // that is in bounds.
     // Additionally Self: TrustedRandomAccess is only implemented for Copy types
     // which means even repeated reads of the same index would be safe.
-    return Step.forwardUnchecked(this.value.start.clone(), idx)
+    return this.value.start
+        .clone()
+        .let { traitRecv0 -> traitRecv0.forwardUnchecked(traitRecv0, idx) }
 }
 
 public fun <A : Step<A>> RangeIter<A>.nextBack(): A? = this.value.nextBack()
@@ -97,15 +103,15 @@ public fun <A : Step<A>> RangeIter<A>.nthBack(n: Int): A? = this.value.nthBack(n
 
 public fun <A : Step<A>> RangeIter<A>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBackBy(n)
 
-public fun <A : Step<A>> io.github.kotlinmania.rustlang.core.range.Range<A>.intoIter(): RangeIter<A> = RangeIter(this.into())
+public fun <A : Step<A>> io.github.kotlinmania.rustlang.core.range.Range<A>.intoIter(): RangeIter<A> = RangeIter(fromRangeT(this))
 
 /**
  * By-value [RangeInclusive] iterator.
  */
 public open class RangeInclusiveIter<A>(
-    public var value: RangeInclusive<A>,
+    public var value: io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive<A>,
 ) {
-    public var field0: RangeInclusive<A>
+    public var field0: io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive<A>
         get() = value
         set(v) {
             value = v
@@ -136,7 +142,7 @@ public open class RangeInclusiveIter<A>(
  * }
  * ```
  */
-public fun <A : Step<A>> RangeInclusiveIter<A>.remainder(): io.github.kotlinmania.rustlang.core.range.RangeInclusive<A>? {
+public fun <A : Step<A>> RangeInclusiveIter<A>.remainder(): RangeInclusive<A>? {
     if (this.value.isEmpty()) {
         return null
     }
@@ -167,7 +173,7 @@ public fun <A : Step<A>> RangeInclusiveIter<A>.nthBack(n: Int): A? = this.value.
 
 public fun <A : Step<A>> RangeInclusiveIter<A>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBackBy(n)
 
-public fun <A : Step<A>> io.github.kotlinmania.rustlang.core.range.RangeInclusive<A>.intoIter(): RangeInclusiveIter<A> = RangeInclusiveIter(this.into())
+public fun <A : Step<A>> RangeInclusive<A>.intoIter(): RangeInclusiveIter<A> = RangeInclusiveIter(fromRangeInclusiveT(this))
 
 /**
  * By-value [RangeFrom] iterator.
@@ -207,7 +213,7 @@ public fun <A : Step<A>> RangeFromIter<A>.remainder(): RangeFrom<A> {
     // overflow-checks enabled, but then passed to a crate with them
     // disabled before this is called.
     if (this.exhausted) {
-        return RangeFrom(start = Step.forward(this.start, 1))
+        return RangeFrom(start = this.start.forward(this.start, 1))
     }
     return RangeFrom(start = this.start)
 }
@@ -216,7 +222,7 @@ public fun <A : Step<A>> RangeFromIter<A>.next(): A? {
     if (this.exhausted) {
         // This should panic if overflow checks are enabled, since
         // `forwardChecked` returned `None` in prior iteration.
-        this.start = Step.forward(this.start.clone(), 1)
+        this.start = this.start.clone().let { traitRecv1 -> traitRecv1.forward(traitRecv1, 1) }
         // If we get here, if means this iterator was exhausted by a crate
         // with overflow-checks enabled, but now we're iterating in a crate with
         // overflow-checks disabled. Since we successfully incremented `self.start`
@@ -230,13 +236,14 @@ public fun <A : Step<A>> RangeFromIter<A>.next(): A? {
         this.exhausted = false
     }
     if (false) {
-        val n = Step.forwardChecked(this.start.clone(), 1) ?: run {
-            this.exhausted = true
-            return this.start.clone()
-        }
+        val n =
+            this.start.clone().let { traitRecv2 -> traitRecv2.forwardChecked(traitRecv2, 1) } ?: run {
+                this.exhausted = true
+                return this.start.clone()
+            }
         return replace(this.start, n)
     }
-    val n1 = Step.forward(this.start.clone(), 1)
+    val n1 = this.start.clone().let { traitRecv3 -> traitRecv3.forward(traitRecv3, 1) }
     return replace(this.start, n1)
 }
 
@@ -247,12 +254,12 @@ public fun <A : Step<A>> RangeFromIter<A>.nth(n: Int): A? {
     // but unset the exhausted flag to handle the uncommon cases.
     // See the comments in `next` for more details.
     if (this.exhausted) {
-        this.start = Step.forward(this.start.clone(), 1)
+        this.start = this.start.clone().let { traitRecv4 -> traitRecv4.forward(traitRecv4, 1) }
         this.exhausted = false
     }
     if (false) {
-        val plusN = Step.forward(this.start.clone(), n)
-        when (val matchVal = Step.forwardChecked(plusN.clone(), 1)) {
+        val plusN = this.start.clone().let { traitRecv5 -> traitRecv5.forward(traitRecv5, n) }
+        when (val matchVal = plusN.clone().let { traitRecv6 -> traitRecv6.forwardChecked(traitRecv6, 1) }) {
             null -> {
                 this.start = plusN.clone()
                 this.exhausted = true
@@ -264,8 +271,8 @@ public fun <A : Step<A>> RangeFromIter<A>.nth(n: Int): A? {
         }
         return plusN
     }
-    val plusN2 = Step.forward(this.start.clone(), n)
-    this.start = Step.forward(plusN2.clone(), 1)
+    val plusN2 = this.start.clone().let { traitRecv7 -> traitRecv7.forward(traitRecv7, n) }
+    this.start = plusN2.clone().let { traitRecv8 -> traitRecv8.forward(traitRecv8, 1) }
     return plusN2
 }
 

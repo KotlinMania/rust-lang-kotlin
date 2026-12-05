@@ -965,6 +965,8 @@ public fun <T> MutPtr.add(count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTyp
     return MutPtr(this.rawAddress + count.toLong() * typeLayoutT.strideBytes, this.rawMeta)
 }
 
+public fun MutPtr.add(count: Int): MutPtr = MutPtr(this.rawAddress + count.toLong(), this.rawMeta)
+
 /**
  * Adds an unsigned offset in bytes to a pointer.
  *

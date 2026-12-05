@@ -4,6 +4,7 @@ package io.github.kotlinmania.rustlang.core.iter.traits.marker
 import io.github.kotlinmania.rustlang.core.iter.range.Step
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
+import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 
 /**
  * Same as FusedIterator

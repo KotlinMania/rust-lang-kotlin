@@ -324,3 +324,97 @@ public fun RustChar.toDigit(radix: UInt): UInt? = toDigitCodePoint(value, radix)
  * Converts a [Char] to a digit in the given radix (`2..=36`).
  */
 public fun Char.toDigit(radix: UInt): UInt? = toDigitCodePoint(code.toUInt(), radix)
+
+/**
+ * Configuration arguments for [Char.escapeDebugExt].
+ */
+public open class EscapeDebugExtArgs(
+    public var escapeSingleQuote: Boolean = true,
+    public var escapeDoubleQuote: Boolean = true,
+    public var escapeGraphemeExtend: Boolean = false,
+)
+
+/**
+ * Escapes this character according to `core::char::Char::escape_debug_ext`.
+ */
+public fun Char.escapeDebugExt(args: EscapeDebugExtArgs): List<Char> =
+    when (this) {
+        '\t' -> listOf('\\', 't')
+        '\r' -> listOf('\\', 'r')
+        '\n' -> listOf('\\', 'n')
+        '\\' -> listOf('\\', '\\')
+        '\'' -> if (args.escapeSingleQuote) listOf('\\', '\'') else listOf('\'')
+        '"' -> if (args.escapeDoubleQuote) listOf('\\', '"') else listOf('"')
+        '\u0000' -> listOf('\\', '0')
+        else -> {
+            val codeVal = this.code
+            if (codeVal in 0x20..0x7E) {
+                listOf(this)
+            } else {
+                ("\\u{" + codeVal.toString(16) + "}").toList()
+            }
+        }
+    }
+
+/**
+ * Encodes a Unicode code point `code` (including surrogate halves) as 1 or 2 UTF-16 code units
+ * into `dst`, returning the written slice of `dst`.
+ */
+public fun encodeUtf16Raw(code: UInt, dst: MutableList<UShort>): MutableList<UShort> {
+    if ((code and 0xFFFFu) == code) {
+        dst[0] = code.toUShort()
+        return dst.subList(0, 1)
+    }
+    val adjusted = code - 0x10000u
+    dst[0] = ((adjusted shr 10) or 0xD800u).toUShort()
+    dst[1] = ((adjusted and 0x3FFu) or 0xDC00u).toUShort()
+    return dst.subList(0, 2)
+}
+
+/**
+ * Converts a `u32` scalar code point into a UTF-16 BMP [Char], or `null` for surrogates / non-BMP.
+ */
+public fun Char.Companion.fromU32(i: UInt): Char? =
+    if (i <= 0xFFFFu && (i < 0xD800u || i > 0xDFFFu)) {
+        i.toInt().toChar()
+    } else {
+        null
+    }
+
+/**
+ * Checks if all bytes in the slice are within the ASCII range (`0x00..=0x7F`).
+ */
+public fun List<UByte>.isAscii(): Boolean = all { it <= 0x7Fu.toUByte() }
+
+/**
+ * Checks that two byte slices are an ASCII case-insensitive match.
+ */
+public fun List<UByte>.eqIgnoreAsciiCase(other: List<UByte>): Boolean {
+    if (size != other.size) return false
+    for (i in indices) {
+        if (this[i].toAsciiLowercase() != other[i].toAsciiLowercase()) return false
+    }
+    return true
+}
+
+/**
+ * Converts this byte slice to its ASCII lower case equivalent in-place when mutable.
+ */
+public fun List<UByte>.makeAsciiLowercase() {
+    if (this is MutableList<UByte>) {
+        for (i in indices) {
+            this[i] = this[i].toAsciiLowercase()
+        }
+    }
+}
+
+/**
+ * Converts this byte slice to its ASCII upper case equivalent in-place when mutable.
+ */
+public fun List<UByte>.makeAsciiUppercase() {
+    if (this is MutableList<UByte>) {
+        for (i in indices) {
+            this[i] = this[i].toAsciiUppercase()
+        }
+    }
+}

@@ -10,22 +10,16 @@ import io.github.kotlinmania.rustlang.core.io.error.RawOsError
 import io.github.kotlinmania.rustlang.core.io.error.SimpleMessage
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
+import io.github.kotlinmania.rustlang.core.mem.rustDerefPtr
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
-import io.github.kotlinmania.rustlang.core.option.Option
 import io.github.kotlinmania.rustlang.core.panicking.AssertKind
 import io.github.kotlinmania.rustlang.core.panicking.assertFailed
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.addr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
-import io.github.kotlinmania.rustlang.core.ptr.constptr.wrappingAdd
-import io.github.kotlinmania.rustlang.core.ptr.constptr.wrappingByteSub
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.addr
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.wrappingAdd
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.wrappingByteSub
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
-import io.github.kotlinmania.rustlang.core.ptr.withoutProvenance
-import io.github.kotlinmania.rustlang.core.result.Result
 
 // This is a densely packed error representation which is used on targets with
 // 64-bit pointers.
@@ -168,26 +162,26 @@ public open class Repr internal constructor(
 
     public open fun data(): ErrorData<Custom> {
         // SAFETY: We're a Repr, decodeRepr is fine.
-        return decodeRepr(this.field0, { c -> c })
+        return decodeRepr(this.field0, { c: MutPtr -> rustDerefPtr<Custom>(c) })
     }
 
     public open fun dataMut(): ErrorData<Custom> {
         // SAFETY: We're a Repr, decodeRepr is fine.
-        return decodeRepr(this.field0, { c -> c })
+        return decodeRepr(this.field0, { c: MutPtr -> rustDerefPtr<Custom>(c) })
     }
 
     public open fun intoData(): ErrorData<CustomOwner> {
         val thisRef = this
         // SAFETY: We're a Repr, decodeRepr is fine. The `Holder.fromRaw` is
         // safe because we prevent double-drop using `ManuallyDrop`.
-        return decodeRepr(thisRef.value, { p -> CustomOwner.fromRaw(NonNull.newUnchecked(p)) })
+        return decodeRepr(thisRef.field0, { p: MutPtr -> CustomOwner.fromRaw(NonNull.newUnchecked(p)) })
     }
 
     public open fun drop() {
         // SAFETY: We're a Repr, decodeRepr is fine. The `Holder.fromRaw` is
         // safe because we're being dropped.
         run {
-            decodeRepr(this.field0, { p ->
+            decodeRepr(this.field0, { p: MutPtr ->
                 CustomOwner.fromRaw(NonNull.newUnchecked(p))
             })
         }
@@ -197,10 +191,11 @@ public open class Repr internal constructor(
         public operator fun invoke(
             field0: NonNull,
             field1: Unit,
-        ): Repr = Repr(
-            field0CtorArg = field0,
-            field1 = field1,
-        )
+        ): Repr =
+            Repr(
+                field0CtorArg = field0,
+                field1 = field1,
+            )
 
         public fun newCustom(b: CustomOwner): Repr {
             val p = b.intoRaw().asPtr().cast()
@@ -211,7 +206,7 @@ public open class Repr internal constructor(
                         val rightVal = matchVal.second
                         if (!(leftVal == rightVal)) {
                             val kind = AssertKind.Eq
-                            assertFailed(kind, leftVal, rightVal, Option.None())
+                            assertFailed(kind, leftVal, rightVal, null)
                         }
                     }
                 }
@@ -238,30 +233,31 @@ public open class Repr internal constructor(
             val ptr = NonNull.newUnchecked(tagged)
             val res = Repr(ptr, Unit)
             if (false) {
-                check(when (val matchVal1 = res.data()) {
-                    is ErrorData.Custom<*> -> true
-                    else -> false
-                }) { "repr(custom) encoding failed" }
+                check(
+                    when (res.data()) {
+                        is ErrorData.Custom<*> -> true
+                        else -> false
+                    },
+                ) { "repr(custom) encoding failed" }
             }
             return res
         }
 
         public fun newOs(code: RawOsError): Repr {
-            val utagged = ((code.toInt()) shl 32) or TAG_OS
+            val utagged = ((code) shl 32) or TAG_OS
             // SAFETY: `TAG_OS` is not zero, so the result of the `|` is not 0.
             val utagged1 = NonZeroUsize.newUnchecked(utagged)
             val res = Repr(NonNull.withoutProvenance(utagged1), Unit)
             if (false) {
-                check(run {
-                    val matchVal = res.data()
-                    when {
-                        matchVal is ErrorData.Os<*> && matchVal.value == code -> {
-                            val (c) = matchVal as ErrorData.Os<Custom>
-                            true
+                check(
+                    run {
+                        val matchVal = res.data()
+                        when {
+                            matchVal is ErrorData.Os<*> && matchVal.value == code -> true
+                            else -> false
                         }
-                        else -> false
-                    }
-                }) { "repr(os) encoding failed for $code" }
+                    },
+                ) { "repr(os) encoding failed for $code" }
             }
             return res
         }
@@ -272,16 +268,15 @@ public open class Repr internal constructor(
             val utagged1 = NonZeroUsize.newUnchecked(utagged)
             val res = Repr(NonNull.withoutProvenance(utagged1), Unit)
             if (false) {
-                check(run {
-                    val matchVal = res.data()
-                    when {
-                        matchVal is ErrorData.Simple<*> && matchVal.value == kind -> {
-                            val (k) = matchVal as ErrorData.Simple<Custom>
-                            true
+                check(
+                    run {
+                        val matchVal = res.data()
+                        when {
+                            matchVal is ErrorData.Simple<*> && matchVal.value == kind -> true
+                            else -> false
                         }
-                        else -> false
-                    }
-                }) { "repr(simple) encoding failed $kind" }
+                    },
+                ) { "repr(simple) encoding failed $kind" }
             }
             return res
         }
@@ -302,29 +297,31 @@ public fun <C> decodeRepr(ptr: NonNull, makeCustom: (MutPtr) -> C): ErrorData<C>
     val bits = ptr.asPtr().addr()
     return when (bits and TAG_MASK) {
         TAG_OS -> {
-            val code = ((((bits.toLong()) shr 32) as Any?) as RawOsError)
+            val code = ((bits.toLong()) shr 32).toInt()
             ErrorData.Os(code)
         }
         TAG_SIMPLE -> {
             val kindBits = (bits shr 32).toUInt()
             val kind =
-                ErrorKind.fromPrim(kindBits).unwrapOrElse({
-                    if (false) {
-                        check(false) { "Invalid io::error::Repr bits: `Repr($bits)`" }
+                (
+                    ErrorKind.fromPrim(kindBits) ?: run {
+                        if (false) {
+                            check(false) { "Invalid io::error::Repr bits: `Repr($bits)`" }
+                        }
+                        // SAFETY: This means the `ptr` passed in was not valid, which violates
+                        // the unchecked contract of `decodeRepr`.
+                        //
+                        // Using this rather than unwrap meaningfully improves the code
+                        // for callers which only care about one variant (usually
+                        // `Custom`)
+                        unreachableUnchecked()
                     }
-                    // SAFETY: This means the `ptr` passed in was not valid, which violates
-                    // the unchecked contract of `decodeRepr`.
-                    //
-                    // Using this rather than unwrap meaningfully improves the code
-                    // for callers which only care about one variant (usually
-                    // `Custom`)
-                    unreachableUnchecked()
-                })
+                )
             ErrorData.Simple(kind)
         }
         TAG_SIMPLE_MESSAGE -> {
             // SAFETY: per tag
-            ErrorData.SimpleMessage(ptr.cast().asPtr())
+            ErrorData.SimpleMessage(rustDerefPtr<SimpleMessage>(ptr.cast().asPtr()))
         }
         TAG_CUSTOM -> {
             // It would be correct for us to use `ptr.byteSub` here (see the

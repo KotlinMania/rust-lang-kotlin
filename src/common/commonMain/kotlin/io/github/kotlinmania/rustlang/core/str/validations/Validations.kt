@@ -45,6 +45,26 @@ public fun <T, I : Iterator<T>> nextCodePoint(bytes: I): UInt? {
     return ch
 }
 
+public fun nextCodePoint(bytes: ArrayDeque<UByte>): UInt? {
+    val x = bytes.removeFirstOrNull() ?: return null
+    if (x < 128u.toUByte()) {
+        return x.toUInt()
+    }
+    val init = utf8FirstByte(x, 2u)
+    val y = bytes.removeFirst()
+    var ch = utf8AccContByte(init, y)
+    if (x >= 0xE0u.toUByte()) {
+        val z = bytes.removeFirst()
+        val yZ = utf8AccContByte((y and CONT_MASK).toUInt(), z)
+        ch = (init shl 12) or yZ
+        if (x >= 0xF0u.toUByte()) {
+            val w = bytes.removeFirst()
+            ch = ((init and 7u) shl 18) or utf8AccContByte(yZ, w)
+        }
+    }
+    return ch
+}
+
 public fun <T, I : Iterator<T>> nextCodePointReverse(bytes: I): UInt? {
     if (!bytes.hasNext()) return null
     val b0 = readUtf8Byte(bytes.next())

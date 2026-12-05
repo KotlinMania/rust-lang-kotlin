@@ -2,11 +2,11 @@
 package io.github.kotlinmania.rustlang.core.io.impls
 
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedCursor
-import io.github.kotlinmania.rustlang.core.io.borrowedbuf.append
-import io.github.kotlinmania.rustlang.core.io.borrowedbuf.capacity
 import io.github.kotlinmania.rustlang.core.io.error.Error
 import io.github.kotlinmania.rustlang.core.io.error.Result
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
+import io.github.kotlinmania.rustlang.core.io.sizehint.lowerBound
+import io.github.kotlinmania.rustlang.core.io.sizehint.upperBound
 import io.github.kotlinmania.rustlang.core.mem.take
 import io.github.kotlinmania.rustlang.core.slice.copyFromSlice
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
@@ -47,7 +47,11 @@ public fun MutableList<UByte>.write(data: List<UByte>): Result<Int> {
 public fun MutableList<UByte>.writeVectored(bufs: List<IoSlice>): Result<Int> {
     var nwritten = 0
     for (buf in bufs) {
-        nwritten += when (val tryResult = this.write(buf)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        nwritten +=
+            when (val tryResult = this.write(buf.deref())) {
+                is RustResult.Ok<*, *> -> tryResult.okValue()
+                is RustResult.Err<*, *> -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
         if (this.isEmpty()) {
             break
         }
@@ -58,7 +62,11 @@ public fun MutableList<UByte>.writeVectored(bufs: List<IoSlice>): Result<Int> {
 public fun MutableList<UByte>.isWriteVectored(): Boolean = true
 
 public fun MutableList<UByte>.writeAll(data: List<UByte>): Result<Unit> {
-    return if (when (val tryResult = this.write(data)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } < data.size) {
+    return if (when (val tryResult = this.write(data)) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        } < data.size
+    ) {
         RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
     } else {
         RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
@@ -67,7 +75,11 @@ public fun MutableList<UByte>.writeAll(data: List<UByte>): Result<Unit> {
 
 public fun MutableList<UByte>.writeAllVectored(bufs: MutableList<IoSlice>): Result<Unit> {
     for (buf in bufs) {
-        if (when (val tryResult = this.write(buf)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } < buf.deref().size) {
+        if (when (val tryResult = this.write(buf.deref())) {
+                is RustResult.Ok<*, *> -> tryResult.okValue()
+                is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            } < buf.deref().size
+        ) {
             return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
         }
     }
@@ -85,7 +97,11 @@ public fun BorrowedCursor<UByte>.write(buf: List<UByte>): Result<Int> {
 public fun BorrowedCursor<UByte>.writeVectored(bufs: List<IoSlice>): Result<Int> {
     var nwritten = 0
     for (buf in bufs) {
-        val n = when (val tryResult = this.write(buf.deref())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        val n =
+            when (val tryResult = this.write(buf.deref())) {
+                is RustResult.Ok<*, *> -> tryResult.okValue()
+                is RustResult.Err<*, *> -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
         nwritten += n
         if (n < buf.deref().size) {
             break
@@ -97,7 +113,11 @@ public fun BorrowedCursor<UByte>.writeVectored(bufs: List<IoSlice>): Result<Int>
 public fun BorrowedCursor<UByte>.isWriteVectored(): Boolean = true
 
 public fun BorrowedCursor<UByte>.writeAll(buf: List<UByte>): Result<Unit> {
-    return if (when (val tryResult = this.write(buf)) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } < buf.size) {
+    return if (when (val tryResult = this.write(buf)) {
+            is RustResult.Ok<*, *> -> tryResult.okValue()
+            is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        } < buf.size
+    ) {
         RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
     } else {
         RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
@@ -106,7 +126,11 @@ public fun BorrowedCursor<UByte>.writeAll(buf: List<UByte>): Result<Unit> {
 
 public fun BorrowedCursor<UByte>.writeAllVectored(bufs: MutableList<IoSlice>): Result<Unit> {
     for (buf in bufs) {
-        if (when (val tryResult = this.write(buf.deref())) { is RustResult.Ok<*, *> -> tryResult.okValue(); is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } < buf.deref().size) {
+        if (when (val tryResult = this.write(buf.deref())) {
+                is RustResult.Ok<*, *> -> tryResult.okValue()
+                is RustResult.Err<*, *> -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            } < buf.deref().size
+        ) {
             return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
         }
     }

@@ -519,7 +519,11 @@ public class NonZeroU8(
     innerValue: UByte,
 ) : NonZero<UByte, NonZeroU8Inner>(innerValue) {
     public constructor(value: NonZeroU8Inner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: UByte): NonZeroU8? = if (n == 0u.toUByte()) null else NonZeroU8(n)
+
+        public fun newUnchecked(n: UByte): NonZeroU8 = NonZeroU8(n)
+    }
 }
 
 /**
@@ -1386,7 +1390,11 @@ public class NonZeroU16(
     innerValue: UShort,
 ) : NonZero<UShort, NonZeroU16Inner>(innerValue) {
     public constructor(value: NonZeroU16Inner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: UShort): NonZeroU16? = if (n == 0u.toUShort()) null else NonZeroU16(n)
+
+        public fun newUnchecked(n: UShort): NonZeroU16 = NonZeroU16(n)
+    }
 }
 
 /**
@@ -1597,7 +1605,11 @@ public class NonZeroU32(
     innerValue: UInt,
 ) : NonZero<UInt, NonZeroU32Inner>(innerValue) {
     public constructor(value: NonZeroU32Inner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: UInt): NonZeroU32? = if (n == 0u) null else NonZeroU32(n)
+
+        public fun newUnchecked(n: UInt): NonZeroU32 = NonZeroU32(n)
+    }
 }
 
 /**
@@ -1808,7 +1820,11 @@ public class NonZeroU64(
     innerValue: ULong,
 ) : NonZero<ULong, NonZeroU64Inner>(innerValue) {
     public constructor(value: NonZeroU64Inner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: ULong): NonZeroU64? = if (n == 0uL) null else NonZeroU64(n)
+
+        public fun newUnchecked(n: ULong): NonZeroU64 = NonZeroU64(n)
+    }
 }
 
 /**
@@ -2019,7 +2035,11 @@ public class NonZeroU128(
     innerValue: U128,
 ) : NonZero<U128, NonZeroU128Inner>(innerValue) {
     public constructor(value: NonZeroU128Inner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: U128): NonZeroU128? = if (n == U128.ZERO) null else NonZeroU128(n)
+
+        public fun newUnchecked(n: U128): NonZeroU128 = NonZeroU128(n)
+    }
 }
 
 /**
@@ -2230,7 +2250,11 @@ public class NonZeroUsize(
     innerValue: Int,
 ) : NonZero<Int, NonZeroUsizeInner>(innerValue) {
     public constructor(value: NonZeroUsizeInner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: Int): NonZeroUsize? = if (n == 0) null else NonZeroUsize(n)
+
+        public fun newUnchecked(n: Int): NonZeroUsize = NonZeroUsize(n)
+    }
 }
 
 /**
@@ -2441,7 +2465,11 @@ public class NonZeroI8(
     innerValue: Byte,
 ) : NonZero<Byte, NonZeroI8Inner>(innerValue) {
     public constructor(value: NonZeroI8Inner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: Byte): NonZeroI8? = if (n == 0.toByte()) null else NonZeroI8(n)
+
+        public fun newUnchecked(n: Byte): NonZeroI8 = NonZeroI8(n)
+    }
 }
 
 /**
@@ -2800,7 +2828,11 @@ public class NonZeroI16(
     innerValue: Short,
 ) : NonZero<Short, NonZeroI16Inner>(innerValue) {
     public constructor(value: NonZeroI16Inner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: Short): NonZeroI16? = if (n == 0.toShort()) null else NonZeroI16(n)
+
+        public fun newUnchecked(n: Short): NonZeroI16 = NonZeroI16(n)
+    }
 }
 
 /**
@@ -2895,7 +2927,11 @@ public class NonZeroI32(
     innerValue: Int,
 ) : NonZero<Int, NonZeroI32Inner>(innerValue) {
     public constructor(value: NonZeroI32Inner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: Int): NonZeroI32? = if (n == 0) null else NonZeroI32(n)
+
+        public fun newUnchecked(n: Int): NonZeroI32 = NonZeroI32(n)
+    }
 }
 
 /**
@@ -2967,7 +3003,11 @@ public class NonZeroI64(
     innerValue: Long,
 ) : NonZero<Long, NonZeroI64Inner>(innerValue) {
     public constructor(value: NonZeroI64Inner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: Long): NonZeroI64? = if (n == 0L) null else NonZeroI64(n)
+
+        public fun newUnchecked(n: Long): NonZeroI64 = NonZeroI64(n)
+    }
 }
 
 /**
@@ -3062,7 +3102,11 @@ public class NonZeroI128(
     innerValue: I128,
 ) : NonZero<I128, NonZeroI128Inner>(innerValue) {
     public constructor(value: NonZeroI128Inner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: I128): NonZeroI128? = if (n == I128.ZERO) null else NonZeroI128(n)
+
+        public fun newUnchecked(n: I128): NonZeroI128 = NonZeroI128(n)
+    }
 }
 
 /**
@@ -3157,7 +3201,11 @@ public class NonZeroIsize(
     innerValue: Int,
 ) : NonZero<Int, NonZeroIsizeInner>(innerValue) {
     public constructor(value: NonZeroIsizeInner) : this(value.asInner())
-    public companion object
+    public companion object {
+        public fun new(n: Int): NonZeroIsize? = if (n == 0) null else NonZeroIsize(n)
+
+        public fun newUnchecked(n: Int): NonZeroIsize = NonZeroIsize(n)
+    }
 }
 
 /**

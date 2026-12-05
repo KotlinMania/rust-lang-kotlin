@@ -1,6 +1,7 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.slice
 
+import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
 import io.github.kotlinmania.rustlang.core.clone.TrivialClone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
@@ -570,12 +571,17 @@ public fun <T> List<T>.getMut(range: IntRange): MutableList<T>? =
 
 public fun <T> List<T>.getUnchecked(index: Int): T = this[index]
 
-public fun <T> List<T>.getUnchecked(range: IntRange): List<T> = this.subList(range.first, range.last + 1)
+public fun <T> List<T>.getUnchecked(range: IntRange): List<T> {
+    val endExclusive = if (range.last == Int.MAX_VALUE - 1) this.size else range.last + 1
+    return this.subList(range.first, endExclusive)
+}
 
 public fun <T> List<T>.getUncheckedMut(index: Int): T = this[index]
 
-public fun <T> List<T>.getUncheckedMut(range: IntRange): List<T> =
-    (this as? MutableList<T>)?.subList(range.first, range.last + 1) ?: this.subList(range.first, range.last + 1).toMutableList()
+public fun <T> List<T>.getUncheckedMut(range: IntRange): MutableList<T> {
+    val endExclusive = if (range.last == Int.MAX_VALUE - 1) this.size else range.last + 1
+    return (this as? MutableList<T>)?.subList(range.first, endExclusive) ?: this.subList(range.first, endExclusive).toMutableList()
+}
 
 /**
  * Returns a raw pointer to the slice's buffer.
@@ -3789,3 +3795,21 @@ public fun Int.isOverlapping(other: Int): Boolean = this == other
 public fun IntRange.isInBounds(len: Int): Boolean = (this.first <= this.last + 1) && (this.last + 1 <= len)
 
 public fun IntRange.isOverlapping(other: IntRange): Boolean = (this.first < other.last + 1) && (other.first < this.last + 1)
+
+public fun List<UByte>.asAscii(): List<AsciiChar>? {
+    val out = ArrayList<AsciiChar>(this.size)
+    for (b in this) {
+        val ch = AsciiChar.fromU8(b) ?: return null
+        out.add(ch)
+    }
+    return out
+}
+
+public fun ByteArray.asAscii(): List<AsciiChar>? {
+    val out = ArrayList<AsciiChar>(this.size)
+    for (b in this) {
+        val ch = AsciiChar.fromU8(b.toUByte()) ?: return null
+        out.add(ch)
+    }
+    return out
+}

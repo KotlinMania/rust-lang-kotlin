@@ -8,18 +8,11 @@ import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.num.rotateLeft
 import io.github.kotlinmania.rustlang.core.num.toLe
 import io.github.kotlinmania.rustlang.core.num.wrappingAdd
-import io.github.kotlinmania.rustlang.core.option.Option
 import io.github.kotlinmania.rustlang.core.panicking.AssertKind
 import io.github.kotlinmania.rustlang.core.panicking.assertFailed
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.add
-import io.github.kotlinmania.rustlang.core.ptr.constptr.wrappingAdd
 import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.wrappingAdd
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.writeBytes
-import io.github.kotlinmania.rustlang.core.ptr.writeBytes
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.getUnchecked
 
@@ -61,9 +54,10 @@ public open class SipHasher13 internal constructor(
     public companion object {
         public operator fun invoke(
             hasher: Hasher<Sip13Rounds>,
-        ): SipHasher13 = SipHasher13(
-            hasherCtorArg = hasher,
-        )
+        ): SipHasher13 =
+            SipHasher13(
+                hasherCtorArg = hasher,
+            )
 
         /**
          * Creates a new `SipHasher13` with the two initial keys set to 0.
@@ -93,9 +87,10 @@ public open class SipHasher24 internal constructor(
     public companion object {
         public operator fun invoke(
             hasher: Hasher<Sip24Rounds>,
-        ): SipHasher24 = SipHasher24(
-            hasherCtorArg = hasher,
-        )
+        ): SipHasher24 =
+            SipHasher24(
+                hasherCtorArg = hasher,
+            )
     }
 }
 
@@ -229,7 +224,7 @@ public open class Hasher<S : Sip>(
         // This hasher works byte-wise, and `0xFF` cannot show up in a `String`,
         // so just hashing the one extra byte is enough to be prefix-free.
         this.write(s.encodeToByteArray().map { it.toUByte() }, cRoundsSFn)
-        this.writeU8(0xFFu.toUByte())
+        this.writeU8(0xFFu.toUByte(), cRoundsSFn)
     }
 
     public open fun finish(cRoundsSFn: (State) -> Unit, dRoundsSFn: (State) -> Unit): ULong {
@@ -241,6 +236,13 @@ public open class Hasher<S : Sip>(
         state.v2 = state.v2 xor 0xffuL
         dRoundsSFn(state)
         return state.v0 xor state.v1 xor state.v2 xor state.v3
+    }
+
+    /**
+     * Writes a single `UByte` into this hasher.
+     */
+    public open fun writeU8(i: UByte, cRoundsSFn: (State) -> Unit) {
+        this.write(listOf(i), cRoundsSFn)
     }
 
     public open fun clone(): Hasher<S> = Hasher<S>(k0 = this.k0, k1 = this.k1, length = this.length, state = this.state, tail = this.tail, ntail = this.ntail, marker = this.marker)
@@ -368,28 +370,37 @@ public fun u8to64Le(buf: List<UByte>, start: Int, len: Int): ULong {
     if (i + 3 < len) {
         // SAFETY: `i` cannot be greater than `len`, and the caller must guarantee
         // that the index start..start+len is in bounds.
-        out = (run {
-            if (false) {
-                check(start + i + sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32) <= buf.size)
-            }
-            val localStorageL1C0 = AddressableLocal(0.toUInt(), PrimitiveLayouts.U32)
-            val data by localStorageL1C0
-            copyNonoverlapping<UByte>(buf.asPtr().add(start + i, PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32), typeLayoutT = PrimitiveLayouts.U8)
-            data.toLe()
-        }).toULong()
+        out =
+            (
+                run {
+                    if (false) {
+                        check(start + i + sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32) <= buf.size)
+                    }
+                    val localStorageL1C0 = AddressableLocal(0.toUInt(), PrimitiveLayouts.U32)
+                    val data by localStorageL1C0
+                    copyNonoverlapping<UByte>(buf.asPtr().add(start + i, PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32), typeLayoutT = PrimitiveLayouts.U8)
+                    data.toLe()
+                }
+            ).toULong()
         i += 4
     }
     if (i + 1 < len) {
         // SAFETY: same as above.
-        out = out or (((run {
-            if (false) {
-                check(start + i + sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16) <= buf.size)
-            }
-            val localStorageL1C0 = AddressableLocal(0.toUShort(), PrimitiveLayouts.U16)
-            val data1 by localStorageL1C0
-            copyNonoverlapping<UByte>(buf.asPtr().add(start + i, PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16), typeLayoutT = PrimitiveLayouts.U8)
-            data1.toLe()
-        }).toULong()) shl (i * 8))
+        out = out or (
+            (
+                (
+                    run {
+                        if (false) {
+                            check(start + i + sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16) <= buf.size)
+                        }
+                        val localStorageL1C0 = AddressableLocal(0.toUShort(), PrimitiveLayouts.U16)
+                        val data1 by localStorageL1C0
+                        copyNonoverlapping<UByte>(buf.asPtr().add(start + i, PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16), typeLayoutT = PrimitiveLayouts.U8)
+                        data1.toLe()
+                    }
+                ).toULong()
+            ) shl (i * 8)
+        )
         i += 2
     }
     if (i < len) {
@@ -404,7 +415,7 @@ public fun u8to64Le(buf: List<UByte>, start: Int, len: Int): ULong {
                 val rightVal = matchVal.second
                 if (!(leftVal == rightVal)) {
                     val kind = AssertKind.Eq
-                    assertFailed(kind, leftVal, rightVal, Option.None())
+                    assertFailed(kind, leftVal, rightVal, null)
                 }
             }
         }
@@ -421,12 +432,12 @@ public interface Sip {
 public open class Sip13Rounds : Sip {
     public open fun clone(): Sip13Rounds = Sip13Rounds()
 
-    public override fun cRounds(state1: State) {
-        Companion.cRounds(state1)
+    public override fun cRounds(arg0: State) {
+        Companion.cRounds(arg0)
     }
 
-    public override fun dRounds(state1: State) {
-        Companion.dRounds(state1)
+    public override fun dRounds(arg0: State) {
+        Companion.dRounds(arg0)
     }
 
     public companion object {
@@ -519,12 +530,12 @@ public open class Sip13Rounds : Sip {
 public open class Sip24Rounds : Sip {
     public open fun clone(): Sip24Rounds = Sip24Rounds()
 
-    public override fun cRounds(state1: State) {
-        Companion.cRounds(state1)
+    public override fun cRounds(arg0: State) {
+        Companion.cRounds(arg0)
     }
 
-    public override fun dRounds(state1: State) {
-        Companion.dRounds(state1)
+    public override fun dRounds(arg0: State) {
+        Companion.dRounds(arg0)
     }
 
     public companion object {
