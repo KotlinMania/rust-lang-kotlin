@@ -300,7 +300,7 @@ public fun <T, U> chain(first: T, second: U): Chain<T, U> = Chain(first = first,
 public open class Take<T>(
     public var inner: T,
     public var len: ULong,
-    @set:kotlin.jvm.JvmName("assignLimitField") public var limit: ULong,
+    internal var limit: ULong,
 ) : SizeHint {
     public override fun lowerBound(): Int = minOf(this.inner.lowerBound().toULong(), this.limit).toInt()
 

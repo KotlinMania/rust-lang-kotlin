@@ -569,7 +569,7 @@ public sealed class IpAddr {
  * ```
  */
 public open class Ipv4Addr(
-    public var octets: UByteArray,
+    internal var octets: UByteArray,
 ) : Not<Ipv4Addr>,
     BitAndAssign<Ipv4Addr>,
     BitAnd<Ipv4Addr, Ipv4Addr>,
@@ -1380,7 +1380,7 @@ public open class Ipv4Addr(
  * ```
  */
 public open class Ipv6Addr(
-    public var octets: UByteArray,
+    internal var octets: UByteArray,
 ) : Not<Ipv6Addr>,
     BitAndAssign<Ipv6Addr>,
     BitAnd<Ipv6Addr, Ipv6Addr>,

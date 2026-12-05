@@ -62,7 +62,7 @@ public open class BorrowedBuf<T>(
     /**
      * The number of elements of `self.buf` that are known to be filled.
      */
-    public var filled: Int,
+    internal var filled: Int,
     /**
      * Whether the entire unfilled part of `self.buf` has explicitly been initialized.
      */
