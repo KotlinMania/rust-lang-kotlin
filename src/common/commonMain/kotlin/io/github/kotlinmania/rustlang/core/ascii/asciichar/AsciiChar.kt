@@ -35,8 +35,6 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asAscii
-import kotlin.experimental.and
-import kotlin.experimental.inv
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar.ReverseSolidus as Backslash
 
 // This uses the name `AsciiChar`, even though it's not exposed that way right now,

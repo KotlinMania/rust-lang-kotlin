@@ -10,13 +10,11 @@ import io.github.kotlinmania.rustlang.core.char.methods.isAscii
 import io.github.kotlinmania.rustlang.core.char.methods.makeAsciiLowercase
 import io.github.kotlinmania.rustlang.core.char.methods.makeAsciiUppercase
 import io.github.kotlinmania.rustlang.core.clone.CloneToUninit
-import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.clone.cloneToUninit
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.fmt.DebugList
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
@@ -38,7 +36,6 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.add
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asPtr
@@ -49,8 +46,6 @@ import io.github.kotlinmania.rustlang.core.str.fromUtf8Unchecked
 import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.rustlang.core.str.rustChars
 import io.github.kotlinmania.rustlang.core.str.validations.nextCodePoint
-import kotlin.experimental.and
-import kotlin.experimental.or
 
 // Implementation of [the WTF-8 encoding](https://wtf-8.codeberg.page/).
 //
@@ -511,7 +506,6 @@ public open class Wtf8 internal constructor(
                 matchVal != null && matchVal == 0xEDu.toUByte() -> Unit
                 // Might be a surrogate
                 matchVal != null && (matchVal.toByte()) >= (-0x40).toByte() -> {
-                    val b = matchVal
                     return Result.Ok<Unit, Utf8BoundaryError>(Unit)
                 }
                 matchVal != null -> {

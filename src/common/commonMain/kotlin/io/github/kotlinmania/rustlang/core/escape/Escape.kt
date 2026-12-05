@@ -5,7 +5,6 @@ import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.asStr
 import io.github.kotlinmania.rustlang.core.convert.num.from
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBackBy
 import io.github.kotlinmania.rustlang.core.iter.range.advanceBy
 import io.github.kotlinmania.rustlang.core.iter.range.next
@@ -18,8 +17,6 @@ import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asAscii
 import io.github.kotlinmania.rustlang.core.slice.getUnchecked
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 // Helper code for character escaping.
 

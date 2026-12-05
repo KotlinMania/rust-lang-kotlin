@@ -13,7 +13,6 @@ import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.fmt.precision
 import io.github.kotlinmania.rustlang.core.fmt.width
-import io.github.kotlinmania.rustlang.core.fmt.writeFmt
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
@@ -28,12 +27,8 @@ import io.github.kotlinmania.rustlang.core.ops.bit.BitOrAssign
 import io.github.kotlinmania.rustlang.core.ops.bit.Not
 import io.github.kotlinmania.rustlang.core.ops.bit.bitandAssign
 import io.github.kotlinmania.rustlang.core.ops.bit.bitorAssign
-import io.github.kotlinmania.rustlang.core.ptr.writeBytes
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitFirst
-import kotlin.experimental.and
-import kotlin.experimental.inv
-import kotlin.experimental.or
 
 /**
  * An IP address, either IPv4 or IPv6.
@@ -727,10 +722,7 @@ public open class Ipv4Addr(
             val matchVal = this.octets()
             when {
                 matchVal.size >= 1 && matchVal[0] == 10u.toUByte() -> true
-                matchVal.size >= 2 && matchVal[0] == 172u.toUByte() && matchVal[1] >= 16u.toUByte() && matchVal[1] <= 31u.toUByte() -> {
-                    val b = matchVal[1]
-                    true
-                }
+                matchVal.size >= 2 && matchVal[0] == 172u.toUByte() && matchVal[1] >= 16u.toUByte() && matchVal[1] <= 31u.toUByte() -> true
                 matchVal.size >= 2 && matchVal[0] == 192u.toUByte() && matchVal[1] == 168u.toUByte() -> true
                 else -> false
             }
@@ -1584,10 +1576,7 @@ public open class Ipv6Addr(
                     run {
                         val matchVal4 = this.segments()
                         when {
-                            matchVal4.size == 8 && matchVal4[0] == 0x2001u.toUShort() && matchVal4[1] < 0x200u.toUShort() -> {
-                                val b = matchVal4[1]
-                                true
-                            }
+                            matchVal4.size == 8 && matchVal4[0] == 0x2001u.toUShort() && matchVal4[1] < 0x200u.toUShort() -> true
                             else -> false
                         }
                     } &&
@@ -1610,10 +1599,7 @@ public open class Ipv6Addr(
                                 run {
                                     val matchVal7 = this.segments()
                                     when {
-                                        matchVal7.size == 8 && matchVal7[0] == 0x2001u.toUShort() && matchVal7[1] >= 0x20u.toUShort() && matchVal7[1] <= 0x3Fu.toUShort() -> {
-                                            val b1 = matchVal7[1]
-                                            true
-                                        }
+                                        matchVal7.size == 8 && matchVal7[0] == 0x2001u.toUShort() && matchVal7[1] >= 0x20u.toUShort() && matchVal7[1] <= 0x3Fu.toUShort() -> true
                                         else -> false
                                     }
                                 }
@@ -2427,11 +2413,8 @@ public open class Ipv6Addr(
  *             matchVal != null -> {
  *                 val s = matchVal
  *                 val snum = s.toUByte()
- *                 if (when (val matchVal1 = 0x0 or 0xF) {
- *                     else -> {
- *                         val snum1 = matchVal1
- *                         true
- *                     }
+ *                 if (when (0x0 or 0xF) {
+ *                     else -> true
  *                     else -> false
  *                 }) {
  *                     println("Reserved scope $snum")

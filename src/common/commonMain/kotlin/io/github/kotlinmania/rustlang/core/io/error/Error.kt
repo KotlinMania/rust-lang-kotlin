@@ -19,8 +19,6 @@ import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
 import io.github.kotlinmania.rustlang.core.mem.forget
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asMut
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.asRef
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
@@ -102,7 +100,7 @@ public open class Error(
         }
 
     public open fun intoCustomOwner(): io.github.kotlinmania.rustlang.core.result.Result<CustomOwner, Error> =
-        if (when (val matchVal = this.repr.data()) {
+        if (when (this.repr.data()) {
                 is ErrorData.Custom<*> -> true
                 else -> false
             }
@@ -1237,182 +1235,50 @@ public sealed class ErrorKind {
         public fun fromPrim(ek: UInt): ErrorKind? =
             run {
                 when {
-                    ek == (0.toUInt()) -> {
-                        val v = ek
-                        ErrorKind.NotFound
-                    }
-                    ek == (1.toUInt()) -> {
-                        val v1 = ek
-                        ErrorKind.PermissionDenied
-                    }
-                    ek == (2.toUInt()) -> {
-                        val v2 = ek
-                        ErrorKind.ConnectionRefused
-                    }
-                    ek == (3.toUInt()) -> {
-                        val v3 = ek
-                        ErrorKind.ConnectionReset
-                    }
-                    ek == (4.toUInt()) -> {
-                        val v4 = ek
-                        ErrorKind.HostUnreachable
-                    }
-                    ek == (5.toUInt()) -> {
-                        val v5 = ek
-                        ErrorKind.NetworkUnreachable
-                    }
-                    ek == (6.toUInt()) -> {
-                        val v6 = ek
-                        ErrorKind.ConnectionAborted
-                    }
-                    ek == (7.toUInt()) -> {
-                        val v7 = ek
-                        ErrorKind.NotConnected
-                    }
-                    ek == (8.toUInt()) -> {
-                        val v8 = ek
-                        ErrorKind.AddrInUse
-                    }
-                    ek == (9.toUInt()) -> {
-                        val v9 = ek
-                        ErrorKind.AddrNotAvailable
-                    }
-                    ek == (10.toUInt()) -> {
-                        val v10 = ek
-                        ErrorKind.NetworkDown
-                    }
-                    ek == (11.toUInt()) -> {
-                        val v11 = ek
-                        ErrorKind.BrokenPipe
-                    }
-                    ek == (12.toUInt()) -> {
-                        val v12 = ek
-                        ErrorKind.AlreadyExists
-                    }
-                    ek == (13.toUInt()) -> {
-                        val v13 = ek
-                        ErrorKind.WouldBlock
-                    }
-                    ek == (14.toUInt()) -> {
-                        val v14 = ek
-                        ErrorKind.NotADirectory
-                    }
-                    ek == (15.toUInt()) -> {
-                        val v15 = ek
-                        ErrorKind.IsADirectory
-                    }
-                    ek == (16.toUInt()) -> {
-                        val v16 = ek
-                        ErrorKind.DirectoryNotEmpty
-                    }
-                    ek == (17.toUInt()) -> {
-                        val v17 = ek
-                        ErrorKind.ReadOnlyFilesystem
-                    }
-                    ek == (18.toUInt()) -> {
-                        val v18 = ek
-                        ErrorKind.FilesystemLoop
-                    }
-                    ek == (19.toUInt()) -> {
-                        val v19 = ek
-                        ErrorKind.StaleNetworkFileHandle
-                    }
-                    ek == (20.toUInt()) -> {
-                        val v20 = ek
-                        ErrorKind.InvalidInput
-                    }
-                    ek == (21.toUInt()) -> {
-                        val v21 = ek
-                        ErrorKind.InvalidData
-                    }
-                    ek == (22.toUInt()) -> {
-                        val v22 = ek
-                        ErrorKind.TimedOut
-                    }
-                    ek == (23.toUInt()) -> {
-                        val v23 = ek
-                        ErrorKind.WriteZero
-                    }
-                    ek == (24.toUInt()) -> {
-                        val v24 = ek
-                        ErrorKind.StorageFull
-                    }
-                    ek == (25.toUInt()) -> {
-                        val v25 = ek
-                        ErrorKind.NotSeekable
-                    }
-                    ek == (26.toUInt()) -> {
-                        val v26 = ek
-                        ErrorKind.QuotaExceeded
-                    }
-                    ek == (27.toUInt()) -> {
-                        val v27 = ek
-                        ErrorKind.FileTooLarge
-                    }
-                    ek == (28.toUInt()) -> {
-                        val v28 = ek
-                        ErrorKind.ResourceBusy
-                    }
-                    ek == (29.toUInt()) -> {
-                        val v29 = ek
-                        ErrorKind.ExecutableFileBusy
-                    }
-                    ek == (30.toUInt()) -> {
-                        val v30 = ek
-                        ErrorKind.Deadlock
-                    }
-                    ek == (31.toUInt()) -> {
-                        val v31 = ek
-                        ErrorKind.CrossesDevices
-                    }
-                    ek == (32.toUInt()) -> {
-                        val v32 = ek
-                        ErrorKind.TooManyLinks
-                    }
-                    ek == (33.toUInt()) -> {
-                        val v33 = ek
-                        ErrorKind.InvalidFilename
-                    }
-                    ek == (34.toUInt()) -> {
-                        val v34 = ek
-                        ErrorKind.ArgumentListTooLong
-                    }
-                    ek == (35.toUInt()) -> {
-                        val v35 = ek
-                        ErrorKind.Interrupted
-                    }
-                    ek == (42.toUInt()) -> {
-                        val v36 = ek
-                        ErrorKind.Other
-                    }
-                    ek == (37.toUInt()) -> {
-                        val v37 = ek
-                        ErrorKind.UnexpectedEof
-                    }
-                    ek == (36.toUInt()) -> {
-                        val v38 = ek
-                        ErrorKind.Unsupported
-                    }
-                    ek == (38.toUInt()) -> {
-                        val v39 = ek
-                        ErrorKind.OutOfMemory
-                    }
-                    ek == (39.toUInt()) -> {
-                        val v40 = ek
-                        ErrorKind.InProgress
-                    }
-                    ek == (40.toUInt()) -> {
-                        val v41 = ek
-                        ErrorKind.TooManyOpenFiles
-                    }
-                    ek == (41.toUInt()) -> {
-                        val v42 = ek
-                        ErrorKind.InputOutputError
-                    }
-                    ek == (43.toUInt()) -> {
-                        val v43 = ek
-                        ErrorKind.Uncategorized
-                    }
+                    ek == (0.toUInt()) -> ErrorKind.NotFound
+                    ek == (1.toUInt()) -> ErrorKind.PermissionDenied
+                    ek == (2.toUInt()) -> ErrorKind.ConnectionRefused
+                    ek == (3.toUInt()) -> ErrorKind.ConnectionReset
+                    ek == (4.toUInt()) -> ErrorKind.HostUnreachable
+                    ek == (5.toUInt()) -> ErrorKind.NetworkUnreachable
+                    ek == (6.toUInt()) -> ErrorKind.ConnectionAborted
+                    ek == (7.toUInt()) -> ErrorKind.NotConnected
+                    ek == (8.toUInt()) -> ErrorKind.AddrInUse
+                    ek == (9.toUInt()) -> ErrorKind.AddrNotAvailable
+                    ek == (10.toUInt()) -> ErrorKind.NetworkDown
+                    ek == (11.toUInt()) -> ErrorKind.BrokenPipe
+                    ek == (12.toUInt()) -> ErrorKind.AlreadyExists
+                    ek == (13.toUInt()) -> ErrorKind.WouldBlock
+                    ek == (14.toUInt()) -> ErrorKind.NotADirectory
+                    ek == (15.toUInt()) -> ErrorKind.IsADirectory
+                    ek == (16.toUInt()) -> ErrorKind.DirectoryNotEmpty
+                    ek == (17.toUInt()) -> ErrorKind.ReadOnlyFilesystem
+                    ek == (18.toUInt()) -> ErrorKind.FilesystemLoop
+                    ek == (19.toUInt()) -> ErrorKind.StaleNetworkFileHandle
+                    ek == (20.toUInt()) -> ErrorKind.InvalidInput
+                    ek == (21.toUInt()) -> ErrorKind.InvalidData
+                    ek == (22.toUInt()) -> ErrorKind.TimedOut
+                    ek == (23.toUInt()) -> ErrorKind.WriteZero
+                    ek == (24.toUInt()) -> ErrorKind.StorageFull
+                    ek == (25.toUInt()) -> ErrorKind.NotSeekable
+                    ek == (26.toUInt()) -> ErrorKind.QuotaExceeded
+                    ek == (27.toUInt()) -> ErrorKind.FileTooLarge
+                    ek == (28.toUInt()) -> ErrorKind.ResourceBusy
+                    ek == (29.toUInt()) -> ErrorKind.ExecutableFileBusy
+                    ek == (30.toUInt()) -> ErrorKind.Deadlock
+                    ek == (31.toUInt()) -> ErrorKind.CrossesDevices
+                    ek == (32.toUInt()) -> ErrorKind.TooManyLinks
+                    ek == (33.toUInt()) -> ErrorKind.InvalidFilename
+                    ek == (34.toUInt()) -> ErrorKind.ArgumentListTooLong
+                    ek == (35.toUInt()) -> ErrorKind.Interrupted
+                    ek == (42.toUInt()) -> ErrorKind.Other
+                    ek == (37.toUInt()) -> ErrorKind.UnexpectedEof
+                    ek == (36.toUInt()) -> ErrorKind.Unsupported
+                    ek == (38.toUInt()) -> ErrorKind.OutOfMemory
+                    ek == (39.toUInt()) -> ErrorKind.InProgress
+                    ek == (40.toUInt()) -> ErrorKind.TooManyOpenFiles
+                    ek == (41.toUInt()) -> ErrorKind.InputOutputError
+                    ek == (43.toUInt()) -> ErrorKind.Uncategorized
                     else -> null
                 }
             }

@@ -1,7 +1,6 @@
 // port-lint: source range.rs
 package io.github.kotlinmania.rustlang.core.range
 
-import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.iter.range.Step

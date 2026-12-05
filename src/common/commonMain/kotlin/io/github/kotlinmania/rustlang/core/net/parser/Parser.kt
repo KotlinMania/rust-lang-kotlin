@@ -17,7 +17,6 @@ import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedMul
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitFirst
-import kotlin.experimental.or
 import io.github.kotlinmania.rustlang.core.num.checkedAdd as coreNumCheckedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedMul as coreNumCheckedMul
 
@@ -206,7 +205,7 @@ public open class Parser(
     public open fun readIpv4Addr(): Ipv4Addr? {
         return this.readAtomically(
             closure6@{ p ->
-                var groups = MutableList(4) { 0u.toUByte() }
+                val groups = MutableList(4) { 0u.toUByte() }
                 for (i in groups.indices) {
                     groups[i] = (
                         p.readSeparator('.', i, { p1 ->
@@ -276,7 +275,7 @@ public open class Parser(
             closure9@{ p ->
                 // Read the front part of the address; either the whole thing, or up
                 // to the first ::
-                var head = MutableList(8) { 0u.toUShort() }
+                val head = MutableList(8) { 0u.toUShort() }
                 val (headSize, headIpv4) = readGroups(p, head)
                 if (headSize == 8) {
                     return@closure9 Ipv6Addr.from(head.toUShortArray())
@@ -291,7 +290,7 @@ public open class Parser(
                 (p.readGivenChar(':') ?: return@closure9 null)
                 // Read the back part of the address. The :: must contain at least one
                 // set of zeroes, so our max length is 7.
-                var tail = MutableList(7) { 0u.toUShort() }
+                val tail = MutableList(7) { 0u.toUShort() }
                 val limit = 8 - (headSize + 1)
                 val (tailSize, _) = readGroups(p, tail.subList(0, limit))
                 // Concat the head and tail of the IP address

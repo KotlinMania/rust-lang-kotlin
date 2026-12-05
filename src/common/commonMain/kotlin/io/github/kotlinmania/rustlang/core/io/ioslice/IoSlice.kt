@@ -44,7 +44,7 @@ public open class IoSliceMut(
      * ```kotlin
      * import std.io.IoSliceMut
      *
-     * var data = MutableList(8) { 1 }
+     * val data = MutableList(8) { 1 }
      * var buf = IoSliceMut.new(data)
      * // Mark 3 bytes as read.
      * buf.advance(3)
@@ -111,9 +111,9 @@ public open class IoSliceMut(
          * ```kotlin
          * import std.io.IoSliceMut
          *
-         * var buf1 = MutableList(8) { 1 }
-         * var buf2 = MutableList(16) { 2 }
-         * var buf3 = MutableList(8) { 3 }
+         * val buf1 = MutableList(8) { 1 }
+         * val buf2 = MutableList(16) { 2 }
+         * val buf3 = MutableList(8) { 3 }
          * var bufs = listOf(IoSliceMut.new(buf1), IoSliceMut.new(buf2), IoSliceMut.new(buf3))
          * // Mark 10 bytes as read.
          * IoSliceMut.advanceSlices(bufs, 10)

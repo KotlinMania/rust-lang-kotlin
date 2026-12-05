@@ -15,17 +15,11 @@ import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
 import io.github.kotlinmania.rustlang.core.panicking.AssertKind
 import io.github.kotlinmania.rustlang.core.panicking.assertFailed
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.addr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
-import io.github.kotlinmania.rustlang.core.ptr.constptr.wrappingAdd
-import io.github.kotlinmania.rustlang.core.ptr.constptr.wrappingByteSub
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.addr
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.wrappingAdd
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.wrappingByteSub
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
-import io.github.kotlinmania.rustlang.core.ptr.withoutProvenance
-import io.github.kotlinmania.rustlang.core.result.Result
 
 // This is a densely packed error representation which is used on targets with
 // 64-bit pointers.
@@ -240,7 +234,7 @@ public open class Repr internal constructor(
             val res = Repr(ptr, Unit)
             if (false) {
                 check(
-                    when (val matchVal1 = res.data()) {
+                    when (res.data()) {
                         is ErrorData.Custom<*> -> true
                         else -> false
                     },
@@ -259,10 +253,7 @@ public open class Repr internal constructor(
                     run {
                         val matchVal = res.data()
                         when {
-                            matchVal is ErrorData.Os<*> && matchVal.value == code -> {
-                                val (c) = matchVal as ErrorData.Os<Custom>
-                                true
-                            }
+                            matchVal is ErrorData.Os<*> && matchVal.value == code -> true
                             else -> false
                         }
                     },
@@ -281,10 +272,7 @@ public open class Repr internal constructor(
                     run {
                         val matchVal = res.data()
                         when {
-                            matchVal is ErrorData.Simple<*> && matchVal.value == kind -> {
-                                val (k) = matchVal as ErrorData.Simple<Custom>
-                                true
-                            }
+                            matchVal is ErrorData.Simple<*> && matchVal.value == kind -> true
                             else -> false
                         }
                     },

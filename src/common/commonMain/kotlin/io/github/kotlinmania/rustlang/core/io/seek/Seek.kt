@@ -1,7 +1,6 @@
 // port-lint: source io/seek.rs
 package io.github.kotlinmania.rustlang.core.io.seek
 
-import io.github.kotlinmania.rustlang.core.error.Error
 import io.github.kotlinmania.rustlang.core.io.error.Result
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 

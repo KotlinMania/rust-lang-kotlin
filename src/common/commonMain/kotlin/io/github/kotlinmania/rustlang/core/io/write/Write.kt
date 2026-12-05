@@ -213,19 +213,16 @@ public interface Write<T> {
                 val matchVal = this.write(buf1)
                 when {
                     matchVal is RustResult.Ok<*, *> && matchVal.okValue() == 0 -> {
-                        val okValueVal = matchVal.okValue()
                         return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
                     }
                     matchVal is RustResult.Ok<*, *> -> {
                         val n = matchVal.okValue()
                         buf1 = ((buf1).subList(n, (buf1).size))
                     }
-                    matchVal is RustResult.Err<*, *> && matchVal.errValue().isInterrupted() -> {
-                        val e = matchVal.errValue()
-                    }
+                    matchVal is RustResult.Err<*, *> && matchVal.errValue().isInterrupted() -> {}
                     else -> {
-                        val e1 = matchVal.errValue()
-                        return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(e1)
+                        val e = matchVal.errValue()
+                        return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
                     }
                 }
             }
@@ -268,7 +265,7 @@ public interface Write<T> {
      *
      * @feature(writeAllVectored)
      * public fun doctestEntry(): Result<Unit> {
-     *     var writer = mutableListOf()
+     *     val writer = mutableListOf()
      *     val bufs = listOf(IoSlice.new(listOf(1)), IoSlice.new(listOf(2, 3)), IoSlice.new(listOf(4, 5, 6)))
      *     writer.writeAllVectored(bufs).getOrElse { return Result.failure(it) }
      *     // Note: the contents of `bufs` is now undefined, see the Notes section.
@@ -286,19 +283,16 @@ public interface Write<T> {
                 val matchVal = this.writeVectored(bufs)
                 when {
                     matchVal is RustResult.Ok<*, *> && matchVal.okValue() == 0 -> {
-                        val okValueVal = matchVal.okValue()
                         return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
                     }
                     matchVal is RustResult.Ok<*, *> -> {
                         val n = matchVal.okValue()
                         IoSlice.advanceSlices(bufs, n)
                     }
-                    matchVal is RustResult.Err<*, *> && matchVal.errValue().isInterrupted() -> {
-                        val e = matchVal.errValue()
-                    }
+                    matchVal is RustResult.Err<*, *> && matchVal.errValue().isInterrupted() -> {}
                     else -> {
-                        val e1 = matchVal.errValue()
-                        return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(e1)
+                        val e = matchVal.errValue()
+                        return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
                     }
                 }
             }
