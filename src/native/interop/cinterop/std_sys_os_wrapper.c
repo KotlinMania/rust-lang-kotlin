@@ -28,3 +28,15 @@ int64_t kmStdOsCurrentThreadId(void) {
 void kmStdOsSleepNanos(int64_t secs, int32_t nanos) {
     km_std_os_sleep_nanos_impl(secs, nanos);
 }
+
+char* kmStdOsGetEnv(const char* name) {
+    return km_std_os_getenv_impl(name);
+}
+
+uint8_t* kmStdOsReadFile(const char* path, int64_t* outLen, int32_t* outErrno) {
+    return km_std_os_read_file_impl(path, outLen, outErrno);
+}
+
+void kmStdOsFreeBuf(void* buf) {
+    km_std_os_free_buf_impl(buf);
+}

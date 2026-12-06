@@ -12,7 +12,7 @@ import io.github.kotlinmania.rustlang.core.io.error.osfunctions.decodeErrorKind
 import io.github.kotlinmania.rustlang.core.io.error.osfunctions.formatOsError
 import io.github.kotlinmania.rustlang.core.io.error.osfunctions.isInterrupted
 import io.github.kotlinmania.rustlang.core.io.error.osfunctions.setFunctions
-import io.github.kotlinmania.rustlang.core.io.error.reprbitpacked.Repr
+import io.github.kotlinmania.rustlang.core.io.error.reprunpacked.Repr
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
@@ -463,6 +463,11 @@ public open class Error(
          * str>(kind: ErrorKind)` in the future, when const generics allow that.
          */
         public fun fromStaticMessage(msg: SimpleMessage): Error = Error(repr = Repr.newSimpleMessage(msg))
+
+        /**
+         * Creates a new instance of an [Error] from a particular OS error code.
+         */
+        public fun fromRawOsError(code: RawOsError): Error = Error(repr = Repr.newOs(code))
 
         /**
          * # Safety

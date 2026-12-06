@@ -14,6 +14,9 @@ void kmStdOsMonotonicNow(int64_t* outSec, int32_t* outNsec);
 void kmStdOsRealtimeNow(int64_t* outSec, int32_t* outNsec);
 int64_t kmStdOsCurrentThreadId(void);
 void kmStdOsSleepNanos(int64_t secs, int32_t nanos);
+char* kmStdOsGetEnv(const char* name);
+uint8_t* kmStdOsReadFile(const char* path, int64_t* outLen, int32_t* outErrno);
+void kmStdOsFreeBuf(void* buf);
 
 #ifdef __cplusplus
 }

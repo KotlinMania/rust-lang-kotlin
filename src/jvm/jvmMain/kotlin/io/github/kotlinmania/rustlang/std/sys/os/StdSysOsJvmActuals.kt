@@ -6,6 +6,8 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU64
+import io.github.kotlinmania.rustlang.core.io.error.Error
+import io.github.kotlinmania.rustlang.core.result.Result
 
 internal object StdSysOsJniBridge {
     init {
@@ -45,6 +47,15 @@ internal object StdSysOsJniBridge {
         secs: Long,
         nanos: Int,
     )
+
+    @JvmStatic
+    external fun kmStdOsGetEnv(name: String): String?
+
+    @JvmStatic
+    external fun kmStdOsReadFile(
+        path: String,
+        outErrno: IntArray,
+    ): ByteArray?
 }
 
 internal actual fun stdOsFutexWait(
@@ -84,4 +95,15 @@ internal actual fun stdOsSleepNanos(
     nanos: Int,
 ) {
     StdSysOsJniBridge.kmStdOsSleepNanos(secs, nanos)
+}
+
+internal actual fun stdOsGetEnv(name: String): String? = StdSysOsJniBridge.kmStdOsGetEnv(name)
+
+internal actual fun stdOsReadFile(path: String): Result<List<UByte>, Error> {
+    val outErrno = IntArray(1)
+    val bytes =
+        StdSysOsJniBridge.kmStdOsReadFile(path, outErrno)
+            ?: return Result.Err(Error.fromRawOsError(outErrno[0]))
+    val list = List(bytes.size) { idx -> bytes[idx].toUByte() }
+    return Result.Ok(list)
 }

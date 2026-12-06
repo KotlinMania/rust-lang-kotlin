@@ -2,6 +2,8 @@
 package io.github.kotlinmania.rustlang.std.sys.os
 
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAtomicLoadU32
+import io.github.kotlinmania.rustlang.core.io.error.Error
+import io.github.kotlinmania.rustlang.core.result.Result
 import kotlin.time.Clock
 import kotlin.time.TimeSource
 
@@ -59,3 +61,17 @@ internal actual fun stdOsSleepNanos(
         }
     }
 }
+
+internal actual fun stdOsGetEnv(name: String): String? =
+    if (name.isEmpty()) {
+        null
+    } else {
+        null
+    }
+
+internal actual fun stdOsReadFile(path: String): Result<List<UByte>, Error> =
+    if (path.isEmpty()) {
+        Result.Err(Error.UNSUPPORTED_PLATFORM)
+    } else {
+        Result.Err(Error.UNSUPPORTED_PLATFORM)
+    }
