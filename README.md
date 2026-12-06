@@ -26,13 +26,13 @@ JVM-only or third-party Java dependencies in common code.
 
 ## Status
 
-Version `0.3.2` publishes `core`, `alloc` (`Vec`, `Box`, `Rc`/`Weak`, `Arc`/`Weak`, `CString`),
+Version `0.3.3` publishes `core`, `alloc` (`Vec`, `Box`, `Rc`/`Weak`, `Arc`/`Weak`, `CString`),
 `core.fmt` (`Formatter`, `DebugStruct`, `DebugTuple`, `DebugList`, `DebugSet`, `DebugMap`, `Error`),
 `core.future` / `core.task` (`Future`, `Context`, `Poll`, `Waker`, `LocalWaker`, `RawWaker`),
 `core.time` / `std.time` (`Duration`, `Instant`, `SystemTime`), and `std.sync` (`OnceLock`,
 `LazyLock`, `Mutex`, `RwLock`, `Condvar`, `Barrier`) with the 17-target `KmCore` + `StdSysOs` FFI PAL
 (zero external dependencies beyond `kotlin-stdlib`) to Maven Central as
-`io.github.kotlinmania:rust-lang-kotlin:0.3.2`. It passes all 17 KotlinMania targets, Android
+`io.github.kotlinmania:rust-lang-kotlin:0.3.3`. It passes all 17 KotlinMania targets, Android
 emulator device tests, JNI/N-API/cinterop FFI tests, and Debug/Release Swift Export tests.
 
 Additional `std`, `core_arch`, `core_simd`, `compiler_builtins`, `libm`, `std_detect`,
@@ -50,7 +50,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.kotlinmania:rust-lang-kotlin:0.3.2")
+    implementation("io.github.kotlinmania:rust-lang-kotlin:0.3.3")
 }
 ```
 
@@ -62,7 +62,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'io.github.kotlinmania:rust-lang-kotlin:0.3.2'
+    implementation 'io.github.kotlinmania:rust-lang-kotlin:0.3.3'
 }
 ```
 
@@ -72,7 +72,7 @@ dependencies {
 <dependency>
     <groupId>io.github.kotlinmania</groupId>
     <artifactId>rust-lang-kotlin</artifactId>
-    <version>0.3.2</version>
+    <version>0.3.3</version>
 </dependency>
 ```
 

@@ -554,4 +554,103 @@ static void km_std_os_sleep_nanos_impl(int64_t secs, int32_t nanos) {
 
 #endif
 
+#include <errno.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static char* km_std_os_getenv_impl(const char* name) {
+    if (name == NULL) {
+        return NULL;
+    }
+#ifdef _MSC_VER
+    char* val = NULL;
+    size_t len = 0;
+    if (_dupenv_s(&val, &len, name) != 0 || val == NULL) {
+        return NULL;
+    }
+    return val;
+#else
+    const char* val = getenv(name);
+    if (val == NULL) {
+        return NULL;
+    }
+    size_t len = strlen(val) + 1U;
+    char* copy = (char*)malloc(len);
+    if (copy == NULL) {
+        return NULL;
+    }
+    memcpy(copy, val, len);
+    return copy;
+#endif
+}
+
+static uint8_t* km_std_os_read_file_impl(const char* path, int64_t* outLen, int32_t* outErrno) {
+    *outLen = 0;
+    *outErrno = 0;
+    if (path == NULL) {
+        *outErrno = EINVAL;
+        return NULL;
+    }
+#ifdef _MSC_VER
+    FILE* f = NULL;
+    if (fopen_s(&f, path, "rb") != 0 || f == NULL) {
+        *outErrno = errno != 0 ? errno : EIO;
+        return NULL;
+    }
+#else
+    FILE* f = fopen(path, "rb");
+    if (f == NULL) {
+        *outErrno = errno != 0 ? errno : EIO;
+        return NULL;
+    }
+#endif
+    size_t cap = 4096U;
+    size_t len = 0U;
+    uint8_t* buf = (uint8_t*)malloc(cap);
+    if (buf == NULL) {
+        *outErrno = errno != 0 ? errno : ENOMEM;
+        fclose(f);
+        return NULL;
+    }
+    while (1) {
+        if (len == cap) {
+            size_t nextCap = cap * 2U;
+            if (nextCap <= cap) {
+                *outErrno = ENOMEM;
+                free(buf);
+                fclose(f);
+                return NULL;
+            }
+            uint8_t* nextBuf = (uint8_t*)realloc(buf, nextCap);
+            if (nextBuf == NULL) {
+                *outErrno = errno != 0 ? errno : ENOMEM;
+                free(buf);
+                fclose(f);
+                return NULL;
+            }
+            buf = nextBuf;
+            cap = nextCap;
+        }
+        size_t n = fread(buf + len, 1U, cap - len, f);
+        len += n;
+        if (n == 0U) {
+            if (ferror(f)) {
+                *outErrno = errno != 0 ? errno : EIO;
+                free(buf);
+                fclose(f);
+                return NULL;
+            }
+            break;
+        }
+    }
+    fclose(f);
+    *outLen = (int64_t)len;
+    return buf;
+}
+
+static void km_std_os_free_buf_impl(void* buf) {
+    free(buf);
+}
+
 #endif

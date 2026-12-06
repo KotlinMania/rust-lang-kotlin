@@ -44,3 +44,73 @@ JNIEXPORT void JNICALL KM_OS_JNI_FN(kmStdOsSleepNanos)(JNIEnv* env, jclass clazz
     (void)env; (void)clazz;
     km_std_os_sleep_nanos_impl((int64_t)secs, (int32_t)nanos);
 }
+
+JNIEXPORT jstring JNICALL KM_OS_JNI_FN(kmStdOsGetEnv)(JNIEnv* env, jclass clazz, jstring name) {
+    (void)clazz;
+    if (name == NULL) {
+        return NULL;
+    }
+    const char* cName = (*env)->GetStringUTFChars(env, name, NULL);
+    if (cName == NULL) {
+        return NULL;
+    }
+    char* val = km_std_os_getenv_impl(cName);
+    (*env)->ReleaseStringUTFChars(env, name, cName);
+    if (val == NULL) {
+        return NULL;
+    }
+    jstring result = (*env)->NewStringUTF(env, val);
+    km_std_os_free_buf_impl(val);
+    return result;
+}
+
+JNIEXPORT jbyteArray JNICALL KM_OS_JNI_FN(kmStdOsReadFile)(JNIEnv* env, jclass clazz, jstring path, jintArray outErrno) {
+    (void)clazz;
+    jint errCode = (jint)EINVAL;
+    if (path == NULL) {
+        if (outErrno != NULL) {
+            (*env)->SetIntArrayRegion(env, outErrno, 0, 1, &errCode);
+        }
+        return NULL;
+    }
+    const char* cPath = (*env)->GetStringUTFChars(env, path, NULL);
+    if (cPath == NULL) {
+        if (outErrno != NULL) {
+            (*env)->SetIntArrayRegion(env, outErrno, 0, 1, &errCode);
+        }
+        return NULL;
+    }
+    int64_t len = 0;
+    int32_t err = 0;
+    uint8_t* buf = km_std_os_read_file_impl(cPath, &len, &err);
+    (*env)->ReleaseStringUTFChars(env, path, cPath);
+    if (buf == NULL) {
+        errCode = (jint)err;
+        if (outErrno != NULL) {
+            (*env)->SetIntArrayRegion(env, outErrno, 0, 1, &errCode);
+        }
+        return NULL;
+    }
+    if (len > (int64_t)INT32_MAX) {
+        km_std_os_free_buf_impl(buf);
+        errCode = (jint)ENOMEM;
+        if (outErrno != NULL) {
+            (*env)->SetIntArrayRegion(env, outErrno, 0, 1, &errCode);
+        }
+        return NULL;
+    }
+    jbyteArray arr = (*env)->NewByteArray(env, (jsize)len);
+    if (arr == NULL) {
+        km_std_os_free_buf_impl(buf);
+        errCode = (jint)ENOMEM;
+        if (outErrno != NULL) {
+            (*env)->SetIntArrayRegion(env, outErrno, 0, 1, &errCode);
+        }
+        return NULL;
+    }
+    if (len > 0) {
+        (*env)->SetByteArrayRegion(env, arr, 0, (jsize)len, (const jbyte*)buf);
+    }
+    km_std_os_free_buf_impl(buf);
+    return arr;
+}

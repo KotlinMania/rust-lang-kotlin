@@ -2023,6 +2023,8 @@ public fun unwrapFailed(): Nothing = panic("called `Option::unwrap()` on a `None
 // This is a separate function to reduce the code size of .expect() itself.
 public fun expectFailed(msg: String): Nothing = panicDisplay(msg)
 
+public fun <T : Any> T?.expect(msg: String): T = this ?: expectFailed(msg)
+
 /**
  * Converts from `Option<T>` to `Option<T>`.
  *

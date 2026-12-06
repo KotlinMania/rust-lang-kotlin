@@ -1,6 +1,9 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.std.sys.os
 
+import io.github.kotlinmania.rustlang.core.io.error.Error
+import io.github.kotlinmania.rustlang.core.result.Result
+
 internal data class OsTimestamp(
     val secs: Long,
     val nsecs: Int,
@@ -26,3 +29,7 @@ internal expect fun stdOsSleepNanos(
     secs: Long,
     nanos: Int,
 )
+
+internal expect fun stdOsGetEnv(name: String): String?
+
+internal expect fun stdOsReadFile(path: String): Result<List<UByte>, Error>
