@@ -2,11 +2,28 @@
 // port-lint: source ops/range.rs
 package io.github.kotlinmania.rustlang.core.ops.range
 
+import io.github.kotlinmania.rustlang.core.iter.range.Step
 import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.ops.range.Bound.Excluded
 import io.github.kotlinmania.rustlang.core.ops.range.Bound.Included
 import io.github.kotlinmania.rustlang.core.ops.range.Bound.Unbounded
 import io.github.kotlinmania.rustlang.core.result.Result
+
+@Suppress("UNCHECKED_CAST")
+private fun <Idx> stepRangeForward(cur: Idx): Idx? =
+    when (cur) {
+        is Int -> if (cur < Int.MAX_VALUE) (cur + 1) as Idx else null
+        is Long -> if (cur < Long.MAX_VALUE) (cur + 1L) as Idx else null
+        is Short -> if (cur < Short.MAX_VALUE) (cur + 1).toShort() as Idx else null
+        is Byte -> if (cur < Byte.MAX_VALUE) (cur + 1).toByte() as Idx else null
+        is UInt -> if (cur < UInt.MAX_VALUE) (cur + 1u) as Idx else null
+        is ULong -> if (cur < ULong.MAX_VALUE) (cur + 1uL) as Idx else null
+        is UShort -> if (cur < UShort.MAX_VALUE) (cur + 1u).toUShort() as Idx else null
+        is UByte -> if (cur < UByte.MAX_VALUE) (cur + 1u).toUByte() as Idx else null
+        is Char -> if (cur < Char.MAX_VALUE) (cur.code + 1).toChar() as Idx else null
+        is Step<*> -> (cur as Step<Idx>).forwardChecked(cur, 1)
+        else -> throw UnsupportedOperationException("Range iteration requires an integer, Char, or Step type, got ${cur?.let { it::class }}")
+    }
 
 /**
  * An unbounded range (`..`).
@@ -46,6 +63,10 @@ import io.github.kotlinmania.rustlang.core.result.Result
  */
 public open class RangeFull {
     public open fun clone(): RangeFull = RangeFull()
+
+    public override fun equals(other: Any?): Boolean = other is RangeFull
+
+    public override fun hashCode(): Int = 0
 
     public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> =
         run {
@@ -98,8 +119,36 @@ public open class Range<Idx>(
      * The upper bound of the range (exclusive).
      */
     public var end: Idx,
-) {
+) : Iterable<Idx> {
     public open fun clone(): Range<Idx> = Range(start, end)
+
+    public override fun equals(other: Any?): Boolean =
+        other is Range<*> && this.start == other.start && this.end == other.end
+
+    public override fun hashCode(): Int =
+        31 * (this.start?.hashCode() ?: 0) + (this.end?.hashCode() ?: 0)
+
+    public override fun iterator(): Iterator<Idx> {
+        val endBound = this.end
+        return object : Iterator<Idx> {
+            private var cur: Idx = this@Range.start
+            private var done: Boolean = !cmpLt(this@Range.start, endBound)
+
+            override fun hasNext(): Boolean = !done
+
+            override fun next(): Idx {
+                if (done) throw NoSuchElementException("Range iterator exhausted")
+                val value = cur
+                val nextVal = stepRangeForward(value)
+                if (nextVal == null || !cmpLt(nextVal, endBound)) {
+                    done = true
+                } else {
+                    cur = nextVal
+                }
+                return value
+            }
+        }
+    }
 
     public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> {
         fmt.append(this.start)
@@ -196,6 +245,11 @@ public open class RangeFrom<Idx>(
 ) {
     public open fun clone(): RangeFrom<Idx> = RangeFrom(start)
 
+    public override fun equals(other: Any?): Boolean =
+        other is RangeFrom<*> && this.start == other.start
+
+    public override fun hashCode(): Int = this.start?.hashCode() ?: 0
+
     public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> {
         fmt.append(this.start)
         fmt.append("..")
@@ -267,6 +321,11 @@ public open class RangeTo<Idx>(
     public var end: Idx,
 ) {
     public open fun clone(): RangeTo<Idx> = RangeTo(end)
+
+    public override fun equals(other: Any?): Boolean =
+        other is RangeTo<*> && this.end == other.end
+
+    public override fun hashCode(): Int = this.end?.hashCode() ?: 0
 
     public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> {
         fmt.append("..")
@@ -347,11 +406,51 @@ public open class RangeInclusive<Idx>(
     //
     // This is required to support PartialEq and Hash without a PartialOrd bound or specialization.
     public var exhausted: Boolean,
-) {
+) : Iterable<Idx> {
     internal var start: Idx = start
     internal var end: Idx = end
 
     public open fun clone(): RangeInclusive<Idx> = RangeInclusive(start, end, exhausted)
+
+    public override fun equals(other: Any?): Boolean =
+        other is RangeInclusive<*> &&
+            this.start == other.start &&
+            this.end == other.end &&
+            this.exhausted == other.exhausted
+
+    public override fun hashCode(): Int {
+        var result = this.start?.hashCode() ?: 0
+        result = 31 * result + (this.end?.hashCode() ?: 0)
+        result = 31 * result + this.exhausted.hashCode()
+        return result
+    }
+
+    public override fun iterator(): Iterator<Idx> {
+        val endBound = this.end
+        val initiallyEmpty = this.exhausted || !cmpLe(this.start, endBound)
+        return object : Iterator<Idx> {
+            private var cur: Idx = this@RangeInclusive.start
+            private var done: Boolean = initiallyEmpty
+
+            override fun hasNext(): Boolean = !done
+
+            override fun next(): Idx {
+                if (done) throw NoSuchElementException("RangeInclusive iterator exhausted")
+                val value = cur
+                if (value == endBound) {
+                    done = true
+                } else {
+                    val nextVal = stepRangeForward(value)
+                    if (nextVal == null || !cmpLe(nextVal, endBound)) {
+                        done = true
+                    } else {
+                        cur = nextVal
+                    }
+                }
+                return value
+            }
+        }
+    }
 
     /**
      * Returns the lower bound of the range (inclusive).
@@ -568,6 +667,11 @@ public open class RangeToInclusive<Idx>(
     public var end: Idx,
 ) {
     public open fun clone(): RangeToInclusive<Idx> = RangeToInclusive(end)
+
+    public override fun equals(other: Any?): Boolean =
+        other is RangeToInclusive<*> && this.end == other.end
+
+    public override fun hashCode(): Int = this.end?.hashCode() ?: 0
 
     public open fun fmt(fmt: StringBuilder): Result<Unit, Unit> {
         fmt.append("..=")

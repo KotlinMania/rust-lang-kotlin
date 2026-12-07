@@ -558,6 +558,11 @@ public open class Box<T, A : Allocator> internal constructor(
          *
          * [memory layout]: self#memory-layout
          */
+        public fun <T> from(
+            value: T,
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+        ): Box<T, Global> = newIn(value, Global(), typeLayoutT)
+
         public fun <T, A : Allocator> newIn(x: T, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Box<T, A> {
             val boxed = Box.newUninitIn<T, A>(alloc, typeLayoutT)
             return Box.write(boxed, x, typeLayoutT)
@@ -611,13 +616,19 @@ public open class Box<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <T, A : Allocator> newUninitIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Box<MaybeUninit<T>, A> {
-            val layout = Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
-            return when (val matchVal = Box.tryNewUninitIn<T, A>(alloc, typeLayoutT)) {
+        public fun <T, A : Allocator> newUninitIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Box<MaybeUninit<T>, A> =
+            when (val matchVal = Box.tryNewUninitIn<T, A>(alloc, typeLayoutT)) {
                 is Result.Ok -> matchVal.value
-                is Result.Err -> handleAllocError(layout)
+                is Result.Err -> {
+                    val layout =
+                        if (typeLayoutT is UnresolvedTypeLayout) {
+                            Layout.fromSizeAlignUnchecked(0, 1)
+                        } else {
+                            Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                        }
+                    handleAllocError(layout)
+                }
             }
-        }
 
         /**
          * Constructs a new box with uninitialized contents in the provided allocator,
@@ -693,13 +704,19 @@ public open class Box<T, A : Allocator> internal constructor(
          *
          * [zeroed]: mem.MaybeUninit.zeroed
          */
-        public fun <T, A : Allocator> newZeroedIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Box<MaybeUninit<T>, A> {
-            val layout = Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
-            return when (val matchVal = Box.tryNewZeroedIn<T, A>(alloc, typeLayoutT)) {
+        public fun <T, A : Allocator> newZeroedIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Box<MaybeUninit<T>, A> =
+            when (val matchVal = Box.tryNewZeroedIn<T, A>(alloc, typeLayoutT)) {
                 is Result.Ok -> matchVal.value
-                is Result.Err -> handleAllocError(layout)
+                is Result.Err -> {
+                    val layout =
+                        if (typeLayoutT is UnresolvedTypeLayout) {
+                            Layout.fromSizeAlignUnchecked(0, 1)
+                        } else {
+                            Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                        }
+                    handleAllocError(layout)
+                }
             }
-        }
 
         /**
          * Constructs a new `Holder` with uninitialized contents, with the memory
