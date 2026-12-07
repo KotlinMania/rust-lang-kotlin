@@ -2195,6 +2195,8 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> from(v: Box<T, A>): Arc<T, A> = Arc.fromBoxIn(v)
+
+        public fun <T, A : Allocator> clone(thisRef: Arc<T, A>): Arc<T, A> = thisRef.clone()
     }
 }
 

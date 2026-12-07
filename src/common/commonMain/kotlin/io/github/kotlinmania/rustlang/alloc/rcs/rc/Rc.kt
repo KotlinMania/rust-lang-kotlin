@@ -2068,6 +2068,8 @@ public open class Rc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> from(v: Box<T, A>): Rc<T, A> = Rc.fromBoxIn(v)
+
+        public fun <T, A : Allocator> clone(thisRef: Rc<T, A>): Rc<T, A> = thisRef.clone()
     }
 }
 

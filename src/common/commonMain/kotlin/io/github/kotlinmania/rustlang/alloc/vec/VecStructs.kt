@@ -17,7 +17,10 @@ import io.github.kotlinmania.rustlang.core.mem.kmPartialCompareValues
 import io.github.kotlinmania.rustlang.core.ops.deref.DerefPure
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ops.range.Bound
+import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeBounds
+import io.github.kotlinmania.rustlang.core.ops.range.RangeFull
+import io.github.kotlinmania.rustlang.core.ops.range.RangeInclusive
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
@@ -309,7 +312,7 @@ public open class Vec<T, A : Allocator> internal constructor(
         return this.heapElements.subList(0, minOf(this.len, this.heapElements.size)).toList()
     }
 
-    public open fun get(index: Int): T {
+    public open operator fun get(index: Int): T {
         check(index in 0 until this.len) { "index out of bounds: $index not in 0..<${this.len}" }
         return this.readAt(index)
     }
@@ -321,7 +324,9 @@ public open class Vec<T, A : Allocator> internal constructor(
             null
         }
 
-    public open fun set(
+    public open fun getMut(index: Int): T? = this.getChecked(index)
+
+    public open operator fun set(
         index: Int,
         element: T,
     ): T {
@@ -329,6 +334,85 @@ public open class Vec<T, A : Allocator> internal constructor(
         val prev = this.readAt(index)
         this.writeAt(index, element)
         return prev
+    }
+
+    public open fun fill(value: T) {
+        for (i in 0 until this.len) {
+            this.writeAt(i, value)
+        }
+    }
+
+    public open fun fillWith(f: () -> T) {
+        for (i in 0 until this.len) {
+            this.writeAt(i, f())
+        }
+    }
+
+    public open fun swap(
+        a: Int,
+        b: Int,
+    ) {
+        check(a in 0 until this.len) { "swap index a (is $a) should be < len (is ${this.len})" }
+        check(b in 0 until this.len) { "swap index b (is $b) should be < len (is ${this.len})" }
+        if (a == b) return
+        val tmp = this.readAt(a)
+        this.writeAt(a, this.readAt(b))
+        this.writeAt(b, tmp)
+    }
+
+    public open fun reverse() {
+        var lo = 0
+        var hi = this.len - 1
+        while (lo < hi) {
+            val tmp = this.readAt(lo)
+            this.writeAt(lo, this.readAt(hi))
+            this.writeAt(hi, tmp)
+            lo += 1
+            hi -= 1
+        }
+    }
+
+    public open fun drain(): Vec<T, Global> = this.drain(0 until this.len)
+
+    public open fun drain(range: RangeFull): Vec<T, Global> = this.drain(0 until this.len)
+
+    public open fun drain(range: Range<Int>): Vec<T, Global> = this.drain(range.start until range.end)
+
+    public open fun drain(range: RangeInclusive<Int>): Vec<T, Global> =
+        if (range.exhausted) {
+            Vec.new(this.elemLayout)
+        } else {
+            this.drain(range.start()..range.end())
+        }
+
+    public open fun <I, R : RangeBounds<I>> drain(range: R): Vec<T, Global> =
+        this.drain(resolveRangeBounds(range, this.len))
+
+    public open fun drain(range: IntRange): Vec<T, Global> {
+        val start = range.first
+        val endExclusive = if (range.isEmpty()) range.first else range.last + 1
+        val curLen = this.len
+        check(start >= 0 && endExclusive <= curLen && start <= endExclusive) {
+            "range $start..<$endExclusive out of bounds for Vec of len $curLen"
+        }
+        val count = endExclusive - start
+        val drained = Vec.withCapacity(count, this.elemLayout)
+        if (count == 0) {
+            return drained
+        }
+        for (i in start until endExclusive) {
+            drained.push(this.readAt(i))
+        }
+        if (this.isNativeBacked) {
+            val tailLen = curLen - endExclusive
+            for (offset in 0 until tailLen) {
+                this.writeAt(start + offset, this.readAt(endExclusive + offset))
+            }
+        } else {
+            this.heapElements.subList(start, endExclusive).clear()
+        }
+        this.len = curLen - count
+        return drained
     }
 
     public open fun first(): T? = if (this.len > 0) this.readAt(0) else null
@@ -799,6 +883,10 @@ public open class Vec<T, A : Allocator> internal constructor(
             s: List<T>,
             typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
         ): Vec<T, Global> = fromList(s, typeLayoutT)
+
+        public fun <T> default(
+            typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
+        ): Vec<T, Global> = newIn(Global(), typeLayoutT)
     }
 }
 

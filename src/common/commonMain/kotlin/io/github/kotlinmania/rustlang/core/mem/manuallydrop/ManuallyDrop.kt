@@ -8,6 +8,7 @@ import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
 import io.github.kotlinmania.rustlang.core.ops.deref.DerefPure
+import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.dropInPlace
 
@@ -147,17 +148,54 @@ import io.github.kotlinmania.rustlang.core.ptr.dropInPlace
  *
  * [drop order]: https://doc.rust-lang.org/reference/destructors.html
  */
+internal class ManuallyDropHeapSlot<T>(
+    var value: T,
+)
+
 public open class ManuallyDrop<T> internal constructor(
     public val fieldStorage: MutPtr,
     public val fieldLayout: TypeLayout<T> = UnresolvedTypeLayout(),
+    private var heapSlot: ManuallyDropHeapSlot<T>? = null,
 ) : DerefPure {
+    private val isNativeBacked: Boolean
+        get() = fieldLayout !is UnresolvedTypeLayout && fieldStorage.rawAddress != 0L && fieldLayout.sizeBytes > 0L
+
     public var value: T
-        get() = fieldLayout.readNative(fieldStorage.rawAddress)
+        get() =
+            if (isNativeBacked) {
+                fieldLayout.readNative(fieldStorage.rawAddress)
+            } else {
+                val slot = heapSlot ?: error("Attempted to read uninitialized ManuallyDrop without native layout or heap backing")
+                slot.value
+            }
         set(value) {
-            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+            if (isNativeBacked) {
+                fieldLayout.writeNative(fieldStorage.rawAddress, value)
+            } else {
+                val slot = heapSlot
+                if (slot != null) {
+                    slot.value = value
+                } else {
+                    heapSlot = ManuallyDropHeapSlot(value)
+                }
+            }
         }
 
-    public constructor(value: T, fieldLayout: TypeLayout<T> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
+    public constructor(value: T, fieldLayout: TypeLayout<T> = UnresolvedTypeLayout()) : this(
+        fieldStorage =
+            if (fieldLayout is UnresolvedTypeLayout) {
+                MutPtr(0L)
+            } else {
+                allocateNativeCell(value, fieldLayout)
+            },
+        fieldLayout = fieldLayout,
+        heapSlot =
+            if (fieldLayout is UnresolvedTypeLayout || fieldLayout.sizeBytes == 0L) {
+                ManuallyDropHeapSlot(value)
+            } else {
+                null
+            },
+    )
 
     public fun pointerLayout(): TypeLayout<ManuallyDrop<T>> = TransparentTypeLayout(fieldLayout, { ptr, layout -> ManuallyDrop<T>(ptr, layout) }, { it.value })
 
@@ -166,6 +204,11 @@ public open class ManuallyDrop<T> internal constructor(
     public open fun deref(): T = this.value
 
     public open fun derefMut(): T = this.value
+
+    public override fun equals(other: Any?): Boolean =
+        other is ManuallyDrop<*> && this.value == other.value
+
+    public override fun hashCode(): Int = this.value?.hashCode() ?: 0
 
     public companion object {
         /**
@@ -220,6 +263,8 @@ public open class ManuallyDrop<T> internal constructor(
             return slot.read().value
         }
 
+        public fun <T> take(slot: ManuallyDrop<T>): T = slot.value
+
         /**
          * Manually drops the contained value.
          *
@@ -246,7 +291,14 @@ public open class ManuallyDrop<T> internal constructor(
             // SAFETY: we are dropping the value pointed to by a mutable reference
             // which is guaranteed to be valid for writes.
             // It is up to the caller to make sure that `slot` isn't dropped again.
-            (slot.read().value as? AutoCloseable)?.close()
+            drop(slot.read())
+        }
+
+        public fun <T> drop(slot: ManuallyDrop<T>) {
+            when (val inner = slot.value) {
+                is Drop -> inner.drop()
+                is AutoCloseable -> inner.close()
+            }
         }
     }
 }

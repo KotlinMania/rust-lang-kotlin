@@ -271,7 +271,12 @@ public open class RawVec<T, A : Allocator> internal constructor(
          * Like `withCapacity`, but parameterized over the choice of
          * allocator for the returned `RawVec`.
          */
-        public fun <T, A : Allocator> withCapacityIn(capacity: Int, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): RawVec<T, A> = RawVec(inner = RawVecInner.withCapacityIn(capacity, alloc, Layout.fromSizeAlignUnchecked((typeLayoutT).sizeBytes.toInt(), (typeLayoutT).alignBytes.toInt())))
+        public fun <T, A : Allocator> withCapacityIn(capacity: Int, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): RawVec<T, A> =
+            if (typeLayoutT is UnresolvedTypeLayout) {
+                RawVec(inner = RawVecInner.newIn(alloc, Alignment.MIN))
+            } else {
+                RawVec(inner = RawVecInner.withCapacityIn(capacity, alloc, Layout.fromSizeAlignUnchecked((typeLayoutT).sizeBytes.toInt(), (typeLayoutT).alignBytes.toInt())))
+            }
 
         public fun <T> minNonZeroCapFor(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int = minNonZeroCap(sizeOf<T>(typeLayoutT = typeLayoutT))
 
@@ -296,7 +301,9 @@ public open class RawVec<T, A : Allocator> internal constructor(
          * allocator for the returned `RawVec`.
          */
         public fun <T, A : Allocator> tryWithCapacityIn(capacity: Int, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<RawVec<T, A>, TryReserveError> =
-            run {
+            if (typeLayoutT is UnresolvedTypeLayout) {
+                Result.Ok<RawVec<T, A>, TryReserveError>(RawVec(inner = RawVecInner.newIn(alloc, Alignment.MIN)))
+            } else {
                 val matchVal = RawVecInner.tryWithCapacityIn(capacity, alloc, Layout.fromSizeAlignUnchecked((typeLayoutT).sizeBytes.toInt(), (typeLayoutT).alignBytes.toInt()))
                 when (matchVal) {
                     is Result.Ok<*, *> -> {
@@ -314,7 +321,12 @@ public open class RawVec<T, A : Allocator> internal constructor(
          * Like `withCapacityZeroed`, but parameterized over the choice
          * of allocator for the returned `RawVec`.
          */
-        public fun <T, A : Allocator> withCapacityZeroedIn(capacity: Int, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): RawVec<T, A> = RawVec(inner = RawVecInner.withCapacityZeroedIn(capacity, alloc, Layout.fromSizeAlignUnchecked((typeLayoutT).sizeBytes.toInt(), (typeLayoutT).alignBytes.toInt())))
+        public fun <T, A : Allocator> withCapacityZeroedIn(capacity: Int, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): RawVec<T, A> =
+            if (typeLayoutT is UnresolvedTypeLayout) {
+                RawVec(inner = RawVecInner.newIn(alloc, Alignment.MIN))
+            } else {
+                RawVec(inner = RawVecInner.withCapacityZeroedIn(capacity, alloc, Layout.fromSizeAlignUnchecked((typeLayoutT).sizeBytes.toInt(), (typeLayoutT).alignBytes.toInt())))
+            }
 
         /**
          * Reconstitutes a `RawVec` from a pointer, capacity, and allocator.
@@ -403,20 +415,23 @@ public fun <T> RawVec.Companion.new(): RawVec<T, Global> =
  *
  * Aborts on OOM.
  */
-public fun <T> RawVec.Companion.withCapacity(capacity: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): RawVec<T, Global> = RawVec(inner = RawVecInner.withCapacity(capacity, Layout.fromSizeAlignUnchecked((typeLayoutT).sizeBytes.toInt(), (typeLayoutT).alignBytes.toInt())))
+public fun <T> RawVec.Companion.withCapacity(capacity: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): RawVec<T, Global> =
+    RawVec.withCapacityIn(
+        capacity,
+        io.github.kotlinmania.rustlang.alloc.alloc
+            .Global(),
+        typeLayoutT,
+    )
 
 /**
  * Like `withCapacity`, but guarantees the buffer is zeroed.
  */
 public fun <T> RawVec.Companion.withCapacityZeroed(capacity: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): RawVec<T, Global> =
-    RawVec(
-        inner =
-            RawVecInner.withCapacityZeroedIn(
-                capacity,
-                io.github.kotlinmania.rustlang.alloc.alloc
-                    .Global(),
-                Layout.fromSizeAlignUnchecked((typeLayoutT).sizeBytes.toInt(), (typeLayoutT).alignBytes.toInt()),
-            ),
+    RawVec.withCapacityZeroedIn(
+        capacity,
+        io.github.kotlinmania.rustlang.alloc.alloc
+            .Global(),
+        typeLayoutT,
     )
 
 /**
