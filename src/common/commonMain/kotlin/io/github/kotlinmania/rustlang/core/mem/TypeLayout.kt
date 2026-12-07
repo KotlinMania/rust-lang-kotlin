@@ -962,54 +962,9 @@ internal class LinearSliceView<T>(
     ): List<T> = subView(fromIndex, toIndex)
 }
 
-internal class LinearMutSliceView<T>(
-    public val pointer: MutPtr,
-    override val size: Int,
-    public val elementLayout: TypeLayout<T>,
-) : AbstractMutableList<T>() {
-    override fun get(index: Int): T {
-        if (index < 0 || index >= size) {
-            throw IndexOutOfBoundsException("Index $index out of bounds for length $size")
-        }
-        return elementLayout.readNative(pointer.rawAddress + index.toLong() * elementLayout.strideBytes)
-    }
-
-    override fun set(
-        index: Int,
-        element: T,
-    ): T {
-        if (index < 0 || index >= size) {
-            throw IndexOutOfBoundsException("Index $index out of bounds for length $size")
-        }
-        val addr = pointer.rawAddress + index.toLong() * elementLayout.strideBytes
-        val prev = elementLayout.readNative(addr)
-        elementLayout.writeNative(addr, element)
-        return prev
-    }
-
-    override fun add(
-        index: Int,
-        element: T,
-    ): Unit = throw UnsupportedOperationException("Fixed-length Rust slice cannot grow")
-
-    override fun removeAt(index: Int): T =
-        throw UnsupportedOperationException("Fixed-length Rust slice cannot shrink")
-
-    public fun subView(
-        fromIndex: Int,
-        toIndex: Int,
-    ): LinearMutSliceView<T> {
-        if (fromIndex < 0 || toIndex > size || fromIndex > toIndex) {
-            throw IndexOutOfBoundsException("Slice subView($fromIndex, $toIndex) out of bounds for length $size")
-        }
-        val offsetPtr = MutPtr(pointer.rawAddress + fromIndex.toLong() * elementLayout.strideBytes, pointer.rawMeta)
-        return LinearMutSliceView(offsetPtr, toIndex - fromIndex, elementLayout)
-    }
-
-    override fun subList(
-        fromIndex: Int,
-        toIndex: Int,
-    ): MutableList<T> = subView(fromIndex, toIndex)
+internal interface LinearMutSliceMeta {
+    val pointer: MutPtr
+    val sliceSize: Int
 }
 
 public fun <T> linearSliceView(
@@ -1028,20 +983,59 @@ public fun <T> linearMutSliceView(
     ptr: MutPtr,
     len: Int,
     layout: TypeLayout<T>,
-): MutableList<T> = LinearMutSliceView(ptr, maxOf(0, len), layout)
+): MutableList<T> {
+    val boundedLen = maxOf(0, len)
+    return object : AbstractMutableList<T>(), LinearMutSliceMeta {
+        override val pointer: MutPtr = ptr
+        override val sliceSize: Int = boundedLen
+        override val size: Int = boundedLen
+
+        override fun get(index: Int): T {
+            if (index < 0 || index >= size) {
+                throw IndexOutOfBoundsException("Index $index out of bounds for length $size")
+            }
+            return layout.readNative(ptr.rawAddress + index.toLong() * layout.strideBytes)
+        }
+
+        override fun set(
+            index: Int,
+            element: T,
+        ): T {
+            if (index < 0 || index >= size) {
+                throw IndexOutOfBoundsException("Index $index out of bounds for length $size")
+            }
+            val addr = ptr.rawAddress + index.toLong() * layout.strideBytes
+            val prev = layout.readNative(addr)
+            layout.writeNative(addr, element)
+            return prev
+        }
+
+        override fun add(
+            index: Int,
+            element: T,
+        ): Unit = throw UnsupportedOperationException("Fixed-length Rust slice cannot grow")
+
+        override fun removeAt(index: Int): T =
+            throw UnsupportedOperationException("Fixed-length Rust slice cannot shrink")
+
+        override fun subList(
+            fromIndex: Int,
+            toIndex: Int,
+        ): MutableList<T> {
+            if (fromIndex < 0 || toIndex > size || fromIndex > toIndex) {
+                throw IndexOutOfBoundsException("Slice subView($fromIndex, $toIndex) out of bounds for length $size")
+            }
+            val offsetPtr = MutPtr(ptr.rawAddress + fromIndex.toLong() * layout.strideBytes, ptr.rawMeta)
+            return linearMutSliceView(offsetPtr, toIndex - fromIndex, layout)
+        }
+    }
+}
 
 public operator fun <T> List<T>.get(range: IntRange): List<T> {
     val start = range.first
     val endExclusive = range.last + 1
     return when (this) {
         is LinearSliceView<T> -> subView(start, endExclusive)
-        is LinearMutSliceView<T> -> {
-            if (start < 0 || endExclusive > size || start > endExclusive) {
-                throw IndexOutOfBoundsException("Slice range ($start, $endExclusive) out of bounds for length $size")
-            }
-            val offsetPtr = ConstPtr(pointer.rawAddress + start.toLong() * elementLayout.strideBytes, pointer.rawMeta)
-            LinearSliceView(offsetPtr, endExclusive - start, elementLayout)
-        }
         else -> subList(start, endExclusive)
     }
 }
@@ -1050,10 +1044,7 @@ public operator fun <T> List<T>.get(range: IntRange): List<T> {
 public operator fun <T> MutableList<T>.get(range: IntRange): MutableList<T> {
     val start = range.first
     val endExclusive = range.last + 1
-    return when (this) {
-        is LinearMutSliceView<T> -> subView(start, endExclusive)
-        else -> subList(start, endExclusive)
-    }
+    return subList(start, endExclusive)
 }
 
 public operator fun String.get(range: IntRange): String = substring(range)
@@ -1793,7 +1784,7 @@ public fun mutPtrFromRustCast(value: Any?): MutPtr =
         is ConstPtr -> MutPtr(value.rawAddress, value.rawMeta)
         is MutPtr -> MutPtr(value.rawAddress, value.rawMeta)
         is LinearSliceView<*> -> MutPtr(value.pointer.rawAddress, value.size.toLong())
-        is LinearMutSliceView<*> -> MutPtr(value.pointer.rawAddress, value.size.toLong())
+        is LinearMutSliceMeta -> MutPtr(value.pointer.rawAddress, value.sliceSize.toLong())
         is RustMutableReference<*> -> MutPtr(value.pointer.rawAddress, value.pointer.rawMeta)
         is AddressableLocal<*> -> MutPtr(value.rawAddress)
         is AddressableArrayLocal<*> -> MutPtr(value.rawAddress, value.length.toLong())
