@@ -32,4 +32,32 @@ internal expect fun stdOsSleepNanos(
 
 internal expect fun stdOsGetEnv(name: String): String?
 
+internal data class OsCommandOutput(
+    val exitCode: Int,
+    val terminatedBySignal: Boolean,
+    val stdout: List<UByte>,
+    val stderr: List<UByte>,
+)
+
+internal interface OsThreadHandle<T> {
+    fun join(): Result<T, Any>
+
+    fun isFinished(): Boolean
+}
+
 internal expect fun stdOsReadFile(path: String): Result<List<UByte>, Error>
+
+internal expect fun <T> stdOsSpawnThread(
+    name: String?,
+    stackSize: Int?,
+    f: () -> T,
+): Result<OsThreadHandle<T>, Error>
+
+internal expect fun stdOsRunCommand(
+    program: String,
+    args: List<String>,
+    currentDir: String?,
+    envClear: Boolean,
+    envSet: List<Pair<String, String>>,
+    envRemove: List<String>,
+): Result<OsCommandOutput, Error>
