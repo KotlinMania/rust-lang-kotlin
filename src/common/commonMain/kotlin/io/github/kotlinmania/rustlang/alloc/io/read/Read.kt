@@ -848,19 +848,19 @@ public fun appendToString(buf: RustAllocString, f: (Vec<UByte, Global>) -> Resul
 public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHint: Int?): Result<Int> {
     val PROBE_SIZE: Int = 32
     fun <R : Read<R>> smallProbeRead(r1: R, buf1: Vec<UByte, Global>): Result<Int> {
-        val probe = UByteArray(PROBE_SIZE) { 0u.toUByte() }
+        val probe = MutableList(PROBE_SIZE) { 0u.toUByte() }
         while (true) {
             // Without global OOM handling we must proactively allocate the buffer
             // to avoid failing after already reading data.
             when (val tryResult = buf1.tryReserve(PROBE_SIZE)) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
             run {
-                val matchVal = r1.read(probe.toMutableList())
+                val matchVal = r1.read(probe)
                 when {
                     matchVal is RustResult.Ok -> {
                         val n = matchVal.okValue()
                         // there is no way to recover from allocation failure here
                         // because the data has already been read.
-                        when (val tryResult = buf1.tryExtendFromSliceOfBytes(((probe).sliceArray(0 until n)).asList())) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+                        when (val tryResult = buf1.tryExtendFromSliceOfBytes(probe.subList(0, n))) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
                         return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
                     }
                     matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> { continue }
