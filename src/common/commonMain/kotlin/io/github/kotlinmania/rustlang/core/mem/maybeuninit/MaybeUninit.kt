@@ -507,7 +507,16 @@ public fun <T> sliceAsMaybeUninitMut(
     object : AbstractMutableList<MaybeUninit<T>>() {
         override val size: Int get() = slice.size
 
-        override fun get(index: Int): MaybeUninit<T> = MaybeUninit.new(slice[index], typeLayoutT)
+        override fun get(index: Int): MaybeUninit<T> {
+            val base = MaybeUninit.new(slice[index], typeLayoutT)
+            return object : MaybeUninit<T>(base.fieldStorage, typeLayoutT, ownerPin = base) {
+                override fun write(value: T): T {
+                    super.write(value)
+                    slice[index] = value
+                    return value
+                }
+            }
+        }
 
         override fun set(
             index: Int,
