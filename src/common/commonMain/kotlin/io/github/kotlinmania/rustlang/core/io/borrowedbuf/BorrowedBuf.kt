@@ -294,15 +294,7 @@ public open class BorrowedCursor<T> internal constructor(
 
     public open fun bufLen(): Int {
         // SAFETY: We read just the metadata of `buf` and avoid retagging the reference.
-        return run {
-            val borrowedBuf = this.borrowedBuf.asPtr()
-            val bufPtr: ConstPtr = addrOf(rustDerefPtr<BorrowedBuf<T>>(borrowedBuf).buf)
-            // Same layout:
-            // https://doc.rust-lang.org/reference/type-layout.html#r-layout.pointer.intro
-            val bufPtr1: ConstPtr = bufPtr.cast()
-            val buf: ConstPtr = (PrimitiveLayouts.constPtrLayout(64L)).readNative((bufPtr1).rawAddress)
-            buf.len()
-        }
+        return rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).buf.size
     }
 
     public open fun unfilledSlice(): MutableList<MaybeUninit<T>> {
