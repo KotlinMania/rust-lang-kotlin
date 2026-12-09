@@ -435,6 +435,7 @@ public interface SpecTrustedRandomAccess<T : SpecTrustedRandomAccess<T, Item>, I
     public fun tryGetUnchecked(index: Int): Item
 }
 
+@kotlin.jvm.JvmName("iteratorTryGetUnchecked")
 public fun <Item, I : Iterator<I, Item>> I.tryGetUnchecked(arg0: Int): Item {
     error("Should only be called on TrustedRandomAccess iterators")
 }

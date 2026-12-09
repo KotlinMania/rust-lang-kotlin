@@ -3390,6 +3390,7 @@ public fun <T, U, A : Allocator> VecDeque<T, A>.eq(other: List<U>): Boolean {
     return sa == oa && sb == ob
 }
 
+@kotlin.jvm.JvmName("vecDequeEqMutableList")
 public fun <T, U, A : Allocator> VecDeque<T, A>.eq(other: MutableList<U>): Boolean {
     if (this.len() != other.size) {
         return false

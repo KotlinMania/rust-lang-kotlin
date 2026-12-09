@@ -389,6 +389,7 @@ public fun <T> tryFromTArrayn(slice: List<T>, n: Int = 0): Result<List<T>, TryFr
  * check(512u.toUShort() == run { val bytesTmp1 = bytesTail; ((bytesTmp1[1].toInt() shl 8) or bytesTmp1[0].toInt()).toUShort() })
  * ```
  */
+@kotlin.jvm.JvmName("tryFromTArraynMutable")
 public fun <T> tryFromTArrayn(slice: MutableList<T>, n: Int = 0): Result<List<T>, TryFromSliceError> where T : Copy = tryFromTArrayn((slice as List<T>), n)
 
 /**
@@ -417,6 +418,7 @@ public fun <T> tryFromTArraynTSlice(slice: List<T>, n: Int = 0): Result<List<T>,
  * check(512u.toUShort() == run { val bytesTmp1 = bytesTail; ((bytesTmp1[1].toInt() shl 8) or bytesTmp1[0].toInt()).toUShort() })
  * ```
  */
+@kotlin.jvm.JvmName("tryFromTArraynTSliceMutable")
 public fun <T> tryFromTArraynTSlice(slice: MutableList<T>, n: Int = 0): Result<List<T>, TryFromSliceError> = run { val optRecv1 = slice.asMutArray(); val optErr1 = TryFromSliceError(Unit); if (optRecv1 != null) Result.Ok<List<T>, TryFromSliceError>(optRecv1) else Result.Err<List<T>, TryFromSliceError>(optErr1) }
 
 /**
