@@ -557,12 +557,58 @@ public fun <T> List<MaybeUninit<T>>.assumeInitRef(typeLayoutT: TypeLayout<T>): L
     return this.map { typeLayoutT.readNative(it.fieldStorage.rawAddress) }
 }
 
-public fun <T> List<MaybeUninit<T>>.assumeInitMut(): MutableList<T> =
-    this.map { it.assumeInit() }.toMutableList()
+public fun <T> List<MaybeUninit<T>>.assumeInitMut(): MutableList<T> {
+    val backing = this
+    return object : AbstractMutableList<T>() {
+        override val size: Int get() = backing.size
+
+        override fun get(index: Int): T = backing[index].assumeInit()
+
+        override fun set(
+            index: Int,
+            element: T,
+        ): T {
+            val prev = backing[index].assumeInit()
+            backing[index].write(element)
+            return prev
+        }
+
+        override fun add(
+            index: Int,
+            element: T,
+        ): Unit = throw UnsupportedOperationException("Rust slice assumeInitMut has fixed length")
+
+        override fun removeAt(index: Int): T =
+            throw UnsupportedOperationException("Rust slice assumeInitMut has fixed length")
+    }
+}
 
 public fun <T> List<MaybeUninit<T>>.assumeInitMut(typeLayoutT: TypeLayout<T>): MutableList<T> {
     require(typeLayoutT !is UnresolvedTypeLayout<*>) { "assumeInitMut requires a concrete TypeLayout" }
-    return this.map { typeLayoutT.readNative(it.fieldStorage.rawAddress) }.toMutableList()
+    val backing = this
+    return object : AbstractMutableList<T>() {
+        override val size: Int get() = backing.size
+
+        override fun get(index: Int): T = typeLayoutT.readNative(backing[index].fieldStorage.rawAddress)
+
+        override fun set(
+            index: Int,
+            element: T,
+        ): T {
+            val addr = backing[index].fieldStorage.rawAddress
+            val prev = typeLayoutT.readNative(addr)
+            typeLayoutT.writeNative(addr, element)
+            return prev
+        }
+
+        override fun add(
+            index: Int,
+            element: T,
+        ): Unit = throw UnsupportedOperationException("Rust slice assumeInitMut has fixed length")
+
+        override fun removeAt(index: Int): T =
+            throw UnsupportedOperationException("Rust slice assumeInitMut has fixed length")
+    }
 }
 
 public fun <T> MaybeUninit<List<T>>.transpose(
