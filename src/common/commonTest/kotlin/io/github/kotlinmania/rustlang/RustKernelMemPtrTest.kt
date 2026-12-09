@@ -29,7 +29,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class DropCounter(
+private class MemPtrDropCounter(
     var drops: Int = 0,
 ) : Drop {
     override fun drop() {
@@ -65,7 +65,7 @@ class RustKernelMemPtrTest {
         }
 
         // Manual Drop invocation via NativeHandleTypeLayout (still real 8B native slot!)
-        val counter = DropCounter()
+        val counter = MemPtrDropCounter()
         ManuallyDrop.new(counter).use { md ->
             assertNotEquals(0L, md.asRawPtr().rawAddress)
             assertEquals(0, counter.drops)
