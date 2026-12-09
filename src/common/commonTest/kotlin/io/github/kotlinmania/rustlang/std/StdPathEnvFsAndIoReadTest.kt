@@ -93,14 +93,14 @@ class StdPathEnvFsAndIoReadTest {
         out.drop()
 
         val strReader = ChunkedMemoryReader(payload, maxChunk = 5, interruptOnce = true)
-        val sb = RustAllocString.new()
+        val sb = RustAllocString()
         val strBytes = strReader.readToString(sb).unwrap()
         assertEquals(payload.size, strBytes)
         assertEquals("hello-rust-kotlin", sb.asStr())
         sb.drop()
 
         val invalidUtf8Reader = ChunkedMemoryReader(listOf(0xFFu.toUByte(), 0xFEu.toUByte()), maxChunk = 2)
-        val invalidBuf = RustAllocString.new()
+        val invalidBuf = RustAllocString()
         val invalidRes = invalidUtf8Reader.readToString(invalidBuf)
         assertTrue(invalidRes.isErr())
         assertEquals(ErrorKind.InvalidData, invalidRes.unwrapErr().kind())
