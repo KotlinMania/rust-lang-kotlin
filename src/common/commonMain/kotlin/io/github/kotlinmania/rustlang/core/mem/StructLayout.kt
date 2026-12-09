@@ -1,7 +1,13 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.mem
 
+import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU16
+import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU32
+import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU16
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU32
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU8
 
 public enum class ReprKind {
@@ -59,12 +65,13 @@ public data class BitfieldLayout(
 
     private fun readStorageLe(baseAddr: Long): ULong {
         val addr = baseAddr + byteOffset
-        var word = 0uL
-        val count = storageSizeBytes.toInt()
-        for (i in 0 until count) {
-            word = word or (kmLoadU8(addr + i.toLong()).toULong() shl (i * 8))
+        return when (storageSizeBytes) {
+            1L -> kmLoadU8(addr).toULong()
+            2L -> kmLoadU16(addr).toULong()
+            4L -> kmLoadU32(addr).toULong()
+            8L -> kmLoadU64(addr)
+            else -> error("Unsupported bitfield storage size: $storageSizeBytes")
         }
-        return word
     }
 
     private fun writeStorageLe(
@@ -72,9 +79,12 @@ public data class BitfieldLayout(
         word: ULong,
     ) {
         val addr = baseAddr + byteOffset
-        val count = storageSizeBytes.toInt()
-        for (i in 0 until count) {
-            kmStoreU8(addr + i.toLong(), ((word shr (i * 8)) and 0xFFuL).toUByte())
+        when (storageSizeBytes) {
+            1L -> kmStoreU8(addr, word.toUByte())
+            2L -> kmStoreU16(addr, word.toUShort())
+            4L -> kmStoreU32(addr, word.toUInt())
+            8L -> kmStoreU64(addr, word)
+            else -> error("Unsupported bitfield storage size: $storageSizeBytes")
         }
     }
 

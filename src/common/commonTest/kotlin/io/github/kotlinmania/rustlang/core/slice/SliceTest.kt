@@ -4,7 +4,8 @@ package io.github.kotlinmania.rustlang.core.slice
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.cmp
 import io.github.kotlinmania.rustlang.core.hint.selectUnpredictable
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.result.Result
 import kotlin.test.Test
@@ -22,8 +23,8 @@ class SliceTest {
         assertEquals("alpha", selectUnpredictable(true, left, right))
         assertEquals("omega", selectUnpredictable(false, left, right))
 
-        val muTrue = MaybeUninit.new("ready", UnresolvedTypeLayout())
-        val muFalse = MaybeUninit.new("fallback", UnresolvedTypeLayout())
+        val muTrue = MaybeUninit.new("ready", NativeHandleTypeLayout("String"))
+        val muFalse = MaybeUninit.new("fallback", NativeHandleTypeLayout("String"))
         assertEquals("ready", selectUnpredictable(true, muTrue, muFalse).assumeInit())
         assertEquals("fallback", selectUnpredictable(false, muTrue, muFalse).assumeInit())
     }
@@ -63,7 +64,7 @@ class SliceTest {
         assertEquals(Result.Err(0), pairs.binarySearchByKey(-3) { it.second })
         assertEquals(Result.Err(7), pairs.binarySearchByKey(99) { it.second })
 
-        val maybeCells = listOf(10, 20, 30, 40).map { MaybeUninit.new(it, UnresolvedTypeLayout()) }
+        val maybeCells = listOf(10, 20, 30, 40).map { MaybeUninit.new(it, PrimitiveLayouts.I32) }
         val muFound =
             maybeCells.binarySearchBy { cell ->
                 val v = cell.assumeInit()

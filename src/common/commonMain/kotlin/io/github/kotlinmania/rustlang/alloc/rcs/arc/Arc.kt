@@ -39,6 +39,7 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
 import io.github.kotlinmania.rustlang.core.intrinsics.kmSpinLoopHint
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU64
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
@@ -1001,7 +1002,7 @@ public open class Arc<T, A : Allocator> internal constructor(
                     zeroed = false,
                     strongInit = 0,
                     weakInit = 1,
-                    dataInit = { MaybeUninit.uninit(UnresolvedTypeLayout()) },
+                    dataInit = { MaybeUninit.uninit(NativeHandleTypeLayout("T")) },
                 )
             val entry =
                 when (entryResult) {
@@ -1131,7 +1132,7 @@ public open class Arc<T, A : Allocator> internal constructor(
                     zeroed = false,
                     strongInit = 1,
                     weakInit = 1,
-                    dataInit = { MaybeUninit.uninit(UnresolvedTypeLayout()) },
+                    dataInit = { MaybeUninit.uninit(NativeHandleTypeLayout("T")) },
                 )
             val entry =
                 when (entryResult) {
@@ -1179,7 +1180,7 @@ public open class Arc<T, A : Allocator> internal constructor(
                     zeroed = true,
                     strongInit = 1,
                     weakInit = 1,
-                    dataInit = { MaybeUninit.uninit(UnresolvedTypeLayout()) },
+                    dataInit = { MaybeUninit.uninit(NativeHandleTypeLayout("T")) },
                 )
             val entry =
                 when (entryResult) {
@@ -2916,7 +2917,7 @@ public fun <T, A : Allocator> Arc.Companion.newUninitSliceIn(
     typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
 ): Arc<List<MaybeUninit<T>>, A> {
     val ptr = Arc.allocateForSliceIn<T, A>(len, alloc, typeLayoutT = typeLayoutT)
-    val initial: MutableList<MaybeUninit<T>> = MutableList(len) { MaybeUninit.uninit(UnresolvedTypeLayout()) }
+    val initial: MutableList<MaybeUninit<T>> = MutableList(len) { MaybeUninit.uninit(NativeHandleTypeLayout("T")) }
     ArcInnerSlotTable.replaceData(ptr.rawAddress, initial, UnresolvedTypeLayout(), sliceLen = len)
     return Arc.fromPtrIn(ptr, alloc)
 }
@@ -2956,7 +2957,7 @@ public fun <T, A : Allocator> Arc.Companion.newZeroedSliceIn(
             zeroed = true,
             strongInit = 1,
             weakInit = 1,
-            dataInit = { MutableList(len) { MaybeUninit.uninit(UnresolvedTypeLayout()) } },
+            dataInit = { MutableList(len) { MaybeUninit.uninit(NativeHandleTypeLayout("T")) } },
             sliceLen = len,
         )
     val entry =
@@ -4027,7 +4028,7 @@ public open class UniqueArcUninit<T, A : Allocator> internal constructor(
                     zeroed = false,
                     strongInit = 0,
                     weakInit = 1,
-                    dataInit = { MaybeUninit.uninit<T>(UnresolvedTypeLayout()) },
+                    dataInit = { MaybeUninit.uninit<T>(NativeHandleTypeLayout("T")) },
                 )
             val entry =
                 when (entryResult) {

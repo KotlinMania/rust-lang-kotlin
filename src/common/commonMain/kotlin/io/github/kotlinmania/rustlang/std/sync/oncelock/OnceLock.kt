@@ -3,7 +3,7 @@ package io.github.kotlinmania.rustlang.std.sync.oncelock
 
 import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -487,7 +487,7 @@ public open class OnceLock<T> internal constructor(
     public open fun take(): T? =
         if (this.initializedMut()) {
             val v = this.value.value.assumeInit()
-            this.value.value = MaybeUninit.uninit(UnresolvedTypeLayout())
+            this.value.value = MaybeUninit.uninit(NativeHandleTypeLayout("T"))
             this.once = Once.new()
             v
         } else {
@@ -631,7 +631,7 @@ public open class OnceLock<T> internal constructor(
     public override fun drop() {
         if (this.initializedMut()) {
             val v = this.value.value.assumeInitRead()
-            this.value.value = MaybeUninit.uninit(UnresolvedTypeLayout())
+            this.value.value = MaybeUninit.uninit(NativeHandleTypeLayout("T"))
             this.once = Once.new()
             if (v is Drop) {
                 v.drop()
@@ -655,7 +655,7 @@ public open class OnceLock<T> internal constructor(
          * Creates a new uninitialized cell.
          */
         public fun <T> new(): OnceLock<T> =
-            OnceLock(once = Once.new(), value = UnsafeCell(MaybeUninit.uninit(UnresolvedTypeLayout())), marker = Unit)
+            OnceLock(once = Once.new(), value = UnsafeCell(MaybeUninit.uninit(NativeHandleTypeLayout("T"))), marker = Unit)
 
         /**
          * Creates a new initialized cell.
@@ -678,7 +678,7 @@ public open class OnceLock<T> internal constructor(
          * ```
          */
         public fun <T> newInit(initValue: T): OnceLock<T> =
-            OnceLock(once = Once.newComplete(), value = UnsafeCell(MaybeUninit.new(initValue, UnresolvedTypeLayout())), marker = Unit)
+            OnceLock(once = Once.newComplete(), value = UnsafeCell(MaybeUninit.new(initValue, NativeHandleTypeLayout("T"))), marker = Unit)
 
         /**
          * Creates a new uninitialized cell.
@@ -713,6 +713,6 @@ public open class OnceLock<T> internal constructor(
          * ```
          */
         public fun <T> from(value: T): OnceLock<T> =
-            OnceLock(once = Once.newComplete(), value = UnsafeCell(MaybeUninit.new(value, UnresolvedTypeLayout())), marker = Unit)
+            OnceLock(once = Once.newComplete(), value = UnsafeCell(MaybeUninit.new(value, NativeHandleTypeLayout("T"))), marker = Unit)
     }
 }
