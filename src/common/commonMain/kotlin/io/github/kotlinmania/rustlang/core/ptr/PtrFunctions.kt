@@ -875,7 +875,7 @@ public fun <T> swap(x: MutPtr, y: MutPtr, typeLayoutT: TypeLayout<T> = Unresolve
  * check(y == intArrayOf(1, 2, 9))
  * ```
  */
-public fun <T> swapNonoverlapping(x: MutPtr, y: MutPtr, count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> swapNonoverlapping(x: MutPtr, y: MutPtr, count: Int, typeLayoutT: TypeLayout<T>) {
     val bytes = if (typeLayoutT.sizeBytes >= 0L) (count * typeLayoutT.sizeBytes.toInt()) else count
     when (val matchVal = NonZero.new<NonZeroUsizeInner, Int>(bytes)) {
         null -> {}
@@ -886,7 +886,7 @@ public fun <T> swapNonoverlapping(x: MutPtr, y: MutPtr, count: Int, typeLayoutT:
 /**
  * Same behavior and safety conditions as [swapNonoverlapping]
  */
-public fun <T> swapNonoverlappingConst(x: MutPtr, y: MutPtr, count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> swapNonoverlappingConst(x: MutPtr, y: MutPtr, count: Int, typeLayoutT: TypeLayout<T>) {
     var i = 0
     while (i < count) {
         val x1 = MutPtr((x).rawAddress + ((i).toLong() * (typeLayoutT).strideBytes))
@@ -1164,7 +1164,7 @@ public fun <T> read(src: ConstPtr, typeLayoutT: TypeLayout<T> = UnresolvedTypeLa
  * }
  * ```
  */
-public fun <T> readUnaligned(src: ConstPtr, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public fun <T> readUnaligned(src: ConstPtr, typeLayoutT: TypeLayout<T>): T {
     // Always true thanks to the repr, but to demonstrate
     run {
         check(0 == 0)
@@ -1347,7 +1347,7 @@ public fun <T> write(dst: MutPtr, src: T, typeLayoutT: TypeLayout<T> = Unresolve
  * }
  * ```
  */
-public fun <T> writeUnaligned(dst: MutPtr, src: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> writeUnaligned(dst: MutPtr, src: T, typeLayoutT: TypeLayout<T>) {
     // Always true thanks to the repr, but to demonstrate
     run {
         check(0 == 0)
@@ -1448,7 +1448,7 @@ public fun <T> writeUnaligned(dst: MutPtr, src: T, typeLayoutT: TypeLayout<T> = 
  * }
  * ```
  */
-public fun <T> readVolatile(src: ConstPtr, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public fun <T> readVolatile(src: ConstPtr, typeLayoutT: TypeLayout<T>): T {
     // SAFETY: the caller must uphold the safety contract for `volatileLoad`.
     return (typeLayoutT).readVolatileNative(src.rawAddress)
 }
@@ -1541,7 +1541,7 @@ public fun <T> readVolatile(src: ConstPtr, typeLayoutT: TypeLayout<T> = Unresolv
  * }
  * ```
  */
-public fun <T> writeVolatile(dst: MutPtr, src: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> writeVolatile(dst: MutPtr, src: T, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `volatileStore`.
     (typeLayoutT).writeVolatileNative(dst.rawAddress, src)
 }
@@ -1565,7 +1565,7 @@ public fun <T> writeVolatile(dst: MutPtr, src: T, typeLayoutT: TypeLayout<T> = U
  *
  * Any questions go to @nagisa.
  */
-public fun <T> alignOffset(p: ConstPtr, a: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int {
+public fun <T> alignOffset(p: ConstPtr, a: Int, typeLayoutT: TypeLayout<T>): Int {
     /**
      * Calculate multiplicative modular inverse of `x` modulo `m`.
      *

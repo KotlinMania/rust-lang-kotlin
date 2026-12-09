@@ -72,6 +72,12 @@ public open class Range<Idx>(
 ) {
     public open fun clone(): Range<Idx> = Range(start, end)
 
+    public override fun equals(other: Any?): Boolean =
+        other is Range<*> && this.start == other.start && this.end == other.end
+
+    public override fun hashCode(): Int =
+        31 * (this.start?.hashCode() ?: 0) + (this.end?.hashCode() ?: 0)
+
     public open fun fmt(fmt: StringBuilder): Result<Unit, Error> {
         when (val tryResult = this.start.fmt(fmt)) {
             is Result.Ok<*, *> -> tryResult.okValue()
@@ -222,6 +228,12 @@ public open class RangeInclusive<Idx>(
     public var last: Idx,
 ) {
     public open fun clone(): RangeInclusive<Idx> = RangeInclusive(start, last)
+
+    public override fun equals(other: Any?): Boolean =
+        other is RangeInclusive<*> && this.start == other.start && this.last == other.last
+
+    public override fun hashCode(): Int =
+        31 * (this.start?.hashCode() ?: 0) + (this.last?.hashCode() ?: 0)
 
     public open fun fmt(fmt: StringBuilder): Result<Unit, Error> {
         when (val tryResult = this.start.fmt(fmt)) {
@@ -417,6 +429,11 @@ public open class RangeFrom<Idx>(
 ) {
     public open fun clone(): RangeFrom<Idx> = RangeFrom(start)
 
+    public override fun equals(other: Any?): Boolean =
+        other is RangeFrom<*> && this.start == other.start
+
+    public override fun hashCode(): Int = this.start?.hashCode() ?: 0
+
     public open fun fmt(fmt: StringBuilder): Result<Unit, Error> {
         when (val tryResult = this.start.fmt(fmt)) {
             is Result.Ok<*, *> -> tryResult.okValue()
@@ -557,6 +574,11 @@ public open class RangeToInclusive<Idx>(
     public var last: Idx,
 ) {
     public open fun clone(): RangeToInclusive<Idx> = RangeToInclusive(last)
+
+    public override fun equals(other: Any?): Boolean =
+        other is RangeToInclusive<*> && this.last == other.last
+
+    public override fun hashCode(): Int = this.last?.hashCode() ?: 0
 
     public open fun fmt(fmt: StringBuilder): Result<Unit, Error> {
         fmt.append("..=")

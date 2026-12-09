@@ -228,6 +228,29 @@ public actual fun kmDoubleToU64Unchecked(v: Double): ULong = KmLinearMemoryArena
 public actual fun kmFloatToU128Unchecked(v: Float): U128ValueOutcome = KmLinearMemoryArena.floatToU128Unchecked(v)
 public actual fun kmDoubleToU128Unchecked(v: Double): U128ValueOutcome = KmLinearMemoryArena.doubleToU128Unchecked(v)
 
+public actual fun kmNeonMemcpy(dst: Long, src: Long, bytes: Long): Unit =
+    KmLinearMemoryArena.neonMemcpy(dst, src, bytes)
+public actual fun kmNeonMemset(dst: Long, value: UByte, bytes: Long): Unit =
+    KmLinearMemoryArena.neonMemset(dst, value, bytes)
+public actual fun kmNeonMemcmp(left: Long, right: Long, bytes: Long): Int =
+    KmLinearMemoryArena.neonMemcmp(left, right, bytes)
+public actual fun kmNeonMemchr(ptr: Long, needle: UByte, bytes: Long): Long =
+    KmLinearMemoryArena.neonMemchr(ptr, needle, bytes)
+public actual fun kmNeonIsAscii(ptr: Long, bytes: Long): Boolean =
+    KmLinearMemoryArena.neonIsAscii(ptr, bytes)
+public actual fun kmNeonLoad128(addr: Long): KmVec128 =
+    KmLinearMemoryArena.neonLoad128(addr)
+public actual fun kmNeonStore128(addr: Long, lo: ULong, hi: ULong): Unit =
+    KmLinearMemoryArena.neonStore128(addr, lo, hi)
+public actual fun kmNeonBitAnd(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+    KmLinearMemoryArena.neonBitAnd(aLo, aHi, bLo, bHi)
+public actual fun kmNeonBitOr(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+    KmLinearMemoryArena.neonBitOr(aLo, aHi, bLo, bHi)
+public actual fun kmNeonBitXor(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+    KmLinearMemoryArena.neonBitXor(aLo, aHi, bLo, bHi)
+public actual fun kmNeonBitNot(aLo: ULong, aHi: ULong): KmVec128 =
+    KmLinearMemoryArena.neonBitNot(aLo, aHi)
+
 internal class KmWasmWasiCleanState(
     private var cleanup: (() -> Unit)?,
 ) {

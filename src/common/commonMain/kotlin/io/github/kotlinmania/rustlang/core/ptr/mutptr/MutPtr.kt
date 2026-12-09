@@ -101,7 +101,7 @@ public fun MutPtr.cast(): MutPtr = this
  * check(unaligned.tryCastAligned<UInt>() == null)
  * ```
  */
-public fun <U> MutPtr.tryCastAligned(typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): MutPtr? =
+public fun <U> MutPtr.tryCastAligned(typeLayoutU: TypeLayout<U>): MutPtr? =
     if (this.isAlignedTo(alignOf<U>(typeLayoutT = typeLayoutU))) {
         MutPtr((this).rawAddress)
     } else {
@@ -372,13 +372,13 @@ public fun <T> MutPtr.asRefUnchecked(typeLayoutT: TypeLayout<T> = UnresolvedType
  * }
  * ```
  */
-public fun <T> MutPtr.asUninitRef(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MaybeUninit<T>? {
+public fun <T> MutPtr.asUninitRef(typeLayoutT: TypeLayout<T>): MaybeUninit<T>? {
     // SAFETY: the caller must guarantee that `self` meets all the
     // requirements for a reference.
-    return if (((this).rawAddress == 0L)) {
+    return if (this.rawAddress == 0L) {
         null
     } else {
-        (UnresolvedTypeLayout<MaybeUninit<T>>()).readNative(((ConstPtr(this.rawAddress, this.rawMeta))).rawAddress)
+        MaybeUninit.fromMutPtr(this, typeLayoutT)
     }
 }
 
@@ -402,7 +402,7 @@ public fun <T> MutPtr.asUninitRef(typeLayoutT: TypeLayout<T> = UnresolvedTypeLay
  * }
  * ```
  */
-public fun <T> MutPtr.offset(count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr {
+public fun <T> MutPtr.offset(count: Int, typeLayoutT: TypeLayout<T>): MutPtr {
     fun runtimeOffsetNowrap(thisRef: ConstPtr, count1: Int, size: Int): Boolean {
         // We can use constEvalSelect here because this is only for UB checks.
         return run {
@@ -493,7 +493,7 @@ public fun MutPtr.byteOffset(count: Int): MutPtr {
  * }
  * ```
  */
-public fun <T> MutPtr.wrappingOffset(count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr {
+public fun <T> MutPtr.wrappingOffset(count: Int, typeLayoutT: TypeLayout<T>): MutPtr {
     // SAFETY: the `arithOffset` intrinsic has no prerequisites to be called.
     return MutPtr(this.rawAddress + count.toLong() * typeLayoutT.strideBytes, this.rawMeta)
 }
@@ -649,7 +649,7 @@ public fun <T> MutPtr.asMut(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout())
  * // It'll print: "[4, 2, 3]".
  * ```
  */
-public fun <T> MutPtr.asMutUnchecked(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public fun <T> MutPtr.asMutUnchecked(typeLayoutT: TypeLayout<T>): T {
     // SAFETY: the caller must guarantee that `self` is valid for a reference
     return typeLayoutT.readNative(this.rawAddress)
 }
@@ -678,13 +678,13 @@ public fun <T> MutPtr.asMutUnchecked(typeLayoutT: TypeLayout<T> = UnresolvedType
  *
  * [isNull]: #method.isNull-1
  */
-public fun <T> MutPtr.asUninitMut(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MaybeUninit<T>? {
+public fun <T> MutPtr.asUninitMut(typeLayoutT: TypeLayout<T>): MaybeUninit<T>? {
     // SAFETY: the caller must guarantee that `self` meets all the
     // requirements for a reference.
     return if (this.rawAddress == 0L) {
         null
     } else {
-        MaybeUninit.uninit(typeLayoutT)
+        MaybeUninit.fromMutPtr(this, typeLayoutT)
     }
 }
 
@@ -821,7 +821,7 @@ public fun MutPtr.guaranteedNe(other: MutPtr): Boolean? = ConstPtr(this.rawAddre
  * }
  * ```
  */
-public fun <T> MutPtr.offsetFrom(origin: ConstPtr, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int {
+public fun <T> MutPtr.offsetFrom(origin: ConstPtr, typeLayoutT: TypeLayout<T>): Int {
     // SAFETY: the caller must uphold the safety contract for `offsetFrom`.
     return ((((ConstPtr(this.rawAddress, this.rawMeta))).rawAddress - (origin).rawAddress) / (typeLayoutT).strideBytes).toInt()
 }
@@ -909,7 +909,7 @@ public fun MutPtr.byteOffsetFrom(origin: ConstPtr): Int {
  * // ptr1.offsetFrom(ptr2)
  * ```
  */
-public fun <T> MutPtr.offsetFromUnsigned(origin: ConstPtr, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int {
+public fun <T> MutPtr.offsetFromUnsigned(origin: ConstPtr, typeLayoutT: TypeLayout<T>): Int {
     // SAFETY: the caller must uphold the safety contract for `offsetFromUnsigned`.
     return ConstPtr(this.rawAddress, this.rawMeta).offsetFromUnsigned(origin, typeLayoutT)
 }
@@ -1210,7 +1210,7 @@ public fun <T> MutPtr.read(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()):
  *
  * See [ptr.readVolatile] for safety concerns and examples.
  */
-public fun <T> MutPtr.readVolatile(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public fun <T> MutPtr.readVolatile(typeLayoutT: TypeLayout<T>): T {
     // SAFETY: the caller must uphold the safety contract for `readVolatile`.
     return readVolatile((this).asConstPtr(), typeLayoutT)
 }
@@ -1225,7 +1225,7 @@ public fun <T> MutPtr.readVolatile(typeLayoutT: TypeLayout<T> = UnresolvedTypeLa
  *
  * See [ptr.readUnaligned] for safety concerns and examples.
  */
-public fun <T> MutPtr.readUnaligned(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public fun <T> MutPtr.readUnaligned(typeLayoutT: TypeLayout<T>): T {
     // SAFETY: the caller must uphold the safety contract for `readUnaligned`.
     return readUnaligned((this).asConstPtr(), typeLayoutT)
 }
@@ -1240,7 +1240,7 @@ public fun <T> MutPtr.readUnaligned(typeLayoutT: TypeLayout<T> = UnresolvedTypeL
  *
  * See [ptr.copy] for safety concerns and examples.
  */
-public fun <T> MutPtr.copyTo(dest: MutPtr, count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> MutPtr.copyTo(dest: MutPtr, count: Int, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `copy`.
     io.github.kotlinmania.rustlang.core.ptr
         .copy(ConstPtr(this.rawAddress, this.rawMeta), dest, count, typeLayoutT)
@@ -1256,7 +1256,7 @@ public fun <T> MutPtr.copyTo(dest: MutPtr, count: Int, typeLayoutT: TypeLayout<T
  *
  * See [ptr.copyNonoverlapping] for safety concerns and examples.
  */
-public fun <T> MutPtr.copyToNonoverlapping(dest: MutPtr, count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> MutPtr.copyToNonoverlapping(dest: MutPtr, count: Int, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `copyNonoverlapping`.
     copyNonoverlapping(ConstPtr(this.rawAddress, this.rawMeta), dest, count, typeLayoutT)
 }
@@ -1271,7 +1271,7 @@ public fun <T> MutPtr.copyToNonoverlapping(dest: MutPtr, count: Int, typeLayoutT
  *
  * See [ptr.copy] for safety concerns and examples.
  */
-public fun <T> MutPtr.copyFrom(src: ConstPtr, count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> MutPtr.copyFrom(src: ConstPtr, count: Int, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `copy`.
     io.github.kotlinmania.rustlang.core.ptr
         .copy(src, this, count, typeLayoutT = typeLayoutT)
@@ -1287,7 +1287,7 @@ public fun <T> MutPtr.copyFrom(src: ConstPtr, count: Int, typeLayoutT: TypeLayou
  *
  * See [ptr.copyNonoverlapping] for safety concerns and examples.
  */
-public fun <T> MutPtr.copyFromNonoverlapping(src: ConstPtr, count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> MutPtr.copyFromNonoverlapping(src: ConstPtr, count: Int, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `copyNonoverlapping`.
     copyNonoverlapping(src, this, count, typeLayoutT = typeLayoutT)
 }
@@ -1342,7 +1342,7 @@ public fun <T> MutPtr.writeBytes(value: UByte, count: Int, typeLayoutT: TypeLayo
  *
  * See [ptr.writeVolatile] for safety concerns and examples.
  */
-public fun <T> MutPtr.writeVolatile(value: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> MutPtr.writeVolatile(value: T, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `writeVolatile`.
     writeVolatile(this, value, typeLayoutT)
 }
@@ -1357,7 +1357,7 @@ public fun <T> MutPtr.writeVolatile(value: T, typeLayoutT: TypeLayout<T> = Unres
  *
  * See [ptr.writeUnaligned] for safety concerns and examples.
  */
-public fun <T> MutPtr.writeUnaligned(value: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> MutPtr.writeUnaligned(value: T, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `writeUnaligned`.
     writeUnaligned(this, value, typeLayoutT)
 }
@@ -1434,7 +1434,7 @@ public fun MutPtr.swap(with: MutPtr) {
  * }
  * ```
  */
-public fun <T> MutPtr.alignOffset(align: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int {
+public fun <T> MutPtr.alignOffset(align: Int, typeLayoutT: TypeLayout<T>): Int {
     if (!align.isPowerOfTwo()) {
         error("align_offset: align is not a power-of-two")
     }
@@ -1661,7 +1661,7 @@ public fun MutPtr.asMutArray(n: Int = 0): MutPtr? =
  * }
  * ```
  */
-public fun <T> MutPtr.splitAtMut(mid: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Pair<MutPtr, MutPtr> {
+public fun <T> MutPtr.splitAtMut(mid: Int, typeLayoutT: TypeLayout<T>): Pair<MutPtr, MutPtr> {
     check(mid <= this.len())
     // SAFETY: The assert above is only a safety-net as long as `self.len()` is correct
     // The actual safety requirements of this function are the same as for `splitAtMutUnchecked`
@@ -1709,7 +1709,7 @@ public fun <T> MutPtr.splitAtMut(mid: Int, typeLayoutT: TypeLayout<T> = Unresolv
  * }
  * ```
  */
-public fun <T> MutPtr.splitAtMutUnchecked(mid: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Pair<MutPtr, MutPtr> {
+public fun <T> MutPtr.splitAtMutUnchecked(mid: Int, typeLayoutT: TypeLayout<T>): Pair<MutPtr, MutPtr> {
     val len = this.len()
     val ptr = this.asMutPtr()
     // SAFETY: Caller must pass a valid pointer and an index that is in-bounds.
@@ -1769,12 +1769,12 @@ public fun MutPtr.asMutPtr(): MutPtr = MutPtr(this.rawAddress, this.rawMeta)
  * # See Also
  * For the mutable counterpart see [`asUninitSliceMut`](pointer.asUninitSliceMut).
  */
-public fun <T> MutPtr.asUninitSlice(): List<MaybeUninit<T>>? =
-    if (((this).rawAddress == 0L)) {
+public fun <T> MutPtr.asUninitSlice(typeLayoutT: TypeLayout<T>): List<MaybeUninit<T>>? =
+    if (this.rawAddress == 0L) {
         null
     } else {
         // SAFETY: the caller must uphold the safety contract for `asUninitSlice`.
-        linearSliceView(ConstPtr(this.rawAddress, this.rawMeta), this.len(), UnresolvedTypeLayout<MaybeUninit<T>>())
+        linearSliceView(ConstPtr(this.rawAddress, this.rawMeta), this.len(), MaybeUninit.typeLayout(typeLayoutT))
     }
 
 /**

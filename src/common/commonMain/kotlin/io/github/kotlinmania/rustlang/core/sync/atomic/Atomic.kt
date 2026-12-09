@@ -9,11 +9,11 @@ import io.github.kotlinmania.rustlang.core.hint.spinLoop
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAtomicFence
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAtomicSignalFence
 import io.github.kotlinmania.rustlang.core.mem.AlignedTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
 import io.github.kotlinmania.rustlang.core.mem.atomicCxchgWithLayout
 import io.github.kotlinmania.rustlang.core.mem.atomicLoadWithLayout
@@ -26,6 +26,21 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.*
+
+private fun <T, A> atomicCellLayout(
+    primitiveLayout: TypeLayout<T>,
+    alignBytes: Long,
+    wrapAlign: (MutPtr, TypeLayout<T>) -> A,
+    unwrapAlign: (A) -> T,
+): TypeLayout<UnsafeCell<A>> =
+    TransparentTypeLayout(
+        AlignedTypeLayout(
+            TransparentTypeLayout(primitiveLayout, wrapAlign, unwrapAlign),
+            alignBytes,
+        ),
+        { ptr, layout -> UnsafeCell<A>(ptr, layout) },
+        { it.value },
+    )
 
 private fun <A, T> kmAtomicSliceView(
     atomics: MutableList<A>,
@@ -295,7 +310,7 @@ private fun <T, A> kmAtomicSliceFromMut(
 
 public open class Align1<T> internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<T> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<T>,
 ) {
     public var field0: T
         get() = value
@@ -309,7 +324,7 @@ public open class Align1<T> internal constructor(
             fieldLayout.writeNative(fieldStorage.rawAddress, value)
         }
 
-    public constructor(value: T, fieldLayout: TypeLayout<T> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, AlignedTypeLayout(fieldLayout, 1L)), AlignedTypeLayout(fieldLayout, 1L))
+    public constructor(value: T, fieldLayout: TypeLayout<T>) : this(allocateNativeCell(value, AlignedTypeLayout(fieldLayout, 1L)), AlignedTypeLayout(fieldLayout, 1L))
 
     public fun pointerLayout(): TypeLayout<Align1<T>> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Align1<T>(ptr, layout) }, { it.value })
 
@@ -318,7 +333,7 @@ public open class Align1<T> internal constructor(
 
 public open class Align2<T> internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<T> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<T>,
 ) {
     public var field0: T
         get() = value
@@ -332,7 +347,7 @@ public open class Align2<T> internal constructor(
             fieldLayout.writeNative(fieldStorage.rawAddress, value)
         }
 
-    public constructor(value: T, fieldLayout: TypeLayout<T> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, AlignedTypeLayout(fieldLayout, 2L)), AlignedTypeLayout(fieldLayout, 2L))
+    public constructor(value: T, fieldLayout: TypeLayout<T>) : this(allocateNativeCell(value, AlignedTypeLayout(fieldLayout, 2L)), AlignedTypeLayout(fieldLayout, 2L))
 
     public fun pointerLayout(): TypeLayout<Align2<T>> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Align2<T>(ptr, layout) }, { it.value })
 
@@ -341,7 +356,7 @@ public open class Align2<T> internal constructor(
 
 public open class Align4<T> internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<T> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<T>,
 ) {
     public var field0: T
         get() = value
@@ -355,7 +370,7 @@ public open class Align4<T> internal constructor(
             fieldLayout.writeNative(fieldStorage.rawAddress, value)
         }
 
-    public constructor(value: T, fieldLayout: TypeLayout<T> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, AlignedTypeLayout(fieldLayout, 4L)), AlignedTypeLayout(fieldLayout, 4L))
+    public constructor(value: T, fieldLayout: TypeLayout<T>) : this(allocateNativeCell(value, AlignedTypeLayout(fieldLayout, 4L)), AlignedTypeLayout(fieldLayout, 4L))
 
     public fun pointerLayout(): TypeLayout<Align4<T>> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Align4<T>(ptr, layout) }, { it.value })
 
@@ -364,7 +379,7 @@ public open class Align4<T> internal constructor(
 
 public open class Align8<T> internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<T> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<T>,
 ) {
     public var field0: T
         get() = value
@@ -378,7 +393,7 @@ public open class Align8<T> internal constructor(
             fieldLayout.writeNative(fieldStorage.rawAddress, value)
         }
 
-    public constructor(value: T, fieldLayout: TypeLayout<T> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, AlignedTypeLayout(fieldLayout, 8L)), AlignedTypeLayout(fieldLayout, 8L))
+    public constructor(value: T, fieldLayout: TypeLayout<T>) : this(allocateNativeCell(value, AlignedTypeLayout(fieldLayout, 8L)), AlignedTypeLayout(fieldLayout, 8L))
 
     public fun pointerLayout(): TypeLayout<Align8<T>> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Align8<T>(ptr, layout) }, { it.value })
 
@@ -387,7 +402,7 @@ public open class Align8<T> internal constructor(
 
 public open class Align16<T> internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<T> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<T>,
 ) {
     public var field0: T
         get() = value
@@ -401,7 +416,7 @@ public open class Align16<T> internal constructor(
             fieldLayout.writeNative(fieldStorage.rawAddress, value)
         }
 
-    public constructor(value: T, fieldLayout: TypeLayout<T> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, AlignedTypeLayout(fieldLayout, 16L)), AlignedTypeLayout(fieldLayout, 16L))
+    public constructor(value: T, fieldLayout: TypeLayout<T>) : this(allocateNativeCell(value, AlignedTypeLayout(fieldLayout, 16L)), AlignedTypeLayout(fieldLayout, 16L))
 
     public fun pointerLayout(): TypeLayout<Align16<T>> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Align16<T>(ptr, layout) }, { it.value })
 
@@ -439,7 +454,7 @@ public interface AtomicPrimitive<out Storage>
  */
 public open class Atomic<T, Storage> internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<UnsafeCell<Storage>> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<UnsafeCell<Storage>>,
 ) {
     public var v: UnsafeCell<Storage>
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
@@ -447,14 +462,14 @@ public open class Atomic<T, Storage> internal constructor(
             fieldLayout.writeNative(fieldStorage.rawAddress, value)
         }
 
-    internal constructor(v: UnsafeCell<Storage>, fieldLayout: TypeLayout<UnsafeCell<Storage>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+    internal constructor(v: UnsafeCell<Storage>, fieldLayout: TypeLayout<UnsafeCell<Storage>>) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
 
     public fun pointerLayout(): TypeLayout<Atomic<T, Storage>> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Atomic<T, Storage>(ptr, layout) }, { it.v })
 
     public companion object {
-        public operator fun <T, Storage> invoke(v: UnsafeCell<Storage>, fieldLayout: TypeLayout<UnsafeCell<Storage>> = UnresolvedTypeLayout()): Atomic<T, Storage> = Atomic<T, Storage>(v, fieldLayout)
+        public operator fun <T, Storage> invoke(v: UnsafeCell<Storage>, fieldLayout: TypeLayout<UnsafeCell<Storage>>): Atomic<T, Storage> = Atomic<T, Storage>(v, fieldLayout)
 
-        public fun <T, Storage> fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<UnsafeCell<Storage>> = UnresolvedTypeLayout()): Atomic<T, Storage> = Atomic<T, Storage>(fieldStorage, fieldLayout)
+        public fun <T, Storage> fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<UnsafeCell<Storage>>): Atomic<T, Storage> = Atomic<T, Storage>(fieldStorage, fieldLayout)
     }
 }
 
@@ -477,10 +492,17 @@ public val EMULATE_ATOMIC_BOOL: Boolean = false
  */
 public class AtomicBool internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align1<UByte>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align1<UByte>>> = FIELD_LAYOUT,
 ) : Atomic<Boolean, Align1<UByte>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align1<UByte>>, fieldLayout: TypeLayout<UnsafeCell<Align1<UByte>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align1<UByte>>, fieldLayout: TypeLayout<UnsafeCell<Align1<UByte>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align1<UByte>>> =
+            atomicCellLayout(PrimitiveLayouts.U8, 1L, { ptr, layout -> Align1<UByte>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicBool> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicBool(ptr, layout) }, { it.v })
+    }
 }
 
 /**
@@ -498,9 +520,9 @@ public fun defaultAtomicBool(): AtomicBool = AtomicBool.new(false)
  */
 public class AtomicPtr internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align8<MutPtr>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align8<MutPtr>>> = FIELD_LAYOUT,
 ) : Atomic<MutPtr, Align8<MutPtr>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align8<MutPtr>>, fieldLayout: TypeLayout<UnsafeCell<Align8<MutPtr>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+    internal constructor(v: UnsafeCell<Align8<MutPtr>>, fieldLayout: TypeLayout<UnsafeCell<Align8<MutPtr>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
 
     public fun load(order: Ordering): MutPtr {
         // SAFETY: data races are prevented by atomic intrinsics.
@@ -513,10 +535,16 @@ public class AtomicPtr internal constructor(
     }
 
     public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align8<MutPtr>>> =
+            atomicCellLayout(PrimitiveLayouts.mutPtrLayout(64L), 8L, { ptr, layout -> Align8<MutPtr>(fieldStorage = ptr, fieldLayout = layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicPtr> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicPtr(ptr, layout) }, { it.v })
+
         public fun new(p: MutPtr): AtomicPtr {
             // SAFETY:
             // `Atomic<T>` is essentially a transparent wrapper around `T`.
-            return transmuteWithLayouts<MutPtr, AtomicPtr>(p, PrimitiveLayouts.mutPtrLayout(64L), TransparentTypeLayout(TransparentTypeLayout(AlignedTypeLayout(TransparentTypeLayout(PrimitiveLayouts.mutPtrLayout(64L), { ptr, layout -> Align8<MutPtr>(fieldStorage = ptr, fieldLayout = layout) }, { it.value }), 8L), { ptr, layout -> UnsafeCell<Align8<MutPtr>>(ptr, layout) }, { it.value }), { ptr, layout -> AtomicPtr(ptr, layout) }, { it.v }))
+            return transmuteWithLayouts<MutPtr, AtomicPtr>(p, PrimitiveLayouts.mutPtrLayout(64L), TYPE_LAYOUT)
         }
     }
 }
@@ -1774,7 +1802,7 @@ public fun AtomicPtr.Companion.fromMut(v: RustMutableReference<MutPtr>): AtomicP
  * });
  * ```
  */
-public fun <T> AtomicPtr.Companion.getMutSlice(thisRef: MutableList<AtomicPtr>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutableList<MutPtr> = kmAtomicSliceView(thisRef, { it.load(Ordering.Relaxed) }, { a, v -> a.store(v, Ordering.Relaxed) })
+public fun <T> AtomicPtr.Companion.getMutSlice(thisRef: MutableList<AtomicPtr>, typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout()): MutableList<MutPtr> = kmAtomicSliceView(thisRef, { it.load(Ordering.Relaxed) }, { a, v -> a.store(v, Ordering.Relaxed) })
 
 /**
  * Gets atomic access to a slice of pointers.
@@ -2427,7 +2455,7 @@ public fun AtomicPtr.update(setOrder: Ordering, fetchOrder: Ordering, f: (MutPtr
  * check(atom.load(Ordering.Relaxed).addr() == 8)
  * ```
  */
-public fun <T> AtomicPtr.fetchPtrAdd(value: Int, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr = this.fetchByteAdd(value * sizeOf<T>(typeLayoutT = typeLayoutT), order)
+public fun <T> AtomicPtr.fetchPtrAdd(value: Int, order: Ordering, typeLayoutT: TypeLayout<T>): MutPtr = this.fetchByteAdd(value * sizeOf<T>(typeLayoutT = typeLayoutT), order)
 
 // even without panics, this helps for Miri backtraces
 
@@ -2471,7 +2499,7 @@ public fun <T> AtomicPtr.fetchPtrAdd(value: Int, order: Ordering, typeLayoutT: T
  * check(eq(atom.load(Ordering.Relaxed), array[0]))
  * ```
  */
-public fun <T> AtomicPtr.fetchPtrSub(value: Int, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr = this.fetchByteSub(value * sizeOf<T>(typeLayoutT = typeLayoutT), order)
+public fun <T> AtomicPtr.fetchPtrSub(value: Int, order: Ordering, typeLayoutT: TypeLayout<T>): MutPtr = this.fetchByteSub(value * sizeOf<T>(typeLayoutT = typeLayoutT), order)
 
 // even without panics, this helps for Miri backtraces
 
@@ -2777,10 +2805,17 @@ public fun fromAtomicPtrT(p: MutPtr): AtomicPtr = AtomicPtr.new(p)
  */
 public class AtomicI8 internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align1<Byte>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align1<Byte>>> = FIELD_LAYOUT,
 ) : Atomic<Byte, Align1<Byte>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align1<Byte>>, fieldLayout: TypeLayout<UnsafeCell<Align1<Byte>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align1<Byte>>, fieldLayout: TypeLayout<UnsafeCell<Align1<Byte>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align1<Byte>>> =
+            atomicCellLayout(PrimitiveLayouts.I8, 1L, { ptr, layout -> Align1<Byte>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicI8> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicI8(ptr, layout) }, { it.v })
+    }
 }
 
 public fun defaultAtomicI8(): AtomicI8 = AtomicI8.new(0.toByte())
@@ -3546,10 +3581,17 @@ public fun AtomicI8.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicU8 internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align1<UByte>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align1<UByte>>> = FIELD_LAYOUT,
 ) : Atomic<UByte, Align1<UByte>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align1<UByte>>, fieldLayout: TypeLayout<UnsafeCell<Align1<UByte>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align1<UByte>>, fieldLayout: TypeLayout<UnsafeCell<Align1<UByte>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align1<UByte>>> =
+            atomicCellLayout(PrimitiveLayouts.U8, 1L, { ptr, layout -> Align1<UByte>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicU8> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicU8(ptr, layout) }, { it.v })
+    }
 }
 
 public fun defaultAtomicU8(): AtomicU8 = AtomicU8.new(0u.toUByte())
@@ -4315,10 +4357,17 @@ public fun AtomicU8.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicI16 internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align2<Short>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align2<Short>>> = FIELD_LAYOUT,
 ) : Atomic<Short, Align2<Short>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align2<Short>>, fieldLayout: TypeLayout<UnsafeCell<Align2<Short>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align2<Short>>, fieldLayout: TypeLayout<UnsafeCell<Align2<Short>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align2<Short>>> =
+            atomicCellLayout(PrimitiveLayouts.I16, 2L, { ptr, layout -> Align2<Short>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicI16> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicI16(ptr, layout) }, { it.v })
+    }
 }
 
 public fun defaultAtomicI16(): AtomicI16 = AtomicI16.new(0.toShort())
@@ -5084,10 +5133,17 @@ public fun AtomicI16.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicU16 internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align2<UShort>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align2<UShort>>> = FIELD_LAYOUT,
 ) : Atomic<UShort, Align2<UShort>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align2<UShort>>, fieldLayout: TypeLayout<UnsafeCell<Align2<UShort>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align2<UShort>>, fieldLayout: TypeLayout<UnsafeCell<Align2<UShort>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align2<UShort>>> =
+            atomicCellLayout(PrimitiveLayouts.U16, 2L, { ptr, layout -> Align2<UShort>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicU16> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicU16(ptr, layout) }, { it.v })
+    }
 }
 
 public fun defaultAtomicU16(): AtomicU16 = AtomicU16.new(0u.toUShort())
@@ -5853,10 +5909,17 @@ public fun AtomicU16.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicI32 internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align4<Int>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align4<Int>>> = FIELD_LAYOUT,
 ) : Atomic<Int, Align4<Int>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align4<Int>>, fieldLayout: TypeLayout<UnsafeCell<Align4<Int>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align4<Int>>, fieldLayout: TypeLayout<UnsafeCell<Align4<Int>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align4<Int>>> =
+            atomicCellLayout(PrimitiveLayouts.I32, 4L, { ptr, layout -> Align4<Int>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicI32> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicI32(ptr, layout) }, { it.v })
+    }
 }
 
 public fun defaultAtomicI32(): AtomicI32 = AtomicI32.new(0)
@@ -6622,10 +6685,17 @@ public fun AtomicI32.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicU32 internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align4<UInt>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align4<UInt>>> = FIELD_LAYOUT,
 ) : Atomic<UInt, Align4<UInt>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align4<UInt>>, fieldLayout: TypeLayout<UnsafeCell<Align4<UInt>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align4<UInt>>, fieldLayout: TypeLayout<UnsafeCell<Align4<UInt>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align4<UInt>>> =
+            atomicCellLayout(PrimitiveLayouts.U32, 4L, { ptr, layout -> Align4<UInt>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicU32> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicU32(ptr, layout) }, { it.v })
+    }
 }
 
 public fun defaultAtomicU32(): AtomicU32 = AtomicU32.new(0u)
@@ -7391,10 +7461,17 @@ public fun AtomicU32.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicI64 internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align8<Long>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align8<Long>>> = FIELD_LAYOUT,
 ) : Atomic<Long, Align8<Long>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align8<Long>>, fieldLayout: TypeLayout<UnsafeCell<Align8<Long>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align8<Long>>, fieldLayout: TypeLayout<UnsafeCell<Align8<Long>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align8<Long>>> =
+            atomicCellLayout(PrimitiveLayouts.I64, 8L, { ptr, layout -> Align8<Long>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicI64> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicI64(ptr, layout) }, { it.v })
+    }
 }
 
 public fun defaultAtomicI64(): AtomicI64 = AtomicI64.new(0L)
@@ -8160,16 +8237,22 @@ public fun AtomicI64.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicU64 internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align8<ULong>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align8<ULong>>> = FIELD_LAYOUT,
 ) : Atomic<ULong, Align8<ULong>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align8<ULong>>, fieldLayout: TypeLayout<UnsafeCell<Align8<ULong>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+    internal constructor(v: UnsafeCell<Align8<ULong>>, fieldLayout: TypeLayout<UnsafeCell<Align8<ULong>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
 
     public fun load(order: Ordering): ULong = atomicLoad((this.asPtr()).asConstPtr(), order, false, typeLayoutT = PrimitiveLayouts.U64)
 
     public fun fetchAdd(value: ULong, order: Ordering): ULong = atomicAdd(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.U64, typeLayoutU = PrimitiveLayouts.U64)
 
     public companion object {
-        public fun new(v: ULong): AtomicU64 = transmuteWithLayouts<ULong, AtomicU64>(v, PrimitiveLayouts.U64, TransparentTypeLayout(TransparentTypeLayout(AlignedTypeLayout(TransparentTypeLayout(PrimitiveLayouts.U64, { ptr, layout -> Align8<ULong>(ptr, layout) }, { it.value }), 8L), { ptr, layout -> UnsafeCell<Align8<ULong>>(ptr, layout) }, { it.value }), { ptr, layout -> AtomicU64(ptr, layout) }, { it.v }))
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align8<ULong>>> =
+            atomicCellLayout(PrimitiveLayouts.U64, 8L, { ptr, layout -> Align8<ULong>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicU64> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicU64(ptr, layout) }, { it.v })
+
+        public fun new(v: ULong): AtomicU64 = transmuteWithLayouts<ULong, AtomicU64>(v, PrimitiveLayouts.U64, TYPE_LAYOUT)
     }
 }
 
@@ -8925,10 +9008,17 @@ public fun AtomicU64.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicI128 internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align16<I128>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align16<I128>>> = FIELD_LAYOUT,
 ) : Atomic<I128, Align16<I128>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align16<I128>>, fieldLayout: TypeLayout<UnsafeCell<Align16<I128>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align16<I128>>, fieldLayout: TypeLayout<UnsafeCell<Align16<I128>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align16<I128>>> =
+            atomicCellLayout(PrimitiveLayouts.i128Layout(::I128, { it.high }, { it.low }), 16L, { ptr, layout -> Align16<I128>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicI128> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicI128(ptr, layout) }, { it.v })
+    }
 }
 
 public fun defaultAtomicI128(): AtomicI128 = AtomicI128.new(I128(0L, 0uL))
@@ -9694,10 +9784,17 @@ public fun AtomicI128.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicU128 internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align16<U128>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align16<U128>>> = FIELD_LAYOUT,
 ) : Atomic<U128, Align16<U128>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align16<U128>>, fieldLayout: TypeLayout<UnsafeCell<Align16<U128>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align16<U128>>, fieldLayout: TypeLayout<UnsafeCell<Align16<U128>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align16<U128>>> =
+            atomicCellLayout(PrimitiveLayouts.u128Layout(::U128, { it.high }, { it.low }), 16L, { ptr, layout -> Align16<U128>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicU128> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicU128(ptr, layout) }, { it.v })
+    }
 }
 
 public fun defaultAtomicU128(): AtomicU128 = AtomicU128.new(U128(0uL, 0uL))
@@ -10463,10 +10560,17 @@ public fun AtomicU128.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicIsize internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = FIELD_LAYOUT,
 ) : Atomic<Int, Align8<Int>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align8<Int>>, fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align8<Int>>, fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align8<Int>>> =
+            atomicCellLayout(PrimitiveLayouts.ISIZE64, 8L, { ptr, layout -> Align8<Int>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicIsize> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicIsize(ptr, layout) }, { it.v })
+    }
 }
 
 public fun defaultAtomicIsize(): AtomicIsize = AtomicIsize.new(0)
@@ -11232,10 +11336,17 @@ public fun AtomicIsize.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicUsize internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = UnresolvedTypeLayout(),
+    fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = FIELD_LAYOUT,
 ) : Atomic<Int, Align8<Int>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align8<Int>>, fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = UnresolvedTypeLayout()) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
-    public companion object
+    internal constructor(v: UnsafeCell<Align8<Int>>, fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+
+    public companion object {
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align8<Int>>> =
+            atomicCellLayout(PrimitiveLayouts.USIZE64, 8L, { ptr, layout -> Align8<Int>(ptr, layout) }, { it.value })
+
+        public val TYPE_LAYOUT: TypeLayout<AtomicUsize> =
+            TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicUsize(ptr, layout) }, { it.v })
+    }
 }
 
 public fun defaultAtomicUsize(): AtomicUsize = AtomicUsize.new(0)
@@ -12002,7 +12113,7 @@ public fun strongestFailureOrdering(order: Ordering): Ordering =
     }
 
 // even without panics, this helps for Miri backtraces
-public fun <T> atomicStore(dst: MutPtr, value: T, order: Ordering, volatile: Boolean, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> atomicStore(dst: MutPtr, value: T, order: Ordering, volatile: Boolean, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `atomicStore`.
     when (order) {
         Relaxed -> atomicStoreWithLayout(dst.rawAddress, value, 0, typeLayoutT)
@@ -12014,7 +12125,7 @@ public fun <T> atomicStore(dst: MutPtr, value: T, order: Ordering, volatile: Boo
 }
 
 // even without panics, this helps for Miri backtraces
-public fun <T> atomicLoad(dst: ConstPtr, order: Ordering, volatile: Boolean, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public fun <T> atomicLoad(dst: ConstPtr, order: Ordering, volatile: Boolean, typeLayoutT: TypeLayout<T>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicLoad`.
     return when (order) {
         Relaxed -> atomicLoadWithLayout(dst.rawAddress, 0, typeLayoutT)
@@ -12026,7 +12137,7 @@ public fun <T> atomicLoad(dst: ConstPtr, order: Ordering, volatile: Boolean, typ
 }
 
 // even without panics, this helps for Miri backtraces
-public fun <T> atomicSwap(dst: MutPtr, value: T, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public fun <T> atomicSwap(dst: MutPtr, value: T, order: Ordering, typeLayoutT: TypeLayout<T>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicSwap`.
     return when (order) {
         Relaxed -> atomicXchgWithLayout(dst.rawAddress, value, 0, typeLayoutT)
@@ -12042,7 +12153,7 @@ public fun <T> atomicSwap(dst: MutPtr, value: T, order: Ordering, typeLayoutT: T
 /**
  * Returns the previous value (like __sync_fetch_and_add).
  */
-public fun <T, U> atomicAdd(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): T {
+public fun <T, U> atomicAdd(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T>, typeLayoutU: TypeLayout<U>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicAdd`.
     return when (order) {
         Relaxed -> atomicRmwWithLayout(dst.rawAddress, value, 1, 0, typeLayoutT, typeLayoutU)
@@ -12058,7 +12169,7 @@ public fun <T, U> atomicAdd(dst: MutPtr, value: U, order: Ordering, typeLayoutT:
 /**
  * Returns the previous value (like __sync_fetch_and_sub).
  */
-public fun <T, U> atomicSub(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): T {
+public fun <T, U> atomicSub(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T>, typeLayoutU: TypeLayout<U>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicSub`.
     return when (order) {
         Relaxed -> atomicRmwWithLayout(dst.rawAddress, value, 2, 0, typeLayoutT, typeLayoutU)
@@ -12074,7 +12185,7 @@ public fun <T, U> atomicSub(dst: MutPtr, value: U, order: Ordering, typeLayoutT:
 /**
  * Publicly exposed for stdarch; nobody else should use this.
  */
-public fun <T> atomicCompareExchange(dst: MutPtr, old: T, new: T, success: Ordering, failure: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<T, T> {
+public fun <T> atomicCompareExchange(dst: MutPtr, old: T, new: T, success: Ordering, failure: Ordering, typeLayoutT: TypeLayout<T>): Result<T, T> {
     // SAFETY: the caller must uphold the safety contract for `atomicCompareExchange`.
     val (value, ok) =
         run {
@@ -12137,7 +12248,7 @@ public fun <T> atomicCompareExchange(dst: MutPtr, old: T, new: T, success: Order
 }
 
 // even without panics, this helps for Miri backtraces
-public fun <T> atomicCompareExchangeWeak(dst: MutPtr, old: T, new: T, success: Ordering, failure: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<T, T> {
+public fun <T> atomicCompareExchangeWeak(dst: MutPtr, old: T, new: T, success: Ordering, failure: Ordering, typeLayoutT: TypeLayout<T>): Result<T, T> {
     // SAFETY: the caller must uphold the safety contract for `atomicCompareExchangeWeak`.
     val (value, ok) =
         run {
@@ -12200,7 +12311,7 @@ public fun <T> atomicCompareExchangeWeak(dst: MutPtr, old: T, new: T, success: O
 }
 
 // even without panics, this helps for Miri backtraces
-public fun <T, U> atomicAnd(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): T {
+public fun <T, U> atomicAnd(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T>, typeLayoutU: TypeLayout<U>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicAnd`
     return when (order) {
         Relaxed -> atomicRmwWithLayout(dst.rawAddress, value, 3, 0, typeLayoutT, typeLayoutU)
@@ -12212,7 +12323,7 @@ public fun <T, U> atomicAnd(dst: MutPtr, value: U, order: Ordering, typeLayoutT:
 }
 
 // even without panics, this helps for Miri backtraces
-public fun <T, U> atomicNand(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): T {
+public fun <T, U> atomicNand(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T>, typeLayoutU: TypeLayout<U>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicNand`
     return when (order) {
         Relaxed -> atomicRmwWithLayout(dst.rawAddress, value, 4, 0, typeLayoutT, typeLayoutU)
@@ -12224,7 +12335,7 @@ public fun <T, U> atomicNand(dst: MutPtr, value: U, order: Ordering, typeLayoutT
 }
 
 // even without panics, this helps for Miri backtraces
-public fun <T, U> atomicOr(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): T {
+public fun <T, U> atomicOr(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T>, typeLayoutU: TypeLayout<U>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicOr`
     return when (order) {
         SeqCst -> atomicRmwWithLayout(dst.rawAddress, value, 5, 4, typeLayoutT, typeLayoutU)
@@ -12236,7 +12347,7 @@ public fun <T, U> atomicOr(dst: MutPtr, value: U, order: Ordering, typeLayoutT: 
 }
 
 // even without panics, this helps for Miri backtraces
-public fun <T, U> atomicXor(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): T {
+public fun <T, U> atomicXor(dst: MutPtr, value: U, order: Ordering, typeLayoutT: TypeLayout<T>, typeLayoutU: TypeLayout<U>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicXor`
     return when (order) {
         SeqCst -> atomicRmwWithLayout(dst.rawAddress, value, 6, 4, typeLayoutT, typeLayoutU)
@@ -12252,7 +12363,7 @@ public fun <T, U> atomicXor(dst: MutPtr, value: U, order: Ordering, typeLayoutT:
 /**
  * Updates `* dst` to the max value of `val` and the old value (signed comparison)
  */
-public fun <T> atomicMax(dst: MutPtr, value: T, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public fun <T> atomicMax(dst: MutPtr, value: T, order: Ordering, typeLayoutT: TypeLayout<T>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicMax`
     return when (order) {
         Relaxed -> atomicRmwWithLayout(dst.rawAddress, value, 7, 0, typeLayoutT, typeLayoutT)
@@ -12268,7 +12379,7 @@ public fun <T> atomicMax(dst: MutPtr, value: T, order: Ordering, typeLayoutT: Ty
 /**
  * Updates `* dst` to the min value of `val` and the old value (signed comparison)
  */
-public fun <T> atomicMin(dst: MutPtr, value: T, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public fun <T> atomicMin(dst: MutPtr, value: T, order: Ordering, typeLayoutT: TypeLayout<T>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicMin`
     return when (order) {
         Relaxed -> atomicRmwWithLayout(dst.rawAddress, value, 8, 0, typeLayoutT, typeLayoutT)
@@ -12284,7 +12395,7 @@ public fun <T> atomicMin(dst: MutPtr, value: T, order: Ordering, typeLayoutT: Ty
 /**
  * Updates `* dst` to the max value of `val` and the old value (unsigned comparison)
  */
-public fun <T> atomicUmax(dst: MutPtr, value: T, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public fun <T> atomicUmax(dst: MutPtr, value: T, order: Ordering, typeLayoutT: TypeLayout<T>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicUmax`
     return when (order) {
         Relaxed -> atomicRmwWithLayout(dst.rawAddress, value, 9, 0, typeLayoutT, typeLayoutT)
@@ -12300,7 +12411,7 @@ public fun <T> atomicUmax(dst: MutPtr, value: T, order: Ordering, typeLayoutT: T
 /**
  * Updates `* dst` to the min value of `val` and the old value (unsigned comparison)
  */
-public fun <T> atomicUmin(dst: MutPtr, value: T, order: Ordering, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): T {
+public fun <T> atomicUmin(dst: MutPtr, value: T, order: Ordering, typeLayoutT: TypeLayout<T>): T {
     // SAFETY: the caller must uphold the safety contract for `atomicUmin`
     return when (order) {
         Relaxed -> atomicRmwWithLayout(dst.rawAddress, value, 10, 0, typeLayoutT, typeLayoutT)

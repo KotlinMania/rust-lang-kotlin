@@ -5,12 +5,22 @@ package io.github.kotlinmania.rustlang.core
 
 import io.github.kotlinmania.rustlang.core.intrinsics.kmI128DivRem
 import io.github.kotlinmania.rustlang.core.intrinsics.kmI128Shr
+import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonBitAnd
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonBitNot
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonBitOr
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonBitXor
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonLoad128
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonStore128
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU8
 import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Add
 import io.github.kotlinmania.rustlang.core.intrinsics.kmU128DivRem
 import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Mul
 import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Shl
 import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Shr
 import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Sub
+import io.github.kotlinmania.rustlang.core.ptr.SliceMut
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 
 public class U128(
     public val high: ULong = 0uL,
@@ -26,25 +36,37 @@ public class U128(
         return U128(out.hi, out.lo)
     }
 
-    public infix fun and(other: U128): U128 = U128(high and other.high, low and other.low)
+    public infix fun and(other: U128): U128 {
+        val out = kmNeonBitAnd(low, high, other.low, other.high)
+        return U128(out.hi, out.lo)
+    }
     public infix fun and(mask: ULong): U128 = U128(0uL, low and mask)
     public infix fun and(mask: UInt): U128 = U128(0uL, low and mask.toULong())
     public infix fun and(mask: Long): U128 = and(fromLong(mask))
     public infix fun and(mask: Int): U128 = and(fromLong(mask.toLong()))
 
-    public infix fun or(other: U128): U128 = U128(high or other.high, low or other.low)
+    public infix fun or(other: U128): U128 {
+        val out = kmNeonBitOr(low, high, other.low, other.high)
+        return U128(out.hi, out.lo)
+    }
     public infix fun or(mask: ULong): U128 = U128(high, low or mask)
     public infix fun or(mask: UInt): U128 = U128(high, low or mask.toULong())
     public infix fun or(mask: Long): U128 = or(fromLong(mask))
     public infix fun or(mask: Int): U128 = or(fromLong(mask.toLong()))
 
-    public infix fun xor(other: U128): U128 = U128(high xor other.high, low xor other.low)
+    public infix fun xor(other: U128): U128 {
+        val out = kmNeonBitXor(low, high, other.low, other.high)
+        return U128(out.hi, out.lo)
+    }
     public infix fun xor(mask: ULong): U128 = U128(high, low xor mask)
     public infix fun xor(mask: UInt): U128 = U128(high, low xor mask.toULong())
     public infix fun xor(mask: Long): U128 = xor(fromLong(mask))
     public infix fun xor(mask: Int): U128 = xor(fromLong(mask.toLong()))
 
-    public fun inv(): U128 = U128(high.inv(), low.inv())
+    public fun inv(): U128 {
+        val out = kmNeonBitNot(low, high)
+        return U128(out.hi, out.lo)
+    }
 
     public operator fun plus(other: U128): U128 {
         val out = kmU128Add(low, high, other.low, other.high)
@@ -139,6 +161,26 @@ public class U128(
 
     public fun toNeBytes(): UByteArray = toLeBytes()
 
+    public fun writeNative(addr: Long) {
+        kmNeonStore128(addr, low, high)
+    }
+
+    public fun writeLeSlice(dst: SliceMut<UByte>) {
+        require(dst.len >= 16) { "U128.writeLeSlice requires >= 16 bytes, got ${dst.len}" }
+        kmNeonStore128(dst.rawAddress, low, high)
+    }
+
+    public fun writeBeSlice(dst: SliceMut<UByte>) {
+        require(dst.len >= 16) { "U128.writeBeSlice requires >= 16 bytes, got ${dst.len}" }
+        val base = dst.rawAddress
+        for (i in 0 until 8) {
+            kmStoreU8(base + i.toLong(), (high shr ((7 - i) * 8)).toUByte())
+        }
+        for (i in 0 until 8) {
+            kmStoreU8(base + (8 + i).toLong(), (low shr ((7 - i) * 8)).toUByte())
+        }
+    }
+
     public override operator fun compareTo(other: U128): Int {
         val hc = high.compareTo(other.high)
         return if (hc != 0) hc else low.compareTo(other.low)
@@ -210,6 +252,27 @@ public class U128(
             for (i in 15 downTo 8) hi = (hi shl 8) or bytes[i].toULong()
             return U128(hi, lo)
         }
+
+        public fun readNative(addr: Long): U128 {
+            val v = kmNeonLoad128(addr)
+            return U128(v.hi, v.lo)
+        }
+
+        public fun fromLeSlice(bytes: SliceRef<UByte>): U128 {
+            require(bytes.len >= 16) { "U128.fromLeSlice requires >= 16 bytes, got ${bytes.len}" }
+            val v = kmNeonLoad128(bytes.rawAddress)
+            return U128(v.hi, v.lo)
+        }
+
+        public fun fromBeSlice(bytes: SliceRef<UByte>): U128 {
+            require(bytes.len >= 16) { "U128.fromBeSlice requires >= 16 bytes, got ${bytes.len}" }
+            val base = bytes.rawAddress
+            var hi = 0uL
+            var lo = 0uL
+            for (i in 0 until 8) hi = (hi shl 8) or kmLoadU8(base + i.toLong()).toULong()
+            for (i in 8 until 16) lo = (lo shl 8) or kmLoadU8(base + i.toLong()).toULong()
+            return U128(hi, lo)
+        }
     }
 }
 
@@ -227,25 +290,37 @@ public class I128(
         return I128(out.hi.toLong(), out.lo)
     }
 
-    public infix fun and(other: I128): I128 = I128(high and other.high, low and other.low)
+    public infix fun and(other: I128): I128 {
+        val out = kmNeonBitAnd(low, high.toULong(), other.low, other.high.toULong())
+        return I128(out.hi.toLong(), out.lo)
+    }
     public infix fun and(mask: Long): I128 = and(fromLong(mask))
     public infix fun and(mask: Int): I128 = and(fromLong(mask.toLong()))
     public infix fun and(mask: ULong): I128 = I128(0L, low and mask)
     public infix fun and(mask: UInt): I128 = I128(0L, low and mask.toULong())
 
-    public infix fun or(other: I128): I128 = I128(high or other.high, low or other.low)
+    public infix fun or(other: I128): I128 {
+        val out = kmNeonBitOr(low, high.toULong(), other.low, other.high.toULong())
+        return I128(out.hi.toLong(), out.lo)
+    }
     public infix fun or(mask: Long): I128 = or(fromLong(mask))
     public infix fun or(mask: Int): I128 = or(fromLong(mask.toLong()))
     public infix fun or(mask: ULong): I128 = I128(high, low or mask)
     public infix fun or(mask: UInt): I128 = I128(high, low or mask.toULong())
 
-    public infix fun xor(other: I128): I128 = I128(high xor other.high, low xor other.low)
+    public infix fun xor(other: I128): I128 {
+        val out = kmNeonBitXor(low, high.toULong(), other.low, other.high.toULong())
+        return I128(out.hi.toLong(), out.lo)
+    }
     public infix fun xor(mask: Long): I128 = xor(fromLong(mask))
     public infix fun xor(mask: Int): I128 = xor(fromLong(mask.toLong()))
     public infix fun xor(mask: ULong): I128 = I128(high, low xor mask)
     public infix fun xor(mask: UInt): I128 = I128(high, low xor mask.toULong())
 
-    public fun inv(): I128 = I128(high.inv(), low.inv())
+    public fun inv(): I128 {
+        val out = kmNeonBitNot(low, high.toULong())
+        return I128(out.hi.toLong(), out.lo)
+    }
 
     public operator fun unaryMinus(): I128 {
         val invLow = low.inv() + 1uL
@@ -303,6 +378,18 @@ public class I128(
     public fun toLeBytes(): UByteArray = U128(high.toULong(), low).toLeBytes()
     public fun toNeBytes(): UByteArray = U128(high.toULong(), low).toNeBytes()
 
+    public fun writeNative(addr: Long) {
+        kmNeonStore128(addr, low, high.toULong())
+    }
+
+    public fun writeLeSlice(dst: SliceMut<UByte>) {
+        toU128().writeLeSlice(dst)
+    }
+
+    public fun writeBeSlice(dst: SliceMut<UByte>) {
+        toU128().writeBeSlice(dst)
+    }
+
     public fun countOnes(): UInt = toU128().countOnes()
 
     public fun pow(exp: UInt): I128 {
@@ -354,5 +441,14 @@ public class I128(
         public fun fromBeBytes(bytes: List<UByte>): I128 = U128.fromBeBytes(bytes).toI128()
         public fun fromLeBytes(bytes: UByteArray): I128 = U128.fromLeBytes(bytes).toI128()
         public fun fromLeBytes(bytes: List<UByte>): I128 = U128.fromLeBytes(bytes).toI128()
+
+        public fun readNative(addr: Long): I128 {
+            val v = kmNeonLoad128(addr)
+            return I128(v.hi.toLong(), v.lo)
+        }
+
+        public fun fromLeSlice(bytes: SliceRef<UByte>): I128 = U128.fromLeSlice(bytes).toI128()
+
+        public fun fromBeSlice(bytes: SliceRef<UByte>): I128 = U128.fromBeSlice(bytes).toI128()
     }
 }

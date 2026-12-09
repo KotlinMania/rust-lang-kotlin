@@ -2195,6 +2195,8 @@ public open class Arc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> from(v: Box<T, A>): Arc<T, A> = Arc.fromBoxIn(v)
+
+        public fun <T, A : Allocator> clone(thisRef: Arc<T, A>): Arc<T, A> = thisRef.clone()
     }
 }
 
@@ -3779,6 +3781,7 @@ public fun fromArcString(v: String): Arc<String, Global> = Arc.new(v)
 @Suppress("UNCHECKED_CAST")
 public fun <T, A : AllocatorNightly> fromArcTSliceA(v: Vec<T, A>): Arc<List<T>, A> {
     val items = v.asSlice().toList()
+    val elemLayout = v.elemLayout
     val parts = v.intoRawPartsWithAllocator()
     val vecPtr = parts[0] as MutPtr
     val len = parts[1] as Int
@@ -3786,7 +3789,7 @@ public fun <T, A : AllocatorNightly> fromArcTSliceA(v: Vec<T, A>): Arc<List<T>, 
     val alloc = parts[3] as A
     val rcPtr = Arc.allocateForSliceIn<T, A>(len, alloc)
     ArcInnerSlotTable.replaceData(rcPtr.rawAddress, items, sliceLen = items.size)
-    Vec.fromRawPartsIn<T, A>(vecPtr, 0, cap, kmCloneAlloc(alloc)).drop()
+    Vec.fromRawPartsIn<T, A>(vecPtr, 0, cap, kmCloneAlloc(alloc), elemLayout).drop()
     return Arc.fromPtrIn(rcPtr, alloc)
 }
 

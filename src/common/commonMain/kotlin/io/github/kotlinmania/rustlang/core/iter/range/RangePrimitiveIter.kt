@@ -245,3 +245,111 @@ public fun <A : Step<A>> RangeInclusive<A>.advanceBackBy(n: Int): Result<Unit, N
     }
     return Result.Ok(Unit)
 }
+
+@JvmName("rangeByteNext")
+public fun Range<Byte>.next(): Byte? {
+    if (this.start >= this.end) return null
+    val cur = this.start
+    this.start = (cur + 1).toByte()
+    return cur
+}
+
+@JvmName("rangeByteNextBack")
+public fun Range<Byte>.nextBack(): Byte? {
+    if (this.start >= this.end) return null
+    val prev = (this.end - 1).toByte()
+    this.end = prev
+    return prev
+}
+
+@JvmName("rangeShortNext")
+public fun Range<Short>.next(): Short? {
+    if (this.start >= this.end) return null
+    val cur = this.start
+    this.start = (cur + 1).toShort()
+    return cur
+}
+
+@JvmName("rangeShortNextBack")
+public fun Range<Short>.nextBack(): Short? {
+    if (this.start >= this.end) return null
+    val prev = (this.end - 1).toShort()
+    this.end = prev
+    return prev
+}
+
+@JvmName("rangeLongNext")
+public fun Range<Long>.next(): Long? {
+    if (this.start >= this.end) return null
+    val cur = this.start
+    this.start = cur + 1L
+    return cur
+}
+
+@JvmName("rangeLongNextBack")
+public fun Range<Long>.nextBack(): Long? {
+    if (this.start >= this.end) return null
+    val prev = this.end - 1L
+    this.end = prev
+    return prev
+}
+
+@JvmName("rangeInclusiveIntNext")
+public fun RangeInclusive<Int>.next(): Int? {
+    if (this.exhausted || this.start > this.end) {
+        this.exhausted = true
+        return null
+    }
+    val cur = this.start
+    if (cur == this.end) {
+        this.exhausted = true
+    } else {
+        this.start = cur + 1
+    }
+    return cur
+}
+
+@JvmName("rangeInclusiveIntNextBack")
+public fun RangeInclusive<Int>.nextBack(): Int? {
+    if (this.exhausted || this.start > this.end) {
+        this.exhausted = true
+        return null
+    }
+    val cur = this.end
+    if (cur == this.start) {
+        this.exhausted = true
+    } else {
+        this.end = cur - 1
+    }
+    return cur
+}
+
+@JvmName("rangeInclusiveLongNext")
+public fun RangeInclusive<Long>.next(): Long? {
+    if (this.exhausted || this.start > this.end) {
+        this.exhausted = true
+        return null
+    }
+    val cur = this.start
+    if (cur == this.end) {
+        this.exhausted = true
+    } else {
+        this.start = cur + 1L
+    }
+    return cur
+}
+
+@JvmName("rangeInclusiveLongNextBack")
+public fun RangeInclusive<Long>.nextBack(): Long? {
+    if (this.exhausted || this.start > this.end) {
+        this.exhausted = true
+        return null
+    }
+    val cur = this.end
+    if (cur == this.start) {
+        this.exhausted = true
+    } else {
+        this.end = cur - 1L
+    }
+    return cur
+}

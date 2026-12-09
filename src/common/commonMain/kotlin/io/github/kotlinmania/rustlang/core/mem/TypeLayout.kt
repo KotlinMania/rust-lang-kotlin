@@ -5,6 +5,7 @@ import io.github.kotlinmania.rustlang.core.F128
 import io.github.kotlinmania.rustlang.core.F16
 import io.github.kotlinmania.rustlang.core.I128
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAddWithOverflowI128
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAddWithOverflowI16
@@ -191,6 +192,7 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmVolatileStoreU64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmVolatileStoreU8
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 
 public fun alignUpBytes(offset: Long, align: Long): Long {
     if (align <= 1L) return offset
@@ -481,6 +483,61 @@ public object PrimitiveLayouts {
             override fun fromBitsU64(bits: ULong): Char = bits.toUInt().toInt().toChar()
         }
 
+    public val RUST_CHAR: TypeLayout<RustChar> =
+        object : TypeLayout<RustChar> {
+            override val sizeBytes: Long = 4L
+            override val alignBytes: Long = 4L
+            override fun readNative(addr: Long): RustChar = RustChar(kmLoadU32(addr))
+            override fun writeNative(addr: Long, value: RustChar) {
+                kmStoreU32(addr, value.value)
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): RustChar = RustChar(kmBytesLoadU32Le(buf, offset))
+            override fun writeBytes(buf: ByteArray, offset: Int, value: RustChar): Unit =
+                kmBytesStoreU32Le(buf, offset, value.value)
+            override fun readVolatileNative(addr: Long): RustChar = RustChar(kmVolatileLoadU32(addr))
+            override fun writeVolatileNative(addr: Long, value: RustChar): Unit = kmVolatileStoreU32(addr, value.value)
+            override fun toBitsU64(value: RustChar): ULong = value.value.toULong()
+            override fun fromBitsU64(bits: ULong): RustChar {
+                require(bits <= 0xFFFFFFFFuL) { "invalid RustChar bit pattern: 0x${bits.toString(16)}" }
+                return RustChar(bits.toUInt())
+            }
+        }
+
+    private const val OPTION_RUST_CHAR_NICHE_NONE: UInt = 0xFFFF_FFFFu
+
+    private fun decodeOptionRustChar(word: UInt): RustChar? =
+        if (word == OPTION_RUST_CHAR_NICHE_NONE) {
+            null
+        } else {
+            RustChar(word)
+        }
+
+    public val OPTION_RUST_CHAR: TypeLayout<RustChar?> =
+        object : TypeLayout<RustChar?> {
+            override val sizeBytes: Long = 4L
+            override val alignBytes: Long = 4L
+            override fun readNative(addr: Long): RustChar? = decodeOptionRustChar(kmLoadU32(addr))
+            override fun writeNative(addr: Long, value: RustChar?) {
+                kmStoreU32(addr, value?.value ?: OPTION_RUST_CHAR_NICHE_NONE)
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): RustChar? =
+                decodeOptionRustChar(kmBytesLoadU32Le(buf, offset))
+            override fun writeBytes(buf: ByteArray, offset: Int, value: RustChar?): Unit =
+                kmBytesStoreU32Le(buf, offset, value?.value ?: OPTION_RUST_CHAR_NICHE_NONE)
+            override fun readVolatileNative(addr: Long): RustChar? = decodeOptionRustChar(kmVolatileLoadU32(addr))
+            override fun writeVolatileNative(addr: Long, value: RustChar?): Unit =
+                kmVolatileStoreU32(addr, value?.value ?: OPTION_RUST_CHAR_NICHE_NONE)
+            override fun toBitsU64(value: RustChar?): ULong = (value?.value ?: OPTION_RUST_CHAR_NICHE_NONE).toULong()
+            override fun fromBitsU64(bits: ULong): RustChar? {
+                require(bits <= 0xFFFFFFFFuL) { "invalid Option<char> bit pattern: 0x${bits.toString(16)}" }
+                return decodeOptionRustChar(bits.toUInt())
+            }
+        }
+
+    public val U128: TypeLayout<U128> = u128Layout(::U128, { it.high }, { it.low }, isSigned = false)
+
+    public val I128: TypeLayout<I128> = i128Layout(::I128, { it.high }, { it.low })
+
     public val F32: TypeLayout<Float> =
         object : TypeLayout<Float> {
             override val sizeBytes: Long = 4L
@@ -686,6 +743,51 @@ public object PrimitiveLayouts {
             override fun fromBitsU64(bits: ULong): MutPtr = MutPtr(bits.toLong())
         }
     }
+
+    public fun nonNullLayout(pointerWidthBits: Long = 64L): TypeLayout<NonNull> {
+        val bytes = pointerWidthBits / 8L
+        return object : TypeLayout<NonNull> {
+            override val sizeBytes: Long = bytes
+            override val alignBytes: Long = bytes
+            override fun readNative(addr: Long): NonNull {
+                val raw = if (bytes == 8L) kmLoadU64(addr).toLong() else kmLoadU32(addr).toLong()
+                check(raw != 0L) { "NonNull::readNative encountered null pointer (0)" }
+                return NonNull(ConstPtr(raw))
+            }
+            override fun writeNative(addr: Long, value: NonNull) {
+                val raw = value.rawAddress
+                check(raw != 0L) { "NonNull::writeNative encountered null pointer (0)" }
+                if (bytes == 8L) {
+                    kmStoreU64(addr, raw.toULong())
+                } else {
+                    kmStoreU32(addr, raw.toUInt())
+                }
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): NonNull {
+                val raw = if (bytes == 8L) kmBytesLoadU64Le(buf, offset).toLong() else kmBytesLoadU32Le(buf, offset).toLong()
+                check(raw != 0L) { "NonNull::readBytes encountered null pointer (0)" }
+                return NonNull(ConstPtr(raw))
+            }
+            override fun writeBytes(buf: ByteArray, offset: Int, value: NonNull) {
+                val raw = value.rawAddress
+                check(raw != 0L) { "NonNull::writeBytes encountered null pointer (0)" }
+                if (bytes == 8L) {
+                    kmBytesStoreU64Le(buf, offset, raw.toULong())
+                } else {
+                    kmBytesStoreU32Le(buf, offset, raw.toUInt())
+                }
+            }
+            override fun toBitsU64(value: NonNull): ULong = value.rawAddress.toULong()
+            override fun fromBitsU64(bits: ULong): NonNull {
+                check(bits != 0uL) { "NonNull::fromBitsU64 encountered null pointer (0)" }
+                return NonNull(ConstPtr(bits.toLong()))
+            }
+        }
+    }
+
+    public val CONST_PTR: TypeLayout<ConstPtr> = constPtrLayout(64L)
+    public val MUT_PTR: TypeLayout<MutPtr> = mutPtrLayout(64L)
+    public val NON_NULL: TypeLayout<NonNull> = nonNullLayout(64L)
 
     public fun <T> mutableReferenceLayout(
         innerLayout: TypeLayout<T>,
@@ -933,6 +1035,102 @@ public class UnresolvedTypeLayout<T>(
         )
 }
 
+internal data class NativeHandleBox(
+    val value: Any?,
+)
+
+internal object NativeHandleRegistry {
+    private var nextId: Long = 1L
+    private val slots: MutableMap<Long, NativeHandleBox> = linkedMapOf()
+
+    fun register(value: Any?): Long {
+        val id = nextId++
+        slots[id] = NativeHandleBox(value)
+        return id
+    }
+
+    fun lookup(
+        id: Long,
+        typeName: String,
+    ): Any? {
+        require(id != 0L) { "Null native handle (0) for NativeHandleTypeLayout<$typeName>" }
+        val box =
+            slots[id]
+                ?: throw IllegalStateException("Invalid or released native handle $id for NativeHandleTypeLayout<$typeName>")
+        return box.value
+    }
+
+    fun release(id: Long) {
+        if (id != 0L) {
+            slots.remove(id)
+        }
+    }
+}
+
+/**
+ * Real 8-byte native-memory layout for unsized `dyn Trait` objects and Kotlin host references.
+ * Stores an 8-byte little-endian handle ID in real `kmAlloc` linear memory (zero `heapElements` fallback).
+ */
+public class NativeHandleTypeLayout<T>(
+    public val typeName: String = "Any",
+) : TypeLayout<T> {
+    override val sizeBytes: Long = 8L
+    override val alignBytes: Long = 8L
+
+    @Suppress("UNCHECKED_CAST")
+    override fun readNative(addr: Long): T =
+        NativeHandleRegistry.lookup(kmLoadU64(addr).toLong(), typeName) as T
+
+    override fun writeNative(
+        addr: Long,
+        value: T,
+    ) {
+        val id = NativeHandleRegistry.register(value)
+        kmStoreU64(addr, id.toULong())
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun readVolatileNative(addr: Long): T =
+        NativeHandleRegistry.lookup(kmVolatileLoadU64(addr).toLong(), typeName) as T
+
+    override fun writeVolatileNative(
+        addr: Long,
+        value: T,
+    ) {
+        val id = NativeHandleRegistry.register(value)
+        kmVolatileStoreU64(addr, id.toULong())
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun readBytes(
+        buf: ByteArray,
+        offset: Int,
+    ): T = NativeHandleRegistry.lookup(kmBytesLoadU64Le(buf, offset).toLong(), typeName) as T
+
+    override fun writeBytes(
+        buf: ByteArray,
+        offset: Int,
+        value: T,
+    ) {
+        val id = NativeHandleRegistry.register(value)
+        kmBytesStoreU64Le(buf, offset, id.toULong())
+    }
+
+    override fun toBitsU64(value: T): ULong = NativeHandleRegistry.register(value).toULong()
+
+    @Suppress("UNCHECKED_CAST")
+    override fun fromBitsU64(bits: ULong): T =
+        NativeHandleRegistry.lookup(bits.toLong(), typeName) as T
+
+    public fun releaseAt(addr: Long) {
+        NativeHandleRegistry.release(kmLoadU64(addr).toLong())
+    }
+
+    public fun releaseId(id: Long) {
+        NativeHandleRegistry.release(id)
+    }
+}
+
 internal class LinearSliceView<T>(
     public val pointer: ConstPtr,
     override val size: Int,
@@ -962,54 +1160,9 @@ internal class LinearSliceView<T>(
     ): List<T> = subView(fromIndex, toIndex)
 }
 
-internal class LinearMutSliceView<T>(
-    public val pointer: MutPtr,
-    override val size: Int,
-    public val elementLayout: TypeLayout<T>,
-) : AbstractMutableList<T>() {
-    override fun get(index: Int): T {
-        if (index < 0 || index >= size) {
-            throw IndexOutOfBoundsException("Index $index out of bounds for length $size")
-        }
-        return elementLayout.readNative(pointer.rawAddress + index.toLong() * elementLayout.strideBytes)
-    }
-
-    override fun set(
-        index: Int,
-        element: T,
-    ): T {
-        if (index < 0 || index >= size) {
-            throw IndexOutOfBoundsException("Index $index out of bounds for length $size")
-        }
-        val addr = pointer.rawAddress + index.toLong() * elementLayout.strideBytes
-        val prev = elementLayout.readNative(addr)
-        elementLayout.writeNative(addr, element)
-        return prev
-    }
-
-    override fun add(
-        index: Int,
-        element: T,
-    ): Unit = throw UnsupportedOperationException("Fixed-length Rust slice cannot grow")
-
-    override fun removeAt(index: Int): T =
-        throw UnsupportedOperationException("Fixed-length Rust slice cannot shrink")
-
-    public fun subView(
-        fromIndex: Int,
-        toIndex: Int,
-    ): LinearMutSliceView<T> {
-        if (fromIndex < 0 || toIndex > size || fromIndex > toIndex) {
-            throw IndexOutOfBoundsException("Slice subView($fromIndex, $toIndex) out of bounds for length $size")
-        }
-        val offsetPtr = MutPtr(pointer.rawAddress + fromIndex.toLong() * elementLayout.strideBytes, pointer.rawMeta)
-        return LinearMutSliceView(offsetPtr, toIndex - fromIndex, elementLayout)
-    }
-
-    override fun subList(
-        fromIndex: Int,
-        toIndex: Int,
-    ): MutableList<T> = subView(fromIndex, toIndex)
+internal interface LinearMutSliceMeta {
+    val pointer: MutPtr
+    val sliceSize: Int
 }
 
 public fun <T> linearSliceView(
@@ -1028,20 +1181,59 @@ public fun <T> linearMutSliceView(
     ptr: MutPtr,
     len: Int,
     layout: TypeLayout<T>,
-): MutableList<T> = LinearMutSliceView(ptr, maxOf(0, len), layout)
+): MutableList<T> {
+    val boundedLen = maxOf(0, len)
+    return object : AbstractMutableList<T>(), LinearMutSliceMeta {
+        override val pointer: MutPtr = ptr
+        override val sliceSize: Int = boundedLen
+        override val size: Int = boundedLen
+
+        override fun get(index: Int): T {
+            if (index < 0 || index >= size) {
+                throw IndexOutOfBoundsException("Index $index out of bounds for length $size")
+            }
+            return layout.readNative(ptr.rawAddress + index.toLong() * layout.strideBytes)
+        }
+
+        override fun set(
+            index: Int,
+            element: T,
+        ): T {
+            if (index < 0 || index >= size) {
+                throw IndexOutOfBoundsException("Index $index out of bounds for length $size")
+            }
+            val addr = ptr.rawAddress + index.toLong() * layout.strideBytes
+            val prev = layout.readNative(addr)
+            layout.writeNative(addr, element)
+            return prev
+        }
+
+        override fun add(
+            index: Int,
+            element: T,
+        ): Unit = throw UnsupportedOperationException("Fixed-length Rust slice cannot grow")
+
+        override fun removeAt(index: Int): T =
+            throw UnsupportedOperationException("Fixed-length Rust slice cannot shrink")
+
+        override fun subList(
+            fromIndex: Int,
+            toIndex: Int,
+        ): MutableList<T> {
+            if (fromIndex < 0 || toIndex > size || fromIndex > toIndex) {
+                throw IndexOutOfBoundsException("Slice subView($fromIndex, $toIndex) out of bounds for length $size")
+            }
+            val offsetPtr = MutPtr(ptr.rawAddress + fromIndex.toLong() * layout.strideBytes, ptr.rawMeta)
+            return linearMutSliceView(offsetPtr, toIndex - fromIndex, layout)
+        }
+    }
+}
 
 public operator fun <T> List<T>.get(range: IntRange): List<T> {
     val start = range.first
     val endExclusive = range.last + 1
     return when (this) {
         is LinearSliceView<T> -> subView(start, endExclusive)
-        is LinearMutSliceView<T> -> {
-            if (start < 0 || endExclusive > size || start > endExclusive) {
-                throw IndexOutOfBoundsException("Slice range ($start, $endExclusive) out of bounds for length $size")
-            }
-            val offsetPtr = ConstPtr(pointer.rawAddress + start.toLong() * elementLayout.strideBytes, pointer.rawMeta)
-            LinearSliceView(offsetPtr, endExclusive - start, elementLayout)
-        }
         else -> subList(start, endExclusive)
     }
 }
@@ -1050,10 +1242,7 @@ public operator fun <T> List<T>.get(range: IntRange): List<T> {
 public operator fun <T> MutableList<T>.get(range: IntRange): MutableList<T> {
     val start = range.first
     val endExclusive = range.last + 1
-    return when (this) {
-        is LinearMutSliceView<T> -> subView(start, endExclusive)
-        else -> subList(start, endExclusive)
-    }
+    return subList(start, endExclusive)
 }
 
 public operator fun String.get(range: IntRange): String = substring(range)
@@ -1793,7 +1982,7 @@ public fun mutPtrFromRustCast(value: Any?): MutPtr =
         is ConstPtr -> MutPtr(value.rawAddress, value.rawMeta)
         is MutPtr -> MutPtr(value.rawAddress, value.rawMeta)
         is LinearSliceView<*> -> MutPtr(value.pointer.rawAddress, value.size.toLong())
-        is LinearMutSliceView<*> -> MutPtr(value.pointer.rawAddress, value.size.toLong())
+        is LinearMutSliceMeta -> MutPtr(value.pointer.rawAddress, value.sliceSize.toLong())
         is RustMutableReference<*> -> MutPtr(value.pointer.rawAddress, value.pointer.rawMeta)
         is AddressableLocal<*> -> MutPtr(value.rawAddress)
         is AddressableArrayLocal<*> -> MutPtr(value.rawAddress, value.length.toLong())

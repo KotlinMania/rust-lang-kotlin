@@ -1,14 +1,18 @@
 // rust-kotlin: manual
 // port-lint: source string.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.rustlang.alloc.string
 
 import io.github.kotlinmania.rustlang.alloc.alloc.Global
 import io.github.kotlinmania.rustlang.alloc.borrow.Cow
 import io.github.kotlinmania.rustlang.alloc.collections.TryReserveError
+import io.github.kotlinmania.rustlang.alloc.vec.OwningNativeTypeLayout
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.fromRawParts
 import io.github.kotlinmania.rustlang.alloc.vec.intoRawParts
 import io.github.kotlinmania.rustlang.alloc.vec.new
+import io.github.kotlinmania.rustlang.alloc.vec.tryExtendFromSliceOfBytes
 import io.github.kotlinmania.rustlang.alloc.vec.tryWithCapacity
 import io.github.kotlinmania.rustlang.alloc.vec.withCapacity
 import io.github.kotlinmania.rustlang.core.borrow.Borrow
@@ -18,24 +22,97 @@ import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.convert.AsMut
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.intrinsics.KmForgettableResource
-import io.github.kotlinmania.rustlang.core.intrinsics.threeWayCompare
+import io.github.kotlinmania.rustlang.core.intrinsics.kmCopy
+import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU64
+import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonIsAscii
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonMemchr
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU64
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU8
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.kmNormalizeUByteList
 import io.github.kotlinmania.rustlang.core.ops.deref.DerefPure
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.ptr.SliceMut
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
 import io.github.kotlinmania.rustlang.core.str.fromUtf8 as coreFromUtf8
 import io.github.kotlinmania.rustlang.core.str.fromUtf8Lossy as coreFromUtf8Lossy
-import io.github.kotlinmania.rustlang.core.str.fromUtf8Unchecked as coreFromUtf8Unchecked
+
+private fun decodeUtf8ScalarAt(
+    baseAddr: Long,
+    offset: Int,
+    width: Int,
+): UInt =
+    when (width) {
+        1 -> kmLoadU8(baseAddr + offset.toLong()).toUInt()
+        2 ->
+            ((kmLoadU8(baseAddr + offset.toLong()).toUInt() and 0x1Fu) shl 6) or
+                (kmLoadU8(baseAddr + offset.toLong() + 1L).toUInt() and 0x3Fu)
+        3 ->
+            ((kmLoadU8(baseAddr + offset.toLong()).toUInt() and 0x0Fu) shl 12) or
+                ((kmLoadU8(baseAddr + offset.toLong() + 1L).toUInt() and 0x3Fu) shl 6) or
+                (kmLoadU8(baseAddr + offset.toLong() + 2L).toUInt() and 0x3Fu)
+        4 ->
+            ((kmLoadU8(baseAddr + offset.toLong()).toUInt() and 0x07u) shl 18) or
+                ((kmLoadU8(baseAddr + offset.toLong() + 1L).toUInt() and 0x3Fu) shl 12) or
+                ((kmLoadU8(baseAddr + offset.toLong() + 2L).toUInt() and 0x3Fu) shl 6) or
+                (kmLoadU8(baseAddr + offset.toLong() + 3L).toUInt() and 0x3Fu)
+        else -> error("Invalid UTF-8 character byte sequence of length $width")
+    }
+
+private fun utf8WidthForScalar(cp: UInt): Int =
+    when {
+        cp <= 0x7Fu -> 1
+        cp <= 0x7FFu -> 2
+        cp <= 0xFFFFu -> 3
+        else -> 4
+    }
+
+private fun writeUtf8ScalarAt(
+    baseAddr: Long,
+    offset: Int,
+    cp: UInt,
+): Int {
+    val dst = baseAddr + offset.toLong()
+    return when {
+        cp <= 0x7Fu -> {
+            kmStoreU8(dst, cp.toUByte())
+            1
+        }
+        cp <= 0x7FFu -> {
+            kmStoreU8(dst, (0xC0u or (cp shr 6)).toUByte())
+            kmStoreU8(dst + 1L, (0x80u or (cp and 0x3Fu)).toUByte())
+            2
+        }
+        cp <= 0xFFFFu -> {
+            kmStoreU8(dst, (0xE0u or (cp shr 12)).toUByte())
+            kmStoreU8(dst + 1L, (0x80u or ((cp shr 6) and 0x3Fu)).toUByte())
+            kmStoreU8(dst + 2L, (0x80u or (cp and 0x3Fu)).toUByte())
+            3
+        }
+        else -> {
+            kmStoreU8(dst, (0xF0u or (cp shr 18)).toUByte())
+            kmStoreU8(dst + 1L, (0x80u or ((cp shr 12) and 0x3Fu)).toUByte())
+            kmStoreU8(dst + 2L, (0x80u or ((cp shr 6) and 0x3Fu)).toUByte())
+            kmStoreU8(dst + 3L, (0x80u or (cp and 0x3Fu)).toUByte())
+            4
+        }
+    }
+}
 
 /**
- * A UTF-8 encoded, growable string.
+ * A UTF-8 encoded, growable string backed 100% by native `Vec<UByte, Global>`.
  */
-public open class RustAllocString(
-    vec: List<UByte> = emptyList(),
+public open class RustAllocString internal constructor(
+    backing: Vec<UByte, Global>,
 ) : DerefPure,
     Borrow<String>,
     BorrowMut<String>,
@@ -43,12 +120,11 @@ public open class RustAllocString(
     AsMut<RustAllocString>,
     Drop,
     KmForgettableResource {
-    private var bytesBuf: Vec<UByte, Global> = Vec.fromList(kmNormalizeUByteList(vec), PrimitiveLayouts.U8)
+    private var bytesBuf: Vec<UByte, Global> = backing
 
-    internal constructor(backing: Vec<UByte, Global>) : this(emptyList()) {
-        this.bytesBuf.drop()
-        this.bytesBuf = backing
-    }
+    public constructor(
+        vec: List<UByte> = emptyList(),
+    ) : this(Vec.fromList(kmNormalizeUByteList(vec), PrimitiveLayouts.U8))
 
     public var vec: List<UByte>
         get() = this.bytesBuf.asSlice()
@@ -69,9 +145,19 @@ public open class RustAllocString(
         this.bytesBuf.drop()
     }
 
-    public open fun asStr(): String = coreFromUtf8Unchecked(this.bytesBuf.asSlice())
+    public open fun asStr(): String {
+        val curLen = this.bytesBuf.len()
+        if (curLen == 0) return ""
+        val base = this.bytesBuf.asPtr().rawAddress
+        val raw = ByteArray(curLen) { idx -> kmLoadU8(base + idx.toLong()).toByte() }
+        return raw.decodeToString()
+    }
 
     public open fun asBytes(): List<UByte> = this.bytesBuf.asSlice()
+
+    public open fun asSliceRef(): SliceRef<UByte> = this.bytesBuf.asSliceRef()
+
+    public open fun asSliceMut(): SliceMut<UByte> = this.bytesBuf.asSliceMut()
 
     public open fun asPtr(): ConstPtr = this.bytesBuf.asPtr()
 
@@ -93,6 +179,14 @@ public open class RustAllocString(
 
     public open fun capacity(): Int = this.bytesBuf.capacity()
 
+    public open fun isAscii(): Boolean =
+        kmNeonIsAscii(this.bytesBuf.asPtr().rawAddress, this.bytesBuf.len().toLong())
+
+    public open fun findByte(needle: UByte): Int? {
+        val pos = kmNeonMemchr(this.bytesBuf.asPtr().rawAddress, needle, this.bytesBuf.len().toLong())
+        return if (pos < 0L) null else pos.toInt()
+    }
+
     public open fun reserve(additional: Int) {
         this.bytesBuf.reserve(additional)
     }
@@ -107,6 +201,13 @@ public open class RustAllocString(
     public open fun tryReserveExact(additional: Int): Result<Unit, TryReserveError> =
         this.bytesBuf.tryReserveExact(additional)
 
+    /**
+     * Tries to append `string` to the end of this `RustAllocString`, returning
+     * [TryReserveError] if the backing buffer cannot grow.
+     */
+    public open fun tryPushStr(string: String): Result<Unit, TryReserveError> =
+        this.bytesBuf.tryExtendFromSliceOfBytes(string.encodeToByteArray().asUByteArray().asList())
+
     public open fun shrinkToFit() {
         this.bytesBuf.shrinkToFit()
     }
@@ -119,16 +220,30 @@ public open class RustAllocString(
         val total = this.len()
         if (index == 0 || index == total) return true
         if (index !in 0..total) return false
-        return (this.bytesBuf.get(index).toInt() and 0xC0) != 0x80
+        val b = kmLoadU8(this.bytesBuf.asPtr().rawAddress + index.toLong()).toInt()
+        return (b and 0xC0) != 0x80
     }
 
     public open fun pushStr(string: String) {
         val utf8 = string.encodeToByteArray()
         if (utf8.isEmpty()) return
+        val curLen = this.bytesBuf.len()
         this.bytesBuf.reserve(utf8.size)
-        for (b in utf8) {
-            this.bytesBuf.push(b.toUByte())
+        val base = this.bytesBuf.asMutPtr().rawAddress + curLen.toLong()
+        for (i in utf8.indices) {
+            kmStoreU8(base + i.toLong(), utf8[i].toUByte())
         }
+        this.bytesBuf.setLen(curLen + utf8.size)
+    }
+
+    public open fun push(ch: RustChar) {
+        val cp = ch.value
+        val width = utf8WidthForScalar(cp)
+        val curLen = this.bytesBuf.len()
+        this.bytesBuf.reserve(width)
+        val base = this.bytesBuf.asMutPtr().rawAddress
+        writeUtf8ScalarAt(base, curLen, cp)
+        this.bytesBuf.setLen(curLen + width)
     }
 
     public open fun push(ch: Char) {
@@ -150,22 +265,6 @@ public open class RustAllocString(
         this.bytesBuf.truncate(newLen)
     }
 
-    private fun decodeUtf8Scalar(bytes: List<UByte>): UInt =
-        when (bytes.size) {
-            1 -> bytes[0].toUInt()
-            2 -> ((bytes[0].toUInt() and 0x1Fu) shl 6) or (bytes[1].toUInt() and 0x3Fu)
-            3 ->
-                ((bytes[0].toUInt() and 0x0Fu) shl 12) or
-                    ((bytes[1].toUInt() and 0x3Fu) shl 6) or
-                    (bytes[2].toUInt() and 0x3Fu)
-            4 ->
-                ((bytes[0].toUInt() and 0x07u) shl 18) or
-                    ((bytes[1].toUInt() and 0x3Fu) shl 12) or
-                    ((bytes[2].toUInt() and 0x3Fu) shl 6) or
-                    (bytes[3].toUInt() and 0x3Fu)
-            else -> error("Invalid UTF-8 character byte sequence of length ${bytes.size}")
-        }
-
     public open fun pop(): RustChar? {
         val curLen = this.len()
         if (curLen == 0) return null
@@ -173,13 +272,12 @@ public open class RustAllocString(
         while (idx > 0 && !this.isCharBoundary(idx)) {
             idx -= 1
         }
-        val slice = this.bytesBuf.asSlice().subList(idx, curLen)
-        val cp = decodeUtf8Scalar(slice)
+        val cp = decodeUtf8ScalarAt(this.bytesBuf.asPtr().rawAddress, idx, curLen - idx)
         this.bytesBuf.truncate(idx)
         return RustChar(cp)
     }
 
-    public open fun remove(idx: Int): Char {
+    public open fun removeChar(idx: Int): RustChar {
         val curLen = this.len()
         check(idx in 0 until curLen && this.isCharBoundary(idx)) {
             "cannot remove a char from byte index $idx"
@@ -188,12 +286,38 @@ public open class RustAllocString(
         while (end < curLen && !this.isCharBoundary(end)) {
             end += 1
         }
-        val removed = coreFromUtf8Unchecked(this.bytesBuf.asSlice().subList(idx, end))
-        val tail = this.bytesBuf.splitOff(end)
-        this.bytesBuf.truncate(idx)
-        this.bytesBuf.extendFromSlice(tail.asSlice())
-        tail.drop()
-        return removed[0]
+        val base = this.bytesBuf.asMutPtr().rawAddress
+        val width = end - idx
+        val cp = decodeUtf8ScalarAt(base, idx, width)
+        val tailLen = curLen - end
+        if (tailLen > 0) {
+            kmCopy(base + idx.toLong(), base + end.toLong(), tailLen.toLong())
+        }
+        this.bytesBuf.setLen(curLen - width)
+        return RustChar(cp)
+    }
+
+    public open fun remove(idx: Int): Char {
+        val ch = this.removeChar(idx)
+        return ch.value.toInt().toChar()
+    }
+
+    public open fun insert(
+        idx: Int,
+        ch: RustChar,
+    ) {
+        check(this.isCharBoundary(idx)) { "byte index $idx is not a char boundary" }
+        val cp = ch.value
+        val width = utf8WidthForScalar(cp)
+        val curLen = this.len()
+        this.bytesBuf.reserve(width)
+        val base = this.bytesBuf.asMutPtr().rawAddress
+        val tailLen = curLen - idx
+        if (tailLen > 0) {
+            kmCopy(base + (idx + width).toLong(), base + idx.toLong(), tailLen.toLong())
+        }
+        writeUtf8ScalarAt(base, idx, cp)
+        this.bytesBuf.setLen(curLen + width)
     }
 
     public open fun insert(
@@ -208,18 +332,30 @@ public open class RustAllocString(
         string: String,
     ) {
         check(this.isCharBoundary(idx)) { "byte index $idx is not a char boundary" }
-        val tail = this.bytesBuf.splitOff(idx)
-        this.pushStr(string)
-        this.bytesBuf.extendFromSlice(tail.asSlice())
-        tail.drop()
+        val utf8 = string.encodeToByteArray()
+        if (utf8.isEmpty()) return
+        val curLen = this.len()
+        this.bytesBuf.reserve(utf8.size)
+        val base = this.bytesBuf.asMutPtr().rawAddress
+        val tailLen = curLen - idx
+        if (tailLen > 0) {
+            kmCopy(base + (idx + utf8.size).toLong(), base + idx.toLong(), tailLen.toLong())
+        }
+        val dst = base + idx.toLong()
+        for (i in utf8.indices) {
+            kmStoreU8(dst + i.toLong(), utf8[i].toUByte())
+        }
+        this.bytesBuf.setLen(curLen + utf8.size)
     }
 
     public open fun retain(f: (RustChar) -> Boolean) {
-        val raw = this.asBytes()
-        val kept = mutableListOf<UByte>()
-        var idx = 0
-        while (idx < raw.size) {
-            val lead = raw[idx].toInt()
+        val curLen = this.len()
+        if (curLen == 0) return
+        val base = this.bytesBuf.asMutPtr().rawAddress
+        var readIdx = 0
+        var writeIdx = 0
+        while (readIdx < curLen) {
+            val lead = kmLoadU8(base + readIdx.toLong()).toInt()
             val width =
                 when {
                     (lead and 0x80) == 0 -> 1
@@ -227,16 +363,18 @@ public open class RustAllocString(
                     (lead and 0xF0) == 0xE0 -> 3
                     else -> 4
                 }
-            val end = (idx + width).coerceAtMost(raw.size)
-            val chBytes = raw.subList(idx, end)
-            val ch = RustChar(decodeUtf8Scalar(chBytes))
+            val end = (readIdx + width).coerceAtMost(curLen)
+            val actualWidth = end - readIdx
+            val ch = RustChar(decodeUtf8ScalarAt(base, readIdx, actualWidth))
             if (f(ch)) {
-                kept.addAll(chBytes)
+                if (writeIdx != readIdx) {
+                    kmCopy(base + writeIdx.toLong(), base + readIdx.toLong(), actualWidth.toLong())
+                }
+                writeIdx += actualWidth
             }
-            idx = end
+            readIdx = end
         }
-        this.clear()
-        this.bytesBuf.extendFromSlice(kept)
+        this.bytesBuf.setLen(writeIdx)
     }
 
     public open fun splitOff(at: Int): RustAllocString {
@@ -254,14 +392,27 @@ public open class RustAllocString(
     ) {
         val start = range.first
         val endExclusive = if (range.isEmpty()) range.first else range.last + 1
+        val curLen = this.len()
         check(this.isCharBoundary(start) && this.isCharBoundary(endExclusive)) {
             "range $start..<$endExclusive is not on UTF-8 char boundaries"
         }
-        val after = this.bytesBuf.splitOff(endExclusive)
-        this.bytesBuf.truncate(start)
-        this.pushStr(replaceWith)
-        this.bytesBuf.extendFromSlice(after.asSlice())
-        after.drop()
+        val utf8 = replaceWith.encodeToByteArray()
+        val oldWidth = endExclusive - start
+        val newWidth = utf8.size
+        val newLen = curLen - oldWidth + newWidth
+        if (newWidth > oldWidth) {
+            this.bytesBuf.reserve(newWidth - oldWidth)
+        }
+        val base = this.bytesBuf.asMutPtr().rawAddress
+        val tailLen = curLen - endExclusive
+        if (tailLen > 0 && newWidth != oldWidth) {
+            kmCopy(base + (start + newWidth).toLong(), base + endExclusive.toLong(), tailLen.toLong())
+        }
+        val dst = base + start.toLong()
+        for (i in utf8.indices) {
+            kmStoreU8(dst + i.toLong(), utf8[i].toUByte())
+        }
+        this.bytesBuf.setLen(newLen)
     }
 
     public open fun intoBoxedStr(): String {
@@ -276,7 +427,7 @@ public open class RustAllocString(
         return result
     }
 
-    public open fun clone(): RustAllocString = RustAllocString(this.asBytes())
+    public open fun clone(): RustAllocString = RustAllocString(this.bytesBuf.clone())
 
     public open fun cloneFrom(source: RustAllocString) {
         this.bytesBuf.cloneFrom(source.bytesBuf)
@@ -288,10 +439,10 @@ public open class RustAllocString(
 
     public open fun partialCmp(other: RustAllocString): Ordering? = this.cmp(other)
 
-    public open fun cmp(other: RustAllocString): Ordering = threeWayCompare(this.asStr(), other.asStr())
+    public open fun cmp(other: RustAllocString): Ordering = this.bytesBuf.cmp(other.bytesBuf)
 
     public override fun equals(other: Any?): Boolean =
-        other is RustAllocString && this.asBytes() == other.asBytes()
+        other is RustAllocString && this.bytesBuf.eq(other.bytesBuf)
 
     public override fun hashCode(): Int = this.asBytes().hashCode()
 
@@ -323,7 +474,52 @@ public open class RustAllocString(
     public override fun asMut(): RustAllocString = this
 
     public companion object {
-        public fun new(): RustAllocString = RustAllocString()
+        public val STRUCT_LAYOUT: StructLayout =
+            StructLayout.compute(
+                name = "RustAllocString",
+                fields =
+                    listOf(
+                        FieldSpec("ptr", 8L, 8L),
+                        FieldSpec("cap", 8L, 8L),
+                        FieldSpec("len", 8L, 8L),
+                    ),
+                repr = ReprKind.C,
+            )
+
+        public val TYPE_LAYOUT: TypeLayout<RustAllocString> =
+            object : OwningNativeTypeLayout<RustAllocString> {
+                override val sizeBytes: Long
+                    get() = STRUCT_LAYOUT.sizeBytes
+
+                override val alignBytes: Long
+                    get() = STRUCT_LAYOUT.alignBytes
+
+                override fun readNative(addr: Long): RustAllocString =
+                    readOwnedNative(addr).also { it.disarmCleaner() }
+
+                override fun readOwnedNative(addr: Long): RustAllocString {
+                    val ptr = MutPtr(kmLoadU64(addr).toLong())
+                    val cap = kmLoadU64(addr + 8L).toInt()
+                    val len = kmLoadU64(addr + 16L).toInt()
+                    return RustAllocString.fromRawParts(ptr, len, cap)
+                }
+
+                override fun writeNative(
+                    addr: Long,
+                    value: RustAllocString,
+                ) {
+                    val (ptr, len, cap) = value.intoRawParts()
+                    kmStoreU64(addr, ptr.rawAddress.toULong())
+                    kmStoreU64(addr + 8L, cap.toULong())
+                    kmStoreU64(addr + 16L, len.toULong())
+                }
+
+                override fun dropAtNative(addr: Long) {
+                    readOwnedNative(addr).drop()
+                }
+            }
+
+        public fun new(): RustAllocString = RustAllocString(Vec.new(PrimitiveLayouts.U8))
 
         public fun withCapacity(capacity: Int): RustAllocString =
             RustAllocString(Vec.withCapacity(capacity, PrimitiveLayouts.U8))
@@ -335,8 +531,15 @@ public open class RustAllocString(
             }
 
         public fun from(s: String): RustAllocString {
-            val out = withCapacity(s.encodeToByteArray().size)
-            out.pushStr(s)
+            val utf8 = s.encodeToByteArray()
+            val out = withCapacity(utf8.size)
+            if (utf8.isNotEmpty()) {
+                val base = out.bytesBuf.asMutPtr().rawAddress
+                for (i in utf8.indices) {
+                    kmStoreU8(base + i.toLong(), utf8[i].toUByte())
+                }
+                out.bytesBuf.setLen(utf8.size)
+            }
             return out
         }
 
@@ -429,7 +632,7 @@ public open class RustAllocString(
         ): RustAllocString =
             RustAllocString(Vec.fromRawParts(buf, length, capacity, PrimitiveLayouts.U8))
 
-        public fun default(): RustAllocString = RustAllocString()
+        public fun default(): RustAllocString = RustAllocString.new()
     }
 }
 

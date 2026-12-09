@@ -450,6 +450,28 @@ internal object KmCoreJniBridge {
     @JvmStatic external fun kmFloatToU128UncheckedOut(v: Float, outBuf: LongArray)
 
     @JvmStatic external fun kmDoubleToU128UncheckedOut(v: Double, outBuf: LongArray)
+
+    @JvmStatic external fun kmNeonMemcpy(dst: Long, src: Long, bytes: Long)
+
+    @JvmStatic external fun kmNeonMemset(dst: Long, value: Byte, bytes: Long)
+
+    @JvmStatic external fun kmNeonMemcmp(left: Long, right: Long, bytes: Long): Int
+
+    @JvmStatic external fun kmNeonMemchr(ptr: Long, needle: Byte, bytes: Long): Long
+
+    @JvmStatic external fun kmNeonIsAscii(ptr: Long, bytes: Long): Boolean
+
+    @JvmStatic external fun kmNeonLoad128Out(addr: Long, outBuf: LongArray)
+
+    @JvmStatic external fun kmNeonStore128(addr: Long, lo: Long, hi: Long)
+
+    @JvmStatic external fun kmNeonBitAndOut(aLo: Long, aHi: Long, bLo: Long, bHi: Long, outBuf: LongArray)
+
+    @JvmStatic external fun kmNeonBitOrOut(aLo: Long, aHi: Long, bLo: Long, bHi: Long, outBuf: LongArray)
+
+    @JvmStatic external fun kmNeonBitXorOut(aLo: Long, aHi: Long, bLo: Long, bHi: Long, outBuf: LongArray)
+
+    @JvmStatic external fun kmNeonBitNotOut(aLo: Long, aHi: Long, outBuf: LongArray)
 }
 
 public actual fun kmLoadU8(addr: Long): UByte = KmCoreJniBridge.kmLoadU8(addr).toUByte()
@@ -569,6 +591,44 @@ public actual fun kmSimdFmaF32x4(dstAddr: Long, aAddr: Long, bAddr: Long, cAddr:
     KmCoreJniBridge.kmSimdFmaF32x4(dstAddr, aAddr, bAddr, cAddr)
 public actual fun kmSimdDotF32(aAddr: Long, bAddr: Long, len: Long): Float =
     KmCoreJniBridge.kmSimdDotF32(aAddr, bAddr, len)
+
+public actual fun kmNeonMemcpy(dst: Long, src: Long, bytes: Long): Unit =
+    KmCoreJniBridge.kmNeonMemcpy(dst, src, bytes)
+public actual fun kmNeonMemset(dst: Long, value: UByte, bytes: Long): Unit =
+    KmCoreJniBridge.kmNeonMemset(dst, value.toByte(), bytes)
+public actual fun kmNeonMemcmp(left: Long, right: Long, bytes: Long): Int =
+    KmCoreJniBridge.kmNeonMemcmp(left, right, bytes)
+public actual fun kmNeonMemchr(ptr: Long, needle: UByte, bytes: Long): Long =
+    KmCoreJniBridge.kmNeonMemchr(ptr, needle.toByte(), bytes)
+public actual fun kmNeonIsAscii(ptr: Long, bytes: Long): Boolean =
+    KmCoreJniBridge.kmNeonIsAscii(ptr, bytes)
+public actual fun kmNeonLoad128(addr: Long): KmVec128 {
+    val outBuf = LongArray(2)
+    KmCoreJniBridge.kmNeonLoad128Out(addr, outBuf)
+    return KmVec128(outBuf[0].toULong(), outBuf[1].toULong())
+}
+public actual fun kmNeonStore128(addr: Long, lo: ULong, hi: ULong): Unit =
+    KmCoreJniBridge.kmNeonStore128(addr, lo.toLong(), hi.toLong())
+public actual fun kmNeonBitAnd(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 {
+    val outBuf = LongArray(2)
+    KmCoreJniBridge.kmNeonBitAndOut(aLo.toLong(), aHi.toLong(), bLo.toLong(), bHi.toLong(), outBuf)
+    return KmVec128(outBuf[0].toULong(), outBuf[1].toULong())
+}
+public actual fun kmNeonBitOr(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 {
+    val outBuf = LongArray(2)
+    KmCoreJniBridge.kmNeonBitOrOut(aLo.toLong(), aHi.toLong(), bLo.toLong(), bHi.toLong(), outBuf)
+    return KmVec128(outBuf[0].toULong(), outBuf[1].toULong())
+}
+public actual fun kmNeonBitXor(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 {
+    val outBuf = LongArray(2)
+    KmCoreJniBridge.kmNeonBitXorOut(aLo.toLong(), aHi.toLong(), bLo.toLong(), bHi.toLong(), outBuf)
+    return KmVec128(outBuf[0].toULong(), outBuf[1].toULong())
+}
+public actual fun kmNeonBitNot(aLo: ULong, aHi: ULong): KmVec128 {
+    val outBuf = LongArray(2)
+    KmCoreJniBridge.kmNeonBitNotOut(aLo.toLong(), aHi.toLong(), outBuf)
+    return KmVec128(outBuf[0].toULong(), outBuf[1].toULong())
+}
 
 public actual fun kmCtpopU8(value: UByte): UInt = KmCoreJniBridge.kmCtpopU8(value.toByte()).toUInt()
 public actual fun kmCtpopU16(value: UShort): UInt = KmCoreJniBridge.kmCtpopU16(value.toShort()).toUInt()

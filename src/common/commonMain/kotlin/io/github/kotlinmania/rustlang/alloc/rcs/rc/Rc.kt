@@ -35,6 +35,7 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
 import io.github.kotlinmania.rustlang.core.intrinsics.kmSpinLoopHint
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU64
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
@@ -585,7 +586,7 @@ public open class Rc<T, A : Allocator> internal constructor(
         if (entry != null) {
             return entry.inner
         }
-        return this.ptr.asRef()
+        return this.ptr.asRef(NativeHandleTypeLayout("RcInner"))
     }
 
     // Non-inlined part of `drop`.
@@ -616,7 +617,7 @@ public open class Rc<T, A : Allocator> internal constructor(
             }
             return entry.inner.value
         }
-        return this.ptr.asRef<RcInner<T>>().value
+        return this.ptr.asRef<RcInner<T>>(NativeHandleTypeLayout("RcInner")).value
     }
 
     // The API of this pointer type enforces that if the `T` is pinned, then *all*
@@ -2068,6 +2069,8 @@ public open class Rc<T, A : Allocator> internal constructor(
          * ```
          */
         public fun <T, A : Allocator> from(v: Box<T, A>): Rc<T, A> = Rc.fromBoxIn(v)
+
+        public fun <T, A : Allocator> clone(thisRef: Rc<T, A>): Rc<T, A> = thisRef.clone()
     }
 }
 
@@ -3002,6 +3005,7 @@ public fun fromRcString(v: String): Rc<String, Global> = Rc.new(v)
 public fun <T, A : AllocatorNightly> fromRcTSliceA(v: Vec<T, A>): Rc<List<T>, A> {
     // ignore-tidy-undocumented-unchecked
     val items = v.asSlice().toList()
+    val elemLayout = v.elemLayout
     val parts = v.intoRawPartsWithAllocator()
     val vecPtr = parts[0] as MutPtr
     val len = parts[1] as Int
@@ -3011,7 +3015,7 @@ public fun <T, A : AllocatorNightly> fromRcTSliceA(v: Vec<T, A>): Rc<List<T>, A>
     RcInnerSlotTable.withLock {
         (RcInnerSlotTable.getUnlocked<Any?>(rcPtr.rawAddress) as RcSlotEntry<List<T>>?)?.inner?.value = items
     }
-    Vec.fromRawPartsIn<T, A>(vecPtr, 0, cap, alloc).drop()
+    Vec.fromRawPartsIn<T, A>(vecPtr, 0, cap, alloc, elemLayout).drop()
     return Rc.fromPtrIn(rcPtr, alloc)
 }
 
@@ -4048,7 +4052,7 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
         if (entry != null) {
             return entry.inner
         }
-        return this.ptr.asRef()
+        return this.ptr.asRef(NativeHandleTypeLayout("RcInner"))
     }
 
     public override fun deref(): T {
@@ -4060,7 +4064,7 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
             }
             return entry.inner.value
         }
-        return this.ptr.asRef<RcInner<T>>().value
+        return this.ptr.asRef<RcInner<T>>(NativeHandleTypeLayout("RcInner")).value
     }
 
     public override fun derefMut(): T {

@@ -300,25 +300,60 @@ static void kmRegisterCoreNapiV2Object(Napi::Env env) {
     }));
 
     coreObj.Set("kmAlloc", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
-        return kmCoreReturnI64LoHi(info, kmAlloc(kmCoreNapiArgI64Pair(info, 0), kmCoreNapiArgI64Pair(info, 2)));
+        int64_t size = kmCoreNapiArgI64Pair(info, 0);
+        int64_t align = kmCoreNapiArgI64Pair(info, 2);
+        int64_t ptr = kmAlloc(size, align);
+        if (ptr != 0) {
+            int64_t tracked = size <= 0 ? 1 : size;
+            int64_t adjusted = 0;
+            (void)napi_adjust_external_memory(info.Env(), tracked, &adjusted);
+        }
+        return kmCoreReturnI64LoHi(info, ptr);
     }));
     coreObj.Set("kmAllocZeroed", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
-        return kmCoreReturnI64LoHi(info, kmAllocZeroed(kmCoreNapiArgI64Pair(info, 0), kmCoreNapiArgI64Pair(info, 2)));
+        int64_t size = kmCoreNapiArgI64Pair(info, 0);
+        int64_t align = kmCoreNapiArgI64Pair(info, 2);
+        int64_t ptr = kmAllocZeroed(size, align);
+        if (ptr != 0) {
+            int64_t tracked = size <= 0 ? 1 : size;
+            int64_t adjusted = 0;
+            (void)napi_adjust_external_memory(info.Env(), tracked, &adjusted);
+        }
+        return kmCoreReturnI64LoHi(info, ptr);
     }));
     coreObj.Set("kmRealloc", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
-        return kmCoreReturnI64LoHi(
-            info,
-            kmRealloc(
-                kmCoreNapiArgI64Pair(info, 0),
-                kmCoreNapiArgI64Pair(info, 2),
-                kmCoreNapiArgI64Pair(info, 4),
-                kmCoreNapiArgI64Pair(info, 6)
-            )
-        );
+        int64_t ptr = kmCoreNapiArgI64Pair(info, 0);
+        int64_t oldSize = kmCoreNapiArgI64Pair(info, 2);
+        int64_t align = kmCoreNapiArgI64Pair(info, 4);
+        int64_t newSize = kmCoreNapiArgI64Pair(info, 6);
+        int64_t fresh = kmRealloc(ptr, oldSize, align, newSize);
+        if (fresh != 0) {
+            int64_t prevTracked = ptr == 0 ? 0 : (oldSize <= 0 ? 1 : oldSize);
+            int64_t nextTracked = newSize <= 0 ? 1 : newSize;
+            int64_t delta = nextTracked - prevTracked;
+            if (delta != 0) {
+                int64_t adjusted = 0;
+                (void)napi_adjust_external_memory(info.Env(), delta, &adjusted);
+            }
+        }
+        return kmCoreReturnI64LoHi(info, fresh);
     }));
     coreObj.Set("kmDealloc", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
-        kmDealloc(kmCoreNapiArgI64Pair(info, 0), kmCoreNapiArgI64Pair(info, 2), kmCoreNapiArgI64Pair(info, 4));
+        int64_t ptr = kmCoreNapiArgI64Pair(info, 0);
+        int64_t size = kmCoreNapiArgI64Pair(info, 2);
+        int64_t align = kmCoreNapiArgI64Pair(info, 4);
+        kmDealloc(ptr, size, align);
+        if (ptr != 0) {
+            int64_t freed = size <= 0 ? 1 : size;
+            int64_t adjusted = 0;
+            (void)napi_adjust_external_memory(info.Env(), -freed, &adjusted);
+        }
         return info.Env().Undefined();
+    }));
+    coreObj.Set("kmExternalMemoryBytes", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        int64_t adjusted = 0;
+        (void)napi_adjust_external_memory(info.Env(), 0, &adjusted);
+        return kmCoreReturnI64LoHi(info, adjusted);
     }));
 
     coreObj.Set("kmAtomicFence", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
@@ -1056,6 +1091,108 @@ coreObj.Set("kmFloatToU128Unchecked", Napi::Function::New(env, [](const Napi::Ca
 coreObj.Set("kmDoubleToU128Unchecked", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
         uint64_t outLo = 0ULL, outHi = 0ULL;
         kmDoubleToU128UncheckedOut(info[0].As<Napi::Number>().DoubleValue(), &outLo, &outHi);
+        kmCoreStoreU64Scratch(0, outLo);
+        kmCoreStoreU64Scratch(2, outHi);
+        return Napi::Number::New(info.Env(), g_kmCoreOutScratch[0]);
+    }));
+
+    coreObj.Set("kmNeonMemcpy", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        kmNeonMemcpy(kmCoreNapiArgI64Pair(info, 0), kmCoreNapiArgI64Pair(info, 2), kmCoreNapiArgI64Pair(info, 4));
+        return info.Env().Undefined();
+    }));
+    coreObj.Set("kmNeonMemset", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        kmNeonMemset(
+            kmCoreNapiArgI64Pair(info, 0),
+            static_cast<uint8_t>(kmCoreNapiArgU32(info[2])),
+            kmCoreNapiArgI64Pair(info, 3)
+        );
+        return info.Env().Undefined();
+    }));
+    coreObj.Set("kmNeonMemcmp", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        return Napi::Number::New(
+            info.Env(),
+            kmNeonMemcmp(kmCoreNapiArgI64Pair(info, 0), kmCoreNapiArgI64Pair(info, 2), kmCoreNapiArgI64Pair(info, 4))
+        );
+    }));
+    coreObj.Set("kmNeonMemchr", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        int64_t res = kmNeonMemchr(
+            kmCoreNapiArgI64Pair(info, 0),
+            static_cast<uint8_t>(kmCoreNapiArgU32(info[2])),
+            kmCoreNapiArgI64Pair(info, 3)
+        );
+        return kmCoreReturnI64LoHi(info, res);
+    }));
+    coreObj.Set("kmNeonIsAscii", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        return Napi::Number::New(
+            info.Env(),
+            static_cast<int32_t>(kmNeonIsAscii(kmCoreNapiArgI64Pair(info, 0), kmCoreNapiArgI64Pair(info, 2)))
+        );
+    }));
+    coreObj.Set("kmNeonLoad128", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        uint64_t outLo = 0ULL, outHi = 0ULL;
+        kmNeonLoad128Out(kmCoreNapiArgI64Pair(info, 0), &outLo, &outHi);
+        kmCoreStoreU64Scratch(0, outLo);
+        kmCoreStoreU64Scratch(2, outHi);
+        return Napi::Number::New(info.Env(), g_kmCoreOutScratch[0]);
+    }));
+    coreObj.Set("kmNeonStore128", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        kmNeonStore128(
+            kmCoreNapiArgI64Pair(info, 0),
+            kmCoreNapiArgU64Pair(info, 2),
+            kmCoreNapiArgU64Pair(info, 4)
+        );
+        return info.Env().Undefined();
+    }));
+    coreObj.Set("kmNeonBitAnd", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        uint64_t outLo = 0ULL, outHi = 0ULL;
+        kmNeonBitAndOut(
+            kmCoreNapiArgU64Pair(info, 0),
+            kmCoreNapiArgU64Pair(info, 2),
+            kmCoreNapiArgU64Pair(info, 4),
+            kmCoreNapiArgU64Pair(info, 6),
+            &outLo,
+            &outHi
+        );
+        kmCoreStoreU64Scratch(0, outLo);
+        kmCoreStoreU64Scratch(2, outHi);
+        return Napi::Number::New(info.Env(), g_kmCoreOutScratch[0]);
+    }));
+    coreObj.Set("kmNeonBitOr", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        uint64_t outLo = 0ULL, outHi = 0ULL;
+        kmNeonBitOrOut(
+            kmCoreNapiArgU64Pair(info, 0),
+            kmCoreNapiArgU64Pair(info, 2),
+            kmCoreNapiArgU64Pair(info, 4),
+            kmCoreNapiArgU64Pair(info, 6),
+            &outLo,
+            &outHi
+        );
+        kmCoreStoreU64Scratch(0, outLo);
+        kmCoreStoreU64Scratch(2, outHi);
+        return Napi::Number::New(info.Env(), g_kmCoreOutScratch[0]);
+    }));
+    coreObj.Set("kmNeonBitXor", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        uint64_t outLo = 0ULL, outHi = 0ULL;
+        kmNeonBitXorOut(
+            kmCoreNapiArgU64Pair(info, 0),
+            kmCoreNapiArgU64Pair(info, 2),
+            kmCoreNapiArgU64Pair(info, 4),
+            kmCoreNapiArgU64Pair(info, 6),
+            &outLo,
+            &outHi
+        );
+        kmCoreStoreU64Scratch(0, outLo);
+        kmCoreStoreU64Scratch(2, outHi);
+        return Napi::Number::New(info.Env(), g_kmCoreOutScratch[0]);
+    }));
+    coreObj.Set("kmNeonBitNot", Napi::Function::New(env, [](const Napi::CallbackInfo& info) -> Napi::Value {
+        uint64_t outLo = 0ULL, outHi = 0ULL;
+        kmNeonBitNotOut(
+            kmCoreNapiArgU64Pair(info, 0),
+            kmCoreNapiArgU64Pair(info, 2),
+            &outLo,
+            &outHi
+        );
         kmCoreStoreU64Scratch(0, outLo);
         kmCoreStoreU64Scratch(2, outHi);
         return Napi::Number::New(info.Env(), g_kmCoreOutScratch[0]);

@@ -22,19 +22,25 @@ import kotlin.math.withSign
 internal object KmLinearMemoryArena {
     private const val ARENA_BASE_ADDR: Long = 65536L
     private const val INITIAL_CAPACITY_BYTES: Int = 1048576
+    private const val SWAR_LO_ONES: Long = 0x0101_0101_0101_0101L
+    private const val SWAR_HI_BITS: Long = -0x7F7F_7F7F_7F7F_7F80L // 0x8080_8080_8080_8080uL
 
-    private var memory: ByteArray = ByteArray(INITIAL_CAPACITY_BYTES)
+    // KLang PackedBuffer-style flat 64-bit word linear memory (little-endian byte order,
+    // 8 bytes per Long, +1 guard word at tail for unaligned 64-bit accesses at allocation bounds).
+    private var words: LongArray = LongArray((INITIAL_CAPACITY_BYTES ushr 3) + 1)
+    private var capacityBytes: Int = INITIAL_CAPACITY_BYTES
     private var bumpOffset: Int = ARENA_BASE_ADDR.toInt()
     private val allocBucketSizes: MutableMap<Long, Int> = hashMapOf()
     private val freeLists: MutableMap<Int, ArrayDeque<Long>> = hashMapOf()
 
     private fun ensureCapacity(requiredEnd: Int) {
-        if (requiredEnd <= memory.size) return
-        var newCap = memory.size
+        if (requiredEnd <= capacityBytes) return
+        var newCap = capacityBytes
         while (newCap < requiredEnd) {
             newCap = newCap shl 1
         }
-        memory = memory.copyOf(newCap)
+        words = words.copyOf((newCap ushr 3) + 1)
+        capacityBytes = newCap
     }
 
     private fun roundUpBucket(size: Long, align: Long): Int {
@@ -46,21 +52,46 @@ internal object KmLinearMemoryArena {
         return bucket
     }
 
+    private fun isAlignedTo(addr: Long, align: Int): Boolean {
+        if (align <= 1) return true
+        val mask = align.toLong() - 1L
+        return if ((align and (align - 1)) == 0) {
+            (addr and mask) == 0L
+        } else {
+            (addr % align.toLong()) == 0L
+        }
+    }
+
     fun alloc(size: Long, align: Long): Long {
         val bucket = roundUpBucket(size, align)
+        val alignInt = maxOf(1L, align).toInt()
         val freeQueue = freeLists[bucket]
         if (freeQueue != null && freeQueue.isNotEmpty()) {
-            val reused = freeQueue.removeLast()
-            allocBucketSizes[reused] = bucket
-            return reused
+            val top = freeQueue.last()
+            if (isAlignedTo(top, alignInt)) {
+                freeQueue.removeLast()
+                allocBucketSizes[top] = bucket
+                return top
+            }
+            val matchIdx = freeQueue.indexOfLast { isAlignedTo(it, alignInt) }
+            if (matchIdx >= 0) {
+                val reused = freeQueue.removeAt(matchIdx)
+                allocBucketSizes[reused] = bucket
+                return reused
+            }
         }
-        val alignInt = maxOf(1L, align).toInt()
-        val mask = alignInt - 1
+        val effectiveAlign =
+            if ((alignInt and (alignInt - 1)) == 0) {
+                maxOf(alignInt, minOf(bucket, 64))
+            } else {
+                alignInt
+            }
+        val mask = effectiveAlign - 1
         val alignedStart =
-            if ((alignInt and mask) == 0) {
+            if ((effectiveAlign and mask) == 0) {
                 (bumpOffset + mask) and mask.inv()
             } else {
-                ((bumpOffset + alignInt - 1) / alignInt) * alignInt
+                ((bumpOffset + effectiveAlign - 1) / effectiveAlign) * effectiveAlign
             }
         val end = alignedStart + bucket
         ensureCapacity(end)
@@ -72,10 +103,8 @@ internal object KmLinearMemoryArena {
 
     fun allocZeroed(size: Long, align: Long): Long {
         val addr = alloc(size, align)
-        val len = maxOf(0L, size).toInt()
-        if (len > 0) {
-            val start = addr.toInt()
-            memory.fill(0, start, start + len)
+        if (size > 0L) {
+            neonMemset(addr, 0u, size)
         }
         return addr
     }
@@ -85,13 +114,13 @@ internal object KmLinearMemoryArena {
         val existingBucket = allocBucketSizes[ptr]
         val reqNew = maxOf(1L, newSize).toInt()
         val alignInt = maxOf(1L, align).toInt()
-        if (existingBucket != null && reqNew <= existingBucket && (ptr % alignInt.toLong()) == 0L) {
+        if (existingBucket != null && reqNew <= existingBucket && isAlignedTo(ptr, alignInt)) {
             return ptr
         }
         val fresh = alloc(newSize, align)
-        val copyLen = minOf(maxOf(0L, oldSize), maxOf(0L, newSize)).toInt()
-        if (copyLen > 0) {
-            memory.copyInto(memory, fresh.toInt(), ptr.toInt(), ptr.toInt() + copyLen)
+        val copyLen = minOf(maxOf(0L, oldSize), maxOf(0L, newSize))
+        if (copyLen > 0L) {
+            neonMemcpy(fresh, ptr, copyLen)
         }
         dealloc(ptr, oldSize, align)
         return fresh
@@ -103,28 +132,51 @@ internal object KmLinearMemoryArena {
         freeLists.getOrPut(bucket) { ArrayDeque() }.addLast(ptr)
     }
 
-    fun loadU8(addr: Long): UByte = memory[addr.toInt()].toUByte()
+    fun loadU8(addr: Long): UByte {
+        val a = addr.toInt()
+        val idx = a ushr 3
+        val shift = (a and 7) shl 3
+        return ((words[idx] ushr shift) and 0xFFL).toUByte()
+    }
 
     fun loadU16(addr: Long): UShort {
-        val idx = addr.toInt()
-        val b0 = memory[idx].toInt() and 0xFF
-        val b1 = memory[idx + 1].toInt() and 0xFF
-        return (b0 or (b1 shl 8)).toUShort()
+        val a = addr.toInt()
+        val idx = a ushr 3
+        val shift = (a and 7) shl 3
+        return if (shift <= 48) {
+            ((words[idx] ushr shift) and 0xFFFFL).toUShort()
+        } else {
+            val lo = (words[idx] ushr 56) and 0xFFL
+            val hi = (words[idx + 1] and 0xFFL) shl 8
+            (lo or hi).toUShort()
+        }
     }
 
     fun loadU32(addr: Long): UInt {
-        val idx = addr.toInt()
-        val b0 = memory[idx].toUInt() and 0xFFu
-        val b1 = memory[idx + 1].toUInt() and 0xFFu
-        val b2 = memory[idx + 2].toUInt() and 0xFFu
-        val b3 = memory[idx + 3].toUInt() and 0xFFu
-        return b0 or (b1 shl 8) or (b2 shl 16) or (b3 shl 24)
+        val a = addr.toInt()
+        val idx = a ushr 3
+        val shift = (a and 7) shl 3
+        return if (shift <= 32) {
+            ((words[idx] ushr shift) and 0xFFFF_FFFFL).toUInt()
+        } else {
+            val bitsInFirst = 64 - shift
+            val lo = words[idx] ushr shift
+            val hi = words[idx + 1] shl bitsInFirst
+            ((lo or hi) and 0xFFFF_FFFFL).toUInt()
+        }
     }
 
     fun loadU64(addr: Long): ULong {
-        val lo = loadU32(addr).toULong()
-        val hi = loadU32(addr + 4L).toULong()
-        return lo or (hi shl 32)
+        val a = addr.toInt()
+        val idx = a ushr 3
+        val shift = (a and 7) shl 3
+        return if (shift == 0) {
+            words[idx].toULong()
+        } else {
+            val lo = words[idx] ushr shift
+            val hi = words[idx + 1] shl (64 - shift)
+            (lo or hi).toULong()
+        }
     }
 
     fun loadF32(addr: Long): Float = Float.fromBits(loadU32(addr).toInt())
@@ -132,27 +184,59 @@ internal object KmLinearMemoryArena {
     fun loadF64(addr: Long): Double = Double.fromBits(loadU64(addr).toLong())
 
     fun storeU8(addr: Long, value: UByte) {
-        memory[addr.toInt()] = value.toByte()
+        val a = addr.toInt()
+        val idx = a ushr 3
+        val shift = (a and 7) shl 3
+        val mask = (0xFFL shl shift).inv()
+        words[idx] = (words[idx] and mask) or ((value.toLong() and 0xFFL) shl shift)
     }
 
     fun storeU16(addr: Long, value: UShort) {
-        val idx = addr.toInt()
-        val v = value.toInt()
-        memory[idx] = (v and 0xFF).toByte()
-        memory[idx + 1] = ((v ushr 8) and 0xFF).toByte()
+        val a = addr.toInt()
+        val idx = a ushr 3
+        val shift = (a and 7) shl 3
+        val v = value.toLong() and 0xFFFFL
+        if (shift <= 48) {
+            val mask = (0xFFFFL shl shift).inv()
+            words[idx] = (words[idx] and mask) or (v shl shift)
+        } else {
+            words[idx] = (words[idx] and 0x00FF_FFFF_FFFF_FFFFL) or ((v and 0xFFL) shl 56)
+            words[idx + 1] = (words[idx + 1] and (-1L shl 8)) or (v ushr 8)
+        }
     }
 
     fun storeU32(addr: Long, value: UInt) {
-        val idx = addr.toInt()
-        memory[idx] = (value and 0xFFu).toByte()
-        memory[idx + 1] = ((value shr 8) and 0xFFu).toByte()
-        memory[idx + 2] = ((value shr 16) and 0xFFu).toByte()
-        memory[idx + 3] = ((value shr 24) and 0xFFu).toByte()
+        val a = addr.toInt()
+        val idx = a ushr 3
+        val shift = (a and 7) shl 3
+        val v = value.toLong() and 0xFFFF_FFFFL
+        if (shift <= 32) {
+            val mask = (0xFFFF_FFFFL shl shift).inv()
+            words[idx] = (words[idx] and mask) or (v shl shift)
+        } else {
+            val bitsInFirst = 64 - shift
+            val bitsInSecond = 32 - bitsInFirst
+            val mask1 = (1L shl shift) - 1L
+            words[idx] = (words[idx] and mask1) or (v shl shift)
+            val mask2 = -1L shl bitsInSecond
+            words[idx + 1] = (words[idx + 1] and mask2) or (v ushr bitsInFirst)
+        }
     }
 
     fun storeU64(addr: Long, value: ULong) {
-        storeU32(addr, (value and 0xFFFFFFFFuL).toUInt())
-        storeU32(addr + 4L, (value shr 32).toUInt())
+        val a = addr.toInt()
+        val idx = a ushr 3
+        val shift = (a and 7) shl 3
+        val v = value.toLong()
+        if (shift == 0) {
+            words[idx] = v
+        } else {
+            val bitsInFirst = 64 - shift
+            val mask1 = (1L shl shift) - 1L
+            words[idx] = (words[idx] and mask1) or (v shl shift)
+            val mask2 = -1L shl shift
+            words[idx + 1] = (words[idx + 1] and mask2) or (v ushr bitsInFirst)
+        }
     }
 
     fun storeF32(addr: Long, value: Float) {
@@ -164,36 +248,189 @@ internal object KmLinearMemoryArena {
     }
 
     fun copyNonoverlapping(dst: Long, src: Long, bytes: Long) {
-        val len = bytes.toInt()
-        if (len <= 0) return
-        memory.copyInto(memory, dst.toInt(), src.toInt(), src.toInt() + len)
+        neonMemcpy(dst, src, bytes)
     }
 
     fun copy(dst: Long, src: Long, bytes: Long) {
-        val len = bytes.toInt()
-        if (len <= 0 || dst == src) return
-        memory.copyInto(memory, dst.toInt(), src.toInt(), src.toInt() + len)
+        if (bytes <= 0L || dst == src) return
+        if (dst < src || dst >= src + bytes) {
+            neonMemcpy(dst, src, bytes)
+            return
+        }
+        var d = dst + bytes
+        var s = src + bytes
+        var rem = bytes
+        while (rem >= 8L) {
+            d -= 8L
+            s -= 8L
+            storeU64(d, loadU64(s))
+            rem -= 8L
+        }
+        while (rem > 0L) {
+            d -= 1L
+            s -= 1L
+            storeU8(d, loadU8(s))
+            rem -= 1L
+        }
     }
 
     fun writeBytes(dst: Long, value: UByte, bytes: Long) {
-        val len = bytes.toInt()
-        if (len <= 0) return
-        val start = dst.toInt()
-        memory.fill(value.toByte(), start, start + len)
+        neonMemset(dst, value, bytes)
     }
 
-    fun compareBytes(left: Long, right: Long, bytes: Long): Int {
-        val len = bytes.toInt()
-        if (len <= 0 || left == right) return 0
-        val lBase = left.toInt()
-        val rBase = right.toInt()
-        for (i in 0 until len) {
-            val lb = memory[lBase + i].toInt() and 0xFF
-            val rb = memory[rBase + i].toInt() and 0xFF
+    fun compareBytes(left: Long, right: Long, bytes: Long): Int = neonMemcmp(left, right, bytes)
+
+    fun neonMemcpy(dst: Long, src: Long, bytes: Long) {
+        if (bytes <= 0L || dst == src) return
+        var d = dst
+        var s = src
+        var rem = bytes
+        if (((d xor s) and 7L) == 0L) {
+            while (rem > 0L && (d and 7L) != 0L) {
+                storeU8(d, loadU8(s))
+                d += 1L
+                s += 1L
+                rem -= 1L
+            }
+            val fullWords = (rem ushr 3).toInt()
+            if (fullWords > 0) {
+                val dIdx = (d ushr 3).toInt()
+                val sIdx = (s ushr 3).toInt()
+                words.copyInto(words, dIdx, sIdx, sIdx + fullWords)
+                val adv = fullWords.toLong() shl 3
+                d += adv
+                s += adv
+                rem -= adv
+            }
+        } else {
+            while (rem >= 8L) {
+                storeU64(d, loadU64(s))
+                d += 8L
+                s += 8L
+                rem -= 8L
+            }
+        }
+        while (rem > 0L) {
+            storeU8(d, loadU8(s))
+            d += 1L
+            s += 1L
+            rem -= 1L
+        }
+    }
+
+    fun neonMemset(dst: Long, value: UByte, bytes: Long) {
+        if (bytes <= 0L) return
+        var pos = dst
+        var rem = bytes
+        while (rem > 0L && (pos and 7L) != 0L) {
+            storeU8(pos, value)
+            pos += 1L
+            rem -= 1L
+        }
+        val fullWords = (rem ushr 3).toInt()
+        if (fullWords > 0) {
+            val wordVal = (value.toLong() and 0xFFL) * SWAR_LO_ONES
+            val idx = (pos ushr 3).toInt()
+            words.fill(wordVal, idx, idx + fullWords)
+            val adv = fullWords.toLong() shl 3
+            pos += adv
+            rem -= adv
+        }
+        while (rem > 0L) {
+            storeU8(pos, value)
+            pos += 1L
+            rem -= 1L
+        }
+    }
+
+    fun neonMemcmp(left: Long, right: Long, bytes: Long): Int {
+        if (bytes <= 0L || left == right) return 0
+        var l = left
+        var r = right
+        var rem = bytes
+        while (rem >= 8L) {
+            val lw = loadU64(l)
+            val rw = loadU64(r)
+            if (lw != rw) {
+                val diffByte = (lw xor rw).countTrailingZeroBits() ushr 3
+                val shift = diffByte shl 3
+                val lb = ((lw shr shift) and 0xFFuL).toInt()
+                val rb = ((rw shr shift) and 0xFFuL).toInt()
+                return lb - rb
+            }
+            l += 8L
+            r += 8L
+            rem -= 8L
+        }
+        while (rem > 0L) {
+            val lb = loadU8(l).toInt()
+            val rb = loadU8(r).toInt()
             if (lb != rb) return lb - rb
+            l += 1L
+            r += 1L
+            rem -= 1L
         }
         return 0
     }
+
+    fun neonMemchr(ptr: Long, needle: UByte, bytes: Long): Long {
+        if (bytes <= 0L) return -1L
+        val pattern = (needle.toLong() and 0xFFL) * SWAR_LO_ONES
+        var pos = ptr
+        var rem = bytes
+        while (rem >= 8L) {
+            val x = loadU64(pos).toLong() xor pattern
+            val matchMask = (x - SWAR_LO_ONES) and x.inv() and SWAR_HI_BITS
+            if (matchMask != 0L) {
+                return (pos - ptr) + (matchMask.countTrailingZeroBits() ushr 3).toLong()
+            }
+            pos += 8L
+            rem -= 8L
+        }
+        while (rem > 0L) {
+            if (loadU8(pos) == needle) return pos - ptr
+            pos += 1L
+            rem -= 1L
+        }
+        return -1L
+    }
+
+    fun neonIsAscii(ptr: Long, bytes: Long): Boolean {
+        if (bytes <= 0L) return true
+        var pos = ptr
+        var rem = bytes
+        val hiMask = SWAR_HI_BITS.toULong()
+        while (rem >= 8L) {
+            if ((loadU64(pos) and hiMask) != 0uL) return false
+            pos += 8L
+            rem -= 8L
+        }
+        while (rem > 0L) {
+            if ((loadU8(pos).toInt() and 0x80) != 0) return false
+            pos += 1L
+            rem -= 1L
+        }
+        return true
+    }
+
+    fun neonLoad128(addr: Long): KmVec128 = KmVec128(loadU64(addr), loadU64(addr + 8L))
+
+    fun neonStore128(addr: Long, lo: ULong, hi: ULong) {
+        storeU64(addr, lo)
+        storeU64(addr + 8L, hi)
+    }
+
+    fun neonBitAnd(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+        KmVec128(aLo and bLo, aHi and bHi)
+
+    fun neonBitOr(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+        KmVec128(aLo or bLo, aHi or bHi)
+
+    fun neonBitXor(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+        KmVec128(aLo xor bLo, aHi xor bHi)
+
+    fun neonBitNot(aLo: ULong, aHi: ULong): KmVec128 =
+        KmVec128(aLo.inv(), aHi.inv())
 
     fun atomicXchgU8(addr: Long, value: UByte): UByte {
         val prev = loadU8(addr)

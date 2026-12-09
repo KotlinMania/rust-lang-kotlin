@@ -7,14 +7,17 @@ import io.github.kotlinmania.rustlang.core.cmp.cmp
 import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.intrinsics.callerLocation
+import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.mem.sizeOfValRaw
 import io.github.kotlinmania.rustlang.core.num.uncheckedAdd
+import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.castConst
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.str.StrRef
 import io.github.kotlinmania.rustlang.core.str.cmp
 
 /**
@@ -136,8 +139,13 @@ public open class Location internal constructor(
      * ```
      */
     public open fun file(): String {
-        // SAFETY: The filename is valid.
-        return this.filename.asRef()
+        // SAFETY: The filename is valid UTF-8 with a trailing nul byte and no interior nul bytes.
+        val base = this.filename.rawAddress
+        var len = 0
+        while (kmLoadU8(base + len.toLong()) != 0u.toUByte()) {
+            len += 1
+        }
+        return StrRef.fromRawParts(ConstPtr(base), len).toKotlinString()
     }
 
     /**

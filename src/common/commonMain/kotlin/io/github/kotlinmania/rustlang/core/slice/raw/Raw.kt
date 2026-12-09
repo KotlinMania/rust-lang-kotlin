@@ -9,6 +9,10 @@ import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.ptr.MutRef
+import io.github.kotlinmania.rustlang.core.ptr.Ref
+import io.github.kotlinmania.rustlang.core.ptr.SliceMut
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.ptr.constptr.offsetFromUnsigned
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.castConst
 
@@ -170,6 +174,66 @@ public fun <T> fromRawParts(data: ConstPtr, len: Int, typeLayoutT: TypeLayout<T>
 public fun <T> fromRawPartsMut(data: MutPtr, len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutableList<T> {
     // SAFETY: the caller must uphold the safety contract for `fromRawPartsMut`.
     return linearMutSliceView(data, len, typeLayoutT)
+}
+
+/**
+ * Forms a zero-copy native/linear-memory [SliceRef] from a pointer, length, and concrete [TypeLayout].
+ */
+public fun <T> sliceFromRawParts(
+    data: ConstPtr,
+    len: Int,
+    typeLayoutT: TypeLayout<T>,
+): SliceRef<T> {
+    require(typeLayoutT !is UnresolvedTypeLayout<*>) { "sliceFromRawParts requires a concrete TypeLayout" }
+    require(len >= 0) { "sliceFromRawParts len must be >= 0, got $len" }
+    return SliceRef(data.rawAddress, len, typeLayoutT)
+}
+
+/**
+ * Forms a zero-copy mutable native/linear-memory [SliceMut] from a pointer, length, and concrete [TypeLayout].
+ */
+public fun <T> sliceFromRawPartsMut(
+    data: MutPtr,
+    len: Int,
+    typeLayoutT: TypeLayout<T>,
+): SliceMut<T> {
+    require(typeLayoutT !is UnresolvedTypeLayout<*>) { "sliceFromRawPartsMut requires a concrete TypeLayout" }
+    require(len >= 0) { "sliceFromRawPartsMut len must be >= 0, got $len" }
+    return SliceMut(data.rawAddress, len, typeLayoutT)
+}
+
+/**
+ * Forms a zero-copy [SliceRef] of length 1 directly over [s]'s memory address.
+ */
+public fun <T> fromRef(s: Ref<T>): SliceRef<T> = SliceRef(s.rawAddress, 1, s.layout)
+
+/**
+ * Forms a zero-copy [SliceMut] of length 1 directly over [s]'s memory address.
+ */
+public fun <T> fromMut(s: MutRef<T>): SliceMut<T> = SliceMut(s.rawAddress, 1, s.layout)
+
+/**
+ * Forms a zero-copy [SliceRef] from a half-open pointer range.
+ */
+public fun <T> sliceFromPtrRange(
+    range: Range<ConstPtr>,
+    typeLayoutT: TypeLayout<T>,
+): SliceRef<T> {
+    require(typeLayoutT !is UnresolvedTypeLayout<*>) { "sliceFromPtrRange requires a concrete TypeLayout" }
+    val len = range.end.offsetFromUnsigned(range.start, typeLayoutT)
+    return SliceRef(range.start.rawAddress, len, typeLayoutT)
+}
+
+/**
+ * Forms a zero-copy [SliceMut] from a half-open mutable pointer range.
+ */
+public fun <T> sliceFromMutPtrRange(
+    range: Range<MutPtr>,
+    typeLayoutT: TypeLayout<T>,
+): SliceMut<T> {
+    require(typeLayoutT !is UnresolvedTypeLayout<*>) { "sliceFromMutPtrRange requires a concrete TypeLayout" }
+    val len = range.end.castConst().offsetFromUnsigned(range.start.castConst(), typeLayoutT)
+    return SliceMut(range.start.rawAddress, len, typeLayoutT)
 }
 
 /**
