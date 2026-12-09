@@ -367,7 +367,7 @@ class RustKernelCoreSliceStrCellCharTest {
             val asciiBytes = frame.allocBytes(asciiText.encodeToByteArray())
             val asciiRes = fromUtf8(asciiBytes.asSliceRef())
             assertTrue(asciiRes is Result.Ok)
-            val asciiStr = (asciiRes as Result.Ok).value
+            val asciiStr = asciiRes.value
             assertEquals(128, asciiStr.len())
             assertTrue(asciiStr.isAscii())
             assertEquals(asciiText, asciiStr.toKotlinString())
@@ -433,19 +433,19 @@ class RustKernelCoreSliceStrCellCharTest {
             val badSurrogate = frame.allocBytes(byteArrayOf('x'.code.toByte(), 0xED.toByte(), 0xA0.toByte(), 0x80.toByte()))
             val surRes = fromUtf8(badSurrogate.asSliceRef())
             assertTrue(surRes is Result.Err)
-            assertEquals(Utf8Error(validUpTo = 1, errorLen = 1u.toUByte()), (surRes as Result.Err).value)
+            assertEquals(Utf8Error(validUpTo = 1, errorLen = 1u.toUByte()), surRes.value)
 
             // 2. Truncated 4-byte emoji at end (validUpTo = 2, errorLen = null)
             val truncated = frame.allocBytes(byteArrayOf('o'.code.toByte(), 'k'.code.toByte(), 0xF0.toByte(), 0x9F.toByte()))
             val truncRes = fromUtf8(truncated.asSliceRef())
             assertTrue(truncRes is Result.Err)
-            assertEquals(Utf8Error(validUpTo = 2, errorLen = null), (truncRes as Result.Err).value)
+            assertEquals(Utf8Error(validUpTo = 2, errorLen = null), truncRes.value)
 
             // StrMut in-place ASCII case mutation
             val mutBuf = frame.allocBytes("RustKernel-2026".encodeToByteArray())
             val mutRes = fromUtf8Mut(mutBuf)
             assertTrue(mutRes is Result.Ok)
-            val mutStr = (mutRes as Result.Ok).value
+            val mutStr = mutRes.value
             mutStr.makeAsciiLowercase()
             assertEquals("rustkernel-2026", mutStr.toKotlinString())
             val (mutL, mutR) = mutStr.splitAtMut(4)
@@ -535,7 +535,7 @@ class RustKernelCoreSliceStrCellCharTest {
             assertEquals(v1, once.getRef()?.read())
             val dup = once.set(v2)
             assertTrue(dup is Result.Err)
-            assertEquals(v2, (dup as Result.Err).value)
+            assertEquals(v2, dup.value)
 
             // Mutate via getMutRef write-through
             once.getMutRef()?.write(v2)
