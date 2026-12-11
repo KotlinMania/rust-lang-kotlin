@@ -545,3 +545,11 @@ public interface TryFrom<T, SelfType, Error> {
  * deprecated in a future Rust version.
  */
 public typealias Nothing = kotlin.Nothing
+
+/**
+ * Uninstantiable error type corresponding to Rust's `core::convert::Infallible`.
+ *
+ * Used in public APIs such as `From<Infallible, T>` where Kotlin/Native C export
+ * (`binaries.sharedLib`) rejects parameters typed as `kotlin.Nothing`.
+ */
+public class Infallible private constructor()
