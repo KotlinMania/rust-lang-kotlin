@@ -18,16 +18,9 @@ import io.github.kotlinmania.rustlang.core.ops.range.Bound
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeBounds
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
-import io.github.kotlinmania.rustlang.core.ptr.constptr.add
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
-import io.github.kotlinmania.rustlang.core.ptr.read
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.asMutPtr
-import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
 
@@ -120,10 +113,7 @@ public open class IntoIter<T, A : Allocator> internal constructor(
                     (
                         run<R> {
                             var tryFoldAcc1 = init1
-                            for (tryFoldItem2 in head.map({ elem ->
-                                guard.consumed += 1
-                                elem
-                            })) {
+                            for (tryFoldItem2 in head.onEach { guard.consumed += 1 }) {
                                 tryFoldAcc1 =
                                     when (val tryBranch3 = f(tryFoldAcc1, tryFoldItem2).branch()) {
                                         is ControlFlow.Continue -> tryBranch3.value
@@ -140,10 +130,7 @@ public open class IntoIter<T, A : Allocator> internal constructor(
             }
         return run<R> {
             var tryFoldAcc4 = init1
-            for (tryFoldItem5 in tail.map({ elem ->
-                guard.consumed += 1
-                elem
-            })) {
+            for (tryFoldItem5 in tail.onEach { guard.consumed += 1 }) {
                 tryFoldAcc4 =
                     when (val tryBranch6 = f(tryFoldAcc4, tryFoldItem5).branch()) {
                         is ControlFlow.Continue -> tryBranch6.value
@@ -241,10 +228,7 @@ public open class IntoIter<T, A : Allocator> internal constructor(
                         run<R> {
                             var tryFoldAcc8 = init1
                             for (tryFoldItem9 in tail
-                                .map({ elem ->
-                                    guard.consumed += 1
-                                    elem
-                                })
+                                .onEach { guard.consumed += 1 }
                                 .asReversed()) {
                                 tryFoldAcc8 =
                                     when (val tryBranch10 = f(tryFoldAcc8, tryFoldItem9).branch()) {
@@ -263,10 +247,7 @@ public open class IntoIter<T, A : Allocator> internal constructor(
         return run<R> {
             var tryFoldAcc11 = init1
             for (tryFoldItem12 in head
-                .map({ elem ->
-                    guard.consumed += 1
-                    elem
-                })
+                .onEach { guard.consumed += 1 }
                 .asReversed()) {
                 tryFoldAcc11 =
                     when (val tryBranch13 = f(tryFoldAcc11, tryFoldItem12).branch()) {

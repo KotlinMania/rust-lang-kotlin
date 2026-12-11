@@ -20,15 +20,12 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.add
 import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
-import io.github.kotlinmania.rustlang.core.ptr.constptr.castInit
-import io.github.kotlinmania.rustlang.core.ptr.constptr.castSlice
 import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
 import io.github.kotlinmania.rustlang.core.ptr.dropInPlace
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.castInit
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.castSlice
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
@@ -68,7 +65,7 @@ public open class MapWindows<I : Iterator<I, Item>, F, Item> internal constructo
             check(n != 0) { "array in `Iterator::map_windows` must contain more than 0 elements" }
             // Only ZST arrays' length can be so large.
             if (((UnresolvedTypeLayout<Item>()).sizeBytes == 0L)) {
-                check(n.checkedMul(2) != null) { "array size of `Iterator::map_windows` is too large" }
+                checkNotNull(n.checkedMul(2)) { "array size of `Iterator::map_windows` is too large" }
             }
             return MapWindows(inner = MapWindowsInner.new(iter, n), f = f)
         }
@@ -102,7 +99,7 @@ public open class MapWindowsInner<I : Iterator<I, Item>, Item> internal construc
             // the first `N` items from `self.iter` to initialize `self.buffer`.
             null -> this.buffer = Buffer.tryFromIter(this.iter, n)
             else -> {
-                var buffer = matchVal
+                val buffer = matchVal
                 when (val matchVal1 = this.iter.next()) {
                     null -> {
                         this.buffer.also { this.buffer = null }

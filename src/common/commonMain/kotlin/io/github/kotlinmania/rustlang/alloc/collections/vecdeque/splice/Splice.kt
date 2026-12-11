@@ -71,7 +71,7 @@ public open class Splice<I : Iterator<Item>, A : Allocator, Item> internal const
             }
             // There may be more elements. Use the lower bound as an estimate.
             // Note: Is the upper bound a better guess? Or something else?
-            val (lowerBound, upperBound) = Pair(0, null)
+            val (lowerBound, _) = Pair(0, null)
             if (lowerBound > 0) {
                 this.drain.moveTail(lowerBound)
                 if (!this.drain.fill(this.replaceWith)) {

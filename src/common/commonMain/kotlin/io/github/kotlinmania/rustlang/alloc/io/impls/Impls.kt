@@ -14,7 +14,6 @@ import io.github.kotlinmania.rustlang.alloc.vec.tryExtendFromSliceOfBytes
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.fmt.Arguments
-import io.github.kotlinmania.rustlang.core.fmt.writeFmt
 import io.github.kotlinmania.rustlang.core.io.IoHandle
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedCursor
 import io.github.kotlinmania.rustlang.core.io.error.Error
@@ -141,6 +140,7 @@ public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readVectored(bufs: Muta
                     (
                         (
                             object {
+                                @Suppress("VarCouldBeVal")
                                 var borrowedSlice: List<UByte>
                                     get() = selfMut
                                     set(newSlice) {
@@ -308,6 +308,7 @@ public fun <A : Allocator> VecDeque<UByte, A>.read(buf: MutableList<UByte>): io.
                 run {
                     val mutSliceRef2 =
                         object {
+                            @Suppress("VarCouldBeVal")
                             var value: List<UByte> = front
                         }
                     val mutSliceRes3 = mutSliceRef2::value.read(buf)
@@ -386,6 +387,7 @@ public fun <A : Allocator> VecDeque<UByte, A>.readBuf(cursor: BorrowedCursor<UBy
             run {
                 val mutSliceRef7 =
                     object {
+                        @Suppress("VarCouldBeVal")
                         var value: List<UByte> = front
                     }
                 val mutSliceRes8 = mutSliceRef7::value.readBuf(cursor)

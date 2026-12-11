@@ -3,7 +3,6 @@ package io.github.kotlinmania.rustlang.core.iter.sources.empty
 
 import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.default.Default
-import io.github.kotlinmania.rustlang.core.default.default
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator

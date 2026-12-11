@@ -6,9 +6,7 @@ import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.addrOf
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
-import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitMut
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitRef
@@ -16,11 +14,8 @@ import io.github.kotlinmania.rustlang.core.mem.maybeuninit.sliceAsMaybeUninitMut
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.writeCopyOfSlice
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.writeDefault
 import io.github.kotlinmania.rustlang.core.mem.rustDerefPtr
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.eq
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.getUnchecked

@@ -5,7 +5,6 @@ import io.github.kotlinmania.rustlang.alloc.boxed.Box
 import io.github.kotlinmania.rustlang.alloc.boxed.fromNonNull
 import io.github.kotlinmania.rustlang.alloc.boxed.fromRaw
 import io.github.kotlinmania.rustlang.alloc.boxed.intoNonNull
-import io.github.kotlinmania.rustlang.alloc.boxed.intoRaw
 import io.github.kotlinmania.rustlang.alloc.boxed.new
 import io.github.kotlinmania.rustlang.alloc.collections.TryReserveError
 import io.github.kotlinmania.rustlang.alloc.ffi.cstr.NulError
@@ -19,7 +18,6 @@ import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.drop
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.asPtr
 
 /**
  * Creates a new I/O error from a known kind of error as well as an

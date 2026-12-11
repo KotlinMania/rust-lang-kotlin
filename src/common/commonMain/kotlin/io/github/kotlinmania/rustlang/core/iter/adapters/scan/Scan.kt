@@ -53,13 +53,13 @@ public fun <Item, B, I, St> (Scan<I, St, (St, Item) -> B?>).sizeHint(): Pair<Int
 }
 
 public fun <Item, Residual, B, I, St, Acc, R> (Scan<I, St, (St, Item) -> B?>).tryFold(init: Acc, fold: (Acc, B) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : Iterator<I, Item>, R : Try<R, Acc, Residual> {
-    fun <Residual, T, St, B, Acc, R : Try<R, Acc, Residual>> scan(state: St, f: (St, T) -> B?, fold1: (Acc, B) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> =
+    fun <Residual, T, St, B, Acc, R : Try<R, Acc, Residual>> scan(state: St, f: (St, T) -> B?, fold1: (Acc, B) -> R, innerBranchRFn: (R) -> ControlFlow<Residual, Acc>, innerFromOutputRFn: (Acc) -> R, innerFromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> =
         { acc, x ->
             when (val matchVal = f(state, x)) {
-                null -> ControlFlow.Break(fromOutputRFn(acc))
+                null -> ControlFlow.Break(innerFromOutputRFn(acc))
                 else -> {
                     val x1 = matchVal
-                    ControlFlow.fromTry(fold1(acc, x1), branchRFn, fromResidualRFn)
+                    ControlFlow.fromTry(fold1(acc, x1), innerBranchRFn, innerFromResidualRFn)
                 }
             }
         }

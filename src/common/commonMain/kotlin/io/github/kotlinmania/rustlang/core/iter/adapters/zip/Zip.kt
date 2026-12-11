@@ -4,7 +4,6 @@ package io.github.kotlinmania.rustlang.core.iter.adapters.zip
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
 import io.github.kotlinmania.rustlang.core.iter.traits.collect.IntoIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
@@ -15,7 +14,6 @@ import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.panicking.AssertKind
 import io.github.kotlinmania.rustlang.core.panicking.assertFailed
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.getUnchecked
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
 
@@ -160,11 +158,11 @@ public fun <ItemA, ItemB, A, B> Zip<A, B>.nextBackAB(): Pair<ItemA, ItemB>? wher
     val bSz = this.b.len()
     if (aSz != bSz) {
         if (aSz > bSz) {
-            for (unused in 0 until aSz - bSz) {
+            repeat(aSz - bSz) {
                 this.a.nextBack()
             }
         } else {
-            for (unused1 in 0 until bSz - aSz) {
+            repeat(bSz - aSz) {
                 this.b.nextBack()
             }
         }
@@ -274,12 +272,12 @@ public fun <ItemA, ItemB, A, B> Zip<A, B>.nextBack(mayHaveSideEffectAVal: Boolea
             // after calling `getUnchecked()`.
             if (szA != szB && (oldLen == szA || oldLen == szB)) {
                 if (mayHaveSideEffectAVal && szA > oldLen) {
-                    for (unused in 0 until szA - oldLen) {
+                    repeat(szA - oldLen) {
                         this.a.nextBack()
                     }
                 }
                 if (mayHaveSideEffectBVal && szB > oldLen) {
-                    for (unused1 in 0 until szB - oldLen) {
+                    repeat(szB - oldLen) {
                         this.b.nextBack()
                     }
                 }

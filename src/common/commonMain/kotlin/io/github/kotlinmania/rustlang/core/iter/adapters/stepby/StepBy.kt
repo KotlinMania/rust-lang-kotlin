@@ -2,7 +2,6 @@
 package io.github.kotlinmania.rustlang.core.iter.adapters.stepby
 
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
-import io.github.kotlinmania.rustlang.core.iter.range.sizeHint
 import io.github.kotlinmania.rustlang.core.iter.sources.fromfn.asIterator
 import io.github.kotlinmania.rustlang.core.iter.sources.fromfn.fromFn
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
@@ -23,8 +22,6 @@ import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
 import io.github.kotlinmania.rustlang.core.range.iter.RangeIter
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 /**
  * An iterator for stepping iterators by a custom amount.
@@ -447,7 +444,7 @@ public fun <Acc> StepBy<Range<UByte>>.specFoldRangeUByte(init: Acc, f: (Acc, UBy
     val remaining = r.end
     var acc = init
     var value = r.start
-    for (unused in 0u until remaining.toUInt()) {
+    repeat(remaining.toInt()) {
         acc = f(acc, value)
         value = value.wrappingAdd(step)
     }
@@ -519,7 +516,7 @@ public fun <Acc> StepBy<Range<UShort>>.specFoldRangeUShort(init: Acc, f: (Acc, U
     val remaining = r.end
     var acc = init
     var value = r.start
-    for (unused in 0u until remaining.toUInt()) {
+    repeat(remaining.toInt()) {
         acc = f(acc, value)
         value = value.wrappingAdd(step)
     }
@@ -591,7 +588,9 @@ public fun <Acc> StepBy<Range<UInt>>.specFoldRangeUInt(init: Acc, f: (Acc, UInt)
     val remaining = r.end
     var acc = init
     var value = r.start
-    for (unused in 0u until remaining) {
+    var remCount = remaining
+    while (remCount > 0u) {
+        remCount -= 1u
         acc = f(acc, value)
         value = value.wrappingAdd(step)
     }
@@ -663,7 +662,9 @@ public fun <Acc> StepBy<Range<ULong>>.specFoldRangeULong(init: Acc, f: (Acc, ULo
     val remaining = r.end
     var acc = init
     var value = r.start
-    for (unused in 0uL until remaining) {
+    var remCount = remaining
+    while (remCount > 0uL) {
+        remCount -= 1uL
         acc = f(acc, value)
         value = value.wrappingAdd(step)
     }
@@ -735,7 +736,7 @@ public fun <Acc> StepBy<Range<Int>>.specFoldRangeInt(init: Acc, f: (Acc, Int) ->
     val remaining = r.end
     var acc = init
     var value = r.start
-    for (unused in 0 until remaining) {
+    repeat(remaining) {
         acc = f(acc, value)
         value = value.wrappingAdd(step)
     }
@@ -807,7 +808,7 @@ public fun <Acc> StepBy<RangeIter<UByte>>.specFoldRangeIterUByte(init: Acc, f: (
     val remaining = r.end
     var acc = init
     var value = r.start
-    for (unused in 0u until remaining.toUInt()) {
+    repeat(remaining.toInt()) {
         acc = f(acc, value)
         value = value.wrappingAdd(step)
     }
@@ -879,7 +880,7 @@ public fun <Acc> StepBy<RangeIter<UShort>>.specFoldRangeIterUShort(init: Acc, f:
     val remaining = r.end
     var acc = init
     var value = r.start
-    for (unused in 0u until remaining.toUInt()) {
+    repeat(remaining.toInt()) {
         acc = f(acc, value)
         value = value.wrappingAdd(step)
     }
@@ -951,7 +952,9 @@ public fun <Acc> StepBy<RangeIter<UInt>>.specFoldRangeIterUInt(init: Acc, f: (Ac
     val remaining = r.end
     var acc = init
     var value = r.start
-    for (unused in 0u until remaining) {
+    var remCount = remaining
+    while (remCount > 0u) {
+        remCount -= 1u
         acc = f(acc, value)
         value = value.wrappingAdd(step)
     }
@@ -1023,7 +1026,9 @@ public fun <Acc> StepBy<RangeIter<ULong>>.specFoldRangeIterULong(init: Acc, f: (
     val remaining = r.end
     var acc = init
     var value = r.start
-    for (unused in 0uL until remaining) {
+    var remCount = remaining
+    while (remCount > 0uL) {
+        remCount -= 1uL
         acc = f(acc, value)
         value = value.wrappingAdd(step)
     }
@@ -1095,7 +1100,7 @@ public fun <Acc> StepBy<RangeIter<Int>>.specFoldRangeIterInt(init: Acc, f: (Acc,
     val remaining = r.end
     var acc = init
     var value = r.start
-    for (unused in 0 until remaining) {
+    repeat(remaining) {
         acc = f(acc, value)
         value = value.wrappingAdd(step)
     }

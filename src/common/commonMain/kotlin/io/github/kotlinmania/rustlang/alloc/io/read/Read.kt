@@ -828,7 +828,7 @@ public fun appendToString(buf: RustAllocString, f: (Vec<UByte, Global>) -> Resul
     // SAFETY: invalid UTF-8 discarded before return or unwind
     val bufVec = buf.asMutVec()
     // ignore-tidy-undocumented-unchecked
-    var g =
+    val g =
         DropGuard.new(Pair(lenOriginal, bufVec), { (len, buf1) ->
             run {
                 buf1.setLen(len)
@@ -993,6 +993,7 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
                         }
                     }
                 }
+                @Suppress("UnreachableCode")
                 error("unreachable")
             }
         val bytesRead = cursor.written()

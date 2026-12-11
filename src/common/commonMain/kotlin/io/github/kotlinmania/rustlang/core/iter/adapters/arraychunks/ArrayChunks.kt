@@ -18,8 +18,6 @@ import io.github.kotlinmania.rustlang.core.ops.trytrait.NeverShortCircuit
 import io.github.kotlinmania.rustlang.core.ops.trytrait.NeverShortCircuitResidual
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 /**
  * An iterator over `N` elements of the iterator at a time.
@@ -110,6 +108,7 @@ public open class ArrayChunks<I : Iterator<I, Item>, Item> internal constructor(
                     }
                 }
             }
+            @Suppress("UnreachableCode")
             error("unreachable")
         }
     }

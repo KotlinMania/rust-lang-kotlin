@@ -29,16 +29,11 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
-import io.github.kotlinmania.rustlang.core.ptr.constptr.add
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.constptr.read
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.copyFrom
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.read
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
@@ -52,6 +47,7 @@ public fun Cursor<List<UByte>>.read(buf: MutableList<UByte>): io.github.kotlinma
                     val mutSliceInit0 = (this.split().second)
                     val mutSliceRef1 =
                         object {
+                            @Suppress("VarCouldBeVal")
                             var value: List<UByte> = mutSliceInit0
                         }
                     mutSliceRef1::value.read(buf)
@@ -73,6 +69,7 @@ public fun Cursor<List<UByte>>.readBuf(cursor: BorrowedCursor<UByte>): io.github
                 val mutSliceInit3 = (this.split().second)
                 val mutSliceRef4 =
                     object {
+                        @Suppress("VarCouldBeVal")
                         var value: List<UByte> = mutSliceInit3
                     }
                 mutSliceRef4::value.readBuf(cursor.reborrow())
@@ -110,6 +107,7 @@ public fun Cursor<List<UByte>>.readExact(buf: MutableList<UByte>): io.github.kot
             val mutSliceInit6 = (this.split().second)
             val mutSliceRef7 =
                 object {
+                    @Suppress("VarCouldBeVal")
                     var value: List<UByte> = mutSliceInit6
                 }
             mutSliceRef7::value.readExact(buf)
@@ -132,6 +130,7 @@ public fun Cursor<List<UByte>>.readBufExact(cursor: BorrowedCursor<UByte>): io.g
             val mutSliceInit9 = (this.split().second)
             val mutSliceRef10 =
                 object {
+                    @Suppress("VarCouldBeVal")
                     var value: List<UByte> = mutSliceInit9
                 }
             mutSliceRef10::value.readBufExact(cursor.reborrow())

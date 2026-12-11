@@ -6,8 +6,6 @@ import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.VecDeque
 import io.github.kotlinmania.rustlang.alloc.io.buffered.bufreader.BufReader
 import io.github.kotlinmania.rustlang.alloc.io.buffered.bufreader.read
 import io.github.kotlinmania.rustlang.alloc.io.buffered.bufwriter.BufWriter
-import io.github.kotlinmania.rustlang.alloc.io.impls.writeAll
-import io.github.kotlinmania.rustlang.alloc.io.impls.writeAllVectored
 import io.github.kotlinmania.rustlang.alloc.io.read.DEFAULT_BUF_SIZE
 import io.github.kotlinmania.rustlang.alloc.io.read.Read
 import io.github.kotlinmania.rustlang.alloc.vec.Vec

@@ -2,7 +2,6 @@
 package io.github.kotlinmania.rustlang.core.iter.adapters.cloned
 
 import io.github.kotlinmania.rustlang.core.clone.Clone
-import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
 import io.github.kotlinmania.rustlang.core.iter.adapters.map.fold
@@ -12,8 +11,6 @@ import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIt
 import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 /**
  * An iterator that clones the elements of an underlying iterator.

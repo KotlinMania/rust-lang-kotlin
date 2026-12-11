@@ -16,8 +16,6 @@ import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Break
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Continue
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 /**
  * An iterator that yields `None` forever after the underlying iterator
@@ -105,7 +103,7 @@ public fun <Item, I> Fuse<I>.iteratorGetUnchecked(idx: Int): Item where I : Iter
         // SAFETY: the caller must uphold the contract for
         // `Iterator.__iterator_get_unchecked`.
         else -> {
-            var iter = matchVal
+            val iter = matchVal
             tryGetUnchecked(iter, idx)
         }
     }

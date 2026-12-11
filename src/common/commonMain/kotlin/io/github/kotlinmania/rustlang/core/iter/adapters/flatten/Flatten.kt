@@ -3,15 +3,12 @@ package io.github.kotlinmania.rustlang.core.iter.adapters.flatten
 
 import io.github.kotlinmania.rustlang.core.array.iter.IntoIter
 import io.github.kotlinmania.rustlang.core.clone.Clone
-import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
 import io.github.kotlinmania.rustlang.core.iter.adapters.fuse.Fuse
 import io.github.kotlinmania.rustlang.core.iter.adapters.fuse.asInner
-import io.github.kotlinmania.rustlang.core.iter.adapters.fuse.asIterator
 import io.github.kotlinmania.rustlang.core.iter.adapters.fuse.fold
 import io.github.kotlinmania.rustlang.core.iter.adapters.fuse.next
 import io.github.kotlinmania.rustlang.core.iter.adapters.fuse.nextBack
@@ -35,7 +32,6 @@ import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedMul
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.nonzero.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.saturatingMul
@@ -564,7 +560,7 @@ public fun <ItemI, ItemU, I, U> FlattenCompat<I, U>.sizeHint(sizeItemIFn: () -> 
 }
 
 public fun <ItemI, ItemU, Residual, I, U, Acc, R> FlattenCompat<I, U>.tryFold(init: Acc, fold: (Acc, ItemU) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : Iterator<I, ItemI>, U : Iterator<U, ItemU>, R : Try<R, Acc, Residual>, ItemI : IntoIterator<ItemU, U> {
-    fun <Item, Residual, U : Iterator<U, Item>, Acc, R : Try<R, Acc, Residual>> flatten(fold1: (Acc, Item) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): (Acc, U) -> R = { acc, iter -> iter.tryFold(acc, fold1, fromOutputRFn, fromResidualRFn) }
+    fun <Item, Residual, U : Iterator<U, Item>, Acc, R : Try<R, Acc, Residual>> flatten(fold1: (Acc, Item) -> R, innerFromOutputRFn: (Acc) -> R, innerFromResidualRFn: (Residual) -> R): (Acc, U) -> R = { acc, iter -> iter.tryFold(acc, fold1, innerFromOutputRFn, innerFromResidualRFn) }
     return this.iterTryFold(init, flatten(fold, fromOutputRFn, fromResidualRFn), fromOutputRFn, fromResidualRFn)
 }
 
@@ -638,7 +634,7 @@ public fun <ItemI, ItemU, I, U> FlattenCompat<I, U>.nextBack(): ItemU? where I :
 }
 
 public fun <ItemI, ItemU, Residual, I, U, Acc, R> FlattenCompat<I, U>.tryRfold(init: Acc, fold: (Acc, ItemU) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : DoubleEndedIterator<I, ItemI>, U : DoubleEndedIterator<U, ItemU>, R : Try<R, Acc, Residual>, ItemI : IntoIterator<ItemU, U>, U : Iterator<U, ItemU> {
-    fun <Item, Residual, U : DoubleEndedIterator<U, Item>, Acc, R : Try<R, Acc, Residual>> flatten(fold1: (Acc, Item) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): (Acc, U) -> R = { acc, iter -> iter.tryRfold(acc, fold1, fromOutputRFn, fromResidualRFn) }
+    fun <Item, Residual, U : DoubleEndedIterator<U, Item>, Acc, R : Try<R, Acc, Residual>> flatten(fold1: (Acc, Item) -> R, innerFromOutputRFn: (Acc) -> R, innerFromResidualRFn: (Residual) -> R): (Acc, U) -> R = { acc, iter -> iter.tryRfold(acc, fold1, innerFromOutputRFn, innerFromResidualRFn) }
     return this.iterTryRfold(init, flatten(fold, fromOutputRFn, fromResidualRFn), fromOutputRFn, fromResidualRFn)
 }
 
