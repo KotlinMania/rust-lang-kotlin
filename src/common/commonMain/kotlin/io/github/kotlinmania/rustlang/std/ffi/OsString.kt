@@ -1,8 +1,11 @@
 // port-lint: source ffi/os_str.rs
 package io.github.kotlinmania.rustlang.std.ffi
 
+import io.github.kotlinmania.rustlang.alloc.alloc.Global
+import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.core.borrow.Borrow
 import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.fromUtf8Lossy
@@ -123,7 +126,7 @@ public open class OsString private constructor(
     /**
      * Consumes the [OsString], returning the underlying byte vector.
      */
-    public open fun intoVec(): MutableList<UByte> = backing.toMutableList()
+    public open fun intoVec(): Vec<UByte, Global> = Vec.fromList(backing, PrimitiveLayouts.U8)
 
     public companion object {
         /**
@@ -151,6 +154,11 @@ public open class OsString private constructor(
          * Creates an [OsString] from an encoded byte vector.
          */
         public fun fromVec(vec: List<UByte>): OsString = OsString(vec.toMutableList())
+
+        /**
+         * Creates an [OsString] from a Rust [Vec] of encoded bytes.
+         */
+        public fun fromVec(vec: Vec<UByte, Global>): OsString = OsString(vec.asSlice().toMutableList())
 
         /**
          * Creates an [OsString] directly from encoded bytes.

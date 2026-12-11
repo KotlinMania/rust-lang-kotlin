@@ -114,3 +114,162 @@ JNIEXPORT jbyteArray JNICALL KM_OS_JNI_FN(kmStdOsReadFile)(JNIEnv* env, jclass c
     km_std_os_free_buf_impl(buf);
     return arr;
 }
+
+static const char** km_jni_extract_str_array(JNIEnv* env, jobjectArray arr, jsize* outCount, jstring** outJStrings, int* outFailed) {
+    *outFailed = 0;
+    jsize count = (arr != NULL) ? (*env)->GetArrayLength(env, arr) : 0;
+    *outCount = count;
+    if (count == 0) {
+        *outJStrings = NULL;
+        return NULL;
+    }
+    const char** cStrs = (const char**)calloc((size_t)count, sizeof(char*));
+    jstring* jStrs = (jstring*)calloc((size_t)count, sizeof(jstring));
+    if (cStrs == NULL || jStrs == NULL) {
+        free(cStrs);
+        free(jStrs);
+        *outFailed = 1;
+        return NULL;
+    }
+    for (jsize i = 0; i < count; ++i) {
+        jstring s = (jstring)(*env)->GetObjectArrayElement(env, arr, i);
+        jStrs[i] = s;
+        if (s != NULL) {
+            cStrs[i] = (*env)->GetStringUTFChars(env, s, NULL);
+            if (cStrs[i] == NULL) {
+                *outFailed = 1;
+                break;
+            }
+        }
+    }
+    *outJStrings = jStrs;
+    return cStrs;
+}
+
+static void km_jni_release_str_array(JNIEnv* env, const char** cStrs, jstring* jStrs, jsize count) {
+    if (cStrs != NULL && jStrs != NULL) {
+        for (jsize i = 0; i < count; ++i) {
+            if (jStrs[i] != NULL) {
+                if (cStrs[i] != NULL) {
+                    (*env)->ReleaseStringUTFChars(env, jStrs[i], cStrs[i]);
+                }
+                (*env)->DeleteLocalRef(env, jStrs[i]);
+            }
+        }
+    }
+    free(cStrs);
+    free(jStrs);
+}
+
+JNIEXPORT jboolean JNICALL KM_OS_JNI_FN(kmStdOsRunCommand)(
+    JNIEnv* env,
+    jclass clazz,
+    jstring program,
+    jobjectArray args,
+    jstring currentDir,
+    jboolean envClear,
+    jobjectArray envSetKeys,
+    jobjectArray envSetVals,
+    jobjectArray envRemoveKeys,
+    jintArray outMeta,
+    jobjectArray outStreams
+) {
+    (void)clazz;
+    jint meta[3] = { 1, 0, (jint)EINVAL };
+    if (program == NULL) {
+        if (outMeta != NULL) (*env)->SetIntArrayRegion(env, outMeta, 0, 3, meta);
+        return JNI_FALSE;
+    }
+    const char* cProgram = (*env)->GetStringUTFChars(env, program, NULL);
+    const char* cDir = (currentDir != NULL) ? (*env)->GetStringUTFChars(env, currentDir, NULL) : NULL;
+
+    jsize argCount = 0, envSetKeyCount = 0, envSetValCount = 0, envRemoveCount = 0;
+    jstring *argJ = NULL, *setKeyJ = NULL, *setValJ = NULL, *remKeyJ = NULL;
+    int failed = 0;
+    const char** cArgs = km_jni_extract_str_array(env, args, &argCount, &argJ, &failed);
+    const char** cSetKeys = failed ? NULL : km_jni_extract_str_array(env, envSetKeys, &envSetKeyCount, &setKeyJ, &failed);
+    const char** cSetVals = failed ? NULL : km_jni_extract_str_array(env, envSetVals, &envSetValCount, &setValJ, &failed);
+    const char** cRemKeys = failed ? NULL : km_jni_extract_str_array(env, envRemoveKeys, &envRemoveCount, &remKeyJ, &failed);
+
+    if (cProgram == NULL || (currentDir != NULL && cDir == NULL) || failed || envSetKeyCount != envSetValCount) {
+        km_jni_release_str_array(env, cArgs, argJ, argCount);
+        km_jni_release_str_array(env, cSetKeys, setKeyJ, envSetKeyCount);
+        km_jni_release_str_array(env, cSetVals, setValJ, envSetValCount);
+        km_jni_release_str_array(env, cRemKeys, remKeyJ, envRemoveCount);
+        if (cDir != NULL) (*env)->ReleaseStringUTFChars(env, currentDir, cDir);
+        if (cProgram != NULL) (*env)->ReleaseStringUTFChars(env, program, cProgram);
+        meta[2] = (jint)ENOMEM;
+        if (outMeta != NULL) (*env)->SetIntArrayRegion(env, outMeta, 0, 3, meta);
+        return JNI_FALSE;
+    }
+
+    int32_t exitCode = 1;
+    int32_t signaled = 0;
+    uint8_t* stdoutBuf = NULL;
+    int64_t stdoutLen = 0;
+    uint8_t* stderrBuf = NULL;
+    int64_t stderrLen = 0;
+    int32_t err = 0;
+    int32_t ok = km_std_os_run_command_impl(
+        cProgram,
+        cArgs,
+        (int32_t)argCount,
+        cDir,
+        envClear ? 1 : 0,
+        cSetKeys,
+        cSetVals,
+        (int32_t)envSetKeyCount,
+        cRemKeys,
+        (int32_t)envRemoveCount,
+        &exitCode,
+        &signaled,
+        &stdoutBuf,
+        &stdoutLen,
+        &stderrBuf,
+        &stderrLen,
+        &err
+    );
+
+    km_jni_release_str_array(env, cArgs, argJ, argCount);
+    km_jni_release_str_array(env, cSetKeys, setKeyJ, envSetKeyCount);
+    km_jni_release_str_array(env, cSetVals, setValJ, envSetValCount);
+    km_jni_release_str_array(env, cRemKeys, remKeyJ, envRemoveCount);
+    if (cDir != NULL) (*env)->ReleaseStringUTFChars(env, currentDir, cDir);
+    (*env)->ReleaseStringUTFChars(env, program, cProgram);
+
+    if (!ok) {
+        km_std_os_free_buf_impl(stdoutBuf);
+        km_std_os_free_buf_impl(stderrBuf);
+        meta[2] = (jint)err;
+        if (outMeta != NULL) (*env)->SetIntArrayRegion(env, outMeta, 0, 3, meta);
+        return JNI_FALSE;
+    }
+
+    meta[0] = (jint)exitCode;
+    meta[1] = (jint)signaled;
+    meta[2] = 0;
+    if (outMeta != NULL) (*env)->SetIntArrayRegion(env, outMeta, 0, 3, meta);
+
+    if (outStreams != NULL) {
+        jbyteArray jOut = (*env)->NewByteArray(env, (jsize)stdoutLen);
+        if (jOut != NULL && stdoutLen > 0 && stdoutBuf != NULL) {
+            (*env)->SetByteArrayRegion(env, jOut, 0, (jsize)stdoutLen, (const jbyte*)stdoutBuf);
+        }
+        if (jOut != NULL) {
+            (*env)->SetObjectArrayElement(env, outStreams, 0, jOut);
+            (*env)->DeleteLocalRef(env, jOut);
+        }
+        jbyteArray jErr = (*env)->NewByteArray(env, (jsize)stderrLen);
+        if (jErr != NULL && stderrLen > 0 && stderrBuf != NULL) {
+            (*env)->SetByteArrayRegion(env, jErr, 0, (jsize)stderrLen, (const jbyte*)stderrBuf);
+        }
+        if (jErr != NULL) {
+            (*env)->SetObjectArrayElement(env, outStreams, 1, jErr);
+            (*env)->DeleteLocalRef(env, jErr);
+        }
+    }
+
+    km_std_os_free_buf_impl(stdoutBuf);
+    km_std_os_free_buf_impl(stderrBuf);
+    return JNI_TRUE;
+}

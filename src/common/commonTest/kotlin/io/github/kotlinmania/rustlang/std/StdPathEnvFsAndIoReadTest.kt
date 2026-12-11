@@ -146,7 +146,9 @@ class StdPathEnvFsAndIoReadTest {
         val owned = OsString.from("alpha")
         owned.push("-beta")
         assertEquals("alpha-beta", owned.intoString().unwrap())
-        assertEquals("alpha-beta".encodeToByteArray().map { it.toUByte() }, owned.intoVec())
+        val ownedVec = owned.intoVec()
+        assertEquals("alpha-beta".encodeToByteArray().map { it.toUByte() }, ownedVec.asSlice())
+        assertEquals("alpha-beta", OsString.fromVec(ownedVec).toStr())
 
         val bad = OsString.fromVec(listOf(0x61u.toUByte(), 0xFFu.toUByte()))
         assertNull(bad.toStr())

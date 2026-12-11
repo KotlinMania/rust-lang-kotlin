@@ -10,6 +10,8 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.store
 import io.github.kotlinmania.rustlang.core.time.Duration
 import io.github.kotlinmania.rustlang.std.sys.os.stdOsCurrentThreadId
 import io.github.kotlinmania.rustlang.std.sys.os.stdOsSleepNanos
+import io.github.kotlinmania.rustlang.std.thread.builder.Builder
+import io.github.kotlinmania.rustlang.std.thread.joinhandle.JoinHandle
 
 private val PANIC_MAP_LOCK: AtomicU32 = AtomicU32.new(0u)
 private val PANIC_DEPTH_BY_OS_TID: MutableMap<Long, Int> = HashMap()
@@ -65,3 +67,6 @@ public fun sleep(dur: Duration) {
 public fun yieldNow() {
     stdOsSleepNanos(0L, 0)
 }
+
+public fun <T> spawn(f: () -> T): JoinHandle<T> =
+    Builder.new().spawn(f).expect("failed to spawn thread")

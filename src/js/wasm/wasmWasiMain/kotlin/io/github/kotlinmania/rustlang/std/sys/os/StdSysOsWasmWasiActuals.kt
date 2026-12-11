@@ -75,3 +75,28 @@ internal actual fun stdOsReadFile(path: String): Result<List<UByte>, Error> =
     } else {
         Result.Err(Error.UNSUPPORTED_PLATFORM)
     }
+
+internal actual fun <T> stdOsSpawnThread(
+    name: String?,
+    stackSize: Int?,
+    f: () -> T,
+): Result<OsThreadHandle<T>, Error> =
+    if (name == null && stackSize == null && f.hashCode() == 0) {
+        Result.Err(Error.UNSUPPORTED_PLATFORM)
+    } else {
+        Result.Err(Error.UNSUPPORTED_PLATFORM)
+    }
+
+internal actual fun stdOsRunCommand(
+    program: String,
+    args: List<String>,
+    currentDir: String?,
+    envClear: Boolean,
+    envSet: List<Pair<String, String>>,
+    envRemove: List<String>,
+): Result<OsCommandOutput, Error> =
+    if (program.isEmpty() && args.isEmpty() && currentDir == null && !envClear && envSet.isEmpty() && envRemove.isEmpty()) {
+        Result.Err(Error.UNSUPPORTED_PLATFORM)
+    } else {
+        Result.Err(Error.UNSUPPORTED_PLATFORM)
+    }

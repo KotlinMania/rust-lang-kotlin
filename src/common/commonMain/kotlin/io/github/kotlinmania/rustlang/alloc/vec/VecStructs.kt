@@ -408,7 +408,6 @@ public open class Vec<T, A : Allocator> internal constructor(
             layout.readNative(base + idx.toLong() * stride)
         }
     }
-
     public open operator fun get(index: Int): T {
         check(index in 0 until this.len) { "index out of bounds: $index not in 0..<${this.len}" }
         return this.readAt(index)

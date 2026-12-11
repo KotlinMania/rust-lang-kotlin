@@ -16,6 +16,25 @@ int64_t kmStdOsCurrentThreadId(void);
 void kmStdOsSleepNanos(int64_t secs, int32_t nanos);
 char* kmStdOsGetEnv(const char* name);
 uint8_t* kmStdOsReadFile(const char* path, int64_t* outLen, int32_t* outErrno);
+int32_t kmStdOsRunCommand(
+    const char* program,
+    const char* const* args,
+    int32_t argCount,
+    const char* currentDir,
+    int32_t envClear,
+    const char* const* envSetKeys,
+    const char* const* envSetVals,
+    int32_t envSetCount,
+    const char* const* envRemoveKeys,
+    int32_t envRemoveCount,
+    int32_t* outExitCode,
+    int32_t* outSignaled,
+    uint8_t** outStdout,
+    int64_t* outStdoutLen,
+    uint8_t** outStderr,
+    int64_t* outStderrLen,
+    int32_t* outErrno
+);
 void kmStdOsFreeBuf(void* buf);
 
 #ifdef __cplusplus
