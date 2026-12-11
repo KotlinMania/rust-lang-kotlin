@@ -101,7 +101,11 @@ public fun <Item, Residual, I, Acc, R> Enumerate<I>.tryFold(init: Acc, fold: (Ac
         val count1 = count
         return { acc, item ->
             val acc1 = fold1(acc, Pair((count1).read(), item))
-            (count1).let { targetPlace -> var currentValue = targetPlace.read(); currentValue += (1); targetPlace.write(currentValue) }
+            (count1).let { targetPlace ->
+                var currentValue = targetPlace.read()
+                currentValue += (1)
+                targetPlace.write(currentValue)
+            }
             acc1
         }
     }
@@ -123,12 +127,15 @@ public fun <Item, I, Acc> Enumerate<I>.fold(init: Acc, fold: (Acc, Pair<Int, Ite
 public fun <Item, I> Enumerate<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : Iterator<I, Item> {
     val remaining = this.iter.advanceBy(n)
     val advanced =
-        when (remaining) { is Result.Ok<*, *> -> {
-            n
-        }; is Result.Err<*, *> -> {
-            val rem = remaining.errValue()
-            n - rem.get()
-        } }
+        when (remaining) {
+            is Result.Ok<*, *> -> {
+                n
+            }
+            is Result.Err<*, *> -> {
+                val rem = remaining.errValue()
+                n - rem.get()
+            }
+        }
     this.count += advanced
     return remaining
 }

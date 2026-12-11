@@ -80,12 +80,15 @@ public fun <Item, I> Take<I>.count(): Int where I : Iterator<I, Item> {
     // while benefiting from the inner iterator's `advanceBy` fast path.
     return run {
         val matchVal = this.iter.advanceBy(this.n)
-        when (matchVal) { is Result.Ok<*, *> -> {
-            this.n
-        }; is Result.Err<*, *> -> {
-            val remaining = matchVal.errValue()
-            this.n - remaining.get()
-        } }
+        when (matchVal) {
+            is Result.Ok<*, *> -> {
+                this.n
+            }
+            is Result.Err<*, *> -> {
+                val remaining = matchVal.errValue()
+                this.n - remaining.get()
+            }
+        }
     }
 }
 
@@ -110,7 +113,11 @@ public fun <Item, Residual, I, Acc, R> Take<I>.tryFold(init: Acc, fold: (Acc, It
     fun <Residual, T, Acc, R : Try<R, Acc, Residual>> check(n: RustMutableReference<Int>, fold1: (Acc, T) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> {
         val n1 = n
         return { acc, x ->
-            (n1).let { targetPlace -> var currentValue = targetPlace.read(); currentValue -= (1); targetPlace.write(currentValue) }
+            (n1).let { targetPlace ->
+                var currentValue = targetPlace.read()
+                currentValue -= (1)
+                targetPlace.write(currentValue)
+            }
             val r = fold1(acc, x)
             if ((n1).read() == 0) {
                 ControlFlow.Break(r)
@@ -138,16 +145,23 @@ public fun <Item, I> Take<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZer
     val rem1 =
         run {
             val matchVal = this.iter.advanceBy(min)
-            when (matchVal) { is Result.Ok<*, *> -> {
-                0
-            }; is Result.Err<*, *> -> {
-                val rem = matchVal.errValue()
-                rem.get()
-            } }
+            when (matchVal) {
+                is Result.Ok<*, *> -> {
+                    0
+                }
+                is Result.Err<*, *> -> {
+                    val rem = matchVal.errValue()
+                    rem.get()
+                }
+            }
         }
     val advanced = min - rem1
     this.n -= advanced
-    return run { val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n - advanced); val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0 }
+    return run {
+        val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n - advanced)
+        val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0
+    }
 }
 
 public class TakeIteratorAdapter<Item, I>(
@@ -223,17 +237,24 @@ public fun <Item, I> Take<I>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, No
     val remainder =
         run {
             val matchVal = this.iter.advanceBackBy(advanceBy)
-            when (matchVal) { is Result.Ok<*, *> -> {
-                0
-            }; is Result.Err<*, *> -> {
-                val rem = matchVal.errValue()
-                rem.get()
-            } }
+            when (matchVal) {
+                is Result.Ok<*, *> -> {
+                    0
+                }
+                is Result.Err<*, *> -> {
+                    val rem = matchVal.errValue()
+                    rem.get()
+                }
+            }
         }
     val advancedByInner = advanceBy - remainder
     val advancedBy = advancedByInner - trimInner
     this.n -= advancedBy
-    return run { val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n - advancedBy); val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1 }
+    return run {
+        val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n - advancedBy)
+        val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1
+    }
 }
 
 public class TakeDoubleEndedIteratorAdapter<Item, I>(
@@ -277,15 +298,59 @@ public fun <Item, I : Iterator<I, Item>> Take<I>.specForEach(f: (Item) -> Unit) 
     }
 }
 
-@kotlin.jvm.JvmName("TakeNextBackOverload2") public fun <T : Clone<T>> Take<Repeat<T>>.nextBack(): T? = run { val adapted2 = Take(this.iter.asIterator(), this.n); try { adapted2.next() } finally { this.n = adapted2.n } }
+@kotlin.jvm.JvmName("TakeNextBackOverload2")
+public fun <T : Clone<T>> Take<Repeat<T>>.nextBack(): T? =
+    run {
+        val adapted2 = Take(this.iter.asIterator(), this.n)
+        try {
+            adapted2.next()
+        } finally {
+            this.n = adapted2.n
+        }
+    }
 
-@kotlin.jvm.JvmName("TakeNthBackOverload2") public fun <T : Clone<T>> Take<Repeat<T>>.nthBack(n: Int): T? = run { val adapted3 = Take(this.iter.asIterator(), this.n); try { adapted3.nth(n) } finally { this.n = adapted3.n } }
+@kotlin.jvm.JvmName("TakeNthBackOverload2")
+public fun <T : Clone<T>> Take<Repeat<T>>.nthBack(n: Int): T? =
+    run {
+        val adapted3 = Take(this.iter.asIterator(), this.n)
+        try {
+            adapted3.nth(n)
+        } finally {
+            this.n = adapted3.n
+        }
+    }
 
-public fun <Residual, T : Clone<T>, Acc, R> Take<Repeat<T>>.tryRfold(init: Acc, fold: (Acc, T) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, Acc, Residual> = run { val adapted4 = Take(this.iter.asIterator(), this.n); try { adapted4.tryFold(init, fold, branchRFn, fromOutputRFn, fromResidualRFn) } finally { this.n = adapted4.n } }
+public fun <Residual, T : Clone<T>, Acc, R> Take<Repeat<T>>.tryRfold(init: Acc, fold: (Acc, T) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, Acc, Residual> =
+    run {
+        val adapted4 = Take(this.iter.asIterator(), this.n)
+        try {
+            adapted4.tryFold(init, fold, branchRFn, fromOutputRFn, fromResidualRFn)
+        } finally {
+            this.n = adapted4.n
+        }
+    }
 
-@kotlin.jvm.JvmName("TakeRfoldOverload2") public fun <T : Clone<T>, Acc> Take<Repeat<T>>.rfold(init: Acc, fold: (Acc, T) -> Acc): Acc = run { val adapted5 = Take(this.iter.asIterator(), this.n); try { adapted5.fold(init, fold) } finally { this.n = adapted5.n } }
+@kotlin.jvm.JvmName("TakeRfoldOverload2")
+public fun <T : Clone<T>, Acc> Take<Repeat<T>>.rfold(init: Acc, fold: (Acc, T) -> Acc): Acc =
+    run {
+        val adapted5 = Take(this.iter.asIterator(), this.n)
+        try {
+            adapted5.fold(init, fold)
+        } finally {
+            this.n = adapted5.n
+        }
+    }
 
-@kotlin.jvm.JvmName("TakeAdvanceBackByOverload2") public fun <T : Clone<T>> Take<Repeat<T>>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = run { val adapted6 = Take(this.iter.asIterator(), this.n); try { adapted6.advanceBy(n) } finally { this.n = adapted6.n } }
+@kotlin.jvm.JvmName("TakeAdvanceBackByOverload2")
+public fun <T : Clone<T>> Take<Repeat<T>>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> =
+    run {
+        val adapted6 = Take(this.iter.asIterator(), this.n)
+        try {
+            adapted6.advanceBy(n)
+        } finally {
+            this.n = adapted6.n
+        }
+    }
 
 // Note: It may be tempting to impl DoubleEndedIterator for Take<RepeatWith>.
 // One must fight that temptation since such implementation wouldn’t be correct
@@ -293,4 +358,5 @@ public fun <Residual, T : Clone<T>, Acc, R> Take<Repeat<T>>.tryRfold(init: Acc, 
 // by n-1st without remembering all results.
 public fun <T : Clone<T>> Take<Repeat<T>>.len(): Int = this.n
 
-@kotlin.jvm.JvmName("TakeLenOverload2") public fun <A> (Take<RepeatWith<() -> A>>).len(): Int = this.n
+@kotlin.jvm.JvmName("TakeLenOverload2")
+public fun <A> (Take<RepeatWith<() -> A>>).len(): Int = this.n

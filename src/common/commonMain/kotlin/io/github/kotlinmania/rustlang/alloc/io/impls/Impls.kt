@@ -112,7 +112,11 @@ public fun kotlin.reflect.KMutableProperty0<List<UByte>>.read(buf: MutableList<U
     if (amt == 1) {
         buf[0] = a[0]
     } else {
-        run { val dstTmp0 = buf; val srcTmp0 = a; for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0] }
+        run {
+            val dstTmp0 = buf
+            val srcTmp0 = a
+            for (idxTmp0 in srcTmp0.indices) dstTmp0[idxTmp0] = srcTmp0[idxTmp0]
+        }
     }
     selfMut = b
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(amt)
@@ -132,11 +136,24 @@ public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readVectored(bufs: Muta
     var nread = 0
     for (buf in bufs) {
         nread +=
-            kotlin.run { val tryResult = ((object {
-                var borrowedSlice: List<UByte>
-                    get() = selfMut
-                    set(newSlice) { selfMut = newSlice }
-            })::borrowedSlice).read(buf.derefMut()); when (tryResult) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } }
+            kotlin.run {
+                val tryResult =
+                    (
+                        (
+                            object {
+                                var borrowedSlice: List<UByte>
+                                    get() = selfMut
+                                    set(newSlice) {
+                                        selfMut = newSlice
+                                    }
+                            }
+                        )::borrowedSlice
+                    ).read(buf.derefMut())
+                ; when (tryResult) {
+                    is Result.Ok -> tryResult.okValue()
+                    is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            }
         if (selfMut.isEmpty()) {
             break
         }
@@ -161,7 +178,11 @@ public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readExact(buf: MutableL
     if (buf.size == 1) {
         buf[0] = a[0]
     } else {
-        run { val dstTmp1 = buf; val srcTmp1 = a; for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] }
+        run {
+            val dstTmp1 = buf
+            val srcTmp1 = a
+            for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+        }
     }
     selfMut = b
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
@@ -184,18 +205,34 @@ public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readBufExact(cursor: Bo
 public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readToEnd(buf: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     var selfMut by this
     val len = selfMut.size
-    when (val tryResult = buf.tryReserve(len)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
-    when (val tryResult = buf.tryExtendFromSliceOfBytes(selfMut)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+    when (val tryResult = buf.tryReserve(len)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
+    when (val tryResult = buf.tryExtendFromSliceOfBytes(selfMut)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
     selfMut = ((selfMut).subList(len, (selfMut).size))
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(len)
 }
 
 public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readToString(buf: RustAllocString): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     var selfMut by this
-    val content = when (val tryResult = fromUtf8(selfMut).mapErr({ Error.INVALID_UTF8 })) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    val content =
+        when (val tryResult = fromUtf8(selfMut).mapErr({ Error.INVALID_UTF8 })) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
     val len = selfMut.size
-    when (val tryResult = buf.tryReserve(len)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
-    when (val tryResult = buf.tryPushStr(content)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+    when (val tryResult = buf.tryReserve(len)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
+    when (val tryResult = buf.tryPushStr(content)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
     selfMut = ((selfMut).subList(len, (selfMut).size))
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(len)
 }
@@ -212,15 +249,24 @@ public fun kotlin.reflect.KMutableProperty0<List<UByte>>.consume(amt: Int) {
  * The vector will grow as needed.
  */
 public fun <A : Allocator> Vec<UByte, A>.write(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
-    when (val tryResult = this.writeAll(buf)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    when (val tryResult = this.writeAll(buf)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+    }
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size)
 }
 
 public fun <A : Allocator> Vec<UByte, A>.writeVectored(bufs: List<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     val len = bufs.map({ b -> b.deref().size }).sum()
-    when (val tryResult = this.tryReserve(len)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+    when (val tryResult = this.tryReserve(len)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
     for (buf in bufs) {
-        when (val tryResult = this.writeAll(buf.deref())) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        when (val tryResult = this.writeAll(buf.deref())) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
     }
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(len)
 }
@@ -228,12 +274,18 @@ public fun <A : Allocator> Vec<UByte, A>.writeVectored(bufs: List<IoSlice>): io.
 public fun <A : Allocator> Vec<UByte, A>.isWriteVectored(): Boolean = true
 
 public fun <A : Allocator> Vec<UByte, A>.writeAll(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
-    when (val tryResult = this.tryExtendFromSliceOfBytes(buf)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+    when (val tryResult = this.tryExtendFromSliceOfBytes(buf)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
 
 public fun <A : Allocator> Vec<UByte, A>.writeAllVectored(bufs: MutableList<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
-    when (val tryResult = this.writeVectored(bufs)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    when (val tryResult = this.writeVectored(bufs)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+    }
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
 
@@ -242,6 +294,7 @@ public fun <A : Allocator> Vec<UByte, A>.flush(): io.github.kotlinmania.rustlang
 /**
  * Read is implemented for `VecDeque<UByte>` by consuming bytes from the front of the `VecDeque`.
  */
+
 /**
  * Fill `buf` with the contents of the "front" slice as returned by
  * [`asSlices`][VecDeque.asSlices]. If the contained byte slices of the `VecDeque` are
@@ -249,8 +302,32 @@ public fun <A : Allocator> Vec<UByte, A>.flush(): io.github.kotlinmania.rustlang
  */
 public fun <A : Allocator> VecDeque<UByte, A>.read(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     var (front, _) = this.asSlices()
-    val n = kotlin.run { val tryResult = run { val mutSliceRef2 = object { var value: List<UByte> = front }; val mutSliceRes3 = mutSliceRef2::value.read(buf); front = mutSliceRef2.value; mutSliceRes3 }; when (tryResult) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } }
-    this.drain(run { val rEnd: Int = n; object : RangeBounds<Int> { override fun startBound(): Bound<Int> = Bound.Unbounded(); override fun endBound(): Bound<Int> = Bound.Excluded(rEnd) } })
+    val n =
+        kotlin.run {
+            val tryResult =
+                run {
+                    val mutSliceRef2 =
+                        object {
+                            var value: List<UByte> = front
+                        }
+                    val mutSliceRes3 = mutSliceRef2::value.read(buf)
+                    front = mutSliceRef2.value
+                    mutSliceRes3
+                }
+            when (tryResult) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
+        }
+    this.drain(
+        run {
+            val rEnd: Int = n
+            object : RangeBounds<Int> {
+                override fun startBound(): Bound<Int> = Bound.Unbounded()
+                override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+            }
+        },
+    )
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
 }
 
@@ -259,7 +336,12 @@ public fun <A : Allocator> VecDeque<UByte, A>.readExact(buf: MutableList<UByte>)
     // Use only the front buffer if it is big enough to fill `buf`, else use
     // the back buffer too.
     when (val matchVal = buf.splitAtMutChecked(front.size)) {
-        null -> run { val dstTmp4 = buf; val srcTmp4 = ((front).subList(0, buf.size)); for (idxTmp4 in srcTmp4.indices) dstTmp4[idxTmp4] = srcTmp4[idxTmp4] }
+        null ->
+            run {
+                val dstTmp4 = buf
+                val srcTmp4 = ((front).subList(0, buf.size))
+                for (idxTmp4 in srcTmp4.indices) dstTmp4[idxTmp4] = srcTmp4[idxTmp4]
+            }
         else -> {
             val bufFront = matchVal.first
             val bufBack = matchVal.second
@@ -270,21 +352,60 @@ public fun <A : Allocator> VecDeque<UByte, A>.readExact(buf: MutableList<UByte>)
                 }
                 else -> {
                     val back1 = matchVal1.first
-                    run { val dstTmp5 = bufFront; val srcTmp5 = front; for (idxTmp5 in srcTmp5.indices) dstTmp5[idxTmp5] = srcTmp5[idxTmp5] }
-                    run { val dstTmp6 = bufBack; val srcTmp6 = back1; for (idxTmp6 in srcTmp6.indices) dstTmp6[idxTmp6] = srcTmp6[idxTmp6] }
+                    run {
+                        val dstTmp5 = bufFront
+                        val srcTmp5 = front
+                        for (idxTmp5 in srcTmp5.indices) dstTmp5[idxTmp5] = srcTmp5[idxTmp5]
+                    }
+                    run {
+                        val dstTmp6 = bufBack
+                        val srcTmp6 = back1
+                        for (idxTmp6 in srcTmp6.indices) dstTmp6[idxTmp6] = srcTmp6[idxTmp6]
+                    }
                 }
             }
         }
     }
-    this.drain(run { val rEnd: Int = buf.size; object : RangeBounds<Int> { override fun startBound(): Bound<Int> = Bound.Unbounded(); override fun endBound(): Bound<Int> = Bound.Excluded(rEnd) } })
+    this.drain(
+        run {
+            val rEnd: Int = buf.size
+            object : RangeBounds<Int> {
+                override fun startBound(): Bound<Int> = Bound.Unbounded()
+                override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+            }
+        },
+    )
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
 
 public fun <A : Allocator> VecDeque<UByte, A>.readBuf(cursor: BorrowedCursor<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
     var (front, _) = this.asSlices()
     val n = min(cursor.capacity(), front.size)
-    kotlin.run { val tryResult = run { val mutSliceRef7 = object { var value: List<UByte> = front }; val mutSliceRes8 = mutSliceRef7::value.readBuf(cursor); front = mutSliceRef7.value; mutSliceRes8 }; when (tryResult) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } }
-    this.drain(run { val rEnd: Int = n; object : RangeBounds<Int> { override fun startBound(): Bound<Int> = Bound.Unbounded(); override fun endBound(): Bound<Int> = Bound.Excluded(rEnd) } })
+    kotlin.run {
+        val tryResult =
+            run {
+                val mutSliceRef7 =
+                    object {
+                        var value: List<UByte> = front
+                    }
+                val mutSliceRes8 = mutSliceRef7::value.readBuf(cursor)
+                front = mutSliceRef7.value
+                mutSliceRes8
+            }
+        when (tryResult) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
+    }
+    this.drain(
+        run {
+            val rEnd: Int = n
+            object : RangeBounds<Int> {
+                override fun startBound(): Bound<Int> = Bound.Unbounded()
+                override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+            }
+        },
+    )
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
 
@@ -311,14 +432,25 @@ public fun <A : Allocator> VecDeque<UByte, A>.readBufExact(cursor: BorrowedCurso
             cursor.append(front1)
         }
     }
-    this.drain(run { val rEnd: Int = len; object : RangeBounds<Int> { override fun startBound(): Bound<Int> = Bound.Unbounded(); override fun endBound(): Bound<Int> = Bound.Excluded(rEnd) } })
+    this.drain(
+        run {
+            val rEnd: Int = len
+            object : RangeBounds<Int> {
+                override fun startBound(): Bound<Int> = Bound.Unbounded()
+                override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+            }
+        },
+    )
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
 
 public fun <A : Allocator> VecDeque<UByte, A>.readToEnd(buf: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     // The total len is known upfront so we can reserve it in a single call.
     val len = this.len()
-    when (val tryResult = buf.tryReserve(len)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+    when (val tryResult = buf.tryReserve(len)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
     val (front, back) = this.asSlices()
     buf.extendFromSlice(front)
     buf.extendFromSlice(back)
@@ -334,6 +466,7 @@ public fun <A : Allocator> VecDeque<UByte, A>.readToString(buf: RustAllocString)
 /**
  * BufRead is implemented for `VecDeque<UByte>` by reading bytes from the front of the `VecDeque`.
  */
+
 /**
  * Returns the contents of the "front" slice as returned by
  * [`asSlices`][VecDeque.asSlices]. If the contained byte slices of the `VecDeque` are
@@ -345,7 +478,15 @@ public fun <A : Allocator> VecDeque<UByte, A>.fillBuf(): io.github.kotlinmania.r
 }
 
 public fun <A : Allocator> VecDeque<UByte, A>.consume(amt: Int) {
-    this.drain(run { val rEnd: Int = amt; object : RangeBounds<Int> { override fun startBound(): Bound<Int> = Bound.Unbounded(); override fun endBound(): Bound<Int> = Bound.Excluded(rEnd) } })
+    this.drain(
+        run {
+            val rEnd: Int = amt
+            object : RangeBounds<Int> {
+                override fun startBound(): Bound<Int> = Bound.Unbounded()
+                override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+            }
+        },
+    )
 }
 
 /**
@@ -373,7 +514,10 @@ public fun <A : Allocator> VecDeque<UByte, A>.writeAll(buf: List<UByte>): io.git
 }
 
 public fun <A : Allocator> VecDeque<UByte, A>.writeAllVectored(bufs: MutableList<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
-    when (val tryResult = this.writeVectored(bufs)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    when (val tryResult = this.writeVectored(bufs)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+    }
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
 

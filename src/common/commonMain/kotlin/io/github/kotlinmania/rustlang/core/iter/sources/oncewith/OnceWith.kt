@@ -74,9 +74,15 @@ public open class OnceWith<F>(
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         if (this.make != null) {
-            run { f.append("OnceWith(Some(_))"); Result.Ok<Unit, Error>(Unit) }
+            run {
+                f.append("OnceWith(Some(_))")
+                Result.Ok<Unit, Error>(Unit)
+            }
         } else {
-            run { f.append("OnceWith(None)"); Result.Ok<Unit, Error>(Unit) }
+            run {
+                f.append("OnceWith(None)")
+                Result.Ok<Unit, Error>(Unit)
+            }
         }
 
     public companion object
@@ -87,7 +93,11 @@ public fun <A> (OnceWith<() -> A>).next(): A? {
     return f()
 }
 
-public fun <A> (OnceWith<() -> A>).sizeHint(): Pair<Int, Int?> = run { val n = ArrayDeque(listOfNotNull(this.make)).size; Pair(n, n) }
+public fun <A> (OnceWith<() -> A>).sizeHint(): Pair<Int, Int?> =
+    run {
+        val n = ArrayDeque(listOfNotNull(this.make)).size
+        Pair(n, n)
+    }
 
 public class OnceWithIteratorAdapter<A>(
     public val value: OnceWith<() -> A>,

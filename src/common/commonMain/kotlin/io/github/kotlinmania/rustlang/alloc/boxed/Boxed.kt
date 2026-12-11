@@ -485,6 +485,7 @@ public open class Box<T, A : Allocator> internal constructor(
                     readOwnedNative(addr).drop()
                 }
             }
+        }
 
         public fun <T> from(
             value: T,

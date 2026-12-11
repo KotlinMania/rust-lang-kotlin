@@ -17,7 +17,8 @@ import io.github.kotlinmania.rustlang.core.result.Result
  */
 public open class TryFromSliceError(
     public var value: Unit,
-) : Error, From<Nothing, TryFromSliceError> {
+) : Error,
+    From<Nothing, TryFromSliceError> {
     public var field0: Unit
         get() = value
         set(v) {
@@ -26,7 +27,11 @@ public open class TryFromSliceError(
 
     public open fun clone(): TryFromSliceError = TryFromSliceError(value)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append("could not convert slice to array"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+        run {
+            f.append("could not convert slice to array")
+            Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
+        }
 
     public override fun from(value: Nothing): TryFromSliceError = Companion.from(value)
 
@@ -79,7 +84,8 @@ public open class Guard<T>(
      * The number of items that have been initialized so far.
      */
     public var initialized: Int,
-) : Drop, AutoCloseable {
+) : Drop,
+    AutoCloseable {
     override fun close() {
         this.drop()
     }
@@ -134,7 +140,8 @@ public open class GuardBack<T>(
      * The number of items that have been initialized so far.
      */
     public var initialized: Int,
-) : Drop, AutoCloseable {
+) : Drop,
+    AutoCloseable {
     override fun close() {
         this.drop()
     }

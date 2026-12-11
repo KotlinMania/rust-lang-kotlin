@@ -36,7 +36,11 @@ public open class Zip<A, B>(
 
     public override fun fmt(f: StringBuilder): Result<Unit, Error> = this.fmtAB(f)
 
-    public open fun fmtAB(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Zip").field("a", this.a).field("b", this.b).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmtAB(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "Zip").field("a", this.a).field("b", this.b).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun <ItemA, ItemB, A : Iterator<A, ItemA>, B : Iterator<B, ItemB>> new(a: A, b: B): Zip<A, B> = zipImplNewZipAB(a, b)
@@ -324,7 +328,10 @@ public interface ZipFmt<A, B> {
 public fun <A : TrustedRandomAccessNoCoerce, B : TrustedRandomAccessNoCoerce> Zip<A, B>.fmt(f: StringBuilder): Result<Unit, Error> {
     // It's *not safe* to call fmt on the contained iterators, since once
     // we start iterating they're in strange, potentially unchecked, states.
-    return run { DebugStruct(f, "Zip").finish(); Result.Ok<Unit, Error>(Unit) }
+    return run {
+        DebugStruct(f, "Zip").finish()
+        Result.Ok<Unit, Error>(Unit)
+    }
 }
 
 public class ZipZipFmtAdapter<A : TrustedRandomAccessNoCoerce, B : TrustedRandomAccessNoCoerce>(

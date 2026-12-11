@@ -62,7 +62,9 @@ public open class WrappedIndex internal constructor(
 
     public var value: Int
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.I32) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
@@ -95,11 +97,23 @@ public open class WrappedIndex internal constructor(
 
     public open fun eq(other: Int): Boolean = (this.value == other)
 
-    public open fun partialCmp(other: Int): Ordering? = kmPartialCompareValues(this.value, other)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }
+    public open fun partialCmp(other: Int): Ordering? =
+        kmPartialCompareValues(this.value, other)?.let { cmpSign ->
+            when {
+                cmpSign < 0 -> Ordering.Less
+                cmpSign > 0 -> Ordering.Greater
+                else -> Ordering.Equal
+            }
+        }
 
     public open operator fun plus(rhs: Int): Int = this.addInt(rhs)
 
-    public open operator fun compareTo(other: Int): Int = when (this.partialCmp(other)) { Ordering.Less -> -1; Ordering.Greater -> 1; else -> 0 }
+    public open operator fun compareTo(other: Int): Int =
+        when (this.partialCmp(other)) {
+            Ordering.Less -> -1
+            Ordering.Greater -> 1
+            else -> 0
+        }
 
     public companion object {
         public operator fun invoke(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.I32): WrappedIndex = WrappedIndex(value, fieldLayout)

@@ -22,8 +22,12 @@ import io.github.kotlinmania.rustlang.core.result.Result as RustResult
  * copy routine, the specialized function will return `Fallback(0)`.
  */
 public sealed class CopyState {
-    public data class Ended(public var value: ULong) : CopyState()
-    public data class Fallback(public var value: ULong) : CopyState()
+    public data class Ended(
+        public var value: ULong,
+    ) : CopyState()
+    public data class Fallback(
+        public var value: ULong,
+    ) : CopyState()
 }
 
 // Note(#74481): Hard-links required to link from `alloc` to `std`
@@ -78,7 +82,13 @@ public sealed class CopyState {
  * Note that platform-specific behavior may change in the future.
  */
 public fun <R, W> copy(reader: R, writer: W): Result<ULong> where R : Read<R>, W : Write<W> {
-    return when (val matchVal = when (val tryResult = reader.copy(writer)) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }) {
+    return when (
+        val matchVal =
+            when (val tryResult = reader.copy(writer)) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
+    ) {
         is CopyState.Ended -> {
             val (copied) = matchVal
             RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(copied)

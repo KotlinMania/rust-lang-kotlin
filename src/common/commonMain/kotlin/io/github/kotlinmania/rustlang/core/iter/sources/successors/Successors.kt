@@ -47,7 +47,11 @@ public open class Successors<T, F>(
 ) {
     public open fun clone(): Successors<T, F> = Successors(next, succ)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Successors").field("next", this.next).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "Successors").field("next", this.next).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object
 }

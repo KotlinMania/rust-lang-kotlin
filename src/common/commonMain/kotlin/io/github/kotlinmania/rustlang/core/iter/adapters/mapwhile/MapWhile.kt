@@ -29,7 +29,11 @@ public open class MapWhile<I, P>(
 ) {
     public open fun clone(): MapWhile<I, P> = MapWhile(iter, predicate)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "MapWhile").field("iter", this.iter).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "MapWhile").field("iter", this.iter).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun <I, P> new(iter: I, predicate: P): MapWhile<I, P> = MapWhile(iter = iter, predicate = predicate)
@@ -50,13 +54,17 @@ public fun <Item, B, I : Iterator<I, Item>> (MapWhile<I, (Item) -> B?>).sizeHint
 public fun <Item, Residual, B, I : Iterator<I, Item>, Acc, R> (MapWhile<I, (Item) -> B?>).tryFold(init: Acc, fold: (Acc, B) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, Acc, Residual> {
     val iter = this.iter
     val predicate = this.predicate
-    return iter.tryFold(init, { acc, x -> when (val matchVal = predicate(x)) {
-        null -> ControlFlow.Break(fromOutputRFn(acc))
-        else -> {
-            val item = matchVal
-            ControlFlow.fromTry(fold(acc, item), branchRFn, fromResidualRFn)
-        }
-    } }, { wArg0: Acc -> ControlFlow.fromOutput<R, Acc>(wArg0) }, { wArg0: ControlFlow<R, Nothing> -> ControlFlow.fromResidual<R, Acc>(wArg0) }).intoTry(fromOutputRFn)
+    return iter
+        .tryFold(init, { acc, x ->
+            when (val matchVal = predicate(x)) {
+                null -> ControlFlow.Break(fromOutputRFn(acc))
+                else -> {
+                    val item = matchVal
+                    ControlFlow.fromTry(fold(acc, item), branchRFn, fromResidualRFn)
+                }
+            }
+        }, { wArg0: Acc -> ControlFlow.fromOutput<R, Acc>(wArg0) }, { wArg0: ControlFlow<R, Nothing> -> ControlFlow.fromResidual<R, Acc>(wArg0) })
+        .intoTry(fromOutputRFn)
 }
 
 public fun <Item, B, I : Iterator<I, Item>, Aaa> (MapWhile<I, (Item) -> B?>).fold(init: Aaa, fold: (Aaa, B) -> Aaa): Aaa = this.tryFold(init, NeverShortCircuit.wrapMut2(fold), { wArg0 -> wArg0.branch() }, { wArg0: Aaa -> NeverShortCircuit.fromOutput(wArg0) }, { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<Aaa>(wArg0) }).value

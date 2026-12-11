@@ -135,14 +135,15 @@ class RustKernelOracleTest {
 
         withStackFrame { frame ->
             // Verify 4-byte LE char representations in native memory
-            val cases = listOf(
-                0x0000u to byteArrayOf(0x00, 0x00, 0x00, 0x00),
-                0x0041u to byteArrayOf(0x41, 0x00, 0x00, 0x00),
-                0x00E9u to byteArrayOf(0xE9.toByte(), 0x00, 0x00, 0x00),
-                0x4E2Du to byteArrayOf(0x2D, 0x4E, 0x00, 0x00),
-                0x1F600u to byteArrayOf(0x00, 0xF6.toByte(), 0x01, 0x00),
-                0x10FFFFu to byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0x10, 0x00),
-            )
+            val cases =
+                listOf(
+                    0x0000u to byteArrayOf(0x00, 0x00, 0x00, 0x00),
+                    0x0041u to byteArrayOf(0x41, 0x00, 0x00, 0x00),
+                    0x00E9u to byteArrayOf(0xE9.toByte(), 0x00, 0x00, 0x00),
+                    0x4E2Du to byteArrayOf(0x2D, 0x4E, 0x00, 0x00),
+                    0x1F600u to byteArrayOf(0x00, 0xF6.toByte(), 0x01, 0x00),
+                    0x10FFFFu to byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0x10, 0x00),
+                )
             for ((cp, expectedLe) in cases) {
                 val cell = frame.alloc(PrimitiveLayouts.RUST_CHAR, RustChar(cp))
                 assertTrue(cell.isAligned())
@@ -208,160 +209,181 @@ class RustKernelOracleTest {
     @Test
     fun sectionB_structLayoutsAlignmentPackedTransparentNestedZstOracle() {
         // ReprCRecord { tag: u8, scalar: char, tail: u8 } -> size=12, align=4, offsets=[0, 4, 8]
-        val reprCRecord = StructLayout.compute(
-            name = "ReprCRecord",
-            fields = listOf(
-                FieldSpec("tag", 1L, 1L),
-                FieldSpec("scalar", 4L, 4L),
-                FieldSpec("tail", 1L, 1L),
-            ),
-            repr = ReprKind.C,
-        )
+        val reprCRecord =
+            StructLayout.compute(
+                name = "ReprCRecord",
+                fields =
+                    listOf(
+                        FieldSpec("tag", 1L, 1L),
+                        FieldSpec("scalar", 4L, 4L),
+                        FieldSpec("tail", 1L, 1L),
+                    ),
+                repr = ReprKind.C,
+            )
         assertEquals(12L, reprCRecord.sizeBytes)
         assertEquals(4L, reprCRecord.alignBytes)
         assertEquals(listOf(0L, 4L, 8L), reprCRecord.fields.map { it.offsetBytes })
 
         // ReprCMixed { a: u8, b: u32, c: u16, d: u64, e: u8 } -> size=32, align=8, offsets=[0, 4, 8, 16, 24]
-        val reprCMixed = StructLayout.compute(
-            name = "ReprCMixed",
-            fields = listOf(
-                FieldSpec("a", 1L, 1L),
-                FieldSpec("b", 4L, 4L),
-                FieldSpec("c", 2L, 2L),
-                FieldSpec("d", 8L, 8L),
-                FieldSpec("e", 1L, 1L),
-            ),
-            repr = ReprKind.C,
-        )
+        val reprCMixed =
+            StructLayout.compute(
+                name = "ReprCMixed",
+                fields =
+                    listOf(
+                        FieldSpec("a", 1L, 1L),
+                        FieldSpec("b", 4L, 4L),
+                        FieldSpec("c", 2L, 2L),
+                        FieldSpec("d", 8L, 8L),
+                        FieldSpec("e", 1L, 1L),
+                    ),
+                repr = ReprKind.C,
+            )
         assertEquals(32L, reprCMixed.sizeBytes)
         assertEquals(8L, reprCMixed.alignBytes)
         assertEquals(listOf(0L, 4L, 8L, 16L, 24L), reprCMixed.fields.map { it.offsetBytes })
 
         // ReprCU128 { head: u8, big: u128, tail: u16 } -> size=48, align=16, offsets=[0, 16, 32]
-        val reprCU128 = StructLayout.compute(
-            name = "ReprCU128",
-            fields = listOf(
-                FieldSpec("head", 1L, 1L),
-                FieldSpec("big", 16L, 16L),
-                FieldSpec("tail", 2L, 2L),
-            ),
-            repr = ReprKind.C,
-        )
+        val reprCU128 =
+            StructLayout.compute(
+                name = "ReprCU128",
+                fields =
+                    listOf(
+                        FieldSpec("head", 1L, 1L),
+                        FieldSpec("big", 16L, 16L),
+                        FieldSpec("tail", 2L, 2L),
+                    ),
+                repr = ReprKind.C,
+            )
         assertEquals(48L, reprCU128.sizeBytes)
         assertEquals(16L, reprCU128.alignBytes)
         assertEquals(listOf(0L, 16L, 32L), reprCU128.fields.map { it.offsetBytes })
 
         // #[repr(C, align(8 / 16 / 64))]
-        val reprAlign8 = StructLayout.compute(
-            name = "ReprAlign8",
-            fields = listOf(FieldSpec("v", 1L, 1L)),
-            repr = ReprKind.C,
-            explicitAlign = 8L,
-        )
+        val reprAlign8 =
+            StructLayout.compute(
+                name = "ReprAlign8",
+                fields = listOf(FieldSpec("v", 1L, 1L)),
+                repr = ReprKind.C,
+                explicitAlign = 8L,
+            )
         assertEquals(8L to 8L, reprAlign8.sizeBytes to reprAlign8.alignBytes)
 
-        val reprAlign16 = StructLayout.compute(
-            name = "ReprAlign16",
-            fields = listOf(FieldSpec("x", 4L, 4L), FieldSpec("y", 1L, 1L)),
-            repr = ReprKind.C,
-            explicitAlign = 16L,
-        )
+        val reprAlign16 =
+            StructLayout.compute(
+                name = "ReprAlign16",
+                fields = listOf(FieldSpec("x", 4L, 4L), FieldSpec("y", 1L, 1L)),
+                repr = ReprKind.C,
+                explicitAlign = 16L,
+            )
         assertEquals(16L to 16L, reprAlign16.sizeBytes to reprAlign16.alignBytes)
 
-        val reprAlign64 = StructLayout.compute(
-            name = "ReprAlign64",
-            fields = listOf(FieldSpec("v", 8L, 8L)),
-            repr = ReprKind.C,
-            explicitAlign = 64L,
-        )
+        val reprAlign64 =
+            StructLayout.compute(
+                name = "ReprAlign64",
+                fields = listOf(FieldSpec("v", 8L, 8L)),
+                repr = ReprKind.C,
+                explicitAlign = 64L,
+            )
         assertEquals(64L to 64L, reprAlign64.sizeBytes to reprAlign64.alignBytes)
 
         // #[repr(C, packed)] -> size=15, align=1, offsets=[0, 1, 5, 13]
-        val reprPacked1 = StructLayout.compute(
-            name = "ReprPacked1",
-            fields = listOf(
-                FieldSpec("a", 1L, 1L),
-                FieldSpec("b", 4L, 4L),
-                FieldSpec("c", 8L, 8L),
-                FieldSpec("d", 2L, 2L),
-            ),
-            repr = ReprKind.C,
-            packedAlign = 1L,
-        )
+        val reprPacked1 =
+            StructLayout.compute(
+                name = "ReprPacked1",
+                fields =
+                    listOf(
+                        FieldSpec("a", 1L, 1L),
+                        FieldSpec("b", 4L, 4L),
+                        FieldSpec("c", 8L, 8L),
+                        FieldSpec("d", 2L, 2L),
+                    ),
+                repr = ReprKind.C,
+                packedAlign = 1L,
+            )
         assertEquals(15L, reprPacked1.sizeBytes)
         assertEquals(1L, reprPacked1.alignBytes)
         assertEquals(listOf(0L, 1L, 5L, 13L), reprPacked1.fields.map { it.offsetBytes })
 
         // #[repr(C, packed(2))] -> size=16, align=2, offsets=[0, 2, 6, 14]
-        val reprPacked2 = StructLayout.compute(
-            name = "ReprPacked2",
-            fields = listOf(
-                FieldSpec("a", 1L, 1L),
-                FieldSpec("b", 4L, 4L),
-                FieldSpec("c", 8L, 8L),
-                FieldSpec("d", 2L, 2L),
-            ),
-            repr = ReprKind.C,
-            packedAlign = 2L,
-        )
+        val reprPacked2 =
+            StructLayout.compute(
+                name = "ReprPacked2",
+                fields =
+                    listOf(
+                        FieldSpec("a", 1L, 1L),
+                        FieldSpec("b", 4L, 4L),
+                        FieldSpec("c", 8L, 8L),
+                        FieldSpec("d", 2L, 2L),
+                    ),
+                repr = ReprKind.C,
+                packedAlign = 2L,
+            )
         assertEquals(16L, reprPacked2.sizeBytes)
         assertEquals(2L, reprPacked2.alignBytes)
         assertEquals(listOf(0L, 2L, 6L, 14L), reprPacked2.fields.map { it.offsetBytes })
 
         // #[repr(transparent)] with ZSTs -> size=4, align=4, offsets=[0, 0, 0]
-        val reprTransparent = StructLayout.compute(
-            name = "ReprTransparentWithZst",
-            fields = listOf(
-                FieldSpec("z0", 0L, 1L),
-                FieldSpec("inner", 4L, 4L),
-                FieldSpec("z1", 0L, 1L),
-            ),
-            repr = ReprKind.TRANSPARENT,
-        )
+        val reprTransparent =
+            StructLayout.compute(
+                name = "ReprTransparentWithZst",
+                fields =
+                    listOf(
+                        FieldSpec("z0", 0L, 1L),
+                        FieldSpec("inner", 4L, 4L),
+                        FieldSpec("z1", 0L, 1L),
+                    ),
+                repr = ReprKind.TRANSPARENT,
+            )
         assertEquals(4L to 4L, reprTransparent.sizeBytes to reprTransparent.alignBytes)
         assertEquals(listOf(0L, 0L, 0L), reprTransparent.fields.map { it.offsetBytes })
 
         // ReprCWithZst { a: u8, z: (), b: u32, z2: (), c: u64 } -> size=16, align=8, offsets=[0, 1, 4, 8, 8]
-        val reprCWithZst = StructLayout.compute(
-            name = "ReprCWithZst",
-            fields = listOf(
-                FieldSpec("a", 1L, 1L),
-                FieldSpec("z", 0L, 1L),
-                FieldSpec("b", 4L, 4L),
-                FieldSpec("z2", 0L, 1L),
-                FieldSpec("c", 8L, 8L),
-            ),
-            repr = ReprKind.C,
-        )
+        val reprCWithZst =
+            StructLayout.compute(
+                name = "ReprCWithZst",
+                fields =
+                    listOf(
+                        FieldSpec("a", 1L, 1L),
+                        FieldSpec("z", 0L, 1L),
+                        FieldSpec("b", 4L, 4L),
+                        FieldSpec("z2", 0L, 1L),
+                        FieldSpec("c", 8L, 8L),
+                    ),
+                repr = ReprKind.C,
+            )
         assertEquals(16L to 8L, reprCWithZst.sizeBytes to reprCWithZst.alignBytes)
         assertEquals(listOf(0L, 1L, 4L, 8L, 8L), reprCWithZst.fields.map { it.offsetBytes })
 
         // ReprCArray { prefix: u8, items: [u16; 3], suffix: u8 } -> size=10, align=2, offsets=[0, 2, 8]
-        val reprCArray = StructLayout.compute(
-            name = "ReprCArray",
-            fields = listOf(
-                FieldSpec("prefix", 1L, 1L),
-                FieldSpec("items", 6L, 2L),
-                FieldSpec("suffix", 1L, 1L),
-            ),
-            repr = ReprKind.C,
-        )
+        val reprCArray =
+            StructLayout.compute(
+                name = "ReprCArray",
+                fields =
+                    listOf(
+                        FieldSpec("prefix", 1L, 1L),
+                        FieldSpec("items", 6L, 2L),
+                        FieldSpec("suffix", 1L, 1L),
+                    ),
+                repr = ReprKind.C,
+            )
         assertEquals(10L to 2L, reprCArray.sizeBytes to reprCArray.alignBytes)
         assertEquals(listOf(0L, 2L, 8L), reprCArray.fields.map { it.offsetBytes })
 
         // ReprCNested { lead: u8, inner: ReprAlign16, mid: u16, packed: ReprPacked1, end: u8 }
         // rustc 1.99.0 ground truth: size=64, align=16, offsets=[0, 16, 32, 34, 49]
-        val reprCNested = StructLayout.compute(
-            name = "ReprCNested",
-            fields = listOf(
-                FieldSpec("lead", 1L, 1L),
-                FieldSpec("inner", reprAlign16.sizeBytes, reprAlign16.alignBytes),
-                FieldSpec("mid", 2L, 2L),
-                FieldSpec("packed", reprPacked1.sizeBytes, reprPacked1.alignBytes),
-                FieldSpec("end", 1L, 1L),
-            ),
-            repr = ReprKind.C,
-        )
+        val reprCNested =
+            StructLayout.compute(
+                name = "ReprCNested",
+                fields =
+                    listOf(
+                        FieldSpec("lead", 1L, 1L),
+                        FieldSpec("inner", reprAlign16.sizeBytes, reprAlign16.alignBytes),
+                        FieldSpec("mid", 2L, 2L),
+                        FieldSpec("packed", reprPacked1.sizeBytes, reprPacked1.alignBytes),
+                        FieldSpec("end", 1L, 1L),
+                    ),
+                repr = ReprKind.C,
+            )
         assertEquals(64L to 16L, reprCNested.sizeBytes to reprCNested.alignBytes)
         assertEquals(listOf(0L, 16L, 32L, 34L, 49L), reprCNested.fields.map { it.offsetBytes })
 
@@ -404,39 +426,45 @@ class RustKernelOracleTest {
     @Test
     fun sectionC_taggedEnumsReprCAndReprCU8Oracle() {
         // #[repr(C)] enum TaggedC: 4B C tag + 16B/align-8 union payload -> size=24, align=8, offsets=[0, 8]
-        val taggedC = StructLayout.compute(
-            name = "TaggedC",
-            fields = listOf(
-                FieldSpec("tag", 4L, 4L),
-                FieldSpec("payload", 16L, 8L),
-            ),
-            repr = ReprKind.C,
-        )
+        val taggedC =
+            StructLayout.compute(
+                name = "TaggedC",
+                fields =
+                    listOf(
+                        FieldSpec("tag", 4L, 4L),
+                        FieldSpec("payload", 16L, 8L),
+                    ),
+                repr = ReprKind.C,
+            )
         assertEquals(24L to 8L, taggedC.sizeBytes to taggedC.alignBytes)
         assertEquals(listOf(0L, 8L), taggedC.fields.map { it.offsetBytes })
 
         // #[repr(C, u8)] enum TaggedCU8: 1B u8 tag + 16B/align-8 union payload -> size=24, align=8, offsets=[0, 8]
-        val taggedCU8 = StructLayout.compute(
-            name = "TaggedCU8",
-            fields = listOf(
-                FieldSpec("tag", 1L, 1L),
-                FieldSpec("payload", 16L, 8L),
-            ),
-            repr = ReprKind.C,
-        )
+        val taggedCU8 =
+            StructLayout.compute(
+                name = "TaggedCU8",
+                fields =
+                    listOf(
+                        FieldSpec("tag", 1L, 1L),
+                        FieldSpec("payload", 16L, 8L),
+                    ),
+                repr = ReprKind.C,
+            )
         assertEquals(24L to 8L, taggedCU8.sizeBytes to taggedCU8.alignBytes)
         assertEquals(listOf(0L, 8L), taggedCU8.fields.map { it.offsetBytes })
 
-        val pairPayload = StructLayout.compute(
-            name = "TaggedC_Pair",
-            fields = listOf(FieldSpec("f0", 2L, 2L), FieldSpec("f1", 4L, 4L)),
-            repr = ReprKind.C,
-        )
-        val cVariantPayload = StructLayout.compute(
-            name = "TaggedCU8_C",
-            fields = listOf(FieldSpec("x", 1L, 1L), FieldSpec("y", 8L, 8L)),
-            repr = ReprKind.C,
-        )
+        val pairPayload =
+            StructLayout.compute(
+                name = "TaggedC_Pair",
+                fields = listOf(FieldSpec("f0", 2L, 2L), FieldSpec("f1", 4L, 4L)),
+                repr = ReprKind.C,
+            )
+        val cVariantPayload =
+            StructLayout.compute(
+                name = "TaggedCU8_C",
+                fields = listOf(FieldSpec("x", 1L, 1L), FieldSpec("y", 8L, 8L)),
+                repr = ReprKind.C,
+            )
 
         withStackFrame { frame ->
             val p1 = frame.allocStructZeroed(taggedC).rawAddress
@@ -458,28 +486,32 @@ class RustKernelOracleTest {
 
     @Test
     fun sectionD_bitfieldPackingExtractionAndSignExtensionOracle() {
-        val bf32Layout = StructLayout.compute(
-            name = "Bitfield32",
-            fields = listOf(FieldSpec("raw", 4L, 4L)),
-            bitfields = listOf(
-                BitfieldLayout("f0", byteOffset = 0L, storageSizeBytes = 4L, bitOffset = 0, bitWidth = 1),
-                BitfieldLayout("f1", byteOffset = 0L, storageSizeBytes = 4L, bitOffset = 1, bitWidth = 3),
-                BitfieldLayout("f2", byteOffset = 0L, storageSizeBytes = 4L, bitOffset = 4, bitWidth = 4),
-                BitfieldLayout("f3", byteOffset = 0L, storageSizeBytes = 4L, bitOffset = 8, bitWidth = 12),
-                BitfieldLayout("f4", byteOffset = 0L, storageSizeBytes = 4L, bitOffset = 20, bitWidth = 12),
-            ),
-        )
+        val bf32Layout =
+            StructLayout.compute(
+                name = "Bitfield32",
+                fields = listOf(FieldSpec("raw", 4L, 4L)),
+                bitfields =
+                    listOf(
+                        BitfieldLayout("f0", byteOffset = 0L, storageSizeBytes = 4L, bitOffset = 0, bitWidth = 1),
+                        BitfieldLayout("f1", byteOffset = 0L, storageSizeBytes = 4L, bitOffset = 1, bitWidth = 3),
+                        BitfieldLayout("f2", byteOffset = 0L, storageSizeBytes = 4L, bitOffset = 4, bitWidth = 4),
+                        BitfieldLayout("f3", byteOffset = 0L, storageSizeBytes = 4L, bitOffset = 8, bitWidth = 12),
+                        BitfieldLayout("f4", byteOffset = 0L, storageSizeBytes = 4L, bitOffset = 20, bitWidth = 12),
+                    ),
+            )
 
-        val bf64Layout = StructLayout.compute(
-            name = "Bitfield64",
-            fields = listOf(FieldSpec("raw", 8L, 8L)),
-            bitfields = listOf(
-                BitfieldLayout("s5", byteOffset = 0L, storageSizeBytes = 8L, bitOffset = 0, bitWidth = 5, signed = true),
-                BitfieldLayout("s12", byteOffset = 0L, storageSizeBytes = 8L, bitOffset = 5, bitWidth = 12, signed = true),
-                BitfieldLayout("u7", byteOffset = 0L, storageSizeBytes = 8L, bitOffset = 17, bitWidth = 7, signed = false),
-                BitfieldLayout("u40", byteOffset = 0L, storageSizeBytes = 8L, bitOffset = 24, bitWidth = 40, signed = false),
-            ),
-        )
+        val bf64Layout =
+            StructLayout.compute(
+                name = "Bitfield64",
+                fields = listOf(FieldSpec("raw", 8L, 8L)),
+                bitfields =
+                    listOf(
+                        BitfieldLayout("s5", byteOffset = 0L, storageSizeBytes = 8L, bitOffset = 0, bitWidth = 5, signed = true),
+                        BitfieldLayout("s12", byteOffset = 0L, storageSizeBytes = 8L, bitOffset = 5, bitWidth = 12, signed = true),
+                        BitfieldLayout("u7", byteOffset = 0L, storageSizeBytes = 8L, bitOffset = 17, bitWidth = 7, signed = false),
+                        BitfieldLayout("u40", byteOffset = 0L, storageSizeBytes = 8L, bitOffset = 24, bitWidth = 40, signed = false),
+                    ),
+            )
 
         withStackFrame { frame ->
             val p32 = frame.allocStructZeroed(bf32Layout).rawAddress
@@ -590,14 +622,44 @@ class RustKernelOracleTest {
         }
 
         // Exact rustc 1.99.0 128-bit load128/store128/bitops vector across all unaligned offsets 0..=15
-        val v128A = byteArrayOf(
-            0x01, 0x23, 0x45, 0x67, 0x89.toByte(), 0xAB.toByte(), 0xCD.toByte(), 0xEF.toByte(),
-            0xFE.toByte(), 0xDC.toByte(), 0xBA.toByte(), 0x98.toByte(), 0x76, 0x54, 0x32, 0x10,
-        )
-        val v128B = byteArrayOf(
-            0xF0.toByte(), 0xE1.toByte(), 0xD2.toByte(), 0xC3.toByte(), 0xB4.toByte(), 0xA5.toByte(), 0x96.toByte(), 0x87.toByte(),
-            0x78, 0x69, 0x5A, 0x4B, 0x3C, 0x2D, 0x1E, 0x0F,
-        )
+        val v128A =
+            byteArrayOf(
+                0x01,
+                0x23,
+                0x45,
+                0x67,
+                0x89.toByte(),
+                0xAB.toByte(),
+                0xCD.toByte(),
+                0xEF.toByte(),
+                0xFE.toByte(),
+                0xDC.toByte(),
+                0xBA.toByte(),
+                0x98.toByte(),
+                0x76,
+                0x54,
+                0x32,
+                0x10,
+            )
+        val v128B =
+            byteArrayOf(
+                0xF0.toByte(),
+                0xE1.toByte(),
+                0xD2.toByte(),
+                0xC3.toByte(),
+                0xB4.toByte(),
+                0xA5.toByte(),
+                0x96.toByte(),
+                0x87.toByte(),
+                0x78,
+                0x69,
+                0x5A,
+                0x4B,
+                0x3C,
+                0x2D,
+                0x1E,
+                0x0F,
+            )
         val vecSlab = kmAlloc(128L, 16L)
         try {
             for (unalign in 0..15) {
@@ -678,11 +740,12 @@ class RustKernelOracleTest {
                 // 3. kmNeonMemcmp (unsigned lexicographic)
                 assertEquals(0, kmNeonMemcmp(aPtr, aPtr, lenL))
                 val rawCmp = kmNeonMemcmp(aPtr, bPtr, lenL)
-                val cmpNorm = when {
-                    rawCmp < 0 -> -1L
-                    rawCmp > 0 -> 1L
-                    else -> 0L
-                }
+                val cmpNorm =
+                    when {
+                        rawCmp < 0 -> -1L
+                        rawCmp > 0 -> 1L
+                        else -> 0L
+                    }
                 memcmpAcc = (memcmpAcc xor (cmpNorm.toULong() + (len.toULong() shl 8))) * 0x100000001b3uL
 
                 // 4. kmNeonMemchr

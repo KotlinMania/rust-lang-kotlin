@@ -638,9 +638,16 @@ public interface Read<SelfType : Read<SelfType>> {
      * ```
      */
     public fun readArray(n: Int = 0): Result<UByteArray> {
-        val buf = run { val repeatElem0 = MaybeUninit.uninit(PrimitiveLayouts.U8); MutableList(n) { repeatElem0 } }
+        val buf =
+            run {
+                val repeatElem0 = MaybeUninit.uninit(PrimitiveLayouts.U8)
+                MutableList(n) { repeatElem0 }
+            }
         val borrowedBuf = BorrowedBuf.from(buf)
-        when (val tryResult = this.readBufExact(borrowedBuf.unfilled())) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<UByteArray, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        when (val tryResult = this.readBufExact(borrowedBuf.unfilled())) {
+            is RustResult.Ok -> tryResult.okValue()
+            is RustResult.Err -> return RustResult.Err<UByteArray, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
         // Guard against incorrect `readBufExact` implementations.
         check(borrowedBuf.len() == n)
         // SAFETY: Buffer was initialised above.
@@ -782,7 +789,10 @@ public interface Read<SelfType : Read<SelfType>> {
  */
 public fun <R : Read<R>> readToString(reader: R): Result<RustAllocString> {
     val buf = RustAllocString.new()
-    when (val tryResult = reader.readToString(buf)) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<RustAllocString, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    when (val tryResult = reader.readToString(buf)) {
+        is RustResult.Ok -> tryResult.okValue()
+        is RustResult.Err -> return RustResult.Err<RustAllocString, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+    }
     return RustResult.Ok<RustAllocString, io.github.kotlinmania.rustlang.core.io.error.Error>(buf)
 }
 
@@ -819,9 +829,11 @@ public fun appendToString(buf: RustAllocString, f: (Vec<UByte, Global>) -> Resul
     val bufVec = buf.asMutVec()
     // ignore-tidy-undocumented-unchecked
     var g =
-        DropGuard.new(Pair(lenOriginal, bufVec), { (len, buf1) -> run {
-            buf1.setLen(len)
-        } })
+        DropGuard.new(Pair(lenOriginal, bufVec), { (len, buf1) ->
+            run {
+                buf1.setLen(len)
+            }
+        })
     val ret = f((g).deref().second)
     // SAFETY: the caller promises to only append data to `buf`
     val appended = ((g).deref().second).asSlice().subList((g).deref().first, ((g).deref().second).len())
@@ -852,7 +864,10 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
         while (true) {
             // Without global OOM handling we must proactively allocate the buffer
             // to avoid failing after already reading data.
-            when (val tryResult = buf1.tryReserve(PROBE_SIZE)) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+            when (val tryResult = buf1.tryReserve(PROBE_SIZE)) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+            }
             run {
                 val matchVal = r1.read(probe)
                 when {
@@ -860,10 +875,15 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
                         val n = matchVal.okValue()
                         // there is no way to recover from allocation failure here
                         // because the data has already been read.
-                        when (val tryResult = buf1.tryExtendFromSliceOfBytes(probe.subList(0, n))) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+                        when (val tryResult = buf1.tryExtendFromSliceOfBytes(probe.subList(0, n))) {
+                            is RustResult.Ok -> tryResult.okValue()
+                            is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+                        }
                         return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
                     }
-                    matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> { continue }
+                    matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> {
+                        continue
+                    }
                     matchVal is RustResult.Err -> {
                         val e = matchVal.errValue()
                         return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
@@ -877,12 +897,31 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
     val startCap = buf.capacity()
     // Optionally limit the maximum bytes read on each iteration.
     // This adds an arbitrary fiddle factor to allow for more data than we expect.
-    var maxReadSize = (sizeHint?.let(closure1@{ s -> run { val mulLhs2 = ((s.checkedAdd(1024) ?: return@closure1 null)); val mulRhs3 = DEFAULT_BUF_SIZE; if (mulRhs3 == 0) null else { val mulRem4 = mulLhs2 % mulRhs3; if (mulRem4 == 0) mulLhs2 else mulLhs2.checkedAdd((mulRhs3 - mulRem4)) } } }) ?: DEFAULT_BUF_SIZE)
+    var maxReadSize = (
+        sizeHint?.let(
+            closure1@{ s ->
+                run {
+                    val mulLhs2 = ((s.checkedAdd(1024) ?: return@closure1 null))
+                    val mulRhs3 = DEFAULT_BUF_SIZE
+                    if (mulRhs3 == 0) {
+                        null
+                    } else {
+                        val mulRem4 = mulLhs2 % mulRhs3
+                        if (mulRem4 == 0) mulLhs2 else mulLhs2.checkedAdd((mulRhs3 - mulRem4))
+                    }
+                }
+            },
+        ) ?: DEFAULT_BUF_SIZE
+    )
     // Tracks how many bytes are initialized in the buffer
     var initUntil = buf.len()
     // avoid inflating empty/small vecs before we have determined that there's anything to read
     if ((sizeHint == null || sizeHint == 0) && buf.capacity() - buf.len() < PROBE_SIZE) {
-        val read = when (val tryResult = smallProbeRead(r, buf)) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        val read =
+            when (val tryResult = smallProbeRead(r, buf)) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
         if (read == 0) {
             return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
         }
@@ -893,7 +932,11 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
             // and see if it returns `Ok(0)`. If so, we've avoided an
             // unnecessary doubling of the capacity. But if not, append the
             // probe buffer to the primary buffer and let its capacity grow.
-            val read1 = when (val tryResult = smallProbeRead(r, buf)) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+            val read1 =
+                when (val tryResult = smallProbeRead(r, buf)) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
             if (read1 == 0) {
                 return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.len() - startLen)
             }
@@ -906,7 +949,10 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
         // And assert that PROBE_SIZE is always at least large enough to fit any UTF-8 encoded code point.
         check(PROBE_SIZE >= 4)
         if (buf.spareCapacityMut().size < PROBE_SIZE) {
-            when (val tryResult = buf.tryReserve(PROBE_SIZE)) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+            when (val tryResult = buf.tryReserve(PROBE_SIZE)) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+            }
             // When reallocation occurs, we have to update initUntil accordingly
             // to re-calibrate how many bytes are actually initialized in the buffer
             initUntil = buf.len()
@@ -935,7 +981,9 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
                     run {
                         val matchVal = r.readBuf(cursor.reborrow())
                         when {
-                            matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> { continue }
+                            matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> {
+                                continue
+                            }
                             // Do not stop now in case of error: we might have received both data
                             // and an error
                             else -> {
@@ -958,7 +1006,10 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
             buf.setLen(newLen)
         }
         // Now that all data is pushed to the vector, we can fail without data loss
-        when (val tryResult = result) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        when (val tryResult = result) {
+            is RustResult.Ok -> tryResult.okValue()
+            is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
         if (bytesRead == 0) {
             return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.len() - startLen)
         }
@@ -994,7 +1045,12 @@ public fun <R : Read<R>> defaultReadToString(r: R, buf: RustAllocString, sizeHin
 }
 
 public fun defaultReadVectored(read: (MutableList<UByte>) -> Result<Int>, bufs: MutableList<IoSliceMut>): Result<Int> {
-    val buf = run { val optRecv6 = bufs.find({ b -> !b.deref().isEmpty() }); val optDefault6 = mutableListOf<UByte>(); if (optRecv6 != null) optRecv6.let({ b -> b.derefMut() }) else optDefault6 }
+    val buf =
+        run {
+            val optRecv6 = bufs.find({ b -> !b.deref().isEmpty() })
+            val optDefault6 = mutableListOf<UByte>()
+            if (optRecv6 != null) optRecv6.let({ b -> b.derefMut() }) else optDefault6
+        }
     return read(buf)
 }
 
@@ -1004,7 +1060,9 @@ public fun <R : Read<R>> defaultReadExact(thisRef: R, buf: MutableList<UByte>): 
         run {
             val matchVal = thisRef.read(buf1)
             when {
-                matchVal is RustResult.Ok && matchVal.okValue() == 0 -> { break }
+                matchVal is RustResult.Ok && matchVal.okValue() == 0 -> {
+                    break
+                }
                 matchVal is RustResult.Ok -> {
                     val n = matchVal.okValue()
                     buf1 = buf1.subList(n, buf1.size)
@@ -1026,7 +1084,11 @@ public fun <R : Read<R>> defaultReadExact(thisRef: R, buf: MutableList<UByte>): 
 }
 
 public fun defaultReadBuf(read: (MutableList<UByte>) -> Result<Int>, cursor: BorrowedCursor<UByte>): Result<Unit> {
-    val n = when (val tryResult = read(cursor.ensureInit(defaultTFn = { 0u.toUByte() }))) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    val n =
+        when (val tryResult = read(cursor.ensureInit(defaultTFn = { 0u.toUByte() }))) {
+            is RustResult.Ok -> tryResult.okValue()
+            is RustResult.Err -> return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
     cursor.advanceChecked(n)
     return RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
@@ -1038,7 +1100,9 @@ public fun <R : Read<R>> defaultReadBufExact(thisRef: R, cursor: BorrowedCursor<
             val matchVal = thisRef.readBuf(cursor.reborrow())
             when {
                 matchVal is RustResult.Ok -> {}
-                matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> { continue }
+                matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> {
+                    continue
+                }
                 matchVal is RustResult.Err -> {
                     val e = matchVal.errValue()
                     return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
@@ -1066,121 +1130,360 @@ public interface FromEndianBytes<T> {
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromUByte(r: ImplI): Result<UByte> {
-    return RustResult.Ok<UByte, io.github.kotlinmania.rustlang.core.io.error.Error>((when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<UByte, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) })[0])
+    return RustResult.Ok<UByte, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        (
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<UByte, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
+        )[0],
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromUByte(r: ImplI): Result<UByte> {
-    return RustResult.Ok<UByte, io.github.kotlinmania.rustlang.core.io.error.Error>((when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<UByte, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) })[0])
+    return RustResult.Ok<UByte, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        (
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<UByte, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
+        )[0],
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromUShort(r: ImplI): Result<UShort> {
-    return RustResult.Ok<UShort, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp7 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<UShort, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp7[1].toInt() shl 8) or bytesTmp7[0].toInt()).toUShort() })
+    return RustResult.Ok<UShort, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp7 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<UShort, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp7[1].toInt() shl 8) or bytesTmp7[0].toInt()).toUShort()
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromUShort(r: ImplI): Result<UShort> {
-    return RustResult.Ok<UShort, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp8 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<UShort, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp8[0].toInt() shl 8) or bytesTmp8[1].toInt()).toUShort() })
+    return RustResult.Ok<UShort, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp8 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<UShort, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp8[0].toInt() shl 8) or bytesTmp8[1].toInt()).toUShort()
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromUInt(r: ImplI): Result<UInt> {
-    return RustResult.Ok<UInt, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp9 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<UInt, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp9[3].toUInt() shl 24) or (bytesTmp9[2].toUInt() shl 16) or (bytesTmp9[1].toUInt() shl 8) or bytesTmp9[0].toUInt()) })
+    return RustResult.Ok<UInt, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp9 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<UInt, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp9[3].toUInt() shl 24) or (bytesTmp9[2].toUInt() shl 16) or (bytesTmp9[1].toUInt() shl 8) or bytesTmp9[0].toUInt())
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromUInt(r: ImplI): Result<UInt> {
-    return RustResult.Ok<UInt, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp10 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<UInt, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp10[0].toUInt() shl 24) or (bytesTmp10[1].toUInt() shl 16) or (bytesTmp10[2].toUInt() shl 8) or bytesTmp10[3].toUInt()) })
+    return RustResult.Ok<UInt, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp10 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<UInt, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp10[0].toUInt() shl 24) or (bytesTmp10[1].toUInt() shl 16) or (bytesTmp10[2].toUInt() shl 8) or bytesTmp10[3].toUInt())
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromULong(r: ImplI): Result<ULong> {
-    return RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp11 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp11[7].toULong() shl 56) or (bytesTmp11[6].toULong() shl 48) or (bytesTmp11[5].toULong() shl 40) or (bytesTmp11[4].toULong() shl 32) or (bytesTmp11[3].toULong() shl 24) or (bytesTmp11[2].toULong() shl 16) or (bytesTmp11[1].toULong() shl 8) or bytesTmp11[0].toULong()) })
+    return RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp11 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp11[7].toULong() shl 56) or (bytesTmp11[6].toULong() shl 48) or (bytesTmp11[5].toULong() shl 40) or (bytesTmp11[4].toULong() shl 32) or (bytesTmp11[3].toULong() shl 24) or (bytesTmp11[2].toULong() shl 16) or (bytesTmp11[1].toULong() shl 8) or bytesTmp11[0].toULong())
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromULong(r: ImplI): Result<ULong> {
-    return RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp12 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp12[0].toULong() shl 56) or (bytesTmp12[1].toULong() shl 48) or (bytesTmp12[2].toULong() shl 40) or (bytesTmp12[3].toULong() shl 32) or (bytesTmp12[4].toULong() shl 24) or (bytesTmp12[5].toULong() shl 16) or (bytesTmp12[6].toULong() shl 8) or bytesTmp12[7].toULong()) })
+    return RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp12 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp12[0].toULong() shl 56) or (bytesTmp12[1].toULong() shl 48) or (bytesTmp12[2].toULong() shl 40) or (bytesTmp12[3].toULong() shl 32) or (bytesTmp12[4].toULong() shl 24) or (bytesTmp12[5].toULong() shl 16) or (bytesTmp12[6].toULong() shl 8) or bytesTmp12[7].toULong())
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromU128(r: ImplI): Result<U128> {
-    return RustResult.Ok<U128, io.github.kotlinmania.rustlang.core.io.error.Error>(U128.fromLeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<U128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<U128, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        U128.fromLeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<U128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromU128(r: ImplI): Result<U128> {
-    return RustResult.Ok<U128, io.github.kotlinmania.rustlang.core.io.error.Error>(U128.fromBeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<U128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<U128, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        U128.fromBeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<U128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromInt(r: ImplI): Result<Int> {
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp13 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp13[3].toInt() shl 24) or (bytesTmp13[2].toInt() shl 16) or (bytesTmp13[1].toInt() shl 8) or bytesTmp13[0].toInt()) })
+    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp13 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp13[3].toInt() shl 24) or (bytesTmp13[2].toInt() shl 16) or (bytesTmp13[1].toInt() shl 8) or bytesTmp13[0].toInt())
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromInt(r: ImplI): Result<Int> {
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp14 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; val offTmp14 = bytesTmp14.size - 4; ((bytesTmp14[offTmp14].toInt() shl 24) or (bytesTmp14[offTmp14 + 1].toInt() shl 16) or (bytesTmp14[offTmp14 + 2].toInt() shl 8) or bytesTmp14[offTmp14 + 3].toInt()) })
+    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp14 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            val offTmp14 = bytesTmp14.size - 4
+            ((bytesTmp14[offTmp14].toInt() shl 24) or (bytesTmp14[offTmp14 + 1].toInt() shl 16) or (bytesTmp14[offTmp14 + 2].toInt() shl 8) or bytesTmp14[offTmp14 + 3].toInt())
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromByte(r: ImplI): Result<Byte> {
-    return RustResult.Ok<Byte, io.github.kotlinmania.rustlang.core.io.error.Error>((when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Byte, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) })[0].toByte())
+    return RustResult.Ok<Byte, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        (
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Byte, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
+        )[0].toByte(),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromByte(r: ImplI): Result<Byte> {
-    return RustResult.Ok<Byte, io.github.kotlinmania.rustlang.core.io.error.Error>((when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Byte, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) })[0].toByte())
+    return RustResult.Ok<Byte, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        (
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Byte, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
+        )[0].toByte(),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromShort(r: ImplI): Result<Short> {
-    return RustResult.Ok<Short, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp15 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Short, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp15[1].toInt() shl 8) or bytesTmp15[0].toInt()).toShort() })
+    return RustResult.Ok<Short, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp15 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<Short, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp15[1].toInt() shl 8) or bytesTmp15[0].toInt()).toShort()
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromShort(r: ImplI): Result<Short> {
-    return RustResult.Ok<Short, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp16 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Short, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp16[0].toInt() shl 8) or bytesTmp16[1].toInt()).toShort() })
+    return RustResult.Ok<Short, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp16 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<Short, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp16[0].toInt() shl 8) or bytesTmp16[1].toInt()).toShort()
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromIntFromEndianBytes(r: ImplI): Result<Int> {
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp17 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp17[3].toInt() shl 24) or (bytesTmp17[2].toInt() shl 16) or (bytesTmp17[1].toInt() shl 8) or bytesTmp17[0].toInt()) })
+    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp17 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp17[3].toInt() shl 24) or (bytesTmp17[2].toInt() shl 16) or (bytesTmp17[1].toInt() shl 8) or bytesTmp17[0].toInt())
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromIntFromEndianBytes(r: ImplI): Result<Int> {
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp18 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp18[0].toInt() shl 24) or (bytesTmp18[1].toInt() shl 16) or (bytesTmp18[2].toInt() shl 8) or bytesTmp18[3].toInt()) })
+    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp18 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp18[0].toInt() shl 24) or (bytesTmp18[1].toInt() shl 16) or (bytesTmp18[2].toInt() shl 8) or bytesTmp18[3].toInt())
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromLong(r: ImplI): Result<Long> {
-    return RustResult.Ok<Long, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp19 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Long, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp19[7].toLong() shl 56) or (bytesTmp19[6].toLong() shl 48) or (bytesTmp19[5].toLong() shl 40) or (bytesTmp19[4].toLong() shl 32) or (bytesTmp19[3].toLong() shl 24) or (bytesTmp19[2].toLong() shl 16) or (bytesTmp19[1].toLong() shl 8) or bytesTmp19[0].toLong()) })
+    return RustResult.Ok<Long, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp19 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<Long, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp19[7].toLong() shl 56) or (bytesTmp19[6].toLong() shl 48) or (bytesTmp19[5].toLong() shl 40) or (bytesTmp19[4].toLong() shl 32) or (bytesTmp19[3].toLong() shl 24) or (bytesTmp19[2].toLong() shl 16) or (bytesTmp19[1].toLong() shl 8) or bytesTmp19[0].toLong())
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromLong(r: ImplI): Result<Long> {
-    return RustResult.Ok<Long, io.github.kotlinmania.rustlang.core.io.error.Error>(run { val bytesTmp20 = when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Long, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }; ((bytesTmp20[0].toLong() shl 56) or (bytesTmp20[1].toLong() shl 48) or (bytesTmp20[2].toLong() shl 40) or (bytesTmp20[3].toLong() shl 32) or (bytesTmp20[4].toLong() shl 24) or (bytesTmp20[5].toLong() shl 16) or (bytesTmp20[6].toLong() shl 8) or bytesTmp20[7].toLong()) })
+    return RustResult.Ok<Long, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        run {
+            val bytesTmp20 =
+                when (val tryResult = r.readArray()) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<Long, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            ((bytesTmp20[0].toLong() shl 56) or (bytesTmp20[1].toLong() shl 48) or (bytesTmp20[2].toLong() shl 40) or (bytesTmp20[3].toLong() shl 32) or (bytesTmp20[4].toLong() shl 24) or (bytesTmp20[5].toLong() shl 16) or (bytesTmp20[6].toLong() shl 8) or bytesTmp20[7].toLong())
+        },
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromI128(r: ImplI): Result<I128> {
-    return RustResult.Ok<I128, io.github.kotlinmania.rustlang.core.io.error.Error>(I128.fromLeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<I128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<I128, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        I128.fromLeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<I128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromI128(r: ImplI): Result<I128> {
-    return RustResult.Ok<I128, io.github.kotlinmania.rustlang.core.io.error.Error>(I128.fromBeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<I128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<I128, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        I128.fromBeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<I128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromF16(r: ImplI): Result<F16> {
-    return RustResult.Ok<F16, io.github.kotlinmania.rustlang.core.io.error.Error>(F16.fromLeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<F16, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<F16, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        F16.fromLeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<F16, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromF16(r: ImplI): Result<F16> {
-    return RustResult.Ok<F16, io.github.kotlinmania.rustlang.core.io.error.Error>(F16.fromBeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<F16, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<F16, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        F16.fromBeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<F16, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromFloat(r: ImplI): Result<Float> {
-    return RustResult.Ok<Float, io.github.kotlinmania.rustlang.core.io.error.Error>(f32FromLeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Float, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<Float, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        f32FromLeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Float, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromFloat(r: ImplI): Result<Float> {
-    return RustResult.Ok<Float, io.github.kotlinmania.rustlang.core.io.error.Error>(f32FromBeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Float, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<Float, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        f32FromBeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Float, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromDouble(r: ImplI): Result<Double> {
-    return RustResult.Ok<Double, io.github.kotlinmania.rustlang.core.io.error.Error>(f64FromLeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Double, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<Double, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        f64FromLeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Double, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromDouble(r: ImplI): Result<Double> {
-    return RustResult.Ok<Double, io.github.kotlinmania.rustlang.core.io.error.Error>(f64FromBeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Double, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<Double, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        f64FromBeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Double, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromF128(r: ImplI): Result<F128> {
-    return RustResult.Ok<F128, io.github.kotlinmania.rustlang.core.io.error.Error>(F128.fromLeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<F128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<F128, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        F128.fromLeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<F128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }
 
 public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromF128(r: ImplI): Result<F128> {
-    return RustResult.Ok<F128, io.github.kotlinmania.rustlang.core.io.error.Error>(F128.fromBeBytes(when (val tryResult = r.readArray()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<F128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }))
+    return RustResult.Ok<F128, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        F128.fromBeBytes(
+            when (val tryResult = r.readArray()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<F128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
 }

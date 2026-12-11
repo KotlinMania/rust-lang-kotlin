@@ -62,21 +62,31 @@ public fun <T> once(value: T): Once<T> = Once(inner = ArrayDeque(listOfNotNull(v
  */
 public open class Once<T>(
     public var inner: ArrayDeque<T>,
-) : Iterator<Once<T>, T>, DoubleEndedIterator<Once<T>, T>, ExactSizeIterator<Once<T>, T>, TrustedLen, FusedIterator, Iterable<T> {
-    override fun iterator(): kotlin.collections.Iterator<T> = object : AbstractIterator<T>() {
-        override fun computeNext() {
-            when (val v = this@Once.next()) {
-                null -> done()
-                else -> setNext(v)
+) : Iterator<Once<T>, T>,
+    DoubleEndedIterator<Once<T>, T>,
+    ExactSizeIterator<Once<T>, T>,
+    TrustedLen,
+    FusedIterator,
+    Iterable<T> {
+    override fun iterator(): kotlin.collections.Iterator<T> =
+        object : AbstractIterator<T>() {
+            override fun computeNext() {
+                when (val v = this@Once.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
     public open fun clone(): Once<T> = Once(inner)
 
     public override fun next(): T? = this.inner.removeFirstOrNull()
 
-    public override fun sizeHint(): Pair<Int, Int?> = run { val n = this.inner.size; Pair(n, n) }
+    public override fun sizeHint(): Pair<Int, Int?> =
+        run {
+            val n = this.inner.size
+            Pair(n, n)
+        }
 
     public override fun nextBack(): T? = this.inner.removeLastOrNull()
 

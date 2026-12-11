@@ -263,13 +263,16 @@ class RustKernelCoreSliceStrCellCharTest {
             nums.rotateRight(2) // [1,2,3,4,5,6]
             assertEquals(listOf(1, 2, 3, 4, 5, 6), nums.toList())
 
-            assertEquals(Result.Ok(3), nums.asSliceRef().binarySearchBy { x ->
-                when {
-                    x < 4 -> Ordering.Less
-                    x > 4 -> Ordering.Greater
-                    else -> Ordering.Equal
-                }
-            })
+            assertEquals(
+                Result.Ok(3),
+                nums.asSliceRef().binarySearchBy { x ->
+                    when {
+                        x < 4 -> Ordering.Less
+                        x > 4 -> Ordering.Greater
+                        else -> Ordering.Equal
+                    }
+                },
+            )
             assertEquals(3, nums.asSliceRef().partitionPoint { it < 4 })
 
             // Overlapping copyWithin forward & backward
@@ -310,13 +313,14 @@ class RustKernelCoreSliceStrCellCharTest {
             val rawMut = sliceFromRawPartsMut(nums.asMutPtr(), nums.len, PrimitiveLayouts.I32)
             assertTrue(rawView.eqSlice(rawMut.asSliceRef()))
             assertEquals(Ordering.Equal, rawView.cmpSlice(rawMut.asSliceRef()))
-            val chars = frame.allocSlice(PrimitiveLayouts.RUST_CHAR, 3) { idx ->
-                when (idx) {
-                    0 -> RustChar('a'.code.toUInt())
-                    1 -> RustChar(0x1F600u)
-                    else -> RustChar.MAX
+            val chars =
+                frame.allocSlice(PrimitiveLayouts.RUST_CHAR, 3) { idx ->
+                    when (idx) {
+                        0 -> RustChar('a'.code.toUInt())
+                        1 -> RustChar(0x1F600u)
+                        else -> RustChar.MAX
+                    }
                 }
-            }
             assertTrue(RustChar(0x1F600u).sliceContainsRustChar(chars.asSliceRef()))
             assertFalse(RustChar('z'.code.toUInt()).sliceContainsRustChar(chars.asSliceRef()))
 
@@ -329,7 +333,13 @@ class RustKernelCoreSliceStrCellCharTest {
 
             // alignTo / alignToMut: 16-byte aligned buffer sliced at +1 => 3 prefix, 2 aligned U32, 1 suffix
             val alignedRaw = frame.allocRaw(16L, 16L)
-            val unalignedBytes = sliceFromRawPartsMut(io.github.kotlinmania.rustlang.core.ptr.MutPtr(alignedRaw.rawAddress + 1L), 12, PrimitiveLayouts.U8)
+            val unalignedBytes =
+                sliceFromRawPartsMut(
+                    io.github.kotlinmania.rustlang.core.ptr
+                        .MutPtr(alignedRaw.rawAddress + 1L),
+                    12,
+                    PrimitiveLayouts.U8,
+                )
             for (i in 0 until 12) unalignedBytes[i] = i.toUByte()
             val (pref, mid, suff) = unalignedBytes.asSliceRef().alignTo(PrimitiveLayouts.U32)
             assertEquals(3, pref.len)
@@ -355,7 +365,14 @@ class RustKernelCoreSliceStrCellCharTest {
                 c[0] = c[0] * 10
             }
             assertEquals(listOf(10, 2, 3, 40, 5, 6, 770), chunkSrc.toList())
-            assertEquals(listOf(10, 2, 3), chunkSrc.asSliceRef().windows(3).next()?.toList())
+            assertEquals(
+                listOf(10, 2, 3),
+                chunkSrc
+                    .asSliceRef()
+                    .windows(3)
+                    .next()
+                    ?.toList(),
+            )
         }
     }
 
@@ -388,13 +405,14 @@ class RustKernelCoreSliceStrCellCharTest {
             assertTrue(mixedStr.isCharBoundary(11))
 
             val forwardScalars = mixedStr.chars().toList()
-            val expectedScalars = listOf(
-                RustChar('a'.code.toUInt()),
-                RustChar(0xE9u),
-                RustChar(0x20ACu),
-                RustChar(0x1F600u),
-                RustChar('z'.code.toUInt()),
-            )
+            val expectedScalars =
+                listOf(
+                    RustChar('a'.code.toUInt()),
+                    RustChar(0xE9u),
+                    RustChar(0x20ACu),
+                    RustChar(0x1F600u),
+                    RustChar('z'.code.toUInt()),
+                )
             assertEquals(expectedScalars, forwardScalars)
             assertEquals(expectedScalars, mixedKotlin.rustScalars().toList())
 
@@ -545,14 +563,16 @@ class RustKernelCoreSliceStrCellCharTest {
             assertEquals(v2, once.take())
             assertFalse(once.isInitialized())
             var initCalls = 0
-            val r1 = once.getOrInit {
-                initCalls += 1
-                v1
-            }
-            val r2 = once.getOrInit {
-                initCalls += 1
-                v2
-            }
+            val r1 =
+                once.getOrInit {
+                    initCalls += 1
+                    v1
+                }
+            val r2 =
+                once.getOrInit {
+                    initCalls += 1
+                    v2
+                }
             assertEquals(1, initCalls)
             assertEquals(v1, r1.read())
             assertEquals(v1, r2.read())

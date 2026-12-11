@@ -36,17 +36,21 @@ public fun <Item, Output, I, R> GenericShunt<I, R>.sizeHint(): Pair<Int, Int?> w
     }
 
 public fun <Item, Output, Residual, I, R, B, T> GenericShunt<I, R>.tryFold(init: B, f: (B, Output) -> T, branchTFn: (T) -> ControlFlow<Residual, B>, fromOutputTFn: (B) -> T, fromResidualTFn: (Residual) -> T): T where I : Iterator<I, Item>, T : Try<T, B, Residual>, Item : Try<Item, Output, R> =
-    this.iter.tryFold(init, { acc, x -> when (val matchVal = x.branch()) {
-        is ControlFlow.Continue -> {
-            val x1 = matchVal.cfContinueValue()
-            ControlFlow.fromTry(f(acc, x1), branchTFn, fromResidualTFn)
-        }
-        is ControlFlow.Break -> {
-            val r = matchVal.cfBreakValue()
-            this.residual = r
-            ControlFlow.Break(fromOutputTFn(acc))
-        }
-    } }, { wArg0: B -> ControlFlow.fromOutput<T, B>(wArg0) }, { wArg0: ControlFlow<T, Nothing> -> ControlFlow.fromResidual<T, B>(wArg0) }).intoTry(fromOutputTFn)
+    this.iter
+        .tryFold(init, { acc, x ->
+            when (val matchVal = x.branch()) {
+                is ControlFlow.Continue -> {
+                    val x1 = matchVal.cfContinueValue()
+                    ControlFlow.fromTry(f(acc, x1), branchTFn, fromResidualTFn)
+                }
+                is ControlFlow.Break -> {
+                    val r = matchVal.cfBreakValue()
+                    this.residual = r
+                    ControlFlow.Break(fromOutputTFn(acc))
+                }
+            }
+        }, { wArg0: B -> ControlFlow.fromOutput<T, B>(wArg0) }, { wArg0: ControlFlow<T, Nothing> -> ControlFlow.fromResidual<T, B>(wArg0) })
+        .intoTry(fromOutputTFn)
 
 public fun <Item, Output, I, R, Aaa> GenericShunt<I, R>.fold(init: Aaa, fold: (Aaa, Output) -> Aaa): Aaa where I : Iterator<I, Item>, Item : Try<Item, Output, R> = this.tryFold(init, NeverShortCircuit.wrapMut2(fold), { wArg0 -> wArg0.branch() }, { wArg0: Aaa -> NeverShortCircuit.fromOutput(wArg0) }, { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<Aaa>(wArg0) }).value
 

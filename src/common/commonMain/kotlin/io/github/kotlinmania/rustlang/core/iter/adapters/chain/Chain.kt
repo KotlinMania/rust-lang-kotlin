@@ -107,7 +107,11 @@ public fun <Item, Residual, A, B, Acc, R> Chain<A, B>.tryFold(acc: Acc, f: (Acc,
         null -> {}
         else -> {
             val a = matchVal
-            acc1 = when (val tryBranch = a.tryFold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            acc1 =
+                when (val tryBranch = a.tryFold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
             this.a = null
         }
     }
@@ -115,7 +119,11 @@ public fun <Item, Residual, A, B, Acc, R> Chain<A, B>.tryFold(acc: Acc, f: (Acc,
         null -> {}
         else -> {
             val b = matchVal1
-            acc1 = when (val tryBranch = b.tryFold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            acc1 =
+                when (val tryBranch = b.tryFold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
             // we don't fuse the second iterator
         }
     }
@@ -147,15 +155,19 @@ public fun <Item, A, B> Chain<A, B>.advanceBy(n: Int): Result<Unit, NonZero<Int,
         null -> {}
         else -> {
             val a = matchVal
-            n1 = run {
-                val matchVal1 = a.advanceBy(n1)
-                when (matchVal1) { is Result.Ok<*, *> -> {
-                    return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-                }; is Result.Err<*, *> -> {
-                    val k = matchVal1.errValue()
-                    k.get()
-                } }
-            }
+            n1 =
+                run {
+                    val matchVal1 = a.advanceBy(n1)
+                    when (matchVal1) {
+                        is Result.Ok<*, *> -> {
+                            return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+                        }
+                        is Result.Err<*, *> -> {
+                            val k = matchVal1.errValue()
+                            k.get()
+                        }
+                    }
+                }
             this.a = null
         }
     }
@@ -167,7 +179,11 @@ public fun <Item, A, B> Chain<A, B>.advanceBy(n: Int): Result<Unit, NonZero<Int,
             // we don't fuse the second iterator
         }
     }
-    return run { val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n1); val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1 }
+    return run {
+        val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n1)
+        val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1
+    }
 }
 
 public fun <Item, A, B> Chain<A, B>.nth(n: Int): Item? where A : Iterator<A, Item>, B : Iterator<B, Item> {
@@ -176,21 +192,25 @@ public fun <Item, A, B> Chain<A, B>.nth(n: Int): Item? where A : Iterator<A, Ite
         null -> {}
         else -> {
             val a = matchVal
-            n1 = run {
-                val matchVal1 = a.advanceBy(n1)
-                when (matchVal1) { is Result.Ok<*, *> -> {
-                    when (val matchVal2 = a.next()) {
-                        null -> 0
-                        else -> {
-                            val x = matchVal2
-                            return x
+            n1 =
+                run {
+                    val matchVal1 = a.advanceBy(n1)
+                    when (matchVal1) {
+                        is Result.Ok<*, *> -> {
+                            when (val matchVal2 = a.next()) {
+                                null -> 0
+                                else -> {
+                                    val x = matchVal2
+                                    return x
+                                }
+                            }
+                        }
+                        is Result.Err<*, *> -> {
+                            val k = matchVal1.errValue()
+                            k.get()
                         }
                     }
-                }; is Result.Err<*, *> -> {
-                    val k = matchVal1.errValue()
-                    k.get()
-                } }
-            }
+                }
             this.a = null
         }
     }
@@ -261,15 +281,19 @@ public fun <Item, A, B> Chain<A, B>.advanceBackBy(n: Int): Result<Unit, NonZero<
         null -> {}
         else -> {
             val b = matchVal
-            n1 = run {
-                val matchVal1 = b.advanceBackBy(n1)
-                when (matchVal1) { is Result.Ok<*, *> -> {
-                    return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-                }; is Result.Err<*, *> -> {
-                    val k = matchVal1.errValue()
-                    k.get()
-                } }
-            }
+            n1 =
+                run {
+                    val matchVal1 = b.advanceBackBy(n1)
+                    when (matchVal1) {
+                        is Result.Ok<*, *> -> {
+                            return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+                        }
+                        is Result.Err<*, *> -> {
+                            val k = matchVal1.errValue()
+                            k.get()
+                        }
+                    }
+                }
             this.b = null
         }
     }
@@ -281,7 +305,11 @@ public fun <Item, A, B> Chain<A, B>.advanceBackBy(n: Int): Result<Unit, NonZero<
             // we don't fuse the second iterator
         }
     }
-    return run { val optRecv4 = NonZero.new<NonZeroUsizeInner, Int>(n1); val optDefault4 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv4 != null) optRecv4.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault4 }
+    return run {
+        val optRecv4 = NonZero.new<NonZeroUsizeInner, Int>(n1)
+        val optDefault4 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        if (optRecv4 != null) optRecv4.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault4
+    }
 }
 
 public fun <Item, A, B> Chain<A, B>.nthBack(n: Int): Item? where A : DoubleEndedIterator<A, Item>, B : DoubleEndedIterator<B, Item> {
@@ -290,21 +318,25 @@ public fun <Item, A, B> Chain<A, B>.nthBack(n: Int): Item? where A : DoubleEnded
         null -> {}
         else -> {
             val b = matchVal
-            n1 = run {
-                val matchVal1 = b.advanceBackBy(n1)
-                when (matchVal1) { is Result.Ok<*, *> -> {
-                    when (val matchVal2 = b.nextBack()) {
-                        null -> 0
-                        else -> {
-                            val x = matchVal2
-                            return x
+            n1 =
+                run {
+                    val matchVal1 = b.advanceBackBy(n1)
+                    when (matchVal1) {
+                        is Result.Ok<*, *> -> {
+                            when (val matchVal2 = b.nextBack()) {
+                                null -> 0
+                                else -> {
+                                    val x = matchVal2
+                                    return x
+                                }
+                            }
+                        }
+                        is Result.Err<*, *> -> {
+                            val k = matchVal1.errValue()
+                            k.get()
                         }
                     }
-                }; is Result.Err<*, *> -> {
-                    val k = matchVal1.errValue()
-                    k.get()
-                } }
-            }
+                }
             this.b = null
         }
     }
@@ -321,7 +353,11 @@ public fun <Item, Residual, A, B, Acc, R> Chain<A, B>.tryRfold(acc: Acc, f: (Acc
         null -> {}
         else -> {
             val b = matchVal
-            acc1 = when (val tryBranch = b.tryRfold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            acc1 =
+                when (val tryBranch = b.tryRfold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
             this.b = null
         }
     }
@@ -329,7 +365,11 @@ public fun <Item, Residual, A, B, Acc, R> Chain<A, B>.tryRfold(acc: Acc, f: (Acc
         null -> {}
         else -> {
             val a = matchVal1
-            acc1 = when (val tryBranch = a.tryRfold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            acc1 =
+                when (val tryBranch = a.tryRfold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
             // we don't fuse the second iterator
         }
     }

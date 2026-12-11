@@ -150,29 +150,40 @@ public fun <Item, I> Skip<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZer
     val remainder =
         run {
             val matchVal = this.iter.advanceBy(skipAndAdvance)
-            when (matchVal) { is Result.Ok<*, *> -> {
-                0
-            }; is Result.Err<*, *> -> {
-                val n2 = matchVal.errValue()
-                n2.get()
-            } }
+            when (matchVal) {
+                is Result.Ok<*, *> -> {
+                    0
+                }
+                is Result.Err<*, *> -> {
+                    val n2 = matchVal.errValue()
+                    n2.get()
+                }
+            }
         }
     val advancedInner = skipAndAdvance - remainder
     n1 -= advancedInner.saturatingSub(skipInner)
     this.n = this.n.saturatingSub(advancedInner)
     // skipAndAdvance may have saturated
     if (unlikely(remainder == 0 && n1 > 0)) {
-        n1 = run {
-            val matchVal1 = this.iter.advanceBy(n1)
-            when (matchVal1) { is Result.Ok<*, *> -> {
-                0
-            }; is Result.Err<*, *> -> {
-                val n3 = matchVal1.errValue()
-                n3.get()
-            } }
-        }
+        n1 =
+            run {
+                val matchVal1 = this.iter.advanceBy(n1)
+                when (matchVal1) {
+                    is Result.Ok<*, *> -> {
+                        0
+                    }
+                    is Result.Err<*, *> -> {
+                        val n3 = matchVal1.errValue()
+                        n3.get()
+                    }
+                }
+            }
     }
-    return run { val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n1); val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0 }
+    return run {
+        val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n1)
+        val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0
+    }
 }
 
 public fun <Item, I> Skip<I>.iteratorGetUnchecked(idx: Int, mayHaveSideEffectSkipVal: Boolean = false): Item where I : Iterator<I, Item> {
@@ -296,7 +307,11 @@ public fun <Item, I> Skip<I>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, No
     val min = min(this.len(), n)
     val rem = this.iter.advanceBackBy(min)
     check(rem.isOk()) { "ExactSizeIterator contract violation" }
-    return run { val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n - min); val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1 }
+    return run {
+        val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n - min)
+        val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1
+    }
 }
 
 public class SkipDoubleEndedIteratorAdapter<Item, I>(

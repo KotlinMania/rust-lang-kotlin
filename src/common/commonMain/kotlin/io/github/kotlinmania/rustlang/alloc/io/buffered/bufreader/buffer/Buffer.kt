@@ -78,7 +78,14 @@ public open class Buffer internal constructor(
      * `visitor` and return true. If there are not enough bytes available, return false.
      */
     public open fun consumeWith(amt: Int, visitor: (List<UByte>) -> Unit): Boolean =
-        when (val matchVal = run { val rRecv = this.buffer(); val rRng = 0 until amt; if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null }) {
+        when (
+            val matchVal =
+                run {
+                    val rRecv = this.buffer()
+                    val rRng = 0 until amt
+                    if (rRng.first >= 0 && rRng.last + 1 <= rRecv.size && rRng.first <= rRng.last + 1) rRecv.subList(rRng.first, rRng.last + 1) else null
+                }
+        ) {
             null -> {
                 false
             }
@@ -106,7 +113,10 @@ public open class Buffer internal constructor(
             // no part will become uninitialized.
             buf.setInit()
         }
-        when (val tryResult = reader.readBuf(buf.unfilled())) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        when (val tryResult = reader.readBuf(buf.unfilled())) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
         this.filled += buf.len()
         this.initialized = buf.isInit()
         return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.len())
@@ -116,7 +126,17 @@ public open class Buffer internal constructor(
      * Remove bytes that have already been read from the buffer.
      */
     public open fun backshift() {
-        this.buf.copyWithin(run { val rStart: Int = this.pos; val rEnd: Int = this.filled; object : RangeBounds<Int> { override fun startBound(): Bound<Int> = Bound.Included(rStart); override fun endBound(): Bound<Int> = Bound.Excluded(rEnd) } }, 0)
+        this.buf.copyWithin(
+            run {
+                val rStart: Int = this.pos
+                val rEnd: Int = this.filled
+                object : RangeBounds<Int> {
+                    override fun startBound(): Bound<Int> = Bound.Included(rStart)
+                    override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+                }
+            },
+            0,
+        )
         this.filled -= this.pos
         this.pos = 0
     }
@@ -139,7 +159,10 @@ public open class Buffer internal constructor(
             this.pos = 0
             this.filled = buf.len()
             this.initialized = buf.isInit()
-            when (val tryResult = result) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+            when (val tryResult = result) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
         }
         return Result.Ok<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(this.buffer())
     }
@@ -150,12 +173,13 @@ public open class Buffer internal constructor(
             pos: Int,
             filled: Int,
             initialized: Boolean,
-        ): Buffer = Buffer(
-            bufCtorArg = buf,
-            pos = pos,
-            filled = filled,
-            initialized = initialized,
-        )
+        ): Buffer =
+            Buffer(
+                bufCtorArg = buf,
+                pos = pos,
+                filled = filled,
+                initialized = initialized,
+            )
 
         public fun withCapacity(capacity: Int): Buffer {
             val buf = Box.newUninitSlice<UByte>(capacity, PrimitiveLayouts.U8).deref().toMutableList()
@@ -165,12 +189,15 @@ public open class Buffer internal constructor(
         public fun tryWithCapacity(capacity: Int): io.github.kotlinmania.rustlang.core.io.error.Result<Buffer> =
             run {
                 val matchVal = Box.tryNewUninitSlice<UByte>(capacity, PrimitiveLayouts.U8).map { boxSlice -> boxSlice.deref().toMutableList() }
-                when (matchVal) { is Result.Ok -> {
-                    val buf = matchVal.okValue()
-                    Result.Ok<Buffer, io.github.kotlinmania.rustlang.core.io.error.Error>(Buffer(buf = buf, pos = 0, filled = 0, initialized = false))
-                }; is Result.Err -> {
-                    Result.Err<Buffer, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.fromStaticMessage(SimpleMessage(kind = ErrorKind.OutOfMemory, message = "failed to allocate read buffer")))
-                } }
+                when (matchVal) {
+                    is Result.Ok -> {
+                        val buf = matchVal.okValue()
+                        Result.Ok<Buffer, io.github.kotlinmania.rustlang.core.io.error.Error>(Buffer(buf = buf, pos = 0, filled = 0, initialized = false))
+                    }
+                    is Result.Err -> {
+                        Result.Err<Buffer, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.fromStaticMessage(SimpleMessage(kind = ErrorKind.OutOfMemory, message = "failed to allocate read buffer")))
+                    }
+                }
             }
     }
 }

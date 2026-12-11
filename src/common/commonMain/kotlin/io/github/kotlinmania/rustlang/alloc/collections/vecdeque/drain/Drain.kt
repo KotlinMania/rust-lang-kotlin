@@ -42,20 +42,22 @@ public open class Drain<T, A : Allocator> internal constructor(
     public var remaining: Int,
     // Needed to make Drain covariant over T
     public var marker: PhantomData<T>,
-) : Iterable<T>, AutoCloseable {
+) : Iterable<T>,
+    AutoCloseable {
     // We can't just use a VecDeque<T, A>, as that would make Drain invariant over T
     // and we want it to be covariant instead
     public var deque: NonNull = dequeCtorArg
         internal set
 
-    override fun iterator(): Iterator<T> = object : AbstractIterator<T>() {
-        override fun computeNext() {
-            when (val v = this@Drain.next()) {
-                null -> done()
-                else -> setNext(v)
+    override fun iterator(): Iterator<T> =
+        object : AbstractIterator<T>() {
+            override fun computeNext() {
+                when (val v = this@Drain.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
     override fun close() {
         this.drop()
@@ -66,11 +68,29 @@ public open class Drain<T, A : Allocator> internal constructor(
     public open fun asSlices(): Pair<MutPtr, MutPtr> {
         val deque = this.dequeRef
         val logicalRemainingRange = Range(start = this.idx, end = this.idx + this.remaining)
-        val (aRange, bRange) = deque.sliceRanges((logicalRemainingRange.clone()).let { rbRange0 -> object : RangeBounds<Int> { override fun startBound(): Bound<Int> = Bound.Included(rbRange0.start); override fun endBound(): Bound<Int> = Bound.Excluded(rbRange0.end) } }, logicalRemainingRange.end)
+        val (aRange, bRange) =
+            deque.sliceRanges(
+                (logicalRemainingRange.clone()).let { rbRange0 ->
+                    object : RangeBounds<Int> {
+                        override fun startBound(): Bound<Int> = Bound.Included(rbRange0.start)
+                        override fun endBound(): Bound<Int> = Bound.Excluded(rbRange0.end)
+                    }
+                },
+                logicalRemainingRange.end,
+            )
         return Pair(deque.bufferRange(aRange), deque.bufferRange(bRange))
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugTuple(f, "Drain").field(this.drainLen).field(this.idx).field(this.tailLen).field(this.remaining).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugTuple(f, "Drain")
+                .field(this.drainLen)
+                .field(this.idx)
+                .field(this.tailLen)
+                .field(this.remaining)
+                .finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public open fun drop() {
         open class DropGuard<T, A : Allocator>(

@@ -33,20 +33,23 @@ import io.github.kotlinmania.rustlang.core.str.len
 public open class ArrayChunks<I : Iterator<I, Item>, Item> internal constructor(
     public var iter: I,
     remainderCtorArg: IntoIter<Item>?,
-) : Iterator<ArrayChunks<I, Item>, List<Item>>, SpecFold<ArrayChunks<I, Item>, List<Item>>, Iterable<List<Item>> {
+) : Iterator<ArrayChunks<I, Item>, List<Item>>,
+    SpecFold<ArrayChunks<I, Item>, List<Item>>,
+    Iterable<List<Item>> {
     public var remainder: IntoIter<Item>? = remainderCtorArg
         internal set
 
     public val n: Int = 0
 
-    override fun iterator(): kotlin.collections.Iterator<List<Item>> = object : AbstractIterator<List<Item>>() {
-        override fun computeNext() {
-            when (val v = this@ArrayChunks.next()) {
-                null -> done()
-                else -> setNext(v)
+    override fun iterator(): kotlin.collections.Iterator<List<Item>> =
+        object : AbstractIterator<List<Item>>() {
+            override fun computeNext() {
+                when (val v = this@ArrayChunks.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
     public open fun clone(): ArrayChunks<I, Item> = ArrayChunks(iter, remainder)
 
@@ -88,16 +91,23 @@ public open class ArrayChunks<I : Iterator<I, Item>, Item> internal constructor(
             while (true) {
                 run {
                     val matchVal = this.iter.nextChunk()
-                    when (matchVal) { is Result.Ok<*, *> -> {
-                        val chunk = matchVal.okValue()
-                        acc = when (val tryBranch = f(acc, chunk).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
-                    }; is Result.Err<*, *> -> {
-                        val remainder = matchVal.errValue()
-                        // Make sure to not overwrite `self.remainder` with an empty array
-                        // when `next` is called after `ArrayChunks` exhaustion.
-                        (this.remainder ?: (remainder).also { this.remainder = it })
-                        return@loopBlock0 fromOutputRFn(acc)
-                    } }
+                    when (matchVal) {
+                        is Result.Ok<*, *> -> {
+                            val chunk = matchVal.okValue()
+                            acc =
+                                when (val tryBranch = f(acc, chunk).branch()) {
+                                    is ControlFlow.Continue -> tryBranch.value
+                                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                                }
+                        }
+                        is Result.Err<*, *> -> {
+                            val remainder = matchVal.errValue()
+                            // Make sure to not overwrite `self.remainder` with an empty array
+                            // when `next` is called after `ArrayChunks` exhaustion.
+                            (this.remainder ?: (remainder).also { this.remainder = it })
+                            return@loopBlock0 fromOutputRFn(acc)
+                        }
+                    }
                 }
             }
             error("unreachable")
@@ -112,10 +122,11 @@ public open class ArrayChunks<I : Iterator<I, Item>, Item> internal constructor(
         public operator fun <I : Iterator<I, Item>, Item> invoke(
             iter: I,
             remainder: IntoIter<Item>?,
-        ): ArrayChunks<I, Item> = ArrayChunks<I, Item>(
-            iter = iter,
-            remainderCtorArg = remainder,
-        )
+        ): ArrayChunks<I, Item> =
+            ArrayChunks<I, Item>(
+                iter = iter,
+                remainderCtorArg = remainder,
+            )
 
         public fun <Item, I> new(iter: I, n: Int = 0): ArrayChunks<I, Item> where I : Iterator<I, Item> {
             check(n != 0) { "chunk size must be non-zero" }
@@ -137,7 +148,11 @@ public fun <Item, Residual, I, B, R> ArrayChunks<I, Item>.tryRfold(init: B, f: (
         val matchVal = this.iter.nextChunkBack()
         if (matchVal !is Result.Ok<*, *>) break
         val chunk = matchVal.okValue()
-        acc = when (val tryBranch = f(acc, chunk).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        acc =
+            when (val tryBranch = f(acc, chunk).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(acc)
 }
@@ -157,7 +172,15 @@ public fun <Item, I> ArrayChunks<I, Item>.nextBackRemainder(n: Int = 0) where I 
     // iterator to know how many remaining elements there are.
     val rem = this.iter.len() % n
     // Take the last `rem` elements out of `self.iter`.
-    val remainder = this.iter.byRef().rev().asIterator().take(rem).asIterator().nextChunk().unwrapErrUnchecked()
+    val remainder =
+        this.iter
+            .byRef()
+            .rev()
+            .asIterator()
+            .take(rem)
+            .asIterator()
+            .nextChunk()
+            .unwrapErrUnchecked()
     // We used `.rev()` above, so we need to re-reverse the reminder
     remainder.asMutSlice().reverse()
     this.remainder = remainder

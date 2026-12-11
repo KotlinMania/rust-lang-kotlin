@@ -423,47 +423,53 @@ public interface BufRead<T : BufRead<T>> : Read<T> {
 internal fun <R : BufRead<R>> defaultReadUntil(r: R, delim: UByte, buf: Vec<UByte, Global>): Result<Int> {
     var read = 0
     while (true) {
-        val (done1, used) = run {
-            val available =
-                run {
-                    val matchVal = r.fillBuf()
-                    when {
-                        matchVal is RustResult.Ok -> {
-                            val n = matchVal.okValue()
-                            n
-                        }
-                        matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> { continue }
-                        matchVal is RustResult.Err -> {
-                            val e = matchVal.errValue()
-                            return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
-                        }
-                        else -> error("unreachable")
-                    }
-                }
-            val (done, available1) =
-                when (val matchVal1 = memchr(delim, available)) {
-                    null -> Pair(false, available)
-                    else -> {
-                        val i = matchVal1
-                        Pair(true, ((available).subList(0, ((i) + 1))))
-                    }
-                }
-            val count = available1.size
-            when (val tryResult = buf.tryReserve(count)) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
-            // SAFETY:
-            // * self and buf are non-overlapping
-            // * buf[..len] is already initialized
-            // * buf[len..len + count] is initialized by copyNonoverlapping
-            // * len + count is within the capacity of buf based on the reservation completed above
+        val (done1, used) =
             run {
-                val len = buf.len()
-                val src = available1.asPtr()
-                val dst = buf.asMutPtr().add(len, PrimitiveLayouts.U8)
-                copyNonoverlapping<UByte>(src, dst, count, typeLayoutT = PrimitiveLayouts.U8)
-                buf.setLen(len + count)
+                val available =
+                    run {
+                        val matchVal = r.fillBuf()
+                        when {
+                            matchVal is RustResult.Ok -> {
+                                val n = matchVal.okValue()
+                                n
+                            }
+                            matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> {
+                                continue
+                            }
+                            matchVal is RustResult.Err -> {
+                                val e = matchVal.errValue()
+                                return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
+                            }
+                            else -> error("unreachable")
+                        }
+                    }
+                val (done, available1) =
+                    when (val matchVal1 = memchr(delim, available)) {
+                        null -> Pair(false, available)
+                        else -> {
+                            val i = matchVal1
+                            Pair(true, ((available).subList(0, ((i) + 1))))
+                        }
+                    }
+                val count = available1.size
+                when (val tryResult = buf.tryReserve(count)) {
+                    is RustResult.Ok -> tryResult.okValue()
+                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+                }
+                // SAFETY:
+                // * self and buf are non-overlapping
+                // * buf[..len] is already initialized
+                // * buf[len..len + count] is initialized by copyNonoverlapping
+                // * len + count is within the capacity of buf based on the reservation completed above
+                run {
+                    val len = buf.len()
+                    val src = available1.asPtr()
+                    val dst = buf.asMutPtr().add(len, PrimitiveLayouts.U8)
+                    copyNonoverlapping<UByte>(src, dst, count, typeLayoutT = PrimitiveLayouts.U8)
+                    buf.setLen(len + count)
+                }
+                Pair(done, available1.size)
             }
-            Pair(done, available1.size)
-        }
         r.consume(used)
         read += used
         if (done1 || used == 0) {
@@ -475,31 +481,34 @@ internal fun <R : BufRead<R>> defaultReadUntil(r: R, delim: UByte, buf: Vec<UByt
 internal fun <R : BufRead<R>> defaultSkipUntil(r: R, delim: UByte): Result<Int> {
     var read = 0
     while (true) {
-        val (done, used) = run {
-            val available =
-                run {
-                    val matchVal = r.fillBuf()
-                    when {
-                        matchVal is RustResult.Ok -> {
-                            val n = matchVal.okValue()
-                            n
+        val (done, used) =
+            run {
+                val available =
+                    run {
+                        val matchVal = r.fillBuf()
+                        when {
+                            matchVal is RustResult.Ok -> {
+                                val n = matchVal.okValue()
+                                n
+                            }
+                            matchVal is RustResult.Err && matchVal.errValue().kind() == ErrorKind.Interrupted -> {
+                                continue
+                            }
+                            matchVal is RustResult.Err -> {
+                                val e = matchVal.errValue()
+                                return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
+                            }
+                            else -> error("unreachable")
                         }
-                        matchVal is RustResult.Err && matchVal.errValue().kind() == ErrorKind.Interrupted -> { continue }
-                        matchVal is RustResult.Err -> {
-                            val e = matchVal.errValue()
-                            return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
-                        }
-                        else -> error("unreachable")
+                    }
+                when (val matchVal1 = memchr(delim, available)) {
+                    null -> Pair(false, available.size)
+                    else -> {
+                        val i = matchVal1
+                        Pair(true, i + 1)
                     }
                 }
-            when (val matchVal1 = memchr(delim, available)) {
-                null -> Pair(false, available.size)
-                else -> {
-                    val i = matchVal1
-                    Pair(true, i + 1)
-                }
             }
-        }
         r.consume(used)
         read += used
         if (done || used == 0) {

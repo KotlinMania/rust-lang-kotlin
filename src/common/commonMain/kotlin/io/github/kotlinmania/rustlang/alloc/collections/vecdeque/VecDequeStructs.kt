@@ -126,7 +126,9 @@ public open class VecDeque<T, A : Allocator> internal constructor(
     // if `T` is zero-Sized, then `self.len <= Int.MAX`, otherwise `self.len <= Long.MAX as Int`.
     internal var len: Int,
     bufCtorArg: RawVec<T, A>,
-) : SpecExtendFromWithin, Iterable<T>, AutoCloseable {
+) : SpecExtendFromWithin,
+    Iterable<T>,
+    AutoCloseable {
     public var buf: RawVec<T, A> = bufCtorArg
         internal set
 
@@ -549,10 +551,16 @@ public open class VecDeque<T, A : Allocator> internal constructor(
     public open fun writeIter(dst: WrappedIndex, iter: Iterator<T>, written: RustMutableReference<Int>) {
         val written1 = written
         // ignore-tidy-undocumented-unchecked
-        iter.asSequence().mapIndexed { index, item -> Pair(index, item) }.forEach({ (i, element) -> run {
-            this.bufferWrite(dst.add(i), element)
-            (written1).let { targetPlace -> var currentValue = targetPlace.read(); currentValue += (1); targetPlace.write(currentValue) }
-        } })
+        iter.asSequence().mapIndexed { index, item -> Pair(index, item) }.forEach({ (i, element) ->
+            run {
+                this.bufferWrite(dst.add(i), element)
+                (written1).let { targetPlace ->
+                    var currentValue = targetPlace.read()
+                    currentValue += (1)
+                    targetPlace.write(currentValue)
+                }
+            }
+        })
     }
 
     /**
@@ -578,12 +586,47 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         val guard = Guard(deque = this, written = 0)
         if (headRoom >= len) {
             // ignore-tidy-undocumented-unchecked
-            run { val mutRef2 = RustMutableReference(allocateNativeCell(guard.written, PrimitiveLayouts.I32), PrimitiveLayouts.I32); try { guard.deque.writeIter(dst, iter, mutRef2) } finally { guard.written = mutRef2.read() } }
+            run {
+                val mutRef2 = RustMutableReference(allocateNativeCell(guard.written, PrimitiveLayouts.I32), PrimitiveLayouts.I32)
+                try {
+                    guard.deque.writeIter(dst, iter, mutRef2)
+                } finally {
+                    guard.written = mutRef2.read()
+                }
+            }
         } else {
             // ignore-tidy-undocumented-unchecked
             run {
-                run { val mutRef2 = RustMutableReference(allocateNativeCell(guard.written, PrimitiveLayouts.I32), PrimitiveLayouts.I32); try { guard.deque.writeIter(dst, run { val takeIt0 = iter; var takeRem1 = headRoom; object : Iterator<T> { override fun hasNext(): Boolean = takeRem1 > 0 && takeIt0.hasNext(); override fun next(): T { takeRem1--; return takeIt0.next() } } }, mutRef2) } finally { guard.written = mutRef2.read() } }
-                run { val mutRef2 = RustMutableReference(allocateNativeCell(guard.written, PrimitiveLayouts.I32), PrimitiveLayouts.I32); try { guard.deque.writeIter(WrappedIndex.zero(), iter, mutRef2) } finally { guard.written = mutRef2.read() } }
+                run {
+                    val mutRef2 = RustMutableReference(allocateNativeCell(guard.written, PrimitiveLayouts.I32), PrimitiveLayouts.I32)
+                    try {
+                        guard.deque.writeIter(
+                            dst,
+                            run {
+                                val takeIt0 = iter
+                                var takeRem1 = headRoom
+                                object : Iterator<T> {
+                                    override fun hasNext(): Boolean = takeRem1 > 0 && takeIt0.hasNext()
+                                    override fun next(): T {
+                                        takeRem1--
+                                        return takeIt0.next()
+                                    }
+                                }
+                            },
+                            mutRef2,
+                        )
+                    } finally {
+                        guard.written = mutRef2.read()
+                    }
+                }
+                run {
+                    val mutRef2 = RustMutableReference(allocateNativeCell(guard.written, PrimitiveLayouts.I32), PrimitiveLayouts.I32)
+                    try {
+                        guard.deque.writeIter(WrappedIndex.zero(), iter, mutRef2)
+                    } finally {
+                        guard.written = mutRef2.read()
+                    }
+                }
             }
         }
         return guard.written
@@ -945,10 +988,17 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun tryReserveExact(additional: Int): Result<Unit, TryReserveError> {
-        val newCap = when (val tryResult = (this.len.checkedAdd(additional)?.let { Result.Ok<Int, TryReserveErrorKind>(it) } ?: Result.Err<Int, TryReserveErrorKind>(TryReserveErrorKind.CapacityOverflow))) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, TryReserveError>(TryReserveError.from(tryResult.errValue())) }
+        val newCap =
+            when (val tryResult = (this.len.checkedAdd(additional)?.let { Result.Ok<Int, TryReserveErrorKind>(it) } ?: Result.Err<Int, TryReserveErrorKind>(TryReserveErrorKind.CapacityOverflow))) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<Unit, TryReserveError>(TryReserveError.from(tryResult.errValue()))
+            }
         val oldCap = this.capacity()
         if (newCap > oldCap) {
-            when (val tryResult = this.buf.tryReserveExact(this.len, additional)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, TryReserveError>(tryResult.errValue()) }
+            when (val tryResult = this.buf.tryReserveExact(this.len, additional)) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<Unit, TryReserveError>(tryResult.errValue())
+            }
             // ignore-tidy-undocumented-unchecked
             run {
                 this.handleCapacityIncrease(oldCap)
@@ -991,10 +1041,17 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun tryReserve(additional: Int): Result<Unit, TryReserveError> {
-        val newCap = when (val tryResult = (this.len.checkedAdd(additional)?.let { Result.Ok<Int, TryReserveErrorKind>(it) } ?: Result.Err<Int, TryReserveErrorKind>(TryReserveErrorKind.CapacityOverflow))) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, TryReserveError>(TryReserveError.from(tryResult.errValue())) }
+        val newCap =
+            when (val tryResult = (this.len.checkedAdd(additional)?.let { Result.Ok<Int, TryReserveErrorKind>(it) } ?: Result.Err<Int, TryReserveErrorKind>(TryReserveErrorKind.CapacityOverflow))) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<Unit, TryReserveError>(TryReserveError.from(tryResult.errValue()))
+            }
         val oldCap = this.capacity()
         if (newCap > oldCap) {
-            when (val tryResult = this.buf.tryReserve(this.len, additional)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, TryReserveError>(tryResult.errValue()) }
+            when (val tryResult = this.buf.tryReserve(this.len, additional)) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<Unit, TryReserveError>(tryResult.errValue())
+            }
             // ignore-tidy-undocumented-unchecked
             run {
                 this.handleCapacityIncrease(oldCap)
@@ -1270,7 +1327,24 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun <R> truncateToRange(range: R) where R : RangeBounds<Int> {
-        val structVal = run { val sliceBoundEnd = this.len; val sliceStart = when (val sb = (range).startBound()) { is Bound.Included -> sb.value; is Bound.Excluded -> sb.value + 1; is Bound.Unbounded -> 0 }; val sliceEnd = when (val eb = (range).endBound()) { is Bound.Included -> eb.value + 1; is Bound.Excluded -> eb.value; is Bound.Unbounded -> sliceBoundEnd }; check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd); Range(sliceStart, sliceEnd) }
+        val structVal =
+            run {
+                val sliceBoundEnd = this.len
+                val sliceStart =
+                    when (val sb = (range).startBound()) {
+                        is Bound.Included -> sb.value
+                        is Bound.Excluded -> sb.value + 1
+                        is Bound.Unbounded -> 0
+                    }
+                val sliceEnd =
+                    when (val eb = (range).endBound()) {
+                        is Bound.Included -> eb.value + 1
+                        is Bound.Excluded -> eb.value
+                        is Bound.Unbounded -> sliceBoundEnd
+                    }
+                check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd)
+                Range(sliceStart, sliceEnd)
+            }
         val start = structVal.start
         val end = structVal.end
         if (start == 0 && end == this.len) {
@@ -1395,12 +1469,26 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun asSlices(): Pair<List<T>, List<T>> {
-        val (aRange, bRange) = this.sliceRanges(object : RangeBounds<Int> { override fun startBound(): Bound<Int> = Bound.Unbounded(); override fun endBound(): Bound<Int> = Bound.Unbounded() }, this.len)
+        val (aRange, bRange) =
+            this.sliceRanges(
+                object : RangeBounds<Int> {
+                    override fun startBound(): Bound<Int> = Bound.Unbounded()
+                    override fun endBound(): Bound<Int> = Bound.Unbounded()
+                },
+                this.len,
+            )
         return Pair(this.bufferSliceView(aRange), this.bufferSliceView(bRange))
     }
 
     public open fun asSliceRefs(): Pair<SliceRef<T>, SliceRef<T>> {
-        val (aRange, bRange) = this.sliceRanges(object : RangeBounds<Int> { override fun startBound(): Bound<Int> = Bound.Unbounded(); override fun endBound(): Bound<Int> = Bound.Unbounded() }, this.len)
+        val (aRange, bRange) =
+            this.sliceRanges(
+                object : RangeBounds<Int> {
+                    override fun startBound(): Bound<Int> = Bound.Unbounded()
+                    override fun endBound(): Bound<Int> = Bound.Unbounded()
+                },
+                this.len,
+            )
         val aLen = aRange.end - aRange.start
         val bLen = bRange.end - bRange.start
         return Pair(
@@ -1410,7 +1498,14 @@ public open class VecDeque<T, A : Allocator> internal constructor(
     }
 
     public open fun asSliceMuts(): Pair<SliceMut<T>, SliceMut<T>> {
-        val (aRange, bRange) = this.sliceRanges(object : RangeBounds<Int> { override fun startBound(): Bound<Int> = Bound.Unbounded(); override fun endBound(): Bound<Int> = Bound.Unbounded() }, this.len)
+        val (aRange, bRange) =
+            this.sliceRanges(
+                object : RangeBounds<Int> {
+                    override fun startBound(): Bound<Int> = Bound.Unbounded()
+                    override fun endBound(): Bound<Int> = Bound.Unbounded()
+                },
+                this.len,
+            )
         val aLen = aRange.end - aRange.start
         val bLen = bRange.end - bRange.start
         return Pair(
@@ -1455,7 +1550,14 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun asMutSlices(): Pair<MutableList<T>, MutableList<T>> {
-        val (aRange, bRange) = this.sliceRanges(object : RangeBounds<Int> { override fun startBound(): Bound<Int> = Bound.Unbounded(); override fun endBound(): Bound<Int> = Bound.Unbounded() }, this.len)
+        val (aRange, bRange) =
+            this.sliceRanges(
+                object : RangeBounds<Int> {
+                    override fun startBound(): Bound<Int> = Bound.Unbounded()
+                    override fun endBound(): Bound<Int> = Bound.Unbounded()
+                },
+                this.len,
+            )
         return Pair(this.bufferMutSliceView(aRange), this.bufferMutSliceView(bRange))
     }
 
@@ -1502,7 +1604,24 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * logical buffer, and that all elements in that range are initialized.
      */
     public open fun <R> sliceRanges(range: R, len: Int): Pair<Range<Int>, Range<Int>> where R : RangeBounds<Int> {
-        val structVal = run { val sliceBoundEnd = len; val sliceStart = when (val sb = (range).startBound()) { is Bound.Included -> sb.value; is Bound.Excluded -> sb.value + 1; is Bound.Unbounded -> 0 }; val sliceEnd = when (val eb = (range).endBound()) { is Bound.Included -> eb.value + 1; is Bound.Excluded -> eb.value; is Bound.Unbounded -> sliceBoundEnd }; check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd); Range(sliceStart, sliceEnd) }
+        val structVal =
+            run {
+                val sliceBoundEnd = len
+                val sliceStart =
+                    when (val sb = (range).startBound()) {
+                        is Bound.Included -> sb.value
+                        is Bound.Excluded -> sb.value + 1
+                        is Bound.Unbounded -> 0
+                    }
+                val sliceEnd =
+                    when (val eb = (range).endBound()) {
+                        is Bound.Included -> eb.value + 1
+                        is Bound.Excluded -> eb.value
+                        is Bound.Unbounded -> sliceBoundEnd
+                    }
+                check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd)
+                Range(sliceStart, sliceEnd)
+            }
         val start = structVal.start
         val end = structVal.end
         val len1 = end - start
@@ -1630,7 +1749,24 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         // When finished, the remaining data will be copied back to cover the hole,
         // and the head/tail values will be restored correctly.
         //
-        val structVal = run { val sliceBoundEnd = this.len; val sliceStart = when (val sb = (range).startBound()) { is Bound.Included -> sb.value; is Bound.Excluded -> sb.value + 1; is Bound.Unbounded -> 0 }; val sliceEnd = when (val eb = (range).endBound()) { is Bound.Included -> eb.value + 1; is Bound.Excluded -> eb.value; is Bound.Unbounded -> sliceBoundEnd }; check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd); Range(sliceStart, sliceEnd) }
+        val structVal =
+            run {
+                val sliceBoundEnd = this.len
+                val sliceStart =
+                    when (val sb = (range).startBound()) {
+                        is Bound.Included -> sb.value
+                        is Bound.Excluded -> sb.value + 1
+                        is Bound.Unbounded -> 0
+                    }
+                val sliceEnd =
+                    when (val eb = (range).endBound()) {
+                        is Bound.Included -> eb.value + 1
+                        is Bound.Excluded -> eb.value
+                        is Bound.Unbounded -> sliceBoundEnd
+                    }
+                check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd)
+                Range(sliceStart, sliceEnd)
+            }
         val start = structVal.start
         val end = structVal.end
         val drainStart = start
@@ -2052,7 +2188,13 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun <I : Iterable<T>> prepend(other: I) {
-        this.extendFront(other.iterator().asSequence().toList().asReversed())
+        this.extendFront(
+            other
+                .iterator()
+                .asSequence()
+                .toList()
+                .asReversed(),
+        )
     }
 
     /**
@@ -2847,7 +2989,16 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * check(deque == listOf(0, 1, 1, 1, 1, 2, 3, 5, 8, 13, 21, 34, 42, 55))
      * ```
      */
-    public open fun binarySearch(x: T): Result<Int, Int> = this.binarySearchBy({ e -> kmCompareValues(e, x).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } } })
+    public open fun binarySearch(x: T): Result<Int, Int> =
+        this.binarySearchBy({ e ->
+            kmCompareValues(e, x).let { cmpSign ->
+                when {
+                    cmpSign < 0 -> Ordering.Less
+                    cmpSign > 0 -> Ordering.Greater
+                    else -> Ordering.Equal
+                }
+            }
+        })
 
     /**
      * Binary searches this `VecDeque` with a comparator function.
@@ -2945,7 +3096,16 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * })
      * ```
      */
-    public open fun <B> binarySearchByKey(b: B, f: (T) -> B): Result<Int, Int> = this.binarySearchBy({ k -> kmCompareValues(f(k), b).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } } })
+    public open fun <B> binarySearchByKey(b: B, f: (T) -> B): Result<Int, Int> =
+        this.binarySearchBy({ k ->
+            kmCompareValues(f(k), b).let { cmpSign ->
+                when {
+                    cmpSign < 0 -> Ordering.Less
+                    cmpSign > 0 -> Ordering.Greater
+                    else -> Ordering.Equal
+                }
+            }
+        })
 
     /**
      * Returns the index of the partition point according to the given predicate
@@ -3056,8 +3216,30 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun <R> extendFromWithin(src: R) where R : RangeBounds<Int> {
-        val range = run { val sliceBoundEnd = this.len(); val sliceStart = when (val sb = (src).startBound()) { is Bound.Included -> sb.value; is Bound.Excluded -> sb.value + 1; is Bound.Unbounded -> 0 }; val sliceEnd = when (val eb = (src).endBound()) { is Bound.Included -> eb.value + 1; is Bound.Excluded -> eb.value; is Bound.Unbounded -> sliceBoundEnd }; check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd); Range(sliceStart, sliceEnd) }
-        this.reserve(run { val rngLen2 = range; (rngLen2.end - rngLen2.start).coerceAtLeast(0) })
+        val range =
+            run {
+                val sliceBoundEnd = this.len()
+                val sliceStart =
+                    when (val sb = (src).startBound()) {
+                        is Bound.Included -> sb.value
+                        is Bound.Excluded -> sb.value + 1
+                        is Bound.Unbounded -> 0
+                    }
+                val sliceEnd =
+                    when (val eb = (src).endBound()) {
+                        is Bound.Included -> eb.value + 1
+                        is Bound.Excluded -> eb.value
+                        is Bound.Unbounded -> sliceBoundEnd
+                    }
+                check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd)
+                Range(sliceStart, sliceEnd)
+            }
+        this.reserve(
+            run {
+                val rngLen2 = range
+                (rngLen2.end - rngLen2.start).coerceAtLeast(0)
+            },
+        )
         // SAFETY:
         // - `slice.range` guarantees that the given range is valid for indexing self
         // - at least `range.len()` additional space is available
@@ -3095,8 +3277,30 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun <R> prependFromWithin(src: R) where R : RangeBounds<Int> {
-        val range = run { val sliceBoundEnd = this.len(); val sliceStart = when (val sb = (src).startBound()) { is Bound.Included -> sb.value; is Bound.Excluded -> sb.value + 1; is Bound.Unbounded -> 0 }; val sliceEnd = when (val eb = (src).endBound()) { is Bound.Included -> eb.value + 1; is Bound.Excluded -> eb.value; is Bound.Unbounded -> sliceBoundEnd }; check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd); Range(sliceStart, sliceEnd) }
-        this.reserve(run { val rngLen3 = range; (rngLen3.end - rngLen3.start).coerceAtLeast(0) })
+        val range =
+            run {
+                val sliceBoundEnd = this.len()
+                val sliceStart =
+                    when (val sb = (src).startBound()) {
+                        is Bound.Included -> sb.value
+                        is Bound.Excluded -> sb.value + 1
+                        is Bound.Unbounded -> 0
+                    }
+                val sliceEnd =
+                    when (val eb = (src).endBound()) {
+                        is Bound.Included -> eb.value + 1
+                        is Bound.Excluded -> eb.value
+                        is Bound.Unbounded -> sliceBoundEnd
+                    }
+                check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd)
+                Range(sliceStart, sliceEnd)
+            }
+        this.reserve(
+            run {
+                val rngLen3 = range
+                (rngLen3.end - rngLen3.start).coerceAtLeast(0)
+            },
+        )
         // SAFETY:
         // - `slice.range` guarantees that the given range is valid for indexing self
         // - at least `range.len()` additional space is available
@@ -3207,9 +3411,60 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         }
     }
 
-    public open fun partialCmp(other: VecDeque<T, A>): Ordering? = run { val cmpLhs4 = this.iter().iterator(); val cmpRhs5 = (other.iter()).iterator(); var cmpOrd6: Ordering? = Ordering.Equal; while (cmpLhs4.hasNext() && cmpRhs5.hasNext()) { val c = kmPartialCompareValues(cmpLhs4.next(), cmpRhs5.next()); if (c == null) { cmpOrd6 = null; break } else if (c < 0) { cmpOrd6 = Ordering.Less; break } else if (c > 0) { cmpOrd6 = Ordering.Greater; break } }; if (cmpOrd6 == Ordering.Equal) when { cmpLhs4.hasNext() -> Ordering.Greater; cmpRhs5.hasNext() -> Ordering.Less; else -> Ordering.Equal } else cmpOrd6 }
+    public open fun partialCmp(other: VecDeque<T, A>): Ordering? =
+        run {
+            val cmpLhs4 = this.iter().iterator()
+            val cmpRhs5 = (other.iter()).iterator()
+            var cmpOrd6: Ordering? = Ordering.Equal
+            while (cmpLhs4.hasNext() && cmpRhs5.hasNext()) {
+                val c = kmPartialCompareValues(cmpLhs4.next(), cmpRhs5.next())
+                if (c == null) {
+                    cmpOrd6 = null
+                    break
+                } else if (c < 0) {
+                    cmpOrd6 = Ordering.Less
+                    break
+                } else if (c > 0) {
+                    cmpOrd6 = Ordering.Greater
+                    break
+                }
+            }
+            if (cmpOrd6 == Ordering.Equal) {
+                when {
+                    cmpLhs4.hasNext() -> Ordering.Greater
+                    cmpRhs5.hasNext() -> Ordering.Less
+                    else -> Ordering.Equal
+                }
+            } else {
+                cmpOrd6
+            }
+        }
 
-    public open fun cmp(other: VecDeque<T, A>): Ordering = run { val cmpLhs7 = this.iter().iterator(); val cmpRhs8 = (other.iter()).iterator(); var cmpOrd9: Ordering = Ordering.Equal; while (cmpLhs7.hasNext() && cmpRhs8.hasNext()) { val c = kmCompareValues(cmpLhs7.next(), cmpRhs8.next()); if (c < 0) { cmpOrd9 = Ordering.Less; break } else if (c > 0) { cmpOrd9 = Ordering.Greater; break } }; if (cmpOrd9 == Ordering.Equal) when { cmpLhs7.hasNext() -> Ordering.Greater; cmpRhs8.hasNext() -> Ordering.Less; else -> Ordering.Equal } else cmpOrd9 }
+    public open fun cmp(other: VecDeque<T, A>): Ordering =
+        run {
+            val cmpLhs7 = this.iter().iterator()
+            val cmpRhs8 = (other.iter()).iterator()
+            var cmpOrd9: Ordering = Ordering.Equal
+            while (cmpLhs7.hasNext() && cmpRhs8.hasNext()) {
+                val c = kmCompareValues(cmpLhs7.next(), cmpRhs8.next())
+                if (c < 0) {
+                    cmpOrd9 = Ordering.Less
+                    break
+                } else if (c > 0) {
+                    cmpOrd9 = Ordering.Greater
+                    break
+                }
+            }
+            if (cmpOrd9 == Ordering.Equal) {
+                when {
+                    cmpLhs7.hasNext() -> Ordering.Greater
+                    cmpRhs8.hasNext() -> Ordering.Less
+                    else -> Ordering.Equal
+                }
+            } else {
+                cmpOrd9
+            }
+        }
 
     public override fun hashCode(): Int {
         var state = 0
@@ -3272,20 +3527,30 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         }
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugList(f).entries(this.iter()).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugList(f).entries(this.iter()).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
-    public open operator fun compareTo(other: VecDeque<T, A>): Int = when (this.cmp(other)) { Ordering.Less -> -1; Ordering.Greater -> 1; Ordering.Equal -> 0 }
+    public open operator fun compareTo(other: VecDeque<T, A>): Int =
+        when (this.cmp(other)) {
+            Ordering.Less -> -1
+            Ordering.Greater -> 1
+            Ordering.Equal -> 0
+        }
 
     public companion object {
         public operator fun <T, A : Allocator> invoke(
             head: WrappedIndex,
             len: Int,
             buf: RawVec<T, A>,
-        ): VecDeque<T, A> = VecDeque<T, A>(
-            head = head,
-            len = len,
-            bufCtorArg = buf,
-        )
+        ): VecDeque<T, A> =
+            VecDeque<T, A>(
+                head = head,
+                len = len,
+                bufCtorArg = buf,
+            )
 
         public fun <T> new(typeLayoutT: TypeLayout<T>): VecDeque<T, Global> =
             VecDeque(head = WrappedIndex.zero(), len = 0, buf = RawVec.new(typeLayoutT))
@@ -3321,7 +3586,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         ): VecDeque<T, A> {
             check(initialized.start <= initialized.end)
             check(initialized.end <= capacity)
-            check(initialized.start == 0 && capacity == 0 || initialized.start < capacity)
+            check((initialized.start == 0 && capacity == 0) || initialized.start < capacity)
             return VecDeque(
                 head = WrappedIndex.fromArbitraryNumber(initialized.start),
                 len = initialized.end.uncheckedSub(initialized.start),
@@ -3426,10 +3691,12 @@ public fun <T, I : Iterable<T>> fromIteratorFromIterVecDequeT(
 public fun <T, A : AllocatorNightly> fromVecDequeTA(other: Vec<T, A>): VecDeque<T, A> {
     val elemLayout = other.elemLayout
     val tupleVal = other.intoRawPartsWithAllocator()
+
     @Suppress("UNCHECKED_CAST")
     val ptr = tupleVal[0] as MutPtr
     val len = tupleVal[1] as Int
     val cap = tupleVal[2] as Int
+
     @Suppress("UNCHECKED_CAST")
     val alloc = tupleVal[3] as A
     return VecDeque(head = WrappedIndex.zero(), len = len, buf = RawVec.fromRawPartsIn(ptr, cap, alloc, elemLayout))

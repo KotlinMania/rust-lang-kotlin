@@ -251,13 +251,14 @@ public interface FuseImpl<I, Item> {
 public fun <Item, I> Fuse<I>.nextI(): Item? where I : Iterator<I, Item> = andThenOrClear(this.iter, { it.next() })
 
 public fun <Item, I> Fuse<I>.advanceByI(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : Iterator<I, Item> {
-    val iter = this.iter ?: return when (val matchVal = NonZero.new<NonZeroUsizeInner, Int>(n)) {
-    null -> Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-    else -> {
-        val n1 = matchVal
-        Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(n1)
-    }
-}
+    val iter =
+        this.iter ?: return when (val matchVal = NonZero.new<NonZeroUsizeInner, Int>(n)) {
+            null -> Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+            else -> {
+                val n1 = matchVal
+                Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(n1)
+            }
+        }
     val res = iter.advanceBy(n)
     if (res.isErr()) {
         this.iter = null
@@ -273,7 +274,11 @@ public fun <Item, Residual, I, Acc, R> Fuse<I>.tryFoldI(acc: Acc, fold: (Acc, It
         null -> {}
         else -> {
             val iter = matchVal
-            acc1 = when (val tryBranch = iter.tryFold(acc1, fold, fromOutputRFn, fromResidualRFn).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            acc1 =
+                when (val tryBranch = iter.tryFold(acc1, fold, fromOutputRFn, fromResidualRFn).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
             this.iter = null
         }
     }
@@ -285,13 +290,14 @@ public fun <Item, I> Fuse<I>.findI(predicate: (Item) -> Boolean): Item? where I 
 public fun <Item, I> Fuse<I>.nextBackI(): Item? where I : Iterator<I, Item>, I : DoubleEndedIterator<I, Item> = andThenOrClear(this.iter, { iter -> iter.nextBack() })
 
 public fun <Item, I> Fuse<I>.advanceBackByI(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : Iterator<I, Item>, I : DoubleEndedIterator<I, Item> {
-    val iter = this.iter ?: return when (val matchVal = NonZero.new<NonZeroUsizeInner, Int>(n)) {
-    null -> Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-    else -> {
-        val n1 = matchVal
-        Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(n1)
-    }
-}
+    val iter =
+        this.iter ?: return when (val matchVal = NonZero.new<NonZeroUsizeInner, Int>(n)) {
+            null -> Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+            else -> {
+                val n1 = matchVal
+                Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(n1)
+            }
+        }
     val res = iter.advanceBackBy(n)
     if (res.isErr()) {
         this.iter = null
@@ -307,7 +313,11 @@ public fun <Item, Residual, I, Acc, R> Fuse<I>.tryRfoldI(acc: Acc, fold: (Acc, I
         null -> {}
         else -> {
             val iter = matchVal
-            acc1 = when (val tryBranch = iter.tryRfold(acc1, fold, fromOutputRFn, fromResidualRFn).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            acc1 =
+                when (val tryBranch = iter.tryRfold(acc1, fold, fromOutputRFn, fromResidualRFn).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
             this.iter = null
         }
     }

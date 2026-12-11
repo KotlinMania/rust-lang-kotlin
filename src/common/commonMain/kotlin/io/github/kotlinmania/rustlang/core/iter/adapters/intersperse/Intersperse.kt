@@ -22,15 +22,17 @@ public open class Intersperse<I : Iterator<I, Item>, Item>(
     public var separator: Item,
     public var nextItem: Item?,
     public var iter: I,
-) : Iterator<Intersperse<I, Item>, Item>, Iterable<Item> where Item : Clone<Item> {
-    override fun iterator(): kotlin.collections.Iterator<Item> = object : AbstractIterator<Item>() {
-        override fun computeNext() {
-            when (val v = this@Intersperse.next()) {
-                null -> done()
-                else -> setNext(v)
+) : Iterator<Intersperse<I, Item>, Item>,
+    Iterable<Item> where Item : Clone<Item> {
+    override fun iterator(): kotlin.collections.Iterator<Item> =
+        object : AbstractIterator<Item>() {
+            override fun computeNext() {
+                when (val v = this@Intersperse.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
     public open fun clone(): Intersperse<I, Item> = Intersperse(started, separator, nextItem, iter)
 
@@ -81,7 +83,16 @@ public open class IntersperseWith<I, G, Item>(
     public var nextItem: Item?,
     public var iter: I,
 ) where I : Iterator<I, Item> {
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "IntersperseWith").field("started", this.started).field("separator", this.separator).field("iter", this.iter).field("next_item", this.nextItem).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "IntersperseWith")
+                .field("started", this.started)
+                .field("separator", this.separator)
+                .field("iter", this.iter)
+                .field("next_item", this.nextItem)
+                .finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun <Item, I> new(iter: I, separator: () -> Item): IntersperseWith<I, () -> Item, Item> where I : Iterator<I, Item> = IntersperseWith(started = false, separator = separator, nextItem = null, iter = iter)
@@ -129,9 +140,12 @@ public fun <Item, I> (IntersperseWith<I, () -> Item, Item>).asIterator(): Inters
 
 internal fun <Item, I> intersperseSizeHint(iter: I, started: Boolean, nextIsSome: Boolean): Pair<Int, Int?> where I : Iterator<I, Item> {
     val (lo, hi) = iter.sizeHint()
-    return Pair(lo.saturatingSub((if (!started) 1 else 0)).saturatingAdd((if (nextIsSome) 1 else 0)).saturatingAdd(lo), hi?.let({ hi1 ->
-        hi1.saturatingSub((if (!started) 1 else 0)).saturatingAdd((if (nextIsSome) 1 else 0)).checkedAdd(hi1)
-    }))
+    return Pair(
+        lo.saturatingSub((if (!started) 1 else 0)).saturatingAdd((if (nextIsSome) 1 else 0)).saturatingAdd(lo),
+        hi?.let({ hi1 ->
+            hi1.saturatingSub((if (!started) 1 else 0)).saturatingAdd((if (nextIsSome) 1 else 0)).checkedAdd(hi1)
+        }),
+    )
 }
 
 internal fun <Item, I, B> intersperseFold(iter: I, init: B, f: (B, Item) -> B, separator: () -> Item, started: Boolean, nextItem: Item?): B where I : Iterator<I, Item> {

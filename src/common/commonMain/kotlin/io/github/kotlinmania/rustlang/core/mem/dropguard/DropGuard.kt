@@ -34,7 +34,10 @@ import io.github.kotlinmania.rustlang.core.result.Result
 public open class DropGuard<T, F> internal constructor(
     public var inner: ManuallyDrop<T>,
     fCtorArg: ManuallyDrop<F>,
-) : Deref<T>, DerefMut<T>, Drop, AutoCloseable where F : (T) -> Unit {
+) : Deref<T>,
+    DerefMut<T>,
+    Drop,
+    AutoCloseable where F : (T) -> Any? {
     public var f: ManuallyDrop<F> = fCtorArg
         internal set
 
@@ -54,16 +57,21 @@ public open class DropGuard<T, F> internal constructor(
         f(inner)
     }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { f.append((this.deref()).toString()); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            f.append((this.deref()).toString())
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public operator fun <T, F> invoke(
             inner: ManuallyDrop<T>,
             f: ManuallyDrop<F>,
-        ): DropGuard<T, F> where F : (T) -> Unit = DropGuard<T, F>(
-            inner = inner,
-            fCtorArg = f,
-        )
+        ): DropGuard<T, F> where F : (T) -> Any? =
+            DropGuard<T, F>(
+                inner = inner,
+                fCtorArg = f,
+            )
 
         /**
          * Create a new instance of `DropGuard`.

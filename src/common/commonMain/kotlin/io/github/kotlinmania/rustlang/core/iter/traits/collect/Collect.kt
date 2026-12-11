@@ -12,7 +12,7 @@ import io.github.kotlinmania.rustlang.core.mem.drop
 
 // Specialize on `TrustedLen` and call `extendOneUnchecked` where
 // applicable.
-private interface SpecExtend<I> {
+internal interface SpecExtend<I> {
     public fun extend(iter1: I)
 }
 
@@ -408,7 +408,15 @@ internal fun <IntoIter, ExtendT, I, T> defaultExtend(collection: ExtendT, iter: 
 }
 
 public fun <IntoIter, A, B, ExA, ExB, Iter : IntoIterator<Pair<A, B>, IntoIter>> Pair<ExA, ExB>.extend(iter: Iter) where ExA : Extend<A>, ExB : Extend<B>, IntoIter : Iterator<IntoIter, Pair<A, B>> {
-    defaultExtend(object : Extend<Pair<A, B>> { public override fun <IntoIter, I : IntoIterator<Pair<A, B>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, Pair<A, B>> = this@extend.extend(iter1); public override fun extendOne(item: Pair<A, B>) = this@extend.extendOne(item); public override fun extendReserve(additional: Int) = this@extend.extendReserve(additional); public override fun extendOneUnchecked(item: Pair<A, B>) = this@extend.extendOneUnchecked(item) }, iter)
+    defaultExtend(
+        object : Extend<Pair<A, B>> {
+            public override fun <IntoIter, I : IntoIterator<Pair<A, B>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, Pair<A, B>> = this@extend.extend(iter1)
+            public override fun extendOne(item: Pair<A, B>) = this@extend.extendOne(item)
+            public override fun extendReserve(additional: Int) = this@extend.extendReserve(additional)
+            public override fun extendOneUnchecked(item: Pair<A, B>) = this@extend.extendOneUnchecked(item)
+        },
+        iter,
+    )
 }
 
 public fun <A, B, ExA, ExB> Pair<ExA, ExB>.extendOne(item: Pair<A, B>) where ExA : Extend<A>, ExB : Extend<B> {
@@ -435,7 +443,15 @@ public fun <IntoIter, A, B, ExA, ExB, Iter : IntoIterator<Pair<A, B>, IntoIter>>
 }
 
 public fun <IntoIter, A, B, C, ExA, ExB, ExC, Iter : IntoIterator<Triple<A, B, C>, IntoIter>> Triple<ExA, ExB, ExC>.extend(iter: Iter) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, IntoIter : Iterator<IntoIter, Triple<A, B, C>> {
-    defaultExtend(object : Extend<Triple<A, B, C>> { public override fun <IntoIter, I : IntoIterator<Triple<A, B, C>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, Triple<A, B, C>> = this@extend.extend(iter1); public override fun extendOne(item: Triple<A, B, C>) = this@extend.extendOne(item); public override fun extendReserve(additional: Int) = this@extend.extendReserve(additional); public override fun extendOneUnchecked(item: Triple<A, B, C>) = this@extend.extendOneUnchecked(item) }, iter)
+    defaultExtend(
+        object : Extend<Triple<A, B, C>> {
+            public override fun <IntoIter, I : IntoIterator<Triple<A, B, C>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, Triple<A, B, C>> = this@extend.extend(iter1)
+            public override fun extendOne(item: Triple<A, B, C>) = this@extend.extendOne(item)
+            public override fun extendReserve(additional: Int) = this@extend.extendReserve(additional)
+            public override fun extendOneUnchecked(item: Triple<A, B, C>) = this@extend.extendOneUnchecked(item)
+        },
+        iter,
+    )
 }
 
 public fun <A, B, C, ExA, ExB, ExC> Triple<ExA, ExB, ExC>.extendOne(item: Triple<A, B, C>) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C> {
@@ -465,7 +481,15 @@ public fun <IntoIter, A, B, C, ExA, ExB, ExC, Iter : IntoIterator<Triple<A, B, C
 }
 
 public fun <IntoIter, A, B, C, D, ExA, ExB, ExC, ExD, Iter : IntoIterator<List<Any?>, IntoIter>> List<Any?>.extend(iter: Iter) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, IntoIter : Iterator<IntoIter, List<Any?>> {
-    defaultExtend(object : Extend<List<Any?>> { public override fun <IntoIter, I : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extend.extend<IntoIter, A, B, C, D, ExA, ExB, ExC, ExD, I>(iter1); public override fun extendOne(item: List<Any?>) = this@extend.extendOne<A, B, C, D, ExA, ExB, ExC, ExD>(item); public override fun extendReserve(additional: Int) = this@extend.extendReserve<A, B, C, D, ExA, ExB, ExC, ExD>(additional); public override fun extendOneUnchecked(item: List<Any?>) = this@extend.extendOneUnchecked<A, B, C, D, ExA, ExB, ExC, ExD>(item) }, iter)
+    defaultExtend(
+        object : Extend<List<Any?>> {
+            public override fun <IntoIter, I : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extend.extend<IntoIter, A, B, C, D, ExA, ExB, ExC, ExD, I>(iter1)
+            public override fun extendOne(item: List<Any?>) = this@extend.extendOne<A, B, C, D, ExA, ExB, ExC, ExD>(item)
+            public override fun extendReserve(additional: Int) = this@extend.extendReserve<A, B, C, D, ExA, ExB, ExC, ExD>(additional)
+            public override fun extendOneUnchecked(item: List<Any?>) = this@extend.extendOneUnchecked<A, B, C, D, ExA, ExB, ExC, ExD>(item)
+        },
+        iter,
+    )
 }
 
 public fun <A, B, C, D, ExA, ExB, ExC, ExD> List<Any?>.extendOne(item: List<Any?>) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D> {
@@ -498,7 +522,15 @@ public fun <IntoIter, A, B, C, D, ExA, ExB, ExC, ExD, Iter : IntoIterator<List<A
 }
 
 public fun <IntoIter, A, B, C, D, E, ExA, ExB, ExC, ExD, ExE, Iter : IntoIterator<List<Any?>, IntoIter>> List<Any?>.extendABCDE(iter: Iter) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, IntoIter : Iterator<IntoIter, List<Any?>> {
-    defaultExtend(object : Extend<List<Any?>> { public override fun <IntoIter, I : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDE.extendABCDE<IntoIter, A, B, C, D, E, ExA, ExB, ExC, ExD, ExE, I>(iter1); public override fun extendOne(item: List<Any?>) = this@extendABCDE.extendOneABCDE<A, B, C, D, E, ExA, ExB, ExC, ExD, ExE>(item); public override fun extendReserve(additional: Int) = this@extendABCDE.extendReserveABCDE<A, B, C, D, E, ExA, ExB, ExC, ExD, ExE>(additional); public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDE.extendOneUncheckedABCDE<A, B, C, D, E, ExA, ExB, ExC, ExD, ExE>(item) }, iter)
+    defaultExtend(
+        object : Extend<List<Any?>> {
+            public override fun <IntoIter, I : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDE.extendABCDE<IntoIter, A, B, C, D, E, ExA, ExB, ExC, ExD, ExE, I>(iter1)
+            public override fun extendOne(item: List<Any?>) = this@extendABCDE.extendOneABCDE<A, B, C, D, E, ExA, ExB, ExC, ExD, ExE>(item)
+            public override fun extendReserve(additional: Int) = this@extendABCDE.extendReserveABCDE<A, B, C, D, E, ExA, ExB, ExC, ExD, ExE>(additional)
+            public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDE.extendOneUncheckedABCDE<A, B, C, D, E, ExA, ExB, ExC, ExD, ExE>(item)
+        },
+        iter,
+    )
 }
 
 public fun <A, B, C, D, E, ExA, ExB, ExC, ExD, ExE> List<Any?>.extendOneABCDE(item: List<Any?>) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E> {
@@ -534,7 +566,15 @@ public fun <IntoIter, A, B, C, D, E, ExA, ExB, ExC, ExD, ExE, Iter : IntoIterato
 }
 
 public fun <IntoIter, A, B, C, D, E, F, ExA, ExB, ExC, ExD, ExE, ExF, Iter : IntoIterator<List<Any?>, IntoIter>> List<Any?>.extendABCDEF(iter: Iter) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, IntoIter : Iterator<IntoIter, List<Any?>> {
-    defaultExtend(object : Extend<List<Any?>> { public override fun <IntoIter, I : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEF.extendABCDEF<IntoIter, A, B, C, D, E, F, ExA, ExB, ExC, ExD, ExE, ExF, I>(iter1); public override fun extendOne(item: List<Any?>) = this@extendABCDEF.extendOneABCDEF<A, B, C, D, E, F, ExA, ExB, ExC, ExD, ExE, ExF>(item); public override fun extendReserve(additional: Int) = this@extendABCDEF.extendReserveABCDEF<A, B, C, D, E, F, ExA, ExB, ExC, ExD, ExE, ExF>(additional); public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEF.extendOneUncheckedABCDEF<A, B, C, D, E, F, ExA, ExB, ExC, ExD, ExE, ExF>(item) }, iter)
+    defaultExtend(
+        object : Extend<List<Any?>> {
+            public override fun <IntoIter, I : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEF.extendABCDEF<IntoIter, A, B, C, D, E, F, ExA, ExB, ExC, ExD, ExE, ExF, I>(iter1)
+            public override fun extendOne(item: List<Any?>) = this@extendABCDEF.extendOneABCDEF<A, B, C, D, E, F, ExA, ExB, ExC, ExD, ExE, ExF>(item)
+            public override fun extendReserve(additional: Int) = this@extendABCDEF.extendReserveABCDEF<A, B, C, D, E, F, ExA, ExB, ExC, ExD, ExE, ExF>(additional)
+            public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEF.extendOneUncheckedABCDEF<A, B, C, D, E, F, ExA, ExB, ExC, ExD, ExE, ExF>(item)
+        },
+        iter,
+    )
 }
 
 public fun <A, B, C, D, E, F, ExA, ExB, ExC, ExD, ExE, ExF> List<Any?>.extendOneABCDEF(item: List<Any?>) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F> {
@@ -573,7 +613,15 @@ public fun <IntoIter, A, B, C, D, E, F, ExA, ExB, ExC, ExD, ExE, ExF, Iter : Int
 }
 
 public fun <IntoIter, A, B, C, D, E, F, G, ExA, ExB, ExC, ExD, ExE, ExF, ExG, Iter : IntoIterator<List<Any?>, IntoIter>> List<Any?>.extendABCDEFG(iter: Iter) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G>, IntoIter : Iterator<IntoIter, List<Any?>> {
-    defaultExtend(object : Extend<List<Any?>> { public override fun <IntoIter, I : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFG.extendABCDEFG<IntoIter, A, B, C, D, E, F, G, ExA, ExB, ExC, ExD, ExE, ExF, ExG, I>(iter1); public override fun extendOne(item: List<Any?>) = this@extendABCDEFG.extendOneABCDEFG<A, B, C, D, E, F, G, ExA, ExB, ExC, ExD, ExE, ExF, ExG>(item); public override fun extendReserve(additional: Int) = this@extendABCDEFG.extendReserveABCDEFG<A, B, C, D, E, F, G, ExA, ExB, ExC, ExD, ExE, ExF, ExG>(additional); public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFG.extendOneUncheckedABCDEFG<A, B, C, D, E, F, G, ExA, ExB, ExC, ExD, ExE, ExF, ExG>(item) }, iter)
+    defaultExtend(
+        object : Extend<List<Any?>> {
+            public override fun <IntoIter, I : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFG.extendABCDEFG<IntoIter, A, B, C, D, E, F, G, ExA, ExB, ExC, ExD, ExE, ExF, ExG, I>(iter1)
+            public override fun extendOne(item: List<Any?>) = this@extendABCDEFG.extendOneABCDEFG<A, B, C, D, E, F, G, ExA, ExB, ExC, ExD, ExE, ExF, ExG>(item)
+            public override fun extendReserve(additional: Int) = this@extendABCDEFG.extendReserveABCDEFG<A, B, C, D, E, F, G, ExA, ExB, ExC, ExD, ExE, ExF, ExG>(additional)
+            public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFG.extendOneUncheckedABCDEFG<A, B, C, D, E, F, G, ExA, ExB, ExC, ExD, ExE, ExF, ExG>(item)
+        },
+        iter,
+    )
 }
 
 public fun <A, B, C, D, E, F, G, ExA, ExB, ExC, ExD, ExE, ExF, ExG> List<Any?>.extendOneABCDEFG(item: List<Any?>) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G> {
@@ -615,7 +663,15 @@ public fun <IntoIter, A, B, C, D, E, F, G, ExA, ExB, ExC, ExD, ExE, ExF, ExG, It
 }
 
 public fun <IntoIter, A, B, C, D, E, F, G, H, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, Iter : IntoIterator<List<Any?>, IntoIter>> List<Any?>.extendABCDEFGH(iter: Iter) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G>, ExH : Extend<H>, IntoIter : Iterator<IntoIter, List<Any?>> {
-    defaultExtend(object : Extend<List<Any?>> { public override fun <IntoIter, I : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFGH.extendABCDEFGH<IntoIter, A, B, C, D, E, F, G, H, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, I>(iter1); public override fun extendOne(item: List<Any?>) = this@extendABCDEFGH.extendOneABCDEFGH<A, B, C, D, E, F, G, H, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH>(item); public override fun extendReserve(additional: Int) = this@extendABCDEFGH.extendReserveABCDEFGH<A, B, C, D, E, F, G, H, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH>(additional); public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFGH.extendOneUncheckedABCDEFGH<A, B, C, D, E, F, G, H, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH>(item) }, iter)
+    defaultExtend(
+        object : Extend<List<Any?>> {
+            public override fun <IntoIter, I : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFGH.extendABCDEFGH<IntoIter, A, B, C, D, E, F, G, H, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, I>(iter1)
+            public override fun extendOne(item: List<Any?>) = this@extendABCDEFGH.extendOneABCDEFGH<A, B, C, D, E, F, G, H, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH>(item)
+            public override fun extendReserve(additional: Int) = this@extendABCDEFGH.extendReserveABCDEFGH<A, B, C, D, E, F, G, H, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH>(additional)
+            public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFGH.extendOneUncheckedABCDEFGH<A, B, C, D, E, F, G, H, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH>(item)
+        },
+        iter,
+    )
 }
 
 public fun <A, B, C, D, E, F, G, H, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH> List<Any?>.extendOneABCDEFGH(item: List<Any?>) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G>, ExH : Extend<H> {
@@ -660,7 +716,15 @@ public fun <IntoIter, A, B, C, D, E, F, G, H, ExA, ExB, ExC, ExD, ExE, ExF, ExG,
 }
 
 public fun <IntoIter, A, B, C, D, E, F, G, H, I, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, Iter : IntoIterator<List<Any?>, IntoIter>> List<Any?>.extendABCDEFGHI(iter: Iter) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G>, ExH : Extend<H>, ExI : Extend<I>, IntoIter : Iterator<IntoIter, List<Any?>> {
-    defaultExtend(object : Extend<List<Any?>> { public override fun <IntoIter, I1 : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I1) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFGHI.extendABCDEFGHI<IntoIter, A, B, C, D, E, F, G, H, I, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, I1>(iter1); public override fun extendOne(item: List<Any?>) = this@extendABCDEFGHI.extendOneABCDEFGHI<A, B, C, D, E, F, G, H, I, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI>(item); public override fun extendReserve(additional: Int) = this@extendABCDEFGHI.extendReserveABCDEFGHI<A, B, C, D, E, F, G, H, I, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI>(additional); public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFGHI.extendOneUncheckedABCDEFGHI<A, B, C, D, E, F, G, H, I, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI>(item) }, iter)
+    defaultExtend(
+        object : Extend<List<Any?>> {
+            public override fun <IntoIter, I1 : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I1) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFGHI.extendABCDEFGHI<IntoIter, A, B, C, D, E, F, G, H, I, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, I1>(iter1)
+            public override fun extendOne(item: List<Any?>) = this@extendABCDEFGHI.extendOneABCDEFGHI<A, B, C, D, E, F, G, H, I, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI>(item)
+            public override fun extendReserve(additional: Int) = this@extendABCDEFGHI.extendReserveABCDEFGHI<A, B, C, D, E, F, G, H, I, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI>(additional)
+            public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFGHI.extendOneUncheckedABCDEFGHI<A, B, C, D, E, F, G, H, I, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI>(item)
+        },
+        iter,
+    )
 }
 
 public fun <A, B, C, D, E, F, G, H, I, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI> List<Any?>.extendOneABCDEFGHI(item: List<Any?>) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G>, ExH : Extend<H>, ExI : Extend<I> {
@@ -708,7 +772,15 @@ public fun <IntoIter, A, B, C, D, E, F, G, H, I, ExA, ExB, ExC, ExD, ExE, ExF, E
 }
 
 public fun <IntoIter, A, B, C, D, E, F, G, H, I, J, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, Iter : IntoIterator<List<Any?>, IntoIter>> List<Any?>.extendABCDEFGHIJ(iter: Iter) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G>, ExH : Extend<H>, ExI : Extend<I>, ExJ : Extend<J>, IntoIter : Iterator<IntoIter, List<Any?>> {
-    defaultExtend(object : Extend<List<Any?>> { public override fun <IntoIter, I1 : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I1) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFGHIJ.extendABCDEFGHIJ<IntoIter, A, B, C, D, E, F, G, H, I, J, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, I1>(iter1); public override fun extendOne(item: List<Any?>) = this@extendABCDEFGHIJ.extendOneABCDEFGHIJ<A, B, C, D, E, F, G, H, I, J, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ>(item); public override fun extendReserve(additional: Int) = this@extendABCDEFGHIJ.extendReserveABCDEFGHIJ<A, B, C, D, E, F, G, H, I, J, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ>(additional); public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFGHIJ.extendOneUncheckedABCDEFGHIJ<A, B, C, D, E, F, G, H, I, J, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ>(item) }, iter)
+    defaultExtend(
+        object : Extend<List<Any?>> {
+            public override fun <IntoIter, I1 : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I1) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFGHIJ.extendABCDEFGHIJ<IntoIter, A, B, C, D, E, F, G, H, I, J, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, I1>(iter1)
+            public override fun extendOne(item: List<Any?>) = this@extendABCDEFGHIJ.extendOneABCDEFGHIJ<A, B, C, D, E, F, G, H, I, J, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ>(item)
+            public override fun extendReserve(additional: Int) = this@extendABCDEFGHIJ.extendReserveABCDEFGHIJ<A, B, C, D, E, F, G, H, I, J, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ>(additional)
+            public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFGHIJ.extendOneUncheckedABCDEFGHIJ<A, B, C, D, E, F, G, H, I, J, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ>(item)
+        },
+        iter,
+    )
 }
 
 public fun <A, B, C, D, E, F, G, H, I, J, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ> List<Any?>.extendOneABCDEFGHIJ(item: List<Any?>) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G>, ExH : Extend<H>, ExI : Extend<I>, ExJ : Extend<J> {
@@ -759,7 +831,15 @@ public fun <IntoIter, A, B, C, D, E, F, G, H, I, J, ExA, ExB, ExC, ExD, ExE, ExF
 }
 
 public fun <IntoIter, A, B, C, D, E, F, G, H, I, J, K, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, Iter : IntoIterator<List<Any?>, IntoIter>> List<Any?>.extendABCDEFGHIJK(iter: Iter) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G>, ExH : Extend<H>, ExI : Extend<I>, ExJ : Extend<J>, ExK : Extend<K>, IntoIter : Iterator<IntoIter, List<Any?>> {
-    defaultExtend(object : Extend<List<Any?>> { public override fun <IntoIter, I1 : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I1) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFGHIJK.extendABCDEFGHIJK<IntoIter, A, B, C, D, E, F, G, H, I, J, K, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, I1>(iter1); public override fun extendOne(item: List<Any?>) = this@extendABCDEFGHIJK.extendOneABCDEFGHIJK<A, B, C, D, E, F, G, H, I, J, K, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK>(item); public override fun extendReserve(additional: Int) = this@extendABCDEFGHIJK.extendReserveABCDEFGHIJK<A, B, C, D, E, F, G, H, I, J, K, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK>(additional); public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFGHIJK.extendOneUncheckedABCDEFGHIJK<A, B, C, D, E, F, G, H, I, J, K, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK>(item) }, iter)
+    defaultExtend(
+        object : Extend<List<Any?>> {
+            public override fun <IntoIter, I1 : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I1) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFGHIJK.extendABCDEFGHIJK<IntoIter, A, B, C, D, E, F, G, H, I, J, K, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, I1>(iter1)
+            public override fun extendOne(item: List<Any?>) = this@extendABCDEFGHIJK.extendOneABCDEFGHIJK<A, B, C, D, E, F, G, H, I, J, K, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK>(item)
+            public override fun extendReserve(additional: Int) = this@extendABCDEFGHIJK.extendReserveABCDEFGHIJK<A, B, C, D, E, F, G, H, I, J, K, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK>(additional)
+            public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFGHIJK.extendOneUncheckedABCDEFGHIJK<A, B, C, D, E, F, G, H, I, J, K, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK>(item)
+        },
+        iter,
+    )
 }
 
 public fun <A, B, C, D, E, F, G, H, I, J, K, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK> List<Any?>.extendOneABCDEFGHIJK(item: List<Any?>) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G>, ExH : Extend<H>, ExI : Extend<I>, ExJ : Extend<J>, ExK : Extend<K> {
@@ -813,7 +893,15 @@ public fun <IntoIter, A, B, C, D, E, F, G, H, I, J, K, ExA, ExB, ExC, ExD, ExE, 
 }
 
 public fun <IntoIter, A, B, C, D, E, F, G, H, I, J, K, L, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, ExL, Iter : IntoIterator<List<Any?>, IntoIter>> List<Any?>.extendABCDEFGHIJKL(iter: Iter) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G>, ExH : Extend<H>, ExI : Extend<I>, ExJ : Extend<J>, ExK : Extend<K>, ExL : Extend<L>, IntoIter : Iterator<IntoIter, List<Any?>> {
-    defaultExtend(object : Extend<List<Any?>> { public override fun <IntoIter, I1 : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I1) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFGHIJKL.extendABCDEFGHIJKL<IntoIter, A, B, C, D, E, F, G, H, I, J, K, L, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, ExL, I1>(iter1); public override fun extendOne(item: List<Any?>) = this@extendABCDEFGHIJKL.extendOneABCDEFGHIJKL<A, B, C, D, E, F, G, H, I, J, K, L, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, ExL>(item); public override fun extendReserve(additional: Int) = this@extendABCDEFGHIJKL.extendReserveABCDEFGHIJKL<A, B, C, D, E, F, G, H, I, J, K, L, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, ExL>(additional); public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFGHIJKL.extendOneUncheckedABCDEFGHIJKL<A, B, C, D, E, F, G, H, I, J, K, L, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, ExL>(item) }, iter)
+    defaultExtend(
+        object : Extend<List<Any?>> {
+            public override fun <IntoIter, I1 : IntoIterator<List<Any?>, IntoIter>> extend(iter1: I1) where IntoIter : Iterator<IntoIter, List<Any?>> = this@extendABCDEFGHIJKL.extendABCDEFGHIJKL<IntoIter, A, B, C, D, E, F, G, H, I, J, K, L, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, ExL, I1>(iter1)
+            public override fun extendOne(item: List<Any?>) = this@extendABCDEFGHIJKL.extendOneABCDEFGHIJKL<A, B, C, D, E, F, G, H, I, J, K, L, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, ExL>(item)
+            public override fun extendReserve(additional: Int) = this@extendABCDEFGHIJKL.extendReserveABCDEFGHIJKL<A, B, C, D, E, F, G, H, I, J, K, L, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, ExL>(additional)
+            public override fun extendOneUnchecked(item: List<Any?>) = this@extendABCDEFGHIJKL.extendOneUncheckedABCDEFGHIJKL<A, B, C, D, E, F, G, H, I, J, K, L, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, ExL>(item)
+        },
+        iter,
+    )
 }
 
 public fun <A, B, C, D, E, F, G, H, I, J, K, L, ExA, ExB, ExC, ExD, ExE, ExF, ExG, ExH, ExI, ExJ, ExK, ExL> List<Any?>.extendOneABCDEFGHIJKL(item: List<Any?>) where ExA : Extend<A>, ExB : Extend<B>, ExC : Extend<C>, ExD : Extend<D>, ExE : Extend<E>, ExF : Extend<F>, ExG : Extend<G>, ExH : Extend<H>, ExI : Extend<I>, ExJ : Extend<J>, ExK : Extend<K>, ExL : Extend<L> {

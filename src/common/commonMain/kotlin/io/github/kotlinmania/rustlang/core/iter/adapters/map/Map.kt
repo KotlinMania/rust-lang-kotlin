@@ -75,7 +75,11 @@ public open class Map<I, F>(
 
     public open fun intoInner(): I = this.iter
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Map").field("iter", this.iter).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "Map").field("iter", this.iter).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun <I, F> new(iter: I, f: F): Map<I, F> = Map(iter = iter, f = f)

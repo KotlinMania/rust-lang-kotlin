@@ -38,7 +38,14 @@ public fun <T> empty(): Empty<T> = Empty(PhantomData())
  */
 public open class Empty<T> internal constructor(
     valueCtorArg: PhantomData<() -> T>,
-) : Iterator<Empty<T>, T>, DoubleEndedIterator<Empty<T>, T>, ExactSizeIterator<Empty<T>, T>, TrustedLen, FusedIterator, Clone<Empty<T>>, Default<Empty<T>>, Iterable<T> {
+) : Iterator<Empty<T>, T>,
+    DoubleEndedIterator<Empty<T>, T>,
+    ExactSizeIterator<Empty<T>, T>,
+    TrustedLen,
+    FusedIterator,
+    Clone<Empty<T>>,
+    Default<Empty<T>>,
+    Iterable<T> {
     public var value: PhantomData<() -> T> = valueCtorArg
         internal set
 
@@ -48,16 +55,21 @@ public open class Empty<T> internal constructor(
             value = v
         }
 
-    override fun iterator(): kotlin.collections.Iterator<T> = object : AbstractIterator<T>() {
-        override fun computeNext() {
-            when (val v = this@Empty.next()) {
-                null -> done()
-                else -> setNext(v)
+    override fun iterator(): kotlin.collections.Iterator<T> =
+        object : AbstractIterator<T>() {
+            override fun computeNext() {
+                when (val v = this@Empty.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Empty").finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "Empty").finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public override fun next(): T? = null
 
@@ -78,9 +90,10 @@ public open class Empty<T> internal constructor(
     public companion object {
         public operator fun <T> invoke(
             value: PhantomData<() -> T>,
-        ): Empty<T> = Empty<T>(
-            valueCtorArg = value,
-        )
+        ): Empty<T> =
+            Empty<T>(
+                valueCtorArg = value,
+            )
 
         public fun <T> default(): Empty<T> = Empty(PhantomData())
     }

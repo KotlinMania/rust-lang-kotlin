@@ -16,7 +16,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
 /**
  * Helper trait to specialize `advanceBackBy` via `tryRfold` for `Sized` iterators.
  */
-private interface SpecAdvanceBackBy {
+internal interface SpecAdvanceBackBy {
     public fun specAdvanceBackBy(n1: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>>
 }
 
@@ -290,7 +290,11 @@ public interface DoubleEndedIterator<T : DoubleEndedIterator<T, Item>, Item> : I
             val matchVal = this.nextBack()
             if (matchVal == null) break
             val x = matchVal
-            accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            accum =
+                when (val tryBranch = f(accum, x).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
         }
         return fromOutputRFn(accum)
     }
@@ -446,7 +450,11 @@ public fun <Item, Residual, I : DoubleEndedIterator<I, Item>, B, R> I.specTryRfo
         val matchVal = this.nextBack()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }

@@ -45,14 +45,43 @@ import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.len
 
 public fun Cursor<List<UByte>>.read(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
-    val n = kotlin.run { val tryResult = run { val mutSliceInit0 = (this.split().second); val mutSliceRef1 = object { var value: List<UByte> = mutSliceInit0 }; mutSliceRef1::value.read(buf) }; when (tryResult) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } }
+    val n =
+        kotlin.run {
+            val tryResult =
+                run {
+                    val mutSliceInit0 = (this.split().second)
+                    val mutSliceRef1 =
+                        object {
+                            var value: List<UByte> = mutSliceInit0
+                        }
+                    mutSliceRef1::value.read(buf)
+                }
+            when (tryResult) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
+        }
     this.setPosition(this.position() + n.toULong())
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
 }
 
 public fun Cursor<List<UByte>>.readBuf(cursor: BorrowedCursor<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
     val prevWritten = cursor.written()
-    kotlin.run { val tryResult = run { val mutSliceInit3 = (this.split().second); val mutSliceRef4 = object { var value: List<UByte> = mutSliceInit3 }; mutSliceRef4::value.readBuf(cursor.reborrow()) }; when (tryResult) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } }
+    kotlin.run {
+        val tryResult =
+            run {
+                val mutSliceInit3 = (this.split().second)
+                val mutSliceRef4 =
+                    object {
+                        var value: List<UByte> = mutSliceInit3
+                    }
+                mutSliceRef4::value.readBuf(cursor.reborrow())
+            }
+        when (tryResult) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
+    }
     this.setPosition(this.position() + (cursor.written() - prevWritten).toULong())
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
@@ -60,7 +89,11 @@ public fun Cursor<List<UByte>>.readBuf(cursor: BorrowedCursor<UByte>): io.github
 public fun Cursor<List<UByte>>.readVectored(bufs: MutableList<IoSliceMut>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     var nread = 0
     for (buf in bufs) {
-        val n = when (val tryResult = this.read(buf.derefMut())) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        val n =
+            when (val tryResult = this.read(buf.derefMut())) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
         nread += n
         if (n < buf.deref().size) {
             break
@@ -72,18 +105,37 @@ public fun Cursor<List<UByte>>.readVectored(bufs: MutableList<IoSliceMut>): io.g
 public fun Cursor<List<UByte>>.isReadVectored(): Boolean = true
 
 public fun Cursor<List<UByte>>.readExact(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
-    val result = run { val mutSliceInit6 = (this.split().second); val mutSliceRef7 = object { var value: List<UByte> = mutSliceInit6 }; mutSliceRef7::value.readExact(buf) }
-    when (result) { is Result.Ok -> {
-        this.setPosition(this.position() + buf.size.toULong())
-    }; is Result.Err -> {
-        this.setPosition(this.getRef().len().toULong())
-    } }
+    val result =
+        run {
+            val mutSliceInit6 = (this.split().second)
+            val mutSliceRef7 =
+                object {
+                    var value: List<UByte> = mutSliceInit6
+                }
+            mutSliceRef7::value.readExact(buf)
+        }
+    when (result) {
+        is Result.Ok -> {
+            this.setPosition(this.position() + buf.size.toULong())
+        }
+        is Result.Err -> {
+            this.setPosition(this.getRef().len().toULong())
+        }
+    }
     return result
 }
 
 public fun Cursor<List<UByte>>.readBufExact(cursor: BorrowedCursor<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
     val prevWritten = cursor.written()
-    val result = run { val mutSliceInit9 = (this.split().second); val mutSliceRef10 = object { var value: List<UByte> = mutSliceInit9 }; mutSliceRef10::value.readBufExact(cursor.reborrow()) }
+    val result =
+        run {
+            val mutSliceInit9 = (this.split().second)
+            val mutSliceRef10 =
+                object {
+                    var value: List<UByte> = mutSliceInit9
+                }
+            mutSliceRef10::value.readBufExact(cursor.reborrow())
+        }
     this.setPosition(this.position() + (cursor.written() - prevWritten).toULong())
     return result
 }
@@ -91,17 +143,33 @@ public fun Cursor<List<UByte>>.readBufExact(cursor: BorrowedCursor<UByte>): io.g
 public fun Cursor<List<UByte>>.readToEnd(buf: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     val content = this.split().second
     val len = content.size
-    when (val tryResult = buf.tryReserve(len)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
-    when (val tryResult = buf.tryExtendFromSliceOfBytes(content)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+    when (val tryResult = buf.tryReserve(len)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
+    when (val tryResult = buf.tryExtendFromSliceOfBytes(content)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
     this.setPosition(this.position() + len.toULong())
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(len)
 }
 
 public fun Cursor<List<UByte>>.readToString(buf: RustAllocString): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
-    val content = when (val tryResult = fromUtf8(this.split().second).mapErr({ Error.INVALID_UTF8 })) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    val content =
+        when (val tryResult = fromUtf8(this.split().second).mapErr({ Error.INVALID_UTF8 })) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
     val len = content.len()
-    when (val tryResult = buf.tryReserve(len)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
-    when (val tryResult = buf.tryPushStr(content)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+    when (val tryResult = buf.tryReserve(len)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
+    when (val tryResult = buf.tryPushStr(content)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
     this.setPosition(this.position() + len.toULong())
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(len)
 }
@@ -117,14 +185,23 @@ public fun Cursor<List<UByte>>.consume(amt: Int) {
  */
 internal fun <A : Allocator> reserveAndPad(posMut: RustMutableReference<ULong>, vec: Vec<UByte, A>, bufLen: Int): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     val pos: Int =
-        when (val tryResult = Int.tryFrom((posMut).read()).mapErr({
-            Error.fromStaticMessage(SimpleMessage(kind = ErrorKind.InvalidInput, message = "cursor position exceeds maximum possible vector length"))
-        })) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        when (
+            val tryResult =
+                Int.tryFrom((posMut).read()).mapErr({
+                    Error.fromStaticMessage(SimpleMessage(kind = ErrorKind.InvalidInput, message = "cursor position exceeds maximum possible vector length"))
+                })
+        ) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
     // For safety reasons, we don't want these numbers to overflow
     // otherwise our allocation won't be enough
     val desiredCap = pos.saturatingAdd(bufLen)
     if (desiredCap > vec.capacity()) {
-        when (val tryResult = vec.tryReserve(desiredCap - vec.len())) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+        when (val tryResult = vec.tryReserve(desiredCap - vec.len())) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+        }
     }
     // Pad if pos is above the current len.
     if (pos > vec.len()) {
@@ -172,7 +249,11 @@ internal fun <A> vecWriteAllUnchecked(pos: Int, vec: Vec<UByte, A>, buf: List<UB
 internal fun <A> vecWriteAll(posMut: RustMutableReference<ULong>, vec: Vec<UByte, A>, buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> where A : Allocator {
     val posMut1 = posMut
     val bufLen = buf.size
-    var pos = when (val tryResult = reserveAndPad(posMut1, vec, bufLen)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    var pos =
+        when (val tryResult = reserveAndPad(posMut1, vec, bufLen)) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
     // Write the buf then progress the vec forward if necessary
     // SAFETY: we have ensured that the capacity is available
     // and that all bytes get written up to pos
@@ -183,7 +264,11 @@ internal fun <A> vecWriteAll(posMut: RustMutableReference<ULong>, vec: Vec<UByte
         }
     }
     // Bump us forward
-    (posMut1).let { targetPlace -> var currentValue = targetPlace.read(); currentValue += (bufLen.toULong()); targetPlace.write(currentValue) }
+    (posMut1).let { targetPlace ->
+        var currentValue = targetPlace.read()
+        currentValue += (bufLen.toULong())
+        targetPlace.write(currentValue)
+    }
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(bufLen)
 }
 
@@ -203,7 +288,11 @@ internal fun <A> vecWriteAllVectored(posMut: RustMutableReference<ULong>, vec: V
     // For safety reasons, we don't want this sum to overflow ever.
     // If this saturates, the reserve should panic to avoid any unsound writing.
     val bufLen = bufs.fold(0, { a, b -> a.saturatingAdd(b.deref().size) })
-    var pos = when (val tryResult = reserveAndPad(posMut1, vec, bufLen)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    var pos =
+        when (val tryResult = reserveAndPad(posMut1, vec, bufLen)) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
     // Write the buf then progress the vec forward if necessary.
     // SAFETY: We have ensured that the capacity is available
     // and that all bytes get written up to the last pos
@@ -216,7 +305,11 @@ internal fun <A> vecWriteAllVectored(posMut: RustMutableReference<ULong>, vec: V
         }
     }
     // Bump us forward
-    (posMut1).let { targetPlace -> var currentValue = targetPlace.read(); currentValue += (bufLen.toULong()); targetPlace.write(currentValue) }
+    (posMut1).let { targetPlace ->
+        var currentValue = targetPlace.read()
+        currentValue += (bufLen.toULong())
+        targetPlace.write(currentValue)
+    }
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(bufLen)
 }
 
@@ -234,13 +327,19 @@ public fun <A> writeThroughCursorIsWriteVectoredVecUByteA(thisRef: Cursor<Vec<UB
 
 public fun <A> writeThroughCursorWriteAllVecUByteA(thisRef: Cursor<Vec<UByte, A>>, buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> where A : Allocator {
     val (pos, inner) = thisRef.intoPartsMut()
-    when (val tryResult = vecWriteAll(pos, inner, buf)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    when (val tryResult = vecWriteAll(pos, inner, buf)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+    }
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
 
 public fun <A> writeThroughCursorWriteAllVectoredVecUByteA(thisRef: Cursor<Vec<UByte, A>>, bufs: MutableList<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> where A : Allocator {
     val (pos, inner) = thisRef.intoPartsMut()
-    when (val tryResult = vecWriteAllVectored(pos, inner, bufs)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    when (val tryResult = vecWriteAllVectored(pos, inner, bufs)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+    }
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
 
@@ -260,13 +359,19 @@ public fun <A> writeThroughCursorIsWriteVectoredVecUByteAWriteThroughCursor(this
 
 public fun <A> writeThroughCursorWriteAllVecUByteAWriteThroughCursor(thisRef: Cursor<Vec<UByte, A>>, buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> where A : Allocator {
     val (pos, inner) = thisRef.intoPartsMut()
-    when (val tryResult = vecWriteAll(pos, inner, buf)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    when (val tryResult = vecWriteAll(pos, inner, buf)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+    }
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
 
 public fun <A> writeThroughCursorWriteAllVectoredVecUByteAWriteThroughCursor(thisRef: Cursor<Vec<UByte, A>>, bufs: MutableList<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> where A : Allocator {
     val (pos, inner) = thisRef.intoPartsMut()
-    when (val tryResult = vecWriteAllVectored(pos, inner, bufs)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    when (val tryResult = vecWriteAllVectored(pos, inner, bufs)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+    }
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 }
 

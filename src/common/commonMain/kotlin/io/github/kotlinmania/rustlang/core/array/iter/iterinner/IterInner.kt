@@ -180,7 +180,10 @@ public fun <T> PolymorphicIter<MutableList<MaybeUninit<T>>>.asMutSlice(): Mutabl
 public fun <T> PolymorphicIter<MutableList<MaybeUninit<T>>>.fmt(f: StringBuilder): Result<Unit, Error> {
     // Only print the elements that were not yielded yet: we cannot
     // access the yielded elements anymore.
-    return run { DebugTuple(f, "IntoIter").field(this.asSlice()).finish(); Result.Ok<Unit, Error>(Unit) }
+    return run {
+        DebugTuple(f, "IntoIter").field(this.asSlice()).finish()
+        Result.Ok<Unit, Error>(Unit)
+    }
 }
 
 /**
@@ -221,7 +224,11 @@ public fun <T> PolymorphicIter<MutableList<MaybeUninit<T>>>.advanceBy(n: Int): R
         val slice = this.data.getUncheckedMut(rangeToDrop.start() until rangeToDrop.end())
         slice.assumeInitDrop()
     }
-    return run { val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(remaining); val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0 }
+    return run {
+        val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(remaining)
+        val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0
+    }
 }
 
 public fun <T, B> PolymorphicIter<MutableList<MaybeUninit<T>>>.fold(init: B, f: (B, T) -> B): B = this.tryFold(init, NeverShortCircuit.wrapMut2(f), { wArg0: B -> NeverShortCircuit.fromOutput(wArg0) }, { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<B>(wArg0) }).value
@@ -267,7 +274,11 @@ public fun <T> PolymorphicIter<MutableList<MaybeUninit<T>>>.advanceBackBy(n: Int
         val slice = this.data.getUncheckedMut(rangeToDrop.start() until rangeToDrop.end())
         slice.assumeInitDrop()
     }
-    return run { val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(remaining); val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1 }
+    return run {
+        val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(remaining)
+        val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1
+    }
 }
 
 public fun <T, B> PolymorphicIter<MutableList<MaybeUninit<T>>>.rfold(init: B, f: (B, T) -> B): B = this.tryRfold(init, NeverShortCircuit.wrapMut2(f), { wArg0: B -> NeverShortCircuit.fromOutput(wArg0) }, { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<B>(wArg0) }).value

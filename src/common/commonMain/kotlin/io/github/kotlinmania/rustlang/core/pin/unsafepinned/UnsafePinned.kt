@@ -41,7 +41,9 @@ public open class UnsafePinned<T> internal constructor(
 ) : From<T, UnsafePinned<T>> {
     public var value: UnsafeCell<T>
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(
         value: UnsafeCell<T>,
@@ -129,11 +131,12 @@ public open class UnsafePinned<T> internal constructor(
         ): UnsafePinned<T> =
             UnsafePinned(
                 value = UnsafeCell.new(value, fieldLayout = fieldLayout),
-                fieldLayout = TransparentTypeLayout(
-                    fieldLayout,
-                    { ptr, layout -> UnsafeCell<T>(ptr, layout) },
-                    { it.value },
-                ),
+                fieldLayout =
+                    TransparentTypeLayout(
+                        fieldLayout,
+                        { ptr, layout -> UnsafeCell<T>(ptr, layout) },
+                        { it.value },
+                    ),
             )
 
         /**

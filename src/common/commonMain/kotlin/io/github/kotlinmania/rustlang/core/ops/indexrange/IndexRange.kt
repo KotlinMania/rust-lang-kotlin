@@ -33,15 +33,21 @@ import io.github.kotlinmania.rustlang.core.str.len
 public open class IndexRange(
     internal var start: Int,
     internal var end: Int,
-) : Iterator<IndexRange, Int>, DoubleEndedIterator<IndexRange, Int>, ExactSizeIterator<IndexRange, Int>, TrustedLen, FusedIterator, Iterable<Int> {
-    override fun iterator(): kotlin.collections.Iterator<Int> = object : AbstractIterator<Int>() {
-        override fun computeNext() {
-            when (val v = this@IndexRange.next()) {
-                null -> done()
-                else -> setNext(v)
+) : Iterator<IndexRange, Int>,
+    DoubleEndedIterator<IndexRange, Int>,
+    ExactSizeIterator<IndexRange, Int>,
+    TrustedLen,
+    FusedIterator,
+    Iterable<Int> {
+    override fun iterator(): kotlin.collections.Iterator<Int> =
+        object : AbstractIterator<Int>() {
+            override fun computeNext() {
+                when (val v = this@IndexRange.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
     public open fun clone(): IndexRange = IndexRange(start, end)
 
@@ -147,7 +153,11 @@ public open class IndexRange(
 
     public override fun advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
         val taken = this.takePrefix(n)
-        return run { val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n - taken.len()); val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0 }
+        return run {
+            val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n - taken.len())
+            val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+            if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0
+        }
     }
 
     public override fun <B> fold(init: B, f: (B, Int) -> B): B = this.tryFold(init, NeverShortCircuit.wrapMut2(f), { wArg0: B -> NeverShortCircuit.fromOutput(wArg0) }, { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<B>(wArg0) }).value
@@ -160,7 +170,11 @@ public open class IndexRange(
         while (this.start != this.end) {
             // SAFETY: We just checked that the range is non-empty
             val i = this.nextUnchecked()
-            init1 = when (val tryBranch = f(init1, i).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            init1 =
+                when (val tryBranch = f(init1, i).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
         }
         return fromOutputRFn(init1)
     }
@@ -175,7 +189,11 @@ public open class IndexRange(
 
     public override fun advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
         val taken = this.takeSuffix(n)
-        return run { val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n - taken.len()); val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1 }
+        return run {
+            val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n - taken.len())
+            val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+            if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1
+        }
     }
 
     public override fun <B> rfold(init: B, f: (B, Int) -> B): B = this.tryRfold(init, NeverShortCircuit.wrapMut2(f), { wArg0: B -> NeverShortCircuit.fromOutput(wArg0) }, { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<B>(wArg0) }).value
@@ -188,7 +206,11 @@ public open class IndexRange(
         while (this.start != this.end) {
             // SAFETY: We just checked that the range is non-empty
             val i = this.nextBackUnchecked()
-            init1 = when (val tryBranch = f(init1, i).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            init1 =
+                when (val tryBranch = f(init1, i).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
         }
         return fromOutputRFn(init1)
     }
@@ -202,9 +224,7 @@ public open class IndexRange(
          * # Safety
          * - `start <= end`
          */
-        public fun newUnchecked(start: Int, end: Int): IndexRange {
-            return IndexRange(start = start, end = end)
-        }
+        public fun newUnchecked(start: Int, end: Int): IndexRange = IndexRange(start = start, end = end)
 
         public fun zeroTo(end: Int): IndexRange = IndexRange(start = 0, end = end)
     }

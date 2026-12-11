@@ -13,7 +13,6 @@ import io.github.kotlinmania.rustlang.core.io.error.Result
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSliceMut
 import io.github.kotlinmania.rustlang.core.iter.traits.collect.Extend
 import io.github.kotlinmania.rustlang.core.iter.traits.collect.IntoIterator
-import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator as RustIterator
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.option.expect
 import io.github.kotlinmania.rustlang.std.env.VarError
@@ -31,6 +30,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator as RustIterator
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 private class ChunkedMemoryReader(
@@ -70,7 +70,10 @@ private class ListAppender<A> : Extend<A> {
     }
 }
 
-private class SimpleRustIter<A>(private val source: List<A>) : RustIterator<SimpleRustIter<A>, A>, IntoIterator<A, SimpleRustIter<A>> {
+private class SimpleRustIter<A>(
+    private val source: List<A>,
+) : RustIterator<SimpleRustIter<A>, A>,
+    IntoIterator<A, SimpleRustIter<A>> {
     private var idx = 0
     override fun next(): A? = if (idx < source.size) source[idx++] else null
     override fun intoIter(): SimpleRustIter<A> = this

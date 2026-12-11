@@ -54,7 +54,11 @@ public open class FromCoroutine<G>(
 
     public open fun clone(): FromCoroutine<G> = FromCoroutine(value)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "FromCoroutine").finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "FromCoroutine").finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object
 }

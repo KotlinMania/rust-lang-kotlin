@@ -31,7 +31,11 @@ public open class SkipWhile<I, P>(
 ) {
     public open fun clone(): SkipWhile<I, P> = SkipWhile(iter, flag, predicate)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "SkipWhile").field("iter", this.iter).field("flag", this.flag).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "SkipWhile").field("iter", this.iter).field("flag", this.flag).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun <I, P> new(iter: I, predicate: P): SkipWhile<I, P> = SkipWhile(iter = iter, flag = false, predicate = predicate)
@@ -65,10 +69,16 @@ public fun <Item, Residual, I : Iterator<I, Item>, Acc, R> (SkipWhile<I, (Item) 
     var init1 = init
     if (!this.flag) {
         when (val matchVal = this.next()) {
-            null -> { return fromOutputRFn(init1) }
+            null -> {
+                return fromOutputRFn(init1)
+            }
             else -> {
                 val v = matchVal
-                init1 = when (val tryBranch = fold(init1, v).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+                init1 =
+                    when (val tryBranch = fold(init1, v).branch()) {
+                        is ControlFlow.Continue -> tryBranch.value
+                        is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                    }
             }
         }
     }
@@ -79,7 +89,9 @@ public fun <Item, I : Iterator<I, Item>, Acc> (SkipWhile<I, (Item) -> Boolean>).
     var init1 = init
     if (!this.flag) {
         when (val matchVal = this.next()) {
-            null -> { return init1 }
+            null -> {
+                return init1
+            }
             else -> {
                 val v = matchVal
                 init1 = fold(init1, v)

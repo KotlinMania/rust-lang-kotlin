@@ -40,7 +40,11 @@ public open class Filter<I, P>(
 ) {
     public open fun clone(): Filter<I, P> = Filter(iter, predicate)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Filter").field("iter", this.iter).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "Filter").field("iter", this.iter).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun <I, P> typeLayout(typeLayoutI: TypeLayout<I>, typeLayoutP: TypeLayout<P>): TypeLayout<Filter<I, P>> =
@@ -102,18 +106,22 @@ public fun <Item, I> (Filter<I, (Item) -> Boolean>).nextChunkDropless(n: Int = 0
 }
 
 internal fun <T, Acc> filterFold(predicate: (T) -> Boolean, fold: (Acc, T) -> Acc): (Acc, T) -> Acc =
-    { acc, item -> if (predicate(item)) {
-        fold(acc, item)
-    } else {
-        acc
-    } }
+    { acc, item ->
+        if (predicate(item)) {
+            fold(acc, item)
+        } else {
+            acc
+        }
+    }
 
 internal fun <Residual, T, Acc, R : Try<R, Acc, Residual>> filterTryFold(predicate: (T) -> Boolean, fold: (Acc, T) -> R, fromOutputRFn: (Acc) -> R): (Acc, T) -> R =
-    { acc, item -> if (predicate(item)) {
-        fold(acc, item)
-    } else {
-        fromOutputRFn(acc)
-    } }
+    { acc, item ->
+        if (predicate(item)) {
+            fold(acc, item)
+        } else {
+            fromOutputRFn(acc)
+        }
+    }
 
 public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).next(): Item? = this.iter.find(this.predicate)
 
@@ -121,7 +129,7 @@ public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).nextChun
     // avoid codegen for the dead branch
     val fn =
         if (needsDrop<Item>()) {
-            { it: Filter<I, (Item) -> Boolean> -> iterNextChunk<Item, _>(it.asIterator(), n) }
+            { filterIter: Filter<I, (Item) -> Boolean> -> iterNextChunk<Item, _>(filterIter.asIterator(), n) }
         } else {
             { self0: Filter<I, (Item) -> Boolean> -> self0.nextChunkDropless(n) }
         }

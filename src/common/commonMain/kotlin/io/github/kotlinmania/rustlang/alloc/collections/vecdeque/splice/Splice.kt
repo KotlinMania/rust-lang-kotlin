@@ -25,18 +25,20 @@ import io.github.kotlinmania.rustlang.core.num.checkedAdd
 public open class Splice<I : Iterator<Item>, A : Allocator, Item> internal constructor(
     drainCtorArg: Drain<Item, A>,
     public var replaceWith: I,
-) : Iterable<Item>, AutoCloseable {
+) : Iterable<Item>,
+    AutoCloseable {
     public var drain: Drain<Item, A> = drainCtorArg
         internal set
 
-    override fun iterator(): Iterator<Item> = object : AbstractIterator<Item>() {
-        override fun computeNext() {
-            when (val v = this@Splice.next()) {
-                null -> done()
-                else -> setNext(v)
+    override fun iterator(): Iterator<Item> =
+        object : AbstractIterator<Item>() {
+            override fun computeNext() {
+                when (val v = this@Splice.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
     override fun close() {
         this.drop()
@@ -83,7 +85,16 @@ public open class Splice<I : Iterator<Item>, A : Allocator, Item> internal const
             // Now we have an exact count.
             if (collected.size > 0) {
                 this.drain.moveTail(collected.size)
-                val filled = this.drain.fill(run { val dqIt0 = collected; object : Iterator<Item> { override fun hasNext(): Boolean = dqIt0.isNotEmpty(); override fun next(): Item = dqIt0.removeFirst() } })
+                val filled =
+                    this.drain.fill(
+                        run {
+                            val dqIt0 = collected
+                            object : Iterator<Item> {
+                                override fun hasNext(): Boolean = dqIt0.isNotEmpty()
+                                override fun next(): Item = dqIt0.removeFirst()
+                            }
+                        },
+                    )
                 check(filled)
                 check(collected.size == 0)
             }
@@ -95,16 +106,18 @@ public open class Splice<I : Iterator<Item>, A : Allocator, Item> internal const
         public operator fun <I : Iterator<Item>, A : Allocator, Item> invoke(
             drain: Drain<Item, A>,
             replaceWith: I,
-        ): Splice<I, A, Item> = Splice<I, A, Item>(
-            drainCtorArg = drain,
-            replaceWith = replaceWith,
-        )
+        ): Splice<I, A, Item> =
+            Splice<I, A, Item>(
+                drainCtorArg = drain,
+                replaceWith = replaceWith,
+            )
     }
 }
 
 /**
  * Private helper methods for `Splice.drop`
  */
+
 /**
  * The range from `self.deque.len` to `self.deque.len + self.drainLen` contains elements that
  * have been moved out.

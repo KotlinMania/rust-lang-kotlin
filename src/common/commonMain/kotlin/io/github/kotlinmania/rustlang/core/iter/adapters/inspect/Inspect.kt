@@ -29,7 +29,11 @@ public open class Inspect<I, F>(
 ) {
     public open fun clone(): Inspect<I, F> = Inspect(iter, f)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Inspect").field("iter", this.iter).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "Inspect").field("iter", this.iter).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun <I, F> new(iter: I, f: F): Inspect<I, F> = Inspect(iter = iter, f = f)

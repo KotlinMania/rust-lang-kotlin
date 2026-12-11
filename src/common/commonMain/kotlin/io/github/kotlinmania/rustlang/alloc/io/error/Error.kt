@@ -201,7 +201,11 @@ public inline fun <reified E> Error.downcast(): Result<E, Error> where E : io.gi
                     if (matchVal1 != null) {
                         val b = matchVal1
                         run {
-                            val matchVal2 = run { val downcastVal0 = b; if (downcastVal0 is E) Result.Ok<E, io.github.kotlinmania.rustlang.core.error.Error>(downcastVal0) else Result.Err<E, io.github.kotlinmania.rustlang.core.error.Error>(downcastVal0) }
+                            val matchVal2 =
+                                run {
+                                    val downcastVal0 = b
+                                    if (downcastVal0 is E) Result.Ok<E, io.github.kotlinmania.rustlang.core.error.Error>(downcastVal0) else Result.Err<E, io.github.kotlinmania.rustlang.core.error.Error>(downcastVal0)
+                                }
                             if (matchVal2 is Result.Ok) {
                                 val err = matchVal2.okValue()
                                 Result.Ok<E, Error>(err)

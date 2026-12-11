@@ -162,14 +162,19 @@ public open class LineWriter<W : Write<W>> internal constructor(
 
     public override fun writeFmt(args: Arguments): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> = LineWriterShim.new(this.inner).writeFmt(args)
 
-    public open fun fmt(fmt: StringBuilder): Result<Unit, Error> = run { DebugStruct(fmt, "LineWriter").field("writer", this.getRef()).field("buffer", "${this.inner.buffer().size}/${this.inner.capacity()}").finishNonExhaustive(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(fmt: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(fmt, "LineWriter").field("writer", this.getRef()).field("buffer", "${this.inner.buffer().size}/${this.inner.capacity()}").finishNonExhaustive()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public operator fun <W : Write<W>> invoke(
             inner: BufWriter<W>,
-        ): LineWriter<W> = LineWriter<W>(
-            innerCtorArg = inner,
-        )
+        ): LineWriter<W> =
+            LineWriter<W>(
+                innerCtorArg = inner,
+            )
 
         /**
          * Creates a new `LineWriter`.

@@ -206,11 +206,13 @@ public fun <Item, I : Iterator<I, Item>> StepBy<I>.specNext(): Item? {
 
 public fun <Item, I : Iterator<I, Item>> StepBy<I>.specSizeHint(): Pair<Int, Int?> {
     fun firstSize(step: NonZero<Int, NonZeroUsizeInner>): (Int) -> Int =
-        { n -> if (n == 0) {
-            0
-        } else {
-            1 + (n - 1) / step.get()
-        } }
+        { n ->
+            if (n == 0) {
+                0
+            } else {
+                1 + (n - 1) / step.get()
+            }
+        }
     fun otherSize(step: NonZero<Int, NonZeroUsizeInner>): (Int) -> Int = { n -> n / step.get() }
     val (low, high) = this.iter.sizeHint()
     return if (this.firstTake) {
@@ -270,10 +272,16 @@ public fun <Item, Residual, I : Iterator<I, Item>, Acc, R> StepBy<I>.specTryFold
     if (this.firstTake) {
         this.firstTake = false
         when (val matchVal = this.iter.next()) {
-            null -> { return fromOutputRFn(acc1) }
+            null -> {
+                return fromOutputRFn(acc1)
+            }
             else -> {
                 val x = matchVal
-                acc1 = when (val tryBranch = f(acc1, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+                acc1 =
+                    when (val tryBranch = f(acc1, x).branch()) {
+                        is ControlFlow.Continue -> tryBranch.value
+                        is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                    }
             }
         }
     }
@@ -286,7 +294,9 @@ public fun <Item, I : Iterator<I, Item>, Acc> StepBy<I>.specFold(acc: Acc, f: (A
     if (this.firstTake) {
         this.firstTake = false
         when (val matchVal = this.iter.next()) {
-            null -> { return acc1 }
+            null -> {
+                return acc1
+            }
             else -> {
                 val x = matchVal
                 acc1 = f(acc1, x)
@@ -313,7 +323,11 @@ public fun <Item, Residual, I, Acc, R> StepBy<I>.specTryRfold(init: Acc, f: (Acc
         null -> fromOutputRFn(init)
         else -> {
             val x = matchVal
-            val acc = when (val tryBranch = f(init, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            val acc =
+                when (val tryBranch = f(init, x).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
             fromFn(nthBack(this.iter, this.stepMinusOne)).asIterator().tryFold(acc, f, fromOutputRFn, fromResidualRFn)
         }
     }
@@ -369,7 +383,12 @@ public fun <T> RangeIter<T>.asLegacyRange(): Range<T> = this.value
 public fun <T> RangeIter<T>.asLegacyRangeMut(): Range<T> = this.value
 
 public fun specRangeSetupSetupRangeUByte(r: Range<UByte>, step: Int): Range<UByte> {
-    val innerLen = run { val rangeHint0 = r; val diff = if (rangeHint0.start < rangeHint0.end) (rangeHint0.end.toULong() - rangeHint0.start.toULong()) else 0uL; Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null) }.first
+    val innerLen =
+        run {
+            val rangeHint0 = r
+            val diff = if (rangeHint0.start < rangeHint0.end) (rangeHint0.end.toULong() - rangeHint0.start.toULong()) else 0uL
+            Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null)
+        }.first
     val yieldCount = innerLen.divCeil(step)
     r.asLegacyRangeMut().end = yieldCount.toUByte()
     return r
@@ -395,7 +414,15 @@ public fun StepBy<Range<UByte>>.specSizeHintRangeUByte(): Pair<Int, Int?> {
 }
 
 public fun StepBy<Range<UByte>>.specNthRangeUByte(n: Int): UByte? {
-    (run advBlock1@{ val advN2 = n; for (advI3 in 0 until advN2) { if (this.specNextRangeUByte() == null) return@advBlock1 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN2 - advI3)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.ok() ?: return null)
+    (
+        run advBlock1@{
+            val advN2 = n
+            for (advI3 in 0 until advN2) {
+                if (this.specNextRangeUByte() == null) return@advBlock1 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN2 - advI3))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.ok() ?: return null
+    )
     return this.specNextRangeUByte()
 }
 
@@ -405,7 +432,11 @@ public fun <Residual, Acc, R> StepBy<Range<UByte>>.specTryFoldRangeUByte(init: A
         val matchVal = this.specNextRangeUByte()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -424,7 +455,12 @@ public fun <Acc> StepBy<Range<UByte>>.specFoldRangeUByte(init: Acc, f: (Acc, UBy
 }
 
 public fun specRangeSetupSetupRangeUShort(r: Range<UShort>, step: Int): Range<UShort> {
-    val innerLen = run { val rangeHint4 = r; val diff = if (rangeHint4.start < rangeHint4.end) (rangeHint4.end.toULong() - rangeHint4.start.toULong()) else 0uL; Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null) }.first
+    val innerLen =
+        run {
+            val rangeHint4 = r
+            val diff = if (rangeHint4.start < rangeHint4.end) (rangeHint4.end.toULong() - rangeHint4.start.toULong()) else 0uL
+            Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null)
+        }.first
     val yieldCount = innerLen.divCeil(step)
     r.asLegacyRangeMut().end = yieldCount.toUShort()
     return r
@@ -450,7 +486,15 @@ public fun StepBy<Range<UShort>>.specSizeHintRangeUShort(): Pair<Int, Int?> {
 }
 
 public fun StepBy<Range<UShort>>.specNthRangeUShort(n: Int): UShort? {
-    (run advBlock5@{ val advN6 = n; for (advI7 in 0 until advN6) { if (this.specNextRangeUShort() == null) return@advBlock5 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN6 - advI7)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.ok() ?: return null)
+    (
+        run advBlock5@{
+            val advN6 = n
+            for (advI7 in 0 until advN6) {
+                if (this.specNextRangeUShort() == null) return@advBlock5 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN6 - advI7))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.ok() ?: return null
+    )
     return this.specNextRangeUShort()
 }
 
@@ -460,7 +504,11 @@ public fun <Residual, Acc, R> StepBy<Range<UShort>>.specTryFoldRangeUShort(init:
         val matchVal = this.specNextRangeUShort()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -479,7 +527,12 @@ public fun <Acc> StepBy<Range<UShort>>.specFoldRangeUShort(init: Acc, f: (Acc, U
 }
 
 public fun specRangeSetupSetupRangeUInt(r: Range<UInt>, step: Int): Range<UInt> {
-    val innerLen = run { val rangeHint8 = r; val diff = if (rangeHint8.start < rangeHint8.end) (rangeHint8.end.toULong() - rangeHint8.start.toULong()) else 0uL; Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null) }.first
+    val innerLen =
+        run {
+            val rangeHint8 = r
+            val diff = if (rangeHint8.start < rangeHint8.end) (rangeHint8.end.toULong() - rangeHint8.start.toULong()) else 0uL
+            Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null)
+        }.first
     val yieldCount = innerLen.divCeil(step)
     r.asLegacyRangeMut().end = yieldCount.toUInt()
     return r
@@ -505,7 +558,15 @@ public fun StepBy<Range<UInt>>.specSizeHintRangeUInt(): Pair<Int, Int?> {
 }
 
 public fun StepBy<Range<UInt>>.specNthRangeUInt(n: Int): UInt? {
-    (run advBlock9@{ val advN10 = n; for (advI11 in 0 until advN10) { if (this.specNextRangeUInt() == null) return@advBlock9 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN10 - advI11)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.ok() ?: return null)
+    (
+        run advBlock9@{
+            val advN10 = n
+            for (advI11 in 0 until advN10) {
+                if (this.specNextRangeUInt() == null) return@advBlock9 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN10 - advI11))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.ok() ?: return null
+    )
     return this.specNextRangeUInt()
 }
 
@@ -515,7 +576,11 @@ public fun <Residual, Acc, R> StepBy<Range<UInt>>.specTryFoldRangeUInt(init: Acc
         val matchVal = this.specNextRangeUInt()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -534,7 +599,12 @@ public fun <Acc> StepBy<Range<UInt>>.specFoldRangeUInt(init: Acc, f: (Acc, UInt)
 }
 
 public fun specRangeSetupSetupRangeULong(r: Range<ULong>, step: Int): Range<ULong> {
-    val innerLen = run { val rangeHint12 = r; val diff = if (rangeHint12.start < rangeHint12.end) (rangeHint12.end - rangeHint12.start) else 0uL; Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null) }.first
+    val innerLen =
+        run {
+            val rangeHint12 = r
+            val diff = if (rangeHint12.start < rangeHint12.end) (rangeHint12.end - rangeHint12.start) else 0uL
+            Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null)
+        }.first
     val yieldCount = innerLen.divCeil(step)
     r.asLegacyRangeMut().end = yieldCount.toULong()
     return r
@@ -560,7 +630,15 @@ public fun StepBy<Range<ULong>>.specSizeHintRangeULong(): Pair<Int, Int?> {
 }
 
 public fun StepBy<Range<ULong>>.specNthRangeULong(n: Int): ULong? {
-    (run advBlock13@{ val advN14 = n; for (advI15 in 0 until advN14) { if (this.specNextRangeULong() == null) return@advBlock13 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN14 - advI15)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.ok() ?: return null)
+    (
+        run advBlock13@{
+            val advN14 = n
+            for (advI15 in 0 until advN14) {
+                if (this.specNextRangeULong() == null) return@advBlock13 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN14 - advI15))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.ok() ?: return null
+    )
     return this.specNextRangeULong()
 }
 
@@ -570,7 +648,11 @@ public fun <Residual, Acc, R> StepBy<Range<ULong>>.specTryFoldRangeULong(init: A
         val matchVal = this.specNextRangeULong()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -589,7 +671,12 @@ public fun <Acc> StepBy<Range<ULong>>.specFoldRangeULong(init: Acc, f: (Acc, ULo
 }
 
 public fun specRangeSetupSetupRangeInt(r: Range<Int>, step: Int): Range<Int> {
-    val innerLen = run { val rangeHint16 = r; val diff = if (rangeHint16.start < rangeHint16.end) (rangeHint16.end.toLong() - rangeHint16.start.toLong()) else 0L; Pair(diff.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), if (diff <= Int.MAX_VALUE.toLong()) diff.toInt() else null) }.first
+    val innerLen =
+        run {
+            val rangeHint16 = r
+            val diff = if (rangeHint16.start < rangeHint16.end) (rangeHint16.end.toLong() - rangeHint16.start.toLong()) else 0L
+            Pair(diff.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), if (diff <= Int.MAX_VALUE.toLong()) diff.toInt() else null)
+        }.first
     val yieldCount = innerLen.divCeil(step)
     r.asLegacyRangeMut().end = yieldCount
     return r
@@ -615,7 +702,15 @@ public fun StepBy<Range<Int>>.specSizeHintRangeInt(): Pair<Int, Int?> {
 }
 
 public fun StepBy<Range<Int>>.specNthRangeInt(n: Int): Int? {
-    (run advBlock17@{ val advN18 = n; for (advI19 in 0 until advN18) { if (this.specNextRangeInt() == null) return@advBlock17 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN18 - advI19)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.ok() ?: return null)
+    (
+        run advBlock17@{
+            val advN18 = n
+            for (advI19 in 0 until advN18) {
+                if (this.specNextRangeInt() == null) return@advBlock17 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN18 - advI19))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.ok() ?: return null
+    )
     return this.specNextRangeInt()
 }
 
@@ -625,7 +720,11 @@ public fun <Residual, Acc, R> StepBy<Range<Int>>.specTryFoldRangeInt(init: Acc, 
         val matchVal = this.specNextRangeInt()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -644,7 +743,12 @@ public fun <Acc> StepBy<Range<Int>>.specFoldRangeInt(init: Acc, f: (Acc, Int) ->
 }
 
 public fun specRangeSetupSetupRangeIterUByte(r: RangeIter<UByte>, step: Int): RangeIter<UByte> {
-    val innerLen = run { val rangeHint20 = r.value; val diff = if (rangeHint20.start < rangeHint20.end) (rangeHint20.end.toULong() - rangeHint20.start.toULong()) else 0uL; Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null) }.first
+    val innerLen =
+        run {
+            val rangeHint20 = r.value
+            val diff = if (rangeHint20.start < rangeHint20.end) (rangeHint20.end.toULong() - rangeHint20.start.toULong()) else 0uL
+            Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null)
+        }.first
     val yieldCount = innerLen.divCeil(step)
     r.asLegacyRangeMut().end = yieldCount.toUByte()
     return r
@@ -670,7 +774,15 @@ public fun StepBy<RangeIter<UByte>>.specSizeHintRangeIterUByte(): Pair<Int, Int?
 }
 
 public fun StepBy<RangeIter<UByte>>.specNthRangeIterUByte(n: Int): UByte? {
-    (run advBlock21@{ val advN22 = n; for (advI23 in 0 until advN22) { if (this.specNextRangeIterUByte() == null) return@advBlock21 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN22 - advI23)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.ok() ?: return null)
+    (
+        run advBlock21@{
+            val advN22 = n
+            for (advI23 in 0 until advN22) {
+                if (this.specNextRangeIterUByte() == null) return@advBlock21 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN22 - advI23))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.ok() ?: return null
+    )
     return this.specNextRangeIterUByte()
 }
 
@@ -680,7 +792,11 @@ public fun <Residual, Acc, R> StepBy<RangeIter<UByte>>.specTryFoldRangeIterUByte
         val matchVal = this.specNextRangeIterUByte()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -699,7 +815,12 @@ public fun <Acc> StepBy<RangeIter<UByte>>.specFoldRangeIterUByte(init: Acc, f: (
 }
 
 public fun specRangeSetupSetupRangeIterUShort(r: RangeIter<UShort>, step: Int): RangeIter<UShort> {
-    val innerLen = run { val rangeHint24 = r.value; val diff = if (rangeHint24.start < rangeHint24.end) (rangeHint24.end.toULong() - rangeHint24.start.toULong()) else 0uL; Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null) }.first
+    val innerLen =
+        run {
+            val rangeHint24 = r.value
+            val diff = if (rangeHint24.start < rangeHint24.end) (rangeHint24.end.toULong() - rangeHint24.start.toULong()) else 0uL
+            Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null)
+        }.first
     val yieldCount = innerLen.divCeil(step)
     r.asLegacyRangeMut().end = yieldCount.toUShort()
     return r
@@ -725,7 +846,15 @@ public fun StepBy<RangeIter<UShort>>.specSizeHintRangeIterUShort(): Pair<Int, In
 }
 
 public fun StepBy<RangeIter<UShort>>.specNthRangeIterUShort(n: Int): UShort? {
-    (run advBlock25@{ val advN26 = n; for (advI27 in 0 until advN26) { if (this.specNextRangeIterUShort() == null) return@advBlock25 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN26 - advI27)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.ok() ?: return null)
+    (
+        run advBlock25@{
+            val advN26 = n
+            for (advI27 in 0 until advN26) {
+                if (this.specNextRangeIterUShort() == null) return@advBlock25 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN26 - advI27))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.ok() ?: return null
+    )
     return this.specNextRangeIterUShort()
 }
 
@@ -735,7 +864,11 @@ public fun <Residual, Acc, R> StepBy<RangeIter<UShort>>.specTryFoldRangeIterUSho
         val matchVal = this.specNextRangeIterUShort()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -754,7 +887,12 @@ public fun <Acc> StepBy<RangeIter<UShort>>.specFoldRangeIterUShort(init: Acc, f:
 }
 
 public fun specRangeSetupSetupRangeIterUInt(r: RangeIter<UInt>, step: Int): RangeIter<UInt> {
-    val innerLen = run { val rangeHint28 = r.value; val diff = if (rangeHint28.start < rangeHint28.end) (rangeHint28.end.toULong() - rangeHint28.start.toULong()) else 0uL; Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null) }.first
+    val innerLen =
+        run {
+            val rangeHint28 = r.value
+            val diff = if (rangeHint28.start < rangeHint28.end) (rangeHint28.end.toULong() - rangeHint28.start.toULong()) else 0uL
+            Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null)
+        }.first
     val yieldCount = innerLen.divCeil(step)
     r.asLegacyRangeMut().end = yieldCount.toUInt()
     return r
@@ -780,7 +918,15 @@ public fun StepBy<RangeIter<UInt>>.specSizeHintRangeIterUInt(): Pair<Int, Int?> 
 }
 
 public fun StepBy<RangeIter<UInt>>.specNthRangeIterUInt(n: Int): UInt? {
-    (run advBlock29@{ val advN30 = n; for (advI31 in 0 until advN30) { if (this.specNextRangeIterUInt() == null) return@advBlock29 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN30 - advI31)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.ok() ?: return null)
+    (
+        run advBlock29@{
+            val advN30 = n
+            for (advI31 in 0 until advN30) {
+                if (this.specNextRangeIterUInt() == null) return@advBlock29 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN30 - advI31))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.ok() ?: return null
+    )
     return this.specNextRangeIterUInt()
 }
 
@@ -790,7 +936,11 @@ public fun <Residual, Acc, R> StepBy<RangeIter<UInt>>.specTryFoldRangeIterUInt(i
         val matchVal = this.specNextRangeIterUInt()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -809,7 +959,12 @@ public fun <Acc> StepBy<RangeIter<UInt>>.specFoldRangeIterUInt(init: Acc, f: (Ac
 }
 
 public fun specRangeSetupSetupRangeIterULong(r: RangeIter<ULong>, step: Int): RangeIter<ULong> {
-    val innerLen = run { val rangeHint32 = r.value; val diff = if (rangeHint32.start < rangeHint32.end) (rangeHint32.end - rangeHint32.start) else 0uL; Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null) }.first
+    val innerLen =
+        run {
+            val rangeHint32 = r.value
+            val diff = if (rangeHint32.start < rangeHint32.end) (rangeHint32.end - rangeHint32.start) else 0uL
+            Pair(diff.coerceAtMost(Int.MAX_VALUE.toULong()).toInt(), if (diff <= Int.MAX_VALUE.toULong()) diff.toInt() else null)
+        }.first
     val yieldCount = innerLen.divCeil(step)
     r.asLegacyRangeMut().end = yieldCount.toULong()
     return r
@@ -835,7 +990,15 @@ public fun StepBy<RangeIter<ULong>>.specSizeHintRangeIterULong(): Pair<Int, Int?
 }
 
 public fun StepBy<RangeIter<ULong>>.specNthRangeIterULong(n: Int): ULong? {
-    (run advBlock33@{ val advN34 = n; for (advI35 in 0 until advN34) { if (this.specNextRangeIterULong() == null) return@advBlock33 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN34 - advI35)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.ok() ?: return null)
+    (
+        run advBlock33@{
+            val advN34 = n
+            for (advI35 in 0 until advN34) {
+                if (this.specNextRangeIterULong() == null) return@advBlock33 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN34 - advI35))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.ok() ?: return null
+    )
     return this.specNextRangeIterULong()
 }
 
@@ -845,7 +1008,11 @@ public fun <Residual, Acc, R> StepBy<RangeIter<ULong>>.specTryFoldRangeIterULong
         val matchVal = this.specNextRangeIterULong()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -864,7 +1031,12 @@ public fun <Acc> StepBy<RangeIter<ULong>>.specFoldRangeIterULong(init: Acc, f: (
 }
 
 public fun specRangeSetupSetupRangeIterInt(r: RangeIter<Int>, step: Int): RangeIter<Int> {
-    val innerLen = run { val rangeHint36 = r.value; val diff = if (rangeHint36.start < rangeHint36.end) (rangeHint36.end.toLong() - rangeHint36.start.toLong()) else 0L; Pair(diff.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), if (diff <= Int.MAX_VALUE.toLong()) diff.toInt() else null) }.first
+    val innerLen =
+        run {
+            val rangeHint36 = r.value
+            val diff = if (rangeHint36.start < rangeHint36.end) (rangeHint36.end.toLong() - rangeHint36.start.toLong()) else 0L
+            Pair(diff.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), if (diff <= Int.MAX_VALUE.toLong()) diff.toInt() else null)
+        }.first
     val yieldCount = innerLen.divCeil(step)
     r.asLegacyRangeMut().end = yieldCount
     return r
@@ -890,7 +1062,15 @@ public fun StepBy<RangeIter<Int>>.specSizeHintRangeIterInt(): Pair<Int, Int?> {
 }
 
 public fun StepBy<RangeIter<Int>>.specNthRangeIterInt(n: Int): Int? {
-    (run advBlock37@{ val advN38 = n; for (advI39 in 0 until advN38) { if (this.specNextRangeIterInt() == null) return@advBlock37 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN38 - advI39)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.ok() ?: return null)
+    (
+        run advBlock37@{
+            val advN38 = n
+            for (advI39 in 0 until advN38) {
+                if (this.specNextRangeIterInt() == null) return@advBlock37 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN38 - advI39))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.ok() ?: return null
+    )
     return this.specNextRangeIterInt()
 }
 
@@ -900,7 +1080,11 @@ public fun <Residual, Acc, R> StepBy<RangeIter<Int>>.specTryFoldRangeIterInt(ini
         val matchVal = this.specNextRangeIterInt()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -932,7 +1116,14 @@ public fun StepBy<Range<UByte>>.specNextBackRangeUByte(): UByte? {
 }
 
 public fun StepBy<Range<UByte>>.specNthBackRangeUByte(n: Int): UByte? {
-    if (run advBlock40@{ val advN41 = n; for (advI42 in 0 until advN41) { if (this.specNextBackRangeUByte() == null) return@advBlock40 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN41 - advI42)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.isErr()) {
+    if (run advBlock40@{
+            val advN41 = n
+            for (advI42 in 0 until advN41) {
+                if (this.specNextBackRangeUByte() == null) return@advBlock40 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN41 - advI42))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.isErr()
+    ) {
         return null
     }
     return this.specNextBackRangeUByte()
@@ -944,7 +1135,11 @@ public fun <Residual, Acc, R> StepBy<Range<UByte>>.specTryRfoldRangeUByte(init: 
         val matchVal = this.specNextBackRangeUByte()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -974,7 +1169,14 @@ public fun StepBy<Range<UShort>>.specNextBackRangeUShort(): UShort? {
 }
 
 public fun StepBy<Range<UShort>>.specNthBackRangeUShort(n: Int): UShort? {
-    if (run advBlock43@{ val advN44 = n; for (advI45 in 0 until advN44) { if (this.specNextBackRangeUShort() == null) return@advBlock43 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN44 - advI45)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.isErr()) {
+    if (run advBlock43@{
+            val advN44 = n
+            for (advI45 in 0 until advN44) {
+                if (this.specNextBackRangeUShort() == null) return@advBlock43 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN44 - advI45))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.isErr()
+    ) {
         return null
     }
     return this.specNextBackRangeUShort()
@@ -986,7 +1188,11 @@ public fun <Residual, Acc, R> StepBy<Range<UShort>>.specTryRfoldRangeUShort(init
         val matchVal = this.specNextBackRangeUShort()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -1016,7 +1222,14 @@ public fun StepBy<Range<UInt>>.specNextBackRangeUInt(): UInt? {
 }
 
 public fun StepBy<Range<UInt>>.specNthBackRangeUInt(n: Int): UInt? {
-    if (run advBlock46@{ val advN47 = n; for (advI48 in 0 until advN47) { if (this.specNextBackRangeUInt() == null) return@advBlock46 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN47 - advI48)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.isErr()) {
+    if (run advBlock46@{
+            val advN47 = n
+            for (advI48 in 0 until advN47) {
+                if (this.specNextBackRangeUInt() == null) return@advBlock46 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN47 - advI48))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.isErr()
+    ) {
         return null
     }
     return this.specNextBackRangeUInt()
@@ -1028,7 +1241,11 @@ public fun <Residual, Acc, R> StepBy<Range<UInt>>.specTryRfoldRangeUInt(init: Ac
         val matchVal = this.specNextBackRangeUInt()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -1058,7 +1275,14 @@ public fun StepBy<Range<Int>>.specNextBackRangeInt(): Int? {
 }
 
 public fun StepBy<Range<Int>>.specNthBackRangeInt(n: Int): Int? {
-    if (run advBlock49@{ val advN50 = n; for (advI51 in 0 until advN50) { if (this.specNextBackRangeInt() == null) return@advBlock49 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN50 - advI51)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.isErr()) {
+    if (run advBlock49@{
+            val advN50 = n
+            for (advI51 in 0 until advN50) {
+                if (this.specNextBackRangeInt() == null) return@advBlock49 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN50 - advI51))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.isErr()
+    ) {
         return null
     }
     return this.specNextBackRangeInt()
@@ -1070,7 +1294,11 @@ public fun <Residual, Acc, R> StepBy<Range<Int>>.specTryRfoldRangeInt(init: Acc,
         val matchVal = this.specNextBackRangeInt()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -1100,7 +1328,14 @@ public fun StepBy<RangeIter<UByte>>.specNextBackRangeIterUByte(): UByte? {
 }
 
 public fun StepBy<RangeIter<UByte>>.specNthBackRangeIterUByte(n: Int): UByte? {
-    if (run advBlock52@{ val advN53 = n; for (advI54 in 0 until advN53) { if (this.specNextBackRangeIterUByte() == null) return@advBlock52 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN53 - advI54)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.isErr()) {
+    if (run advBlock52@{
+            val advN53 = n
+            for (advI54 in 0 until advN53) {
+                if (this.specNextBackRangeIterUByte() == null) return@advBlock52 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN53 - advI54))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.isErr()
+    ) {
         return null
     }
     return this.specNextBackRangeIterUByte()
@@ -1112,7 +1347,11 @@ public fun <Residual, Acc, R> StepBy<RangeIter<UByte>>.specTryRfoldRangeIterUByt
         val matchVal = this.specNextBackRangeIterUByte()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -1142,7 +1381,14 @@ public fun StepBy<RangeIter<UShort>>.specNextBackRangeIterUShort(): UShort? {
 }
 
 public fun StepBy<RangeIter<UShort>>.specNthBackRangeIterUShort(n: Int): UShort? {
-    if (run advBlock55@{ val advN56 = n; for (advI57 in 0 until advN56) { if (this.specNextBackRangeIterUShort() == null) return@advBlock55 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN56 - advI57)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.isErr()) {
+    if (run advBlock55@{
+            val advN56 = n
+            for (advI57 in 0 until advN56) {
+                if (this.specNextBackRangeIterUShort() == null) return@advBlock55 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN56 - advI57))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.isErr()
+    ) {
         return null
     }
     return this.specNextBackRangeIterUShort()
@@ -1154,7 +1400,11 @@ public fun <Residual, Acc, R> StepBy<RangeIter<UShort>>.specTryRfoldRangeIterUSh
         val matchVal = this.specNextBackRangeIterUShort()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }
@@ -1184,7 +1434,14 @@ public fun StepBy<RangeIter<Int>>.specNextBackRangeIterInt(): Int? {
 }
 
 public fun StepBy<RangeIter<Int>>.specNthBackRangeIterInt(n: Int): Int? {
-    if (run advBlock58@{ val advN59 = n; for (advI60 in 0 until advN59) { if (this.specNextBackRangeIterInt() == null) return@advBlock58 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN59 - advI60)) }; Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }.isErr()) {
+    if (run advBlock58@{
+            val advN59 = n
+            for (advI60 in 0 until advN59) {
+                if (this.specNextBackRangeIterInt() == null) return@advBlock58 Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(advN59 - advI60))
+            }
+            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        }.isErr()
+    ) {
         return null
     }
     return this.specNextBackRangeIterInt()
@@ -1196,7 +1453,11 @@ public fun <Residual, Acc, R> StepBy<RangeIter<Int>>.specTryRfoldRangeIterInt(in
         val matchVal = this.specNextBackRangeIterInt()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }

@@ -64,22 +64,39 @@ public fun <Item, Residual, I, Acc, R> Cycle<I>.tryFold(acc: Acc, f: (Acc, Item)
     var acc1 = acc
     // fully iterate the current iterator. this is necessary because
     // `self.iter` may be empty even when `self.orig` isn't
-    acc1 = when (val tryBranch = this.iter.tryFold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+    acc1 =
+        when (val tryBranch = this.iter.tryFold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) {
+            is ControlFlow.Continue -> tryBranch.value
+            is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+        }
     this.iter = this.orig.clone()
     // complete a full cycle, keeping track of whether the cycled
     // iterator is empty or not. we need to return early in case
     // of an empty iterator to prevent an infinite loop
     var isEmpty = true
-    acc1 = when (val tryBranch = this.iter.tryFold(acc1, { acc2, x ->
-        isEmpty = false
-        f(acc2, x)
-    }, fromOutputRFn, fromResidualRFn).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+    acc1 =
+        when (
+            val tryBranch =
+                this.iter
+                    .tryFold(acc1, { acc2, x ->
+                        isEmpty = false
+                        f(acc2, x)
+                    }, fromOutputRFn, fromResidualRFn)
+                    .branch()
+        ) {
+            is ControlFlow.Continue -> tryBranch.value
+            is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+        }
     if (isEmpty) {
         return fromOutputRFn(acc1)
     }
     while (true) {
         this.iter = this.orig.clone()
-        acc1 = when (val tryBranch = this.iter.tryFold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        acc1 =
+            when (val tryBranch = this.iter.tryFold(acc1, f, fromOutputRFn, fromResidualRFn).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
 }
 
@@ -88,31 +105,41 @@ public fun <Item, I> Cycle<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZe
     var n2 =
         run {
             val matchVal = this.iter.advanceBy(n1)
-            when (matchVal) { is Result.Ok<*, *> -> {
-                return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-            }; is Result.Err<*, *> -> {
-                val rem = matchVal.errValue()
-                rem.get()
-            } }
-        }
-    while (n2 > 0) {
-        this.iter = this.orig.clone()
-        n2 = run {
-            val matchVal1 = this.iter.advanceBy(n2)
-            when {
-                matchVal1 is Result.Ok<*, *> -> { return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) }
-                matchVal1 is Result.Err<*, *> && matchVal1.errValue().get() == n2 -> {
-                    val e = matchVal1
-                    return e
+            when (matchVal) {
+                is Result.Ok<*, *> -> {
+                    return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
                 }
-                else -> {
-                    val rem1 = matchVal1.errValue()
-                    rem1.get()
+                is Result.Err<*, *> -> {
+                    val rem = matchVal.errValue()
+                    rem.get()
                 }
             }
         }
+    while (n2 > 0) {
+        this.iter = this.orig.clone()
+        n2 =
+            run {
+                val matchVal1 = this.iter.advanceBy(n2)
+                when {
+                    matchVal1 is Result.Ok<*, *> -> {
+                        return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+                    }
+                    matchVal1 is Result.Err<*, *> && matchVal1.errValue().get() == n2 -> {
+                        val e = matchVal1
+                        return e
+                    }
+                    else -> {
+                        val rem1 = matchVal1.errValue()
+                        rem1.get()
+                    }
+                }
+            }
     }
-    return run { val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n2); val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0 }
+    return run {
+        val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n2)
+        val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0
+    }
 }
 
 public class CycleIteratorAdapter<Item, I>(

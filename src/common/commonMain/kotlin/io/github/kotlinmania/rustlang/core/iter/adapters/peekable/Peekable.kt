@@ -26,21 +26,23 @@ import io.github.kotlinmania.rustlang.core.result.Result
 public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
     public var iter: I,
     peekedCtorArg: Option<Item?>,
-) : Iterator<Peekable<I, Item>, Item>, Iterable<Item> {
+) : Iterator<Peekable<I, Item>, Item>,
+    Iterable<Item> {
     /**
      * Remember a peeked value, even if it was None.
      */
     public var peeked: Option<Item?> = peekedCtorArg
         internal set
 
-    override fun iterator(): kotlin.collections.Iterator<Item> = object : AbstractIterator<Item>() {
-        override fun computeNext() {
-            when (val v = this@Peekable.next()) {
-                null -> done()
-                else -> setNext(v)
+    override fun iterator(): kotlin.collections.Iterator<Item> =
+        object : AbstractIterator<Item>() {
+            override fun computeNext() {
+                when (val v = this@Peekable.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
     public open fun clone(): Peekable<I, Item> = Peekable(iter, peeked)
 
@@ -86,7 +88,9 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
             run {
                 val matchVal = this.peeked.also { this.peeked = Option.None<Item?>() }
                 when {
-                    matchVal is Option.Some && matchVal.value == null -> { return null }
+                    matchVal is Option.Some && matchVal.value == null -> {
+                        return null
+                    }
                     matchVal is Option.Some -> {
                         val v = matchVal.value
                         v
@@ -102,7 +106,9 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
             run {
                 val matchVal = this.peeked
                 when {
-                    matchVal is Option.Some && matchVal.value == null -> { return Pair(0, 0) }
+                    matchVal is Option.Some && matchVal.value == null -> {
+                        return Pair(0, 0)
+                    }
                     matchVal is Option.Some && matchVal.value != null -> 1
                     else -> 0
                 }
@@ -125,10 +131,15 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
             run {
                 val matchVal = this.peeked.also { this.peeked = Option.None<Item?>() }
                 when {
-                    matchVal is Option.Some && matchVal.value == null -> { return fromOutputRFn(init) }
+                    matchVal is Option.Some && matchVal.value == null -> {
+                        return fromOutputRFn(init)
+                    }
                     matchVal is Option.Some && matchVal.value != null -> {
                         val v = matchVal.value!!
-                        when (val tryBranch = f(init, v).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+                        when (val tryBranch = f(init, v).branch()) {
+                            is ControlFlow.Continue -> tryBranch.value
+                            is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                        }
                     }
                     else -> init
                 }
@@ -141,7 +152,9 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
             run {
                 val matchVal = this.peeked
                 when {
-                    matchVal is Option.Some && matchVal.value == null -> { return init }
+                    matchVal is Option.Some && matchVal.value == null -> {
+                        return init
+                    }
                     matchVal is Option.Some && matchVal.value != null -> {
                         val v = matchVal.value!!
                         f(init, v)
@@ -397,13 +410,16 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
                     val item = matchVal
                     run {
                         val matchVal1 = f(item)
-                        when (matchVal1) { is Result.Ok<*, *> -> {
-                            val result = matchVal1.okValue()
-                            return result
-                        }; is Result.Err<*, *> -> {
-                            val item1 = matchVal1.errValue()
-                            item1
-                        } }
+                        when (matchVal1) {
+                            is Result.Ok<*, *> -> {
+                                val result = matchVal1.okValue()
+                                return result
+                            }
+                            is Result.Err<*, *> -> {
+                                val item1 = matchVal1.errValue()
+                                item1
+                            }
+                        }
                     }
                 }
             }
@@ -466,10 +482,11 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
         public operator fun <I : Iterator<I, Item>, Item> invoke(
             iter: I,
             peeked: Option<Item?>,
-        ): Peekable<I, Item> = Peekable<I, Item>(
-            iter = iter,
-            peekedCtorArg = peeked,
-        )
+        ): Peekable<I, Item> =
+            Peekable<I, Item>(
+                iter = iter,
+                peekedCtorArg = peeked,
+            )
 
         public fun <Item, I : Iterator<I, Item>> new(iter: I): Peekable<I, Item> = Peekable(iter = iter, peeked = Option.None<Item?>())
     }

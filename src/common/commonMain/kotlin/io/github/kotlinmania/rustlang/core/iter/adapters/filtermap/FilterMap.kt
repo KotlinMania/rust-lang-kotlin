@@ -49,7 +49,11 @@ public open class FilterMap<I, F>(
 ) {
     public open fun clone(): FilterMap<I, F> = FilterMap(iter, f)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "FilterMap").field("iter", this.iter).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "FilterMap").field("iter", this.iter).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun <I, F> typeLayout(typeLayoutI: TypeLayout<I>, typeLayoutF: TypeLayout<F>): TypeLayout<FilterMap<I, F>> =
@@ -82,22 +86,26 @@ public open class FilterMap<I, F>(
 }
 
 internal fun <T, B, Acc> filterMapFold(f: (T) -> B?, fold: (Acc, B) -> Acc): (Acc, T) -> Acc =
-    { acc, item -> when (val matchVal = f(item)) {
-        null -> acc
-        else -> {
-            val x = matchVal
-            fold(acc, x)
+    { acc, item ->
+        when (val matchVal = f(item)) {
+            null -> acc
+            else -> {
+                val x = matchVal
+                fold(acc, x)
+            }
         }
-    } }
+    }
 
 internal fun <Residual, T, B, Acc, R : Try<R, Acc, Residual>> filterMapTryFold(f: (T) -> B?, fold: (Acc, B) -> R, fromOutputRFn: (Acc) -> R): (Acc, T) -> R =
-    { acc, item -> when (val matchVal = f(item)) {
-        null -> fromOutputRFn(acc)
-        else -> {
-            val x = matchVal
-            fold(acc, x)
+    { acc, item ->
+        when (val matchVal = f(item)) {
+            null -> fromOutputRFn(acc)
+            else -> {
+                val x = matchVal
+                fold(acc, x)
+            }
         }
-    } }
+    }
 
 public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).next(): B? = this.iter.findMap(this.f)
 
@@ -172,13 +180,15 @@ public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).asItera
 
 public fun <Item, B, I : DoubleEndedIterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextBack(): B? {
     fun <T, B> find(f: (T) -> B?): (Unit, T) -> ControlFlow<B, Unit> =
-        { _, x -> when (val matchVal = f(x)) {
-            null -> ControlFlow.Continue(Unit)
-            else -> {
-                val x1 = matchVal
-                ControlFlow.Break(x1)
+        { _, x ->
+            when (val matchVal = f(x)) {
+                null -> ControlFlow.Continue(Unit)
+                else -> {
+                    val x1 = matchVal
+                    ControlFlow.Break(x1)
+                }
             }
-        } }
+        }
     return this.iter.tryRfold(Unit, find(this.f), { wArg0: Unit -> ControlFlow.fromOutput<B, Unit>(wArg0) }, { wArg0: ControlFlow<B, Nothing> -> ControlFlow.fromResidual<B, Unit>(wArg0) }).breakValue()
 }
 

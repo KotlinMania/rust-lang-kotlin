@@ -133,14 +133,35 @@ public typealias AlwaysBreak<B> = ControlFlow<B, Nothing>
 
 public fun <A : PartialOrd<A>> slicePartialOrdPartialCompareA(left: List<A>, right: List<A>): Ordering? {
     val elemChain =
-        { a: A, b: A -> when (val matchVal = kmPartialCompareValues(a, b)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
-            Ordering.Equal -> ControlFlow.Continue<Ordering?, Unit>(Unit)
-            else -> {
-                val nonEq = matchVal
-                ControlFlow.Break<Ordering?, Unit>(nonEq)
+        { a: A, b: A ->
+            when (
+                val matchVal =
+                    kmPartialCompareValues(a, b)?.let { cmpSign ->
+                        when {
+                            cmpSign < 0 -> Ordering.Less
+                            cmpSign > 0 -> Ordering.Greater
+                            else -> Ordering.Equal
+                        }
+                    }
+            ) {
+                Ordering.Equal -> ControlFlow.Continue<Ordering?, Unit>(Unit)
+                else -> {
+                    val nonEq = matchVal
+                    ControlFlow.Break<Ordering?, Unit>(nonEq)
+                }
             }
-        } }
-    val lenChain = { a: Int, b: Int -> ControlFlow.Break<Ordering?, Nothing>(kmPartialCompareValues(a, b)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) }
+        }
+    val lenChain = { a: Int, b: Int ->
+        ControlFlow.Break<Ordering?, Nothing>(
+            kmPartialCompareValues(a, b)?.let { cmpSign ->
+                when {
+                    cmpSign < 0 -> Ordering.Less
+                    cmpSign > 0 -> Ordering.Greater
+                    else -> Ordering.Equal
+                }
+            },
+        )
+    }
     val tupleStructVal = chainingImpl(left, right, elemChain, lenChain)
     val b = tupleStructVal.cfBreakValue()
     return b
@@ -157,7 +178,10 @@ internal fun <A : PartialOrd<A>, B, C> chainingImpl(left: List<A>, right: List<A
     val lhs = ((left).subList(0, l))
     val rhs = ((right).subList(0, l))
     for (i in 0 until l) {
-        when (val tryResult = elemChain(lhs[i], rhs[i])) { is ControlFlow.Continue -> tryResult.cfContinueValue(); is ControlFlow.Break -> return ControlFlow.Break<B, C>(tryResult.cfBreakValue()) }
+        when (val tryResult = elemChain(lhs[i], rhs[i])) {
+            is ControlFlow.Continue -> tryResult.cfContinueValue()
+            is ControlFlow.Break -> return ControlFlow.Break<B, C>(tryResult.cfBreakValue())
+        }
     }
     return lenChain(left.size, right.size)
 }
@@ -184,14 +208,35 @@ public interface SliceOrd<T> {
 
 public fun <A : Ord<A>> sliceOrdCompareA(left: List<A>, right: List<A>): Ordering {
     val elemChain =
-        { a: A, b: A -> when (val matchVal = kmCompareValues(a, b).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
-            Ordering.Equal -> ControlFlow.Continue<Ordering, Unit>(Unit)
-            else -> {
-                val nonEq = matchVal
-                ControlFlow.Break<Ordering, Unit>(nonEq)
+        { a: A, b: A ->
+            when (
+                val matchVal =
+                    kmCompareValues(a, b).let { cmpSign ->
+                        when {
+                            cmpSign < 0 -> Ordering.Less
+                            cmpSign > 0 -> Ordering.Greater
+                            else -> Ordering.Equal
+                        }
+                    }
+            ) {
+                Ordering.Equal -> ControlFlow.Continue<Ordering, Unit>(Unit)
+                else -> {
+                    val nonEq = matchVal
+                    ControlFlow.Break<Ordering, Unit>(nonEq)
+                }
             }
-        } }
-    val lenChain = { a: Int, b: Int -> ControlFlow.Break<Ordering, Nothing>(kmCompareValues(a, b).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) }
+        }
+    val lenChain = { a: Int, b: Int ->
+        ControlFlow.Break<Ordering, Nothing>(
+            kmCompareValues(a, b).let { cmpSign ->
+                when {
+                    cmpSign < 0 -> Ordering.Less
+                    cmpSign > 0 -> Ordering.Greater
+                    else -> Ordering.Equal
+                }
+            },
+        )
+    }
     val tupleStructVal = chainingImpl(left, right, elemChain, lenChain)
     val b = tupleStructVal.cfBreakValue()
     return b
@@ -233,7 +278,13 @@ public fun <A> sliceOrdCompareASliceOrd(left: List<A>, right: List<A>): Ordering
     if (order == 0) {
         order = diff
     }
-    return kmCompareValues(order, 0).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }
+    return kmCompareValues(order, 0).let { cmpSign ->
+        when {
+            cmpSign < 0 -> Ordering.Less
+            cmpSign > 0 -> Ordering.Greater
+            else -> Ordering.Equal
+        }
+    }
 }
 
 // Don't generate our own chaining loops for `memcmp`-able things either.

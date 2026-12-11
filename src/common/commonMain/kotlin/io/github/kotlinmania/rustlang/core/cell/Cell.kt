@@ -24,10 +24,10 @@ import io.github.kotlinmania.rustlang.core.panic.location.Location
 import io.github.kotlinmania.rustlang.core.pin.PinSafePointer
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.MutRef as PtrMutRef
-import io.github.kotlinmania.rustlang.core.ptr.Ref as PtrRef
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.ptr.MutRef as PtrMutRef
+import io.github.kotlinmania.rustlang.core.ptr.Ref as PtrRef
 
 private class UnsafeCellHeapSlot<T>(
     var value: T,

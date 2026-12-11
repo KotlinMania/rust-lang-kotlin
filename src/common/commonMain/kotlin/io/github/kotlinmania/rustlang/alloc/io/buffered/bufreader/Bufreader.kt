@@ -17,7 +17,6 @@ import io.github.kotlinmania.rustlang.alloc.io.util.uninlinedSlowReadByte
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.new
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.alloc.vec.tryExtendFromSliceOfBytes
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -27,6 +26,7 @@ import io.github.kotlinmania.rustlang.core.io.seek.Seek
 import io.github.kotlinmania.rustlang.core.io.seek.SeekFrom
 import io.github.kotlinmania.rustlang.core.io.sizehint.lowerBound
 import io.github.kotlinmania.rustlang.core.io.sizehint.upperBound
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.drop
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedSub
@@ -131,9 +131,7 @@ public open class BufReader<R>(
      * return Result.Ok<Unit, Error>(Unit)
      * ```
      */
-    public open fun getMut(): kotlin.reflect.KMutableProperty0<R> {
-        return this::inner
-    }
+    public open fun getMut(): kotlin.reflect.KMutableProperty0<R> = this::inner
 
     /**
      * Returns a reference to the internally buffered data.
@@ -225,7 +223,11 @@ public open class BufReader<R>(
     // This is only used by a test which asserts that the initialization-tracking is correct.
     public open fun initialized(): Boolean = this.buf.initialized()
 
-    public open fun fmt(fmt: StringBuilder): Result<Unit, Error> = run { DebugStruct(fmt, "BufReader").field("reader", this.inner).field("buffer", "${this.buf.filled() - this.buf.pos()}/${this.capacity()}").finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(fmt: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(fmt, "BufReader").field("reader", this.inner).field("buffer", "${this.buf.filled() - this.buf.pos()}/${this.capacity()}").finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         /**
@@ -255,8 +257,16 @@ public open class BufReader<R>(
          * to retrieve the inner reader `R`.
          */
         public fun <R : Read<R>> tryNewWith(f: () -> io.github.kotlinmania.rustlang.core.io.error.Result<R>): io.github.kotlinmania.rustlang.core.io.error.Result<BufReader<R>> {
-            val buf = when (val tryResult = Buffer.tryWithCapacity(DEFAULT_BUF_SIZE)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<BufReader<R>, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
-            val inner = when (val tryResult = f()) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<BufReader<R>, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+            val buf =
+                when (val tryResult = Buffer.tryWithCapacity(DEFAULT_BUF_SIZE)) {
+                    is Result.Ok -> tryResult.okValue()
+                    is Result.Err -> return Result.Err<BufReader<R>, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
+            val inner =
+                when (val tryResult = f()) {
+                    is Result.Ok -> tryResult.okValue()
+                    is Result.Err -> return Result.Err<BufReader<R>, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
             return Result.Ok<BufReader<R>, io.github.kotlinmania.rustlang.core.io.error.Error>(BufReader(inner = inner, buf = buf))
         }
 
@@ -326,7 +336,11 @@ public fun <R : Read<R>> BufReader<R>.peek(n: Int): io.github.kotlinmania.rustla
         if (this.buf.pos() > 0) {
             this.buf.backshift()
         }
-        val new = when (val tryResult = this.buf.readMore(this.inner)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        val new =
+            when (val tryResult = this.buf.readMore(this.inner)) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
         if (new == 0) {
             // end of file, no more bytes to read
             return Result.Ok<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(this.buf.buffer())
@@ -352,13 +366,15 @@ public fun <R : Seek> BufReader<R>.seekRelative(offset: Long): io.github.kotlinm
                 return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
             }
         }
-    } else when (val matchVal1 = pos.checkedAdd(offset.toULong())) {
-        null -> {}
-        else -> {
-            val newPos = matchVal1
-            if (newPos <= this.buf.filled().toULong()) {
-                this.buf.consume(offset.toInt())
-                return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
+    } else {
+        when (val matchVal1 = pos.checkedAdd(offset.toULong())) {
+            null -> {}
+            else -> {
+                val newPos = matchVal1
+                if (newPos <= this.buf.filled().toULong()) {
+                    this.buf.consume(offset.toInt())
+                    return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
+                }
             }
         }
     }
@@ -390,13 +406,30 @@ public fun <R : Read<R>> BufReader<R>.read(buf: MutableList<UByte>): io.github.k
         this.discardBuffer()
         return this.inner.read(buf)
     }
-    var rem = when (val tryResult = this.fillBuf()) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    var rem =
+        when (val tryResult = this.fillBuf()) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
     val nread =
-        kotlin.run { val tryResult = ((object {
-            var borrowedSlice: List<UByte>
-                get() = rem
-                set(newSlice) { rem = newSlice }
-        })::borrowedSlice).read(buf); when (tryResult) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } }
+        kotlin.run {
+            val tryResult =
+                (
+                    (
+                        object {
+                            var borrowedSlice: List<UByte>
+                                get() = rem
+                                set(newSlice) {
+                                    rem = newSlice
+                                }
+                        }
+                    )::borrowedSlice
+                ).read(buf)
+            ; when (tryResult) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
+        }
     this.consume(nread)
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(nread)
 }
@@ -410,12 +443,29 @@ public fun <R : Read<R>> BufReader<R>.readBuf(cursor: BorrowedCursor<UByte>): io
         return this.inner.readBuf(cursor)
     }
     val prev = cursor.written()
-    var rem = when (val tryResult = this.fillBuf()) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
-    kotlin.run { val tryResult = ((object {
-        var borrowedSlice: List<UByte>
-            get() = rem
-            set(newSlice) { rem = newSlice }
-    })::borrowedSlice).readBuf(cursor.reborrow()); when (tryResult) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } }
+    var rem =
+        when (val tryResult = this.fillBuf()) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
+    kotlin.run {
+        val tryResult =
+            (
+                (
+                    object {
+                        var borrowedSlice: List<UByte>
+                            get() = rem
+                            set(newSlice) {
+                                rem = newSlice
+                            }
+                    }
+                )::borrowedSlice
+            ).readBuf(cursor.reborrow())
+        ; when (tryResult) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
+    }
     // actually never fails
     this.consume(cursor.written() - prev)
     // slice impl of readBuf known to never unfill buf
@@ -427,7 +477,14 @@ public fun <R : Read<R>> BufReader<R>.readBuf(cursor: BorrowedCursor<UByte>): io
 // generation for the common path where the buffer has enough bytes to fill the passed-in
 // buffer.
 public fun <R : Read<R>> BufReader<R>.readExact(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
-    if (this.buf.consumeWith(buf.size, { claimed -> run { val dstTmp1 = buf; val srcTmp1 = claimed; for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1] } })) {
+    if (this.buf.consumeWith(buf.size, { claimed ->
+            run {
+                val dstTmp1 = buf
+                val srcTmp1 = claimed
+                for (idxTmp1 in srcTmp1.indices) dstTmp1[idxTmp1] = srcTmp1[idxTmp1]
+            }
+        })
+    ) {
         return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
     }
     return defaultReadExact(this.asRead(), buf)
@@ -446,13 +503,30 @@ public fun <R : Read<R>> BufReader<R>.readVectored(bufs: MutableList<IoSliceMut>
         this.discardBuffer()
         return this.inner.readVectored(bufs)
     }
-    var rem = when (val tryResult = this.fillBuf()) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    var rem =
+        when (val tryResult = this.fillBuf()) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
     val nread =
-        kotlin.run { val tryResult = ((object {
-            var borrowedSlice: List<UByte>
-                get() = rem
-                set(newSlice) { rem = newSlice }
-        })::borrowedSlice).readVectored(bufs); when (tryResult) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) } }
+        kotlin.run {
+            val tryResult =
+                (
+                    (
+                        object {
+                            var borrowedSlice: List<UByte>
+                                get() = rem
+                                set(newSlice) {
+                                    rem = newSlice
+                                }
+                        }
+                    )::borrowedSlice
+                ).readVectored(bufs)
+            ; when (tryResult) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
+        }
     this.consume(nread)
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(nread)
 }
@@ -463,11 +537,23 @@ public fun <R : Read<R>> BufReader<R>.isReadVectored(): Boolean = this.inner.isR
 // delegate to the inner implementation.
 public fun <R : Read<R>> BufReader<R>.readToEnd(buf: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     val innerBuf = this.buffer()
-    when (val tryResult = buf.tryReserve(innerBuf.size)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
-    when (val tryResult = buf.tryExtendFromSliceOfBytes(innerBuf)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+    when (val tryResult = buf.tryReserve(innerBuf.size)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
+    when (val tryResult = buf.tryExtendFromSliceOfBytes(innerBuf)) {
+        is Result.Ok -> tryResult.okValue()
+        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+    }
     val nread = innerBuf.size
     this.discardBuffer()
-    return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(nread + when (val tryResult = this.inner.readToEnd(buf)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) })
+    return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        nread +
+            when (val tryResult = this.inner.readToEnd(buf)) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+    )
 }
 
 // The inner reader might have an optimized `readToEnd`. Drain our buffer and then
@@ -495,9 +581,19 @@ public fun <R : Read<R>> BufReader<R>.readToString(buf: RustAllocString): io.git
         // everything into a side buffer first and then call `fromUtf8` on the complete
         // buffer.
         val bytes = Vec.new<UByte>(PrimitiveLayouts.U8)
-        when (val tryResult = this.readToEnd(bytes)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
-        val string = when (val tryResult = fromUtf8(bytes.deref()).mapErr({ io.github.kotlinmania.rustlang.core.io.error.Error.INVALID_UTF8 })) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
-        when (val tryResult = buf.tryPushStr(string)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue())) }
+        when (val tryResult = this.readToEnd(bytes)) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
+        val string =
+            when (val tryResult = fromUtf8(bytes.deref()).mapErr({ io.github.kotlinmania.rustlang.core.io.error.Error.INVALID_UTF8 })) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
+        when (val tryResult = buf.tryPushStr(string)) {
+            is Result.Ok -> tryResult.okValue()
+            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+        }
         Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(string.len())
     }
 }
@@ -567,18 +663,33 @@ public fun <R : Seek> BufReader<R>.seek(pos: SeekFrom): io.github.kotlinmania.ru
         when (val matchVal = n.checkedSub(remainder)) {
             null -> {
                 // seek backwards by our remainder, and then by the offset
-                when (val tryResult = this.inner.seek(SeekFrom.Current(-remainder))) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+                when (val tryResult = this.inner.seek(SeekFrom.Current(-remainder))) {
+                    is Result.Ok -> tryResult.okValue()
+                    is Result.Err -> return Result.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                }
                 this.discardBuffer()
-                result = when (val tryResult = this.inner.seek(SeekFrom.Current(n))) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+                result =
+                    when (val tryResult = this.inner.seek(SeekFrom.Current(n))) {
+                        is Result.Ok -> tryResult.okValue()
+                        is Result.Err -> return Result.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                    }
             }
             else -> {
                 val offset = matchVal
-                result = when (val tryResult = this.inner.seek(SeekFrom.Current(offset))) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+                result =
+                    when (val tryResult = this.inner.seek(SeekFrom.Current(offset))) {
+                        is Result.Ok -> tryResult.okValue()
+                        is Result.Err -> return Result.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                    }
             }
         }
     } else {
         // Seeking with Start/End doesn't care about our buffer length.
-        result = when (val tryResult = this.inner.seek(pos)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        result =
+            when (val tryResult = this.inner.seek(pos)) {
+                is Result.Ok -> tryResult.okValue()
+                is Result.Err -> return Result.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
     }
     this.discardBuffer()
     return Result.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(result)

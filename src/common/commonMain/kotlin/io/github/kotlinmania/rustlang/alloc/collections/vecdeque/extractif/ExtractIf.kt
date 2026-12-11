@@ -99,7 +99,10 @@ public open class ExtractIf<T, F, A : Allocator> internal constructor(
             } else {
                 null
             }
-        return run { DebugStruct(f, "ExtractIf").field("peek", peek).finishNonExhaustive(); Result.Ok<Unit, Error>(Unit) }
+        return run {
+            DebugStruct(f, "ExtractIf").field("peek", peek).finishNonExhaustive()
+            Result.Ok<Unit, Error>(Unit)
+        }
     }
 
     public companion object {
@@ -110,18 +113,36 @@ public open class ExtractIf<T, F, A : Allocator> internal constructor(
             del: Int,
             oldLen: Int,
             pred: F,
-        ): ExtractIf<T, F, A> = ExtractIf<T, F, A>(
-            vecCtorArg = vec,
-            idx = idx,
-            end = end,
-            del = del,
-            oldLen = oldLen,
-            pred = pred,
-        )
+        ): ExtractIf<T, F, A> =
+            ExtractIf<T, F, A>(
+                vecCtorArg = vec,
+                idx = idx,
+                end = end,
+                del = del,
+                oldLen = oldLen,
+                pred = pred,
+            )
 
         public fun <T, F, A : Allocator, R : RangeBounds<Int>> new(vec: VecDeque<T, A>, pred: F, range: R): ExtractIf<T, F, A> {
             val oldLen = vec.len()
-            val structVal = run { val sliceBoundEnd = oldLen; val sliceStart = when (val sb = (range).startBound()) { is Bound.Included -> sb.value; is Bound.Excluded -> sb.value + 1; is Bound.Unbounded -> 0 }; val sliceEnd = when (val eb = (range).endBound()) { is Bound.Included -> eb.value + 1; is Bound.Excluded -> eb.value; is Bound.Unbounded -> sliceBoundEnd }; check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd); Range(sliceStart, sliceEnd) }
+            val structVal =
+                run {
+                    val sliceBoundEnd = oldLen
+                    val sliceStart =
+                        when (val sb = (range).startBound()) {
+                            is Bound.Included -> sb.value
+                            is Bound.Excluded -> sb.value + 1
+                            is Bound.Unbounded -> 0
+                        }
+                    val sliceEnd =
+                        when (val eb = (range).endBound()) {
+                            is Bound.Included -> eb.value + 1
+                            is Bound.Excluded -> eb.value
+                            is Bound.Unbounded -> sliceBoundEnd
+                        }
+                    check(sliceStart <= sliceEnd && sliceEnd <= sliceBoundEnd)
+                    Range(sliceStart, sliceEnd)
+                }
             val start = structVal.start
             val end = structVal.end
             // Guard against the deque getting leaked (leak amplification)

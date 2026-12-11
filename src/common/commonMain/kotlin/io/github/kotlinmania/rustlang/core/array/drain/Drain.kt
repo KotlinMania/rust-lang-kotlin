@@ -81,7 +81,8 @@ public open class Drain<T, F> internal constructor(
     public var f: F,
     lCtorArg: PhantomData<MutableList<T>>,
     public val elemLayout: TypeLayout<T> = NativeHandleTypeLayout(),
-) : Drop, AutoCloseable {
+) : Drop,
+    AutoCloseable {
     public var l: PhantomData<MutableList<T>> = lCtorArg
         internal set
 
@@ -120,13 +121,14 @@ public open class Drain<T, F> internal constructor(
             f: F,
             l: PhantomData<MutableList<T>>,
             elemLayout: TypeLayout<T> = NativeHandleTypeLayout(),
-        ): Drain<T, F> = Drain<T, F>(
-            ptr = ptr,
-            endOrLen = endOrLen,
-            f = f,
-            lCtorArg = l,
-            elemLayout = elemLayout,
-        )
+        ): Drain<T, F> =
+            Drain<T, F>(
+                ptr = ptr,
+                endOrLen = endOrLen,
+                f = f,
+                lCtorArg = l,
+                elemLayout = elemLayout,
+            )
     }
 }
 

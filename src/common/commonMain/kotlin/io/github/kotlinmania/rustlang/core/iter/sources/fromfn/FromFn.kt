@@ -67,7 +67,11 @@ public open class FromFn<F>(
 
     public open fun clone(): FromFn<F> = FromFn(value)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "FromFn").finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "FromFn").finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object
 }

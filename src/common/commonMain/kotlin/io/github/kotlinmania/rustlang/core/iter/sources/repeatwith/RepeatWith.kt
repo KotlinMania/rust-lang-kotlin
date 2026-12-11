@@ -80,7 +80,11 @@ public open class RepeatWith<F>(
 ) {
     public open fun clone(): RepeatWith<F> = RepeatWith(repeater)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "RepeatWith").finishNonExhaustive(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "RepeatWith").finishNonExhaustive()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object
 }
@@ -96,7 +100,11 @@ public fun <Residual, A, Acc, R> (RepeatWith<() -> A>).tryFold(init: Acc, fold: 
     // is the only way to exit the loop.
     while (true) {
         val item = (this.repeater)()
-        init1 = when (val tryBranch = fold(init1, item).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        init1 =
+            when (val tryBranch = fold(init1, item).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
 }
 

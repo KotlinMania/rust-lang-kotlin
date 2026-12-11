@@ -56,20 +56,29 @@ public typealias InnerUnsized<T> = PolymorphicIter<MutableList<MaybeUninit<T>>>
  */
 public open class IntoIter<T> internal constructor(
     innerCtorArg: ManuallyDrop<InnerSized<T>>,
-) : Default<IntoIter<T>>, Iterator<IntoIter<T>, T>, DoubleEndedIterator<IntoIter<T>, T>, Drop, ExactSizeIterator<IntoIter<T>, T>, FusedIterator, TrustedLen, Iterable<T>, AutoCloseable {
+) : Default<IntoIter<T>>,
+    Iterator<IntoIter<T>, T>,
+    DoubleEndedIterator<IntoIter<T>, T>,
+    Drop,
+    ExactSizeIterator<IntoIter<T>, T>,
+    FusedIterator,
+    TrustedLen,
+    Iterable<T>,
+    AutoCloseable {
     public var inner: ManuallyDrop<InnerSized<T>> = innerCtorArg
         internal set
 
     public val n: Int = 0
 
-    override fun iterator(): kotlin.collections.Iterator<T> = object : AbstractIterator<T>() {
-        override fun computeNext() {
-            when (val v = this@IntoIter.next()) {
-                null -> done()
-                else -> setNext(v)
+    override fun iterator(): kotlin.collections.Iterator<T> =
+        object : AbstractIterator<T>() {
+            override fun computeNext() {
+                when (val v = this@IntoIter.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
     public open fun clone(): IntoIter<T> = IntoIter(inner)
 
@@ -152,9 +161,10 @@ public open class IntoIter<T> internal constructor(
     public companion object {
         public operator fun <T> invoke(
             inner: ManuallyDrop<InnerSized<T>>,
-        ): IntoIter<T> = IntoIter<T>(
-            innerCtorArg = inner,
-        )
+        ): IntoIter<T> =
+            IntoIter<T>(
+                innerCtorArg = inner,
+            )
 
         /**
          * Creates a new iterator over the given `array`.
@@ -290,6 +300,9 @@ public open class IntoIter<T> internal constructor(
             return IntoIter(inner = ManuallyDrop.new(inner))
         }
 
+        public val MAY_HAVE_SIDE_EFFECT: Boolean
+            get() = false
+
         public fun <T> default(
             n: Int = 0,
             typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
@@ -327,5 +340,3 @@ public interface NonDrop
 
 // T: Copy as approximation for !Drop since getUnchecked does not advance self.alive
 // and thus we can't implement drop-handling
-
-public val IntoIter.Companion.MAY_HAVE_SIDE_EFFECT: Boolean get() = false

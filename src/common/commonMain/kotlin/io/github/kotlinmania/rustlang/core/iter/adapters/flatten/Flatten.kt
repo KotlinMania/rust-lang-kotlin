@@ -59,13 +59,19 @@ public open class FlatMap<I, U : IntoIterator<Item, IntoIter>, F, Item, IntoIter
 ) {
     public var inner: FlattenCompat<Map<I, F>, IntoIter>
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        internal set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        internal set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(inner: FlattenCompat<Map<I, F>, IntoIter>, fieldLayout: TypeLayout<FlattenCompat<Map<I, F>, IntoIter>> = UnresolvedTypeLayout()) : this(allocateNativeCell(inner, fieldLayout), fieldLayout)
 
     public fun pointerLayout(): TypeLayout<FlatMap<I, U, F, Item, IntoIter>> = TransparentTypeLayout(fieldLayout, { ptr, layout -> FlatMap<I, U, F, Item, IntoIter>(ptr, layout) }, { it.inner })
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "FlatMap").field("inner", this.inner).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "FlatMap").field("inner", this.inner).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public operator fun <I, U : IntoIterator<Item, IntoIter>, F, Item, IntoIter> invoke(inner: FlattenCompat<Map<I, F>, IntoIter>, fieldLayout: TypeLayout<FlattenCompat<Map<I, F>, IntoIter>> = UnresolvedTypeLayout()): FlatMap<I, U, F, Item, IntoIter> = FlatMap<I, U, F, Item, IntoIter>(inner, fieldLayout)
@@ -76,23 +82,107 @@ public open class FlatMap<I, U : IntoIterator<Item, IntoIter>, F, Item, IntoIter
     }
 }
 
-public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).intoParts(): Triple<IntoIter?, I?, IntoIter?> where IntoIter : Iterator<IntoIter, ItemU> = Triple(this.inner.frontiter, this.inner.iter.intoInner()?.let({ it.intoInner() }), this.inner.backiter)
+public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).intoParts(): Triple<IntoIter?, I?, IntoIter?> where IntoIter : Iterator<IntoIter, ItemU> =
+    Triple(
+        this.inner.frontiter,
+        this.inner.iter
+            .intoInner()
+            ?.let({ it.intoInner() }),
+        this.inner.backiter,
+    )
 
 public fun <Item, IntoIter, I : Clone<I>, U, F : Clone<F>> FlatMap<I, U, F, Item, IntoIter>.clone(): FlatMap<I, U, F, Item, IntoIter> where U : Clone<U>, U : IntoIterator<Item, IntoIter>, IntoIter : Clone<IntoIter>, IntoIter : Iterator<IntoIter, Item> = FlatMap(inner = this.inner.clone(), fieldLayout = this.fieldLayout)
 
-public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).next(): ItemU? where IntoIter : Iterator<IntoIter, ItemU> = run { val recv1 = this.inner; val adapted2 = FlattenCompat(Fuse(recv1.iter.iter?.asIterator()), recv1.frontiter, recv1.backiter); try { adapted2.next() } finally { recv1.iter.iter = adapted2.iter.iter?.value; recv1.frontiter = adapted2.frontiter; recv1.backiter = adapted2.backiter } }
+public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).next(): ItemU? where IntoIter : Iterator<IntoIter, ItemU> =
+    run {
+        val recv1 = this.inner
+        val adapted2 = FlattenCompat(Fuse(recv1.iter.iter?.asIterator()), recv1.frontiter, recv1.backiter)
+        try {
+            adapted2.next()
+        } finally {
+            recv1.iter.iter = adapted2.iter.iter?.value
+            recv1.frontiter = adapted2.frontiter
+            recv1.backiter = adapted2.backiter
+        }
+    }
 
-public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).sizeHint(sizeItemIFn: () -> Int? = { null }): Pair<Int, Int?> where IntoIter : Iterator<IntoIter, ItemU> = run { val recv3 = this.inner; val adapted4 = FlattenCompat(Fuse(recv3.iter.iter?.asIterator()), recv3.frontiter, recv3.backiter); try { adapted4.sizeHint(sizeItemIFn) } finally { recv3.iter.iter = adapted4.iter.iter?.value; recv3.frontiter = adapted4.frontiter; recv3.backiter = adapted4.backiter } }
+public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).sizeHint(sizeItemIFn: () -> Int? = { null }): Pair<Int, Int?> where IntoIter : Iterator<IntoIter, ItemU> =
+    run {
+        val recv3 = this.inner
+        val adapted4 = FlattenCompat(Fuse(recv3.iter.iter?.asIterator()), recv3.frontiter, recv3.backiter)
+        try {
+            adapted4.sizeHint(sizeItemIFn)
+        } finally {
+            recv3.iter.iter = adapted4.iter.iter?.value
+            recv3.frontiter = adapted4.frontiter
+            recv3.backiter = adapted4.backiter
+        }
+    }
 
-public fun <ItemI, ItemU, IntoIter, Residual, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>, Acc, R> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).tryFold(init: Acc, fold: (Acc, ItemU) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, Acc, Residual>, IntoIter : Iterator<IntoIter, ItemU> = run { val recv5 = this.inner; val adapted6 = FlattenCompat(Fuse(recv5.iter.iter?.asIterator()), recv5.frontiter, recv5.backiter); try { adapted6.tryFold(init, fold, fromOutputRFn, fromResidualRFn) } finally { recv5.iter.iter = adapted6.iter.iter?.value; recv5.frontiter = adapted6.frontiter; recv5.backiter = adapted6.backiter } }
+public fun <ItemI, ItemU, IntoIter, Residual, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>, Acc, R> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).tryFold(init: Acc, fold: (Acc, ItemU) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, Acc, Residual>, IntoIter : Iterator<IntoIter, ItemU> =
+    run {
+        val recv5 = this.inner
+        val adapted6 = FlattenCompat(Fuse(recv5.iter.iter?.asIterator()), recv5.frontiter, recv5.backiter)
+        try {
+            adapted6.tryFold(init, fold, fromOutputRFn, fromResidualRFn)
+        } finally {
+            recv5.iter.iter = adapted6.iter.iter?.value
+            recv5.frontiter = adapted6.frontiter
+            recv5.backiter = adapted6.backiter
+        }
+    }
 
-public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>, Acc> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).fold(init: Acc, fold: (Acc, ItemU) -> Acc): Acc where IntoIter : Iterator<IntoIter, ItemU> = run { val recv7 = this.inner; val adapted8 = FlattenCompat(Fuse(recv7.iter.iter?.asIterator()), recv7.frontiter, recv7.backiter); try { adapted8.fold(init, fold) } finally { recv7.iter.iter = adapted8.iter.iter?.value; recv7.frontiter = adapted8.frontiter; recv7.backiter = adapted8.backiter } }
+public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>, Acc> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).fold(init: Acc, fold: (Acc, ItemU) -> Acc): Acc where IntoIter : Iterator<IntoIter, ItemU> =
+    run {
+        val recv7 = this.inner
+        val adapted8 = FlattenCompat(Fuse(recv7.iter.iter?.asIterator()), recv7.frontiter, recv7.backiter)
+        try {
+            adapted8.fold(init, fold)
+        } finally {
+            recv7.iter.iter = adapted8.iter.iter?.value
+            recv7.frontiter = adapted8.frontiter
+            recv7.backiter = adapted8.backiter
+        }
+    }
 
-public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where IntoIter : Iterator<IntoIter, ItemU> = run { val recv9 = this.inner; val adapted10 = FlattenCompat(Fuse(recv9.iter.iter?.asIterator()), recv9.frontiter, recv9.backiter); try { adapted10.advanceBy(n) } finally { recv9.iter.iter = adapted10.iter.iter?.value; recv9.frontiter = adapted10.frontiter; recv9.backiter = adapted10.backiter } }
+public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where IntoIter : Iterator<IntoIter, ItemU> =
+    run {
+        val recv9 = this.inner
+        val adapted10 = FlattenCompat(Fuse(recv9.iter.iter?.asIterator()), recv9.frontiter, recv9.backiter)
+        try {
+            adapted10.advanceBy(n)
+        } finally {
+            recv9.iter.iter = adapted10.iter.iter?.value
+            recv9.frontiter = adapted10.frontiter
+            recv9.backiter = adapted10.backiter
+        }
+    }
 
-public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).count(): Int where IntoIter : Iterator<IntoIter, ItemU> = run { val recv11 = this.inner; val adapted12 = FlattenCompat(Fuse(recv11.iter.iter?.asIterator()), recv11.frontiter, recv11.backiter); try { adapted12.count() } finally { recv11.iter.iter = adapted12.iter.iter?.value; recv11.frontiter = adapted12.frontiter; recv11.backiter = adapted12.backiter } }
+public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).count(): Int where IntoIter : Iterator<IntoIter, ItemU> =
+    run {
+        val recv11 = this.inner
+        val adapted12 = FlattenCompat(Fuse(recv11.iter.iter?.asIterator()), recv11.frontiter, recv11.backiter)
+        try {
+            adapted12.count()
+        } finally {
+            recv11.iter.iter = adapted12.iter.iter?.value
+            recv11.frontiter = adapted12.frontiter
+            recv11.backiter = adapted12.backiter
+        }
+    }
 
-public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).last(): ItemU? where IntoIter : Iterator<IntoIter, ItemU> = run { val recv13 = this.inner; val adapted14 = FlattenCompat(Fuse(recv13.iter.iter?.asIterator()), recv13.frontiter, recv13.backiter); try { adapted14.last() } finally { recv13.iter.iter = adapted14.iter.iter?.value; recv13.frontiter = adapted14.frontiter; recv13.backiter = adapted14.backiter } }
+public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).last(): ItemU? where IntoIter : Iterator<IntoIter, ItemU> =
+    run {
+        val recv13 = this.inner
+        val adapted14 = FlattenCompat(Fuse(recv13.iter.iter?.asIterator()), recv13.frontiter, recv13.backiter)
+        try {
+            adapted14.last()
+        } finally {
+            recv13.iter.iter = adapted14.iter.iter?.value
+            recv13.frontiter = adapted14.frontiter
+            recv13.backiter = adapted14.backiter
+        }
+    }
 
 public class FlatMapIteratorAdapter<ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>>(
     public val value: FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>,
@@ -102,13 +192,57 @@ public class FlatMapIteratorAdapter<ItemI, ItemU, IntoIter, I : Iterator<I, Item
 
 public fun <ItemI, ItemU, IntoIter, I : Iterator<I, ItemI>, U : IntoIterator<ItemU, IntoIter>> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).asIterator(): FlatMapIteratorAdapter<ItemI, ItemU, IntoIter, I, U> where IntoIter : Iterator<IntoIter, ItemU> = FlatMapIteratorAdapter<ItemI, ItemU, IntoIter, I, U>(this)
 
-public fun <ItemI, ItemU, IntoIter, I : DoubleEndedIterator<I, ItemI>, U> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).nextBack(): ItemU? where U : IntoIterator<ItemU, IntoIter>, IntoIter : DoubleEndedIterator<IntoIter, ItemU>, IntoIter : Iterator<IntoIter, ItemU> = run { val recv15 = this.inner; val adapted16 = FlattenCompat(Fuse(recv15.iter.iter?.asDoubleEndedIterator()), recv15.frontiter, recv15.backiter); try { adapted16.nextBack() } finally { recv15.iter.iter = adapted16.iter.iter?.value; recv15.frontiter = adapted16.frontiter; recv15.backiter = adapted16.backiter } }
+public fun <ItemI, ItemU, IntoIter, I : DoubleEndedIterator<I, ItemI>, U> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).nextBack(): ItemU? where U : IntoIterator<ItemU, IntoIter>, IntoIter : DoubleEndedIterator<IntoIter, ItemU>, IntoIter : Iterator<IntoIter, ItemU> =
+    run {
+        val recv15 = this.inner
+        val adapted16 = FlattenCompat(Fuse(recv15.iter.iter?.asDoubleEndedIterator()), recv15.frontiter, recv15.backiter)
+        try {
+            adapted16.nextBack()
+        } finally {
+            recv15.iter.iter = adapted16.iter.iter?.value
+            recv15.frontiter = adapted16.frontiter
+            recv15.backiter = adapted16.backiter
+        }
+    }
 
-public fun <ItemI, ItemU, IntoIter, Residual, I : DoubleEndedIterator<I, ItemI>, U, Acc, R> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).tryRfold(init: Acc, fold: (Acc, ItemU) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where U : IntoIterator<ItemU, IntoIter>, R : Try<R, Acc, Residual>, IntoIter : DoubleEndedIterator<IntoIter, ItemU>, IntoIter : Iterator<IntoIter, ItemU> = run { val recv17 = this.inner; val adapted18 = FlattenCompat(Fuse(recv17.iter.iter?.asDoubleEndedIterator()), recv17.frontiter, recv17.backiter); try { adapted18.tryRfold(init, fold, fromOutputRFn, fromResidualRFn) } finally { recv17.iter.iter = adapted18.iter.iter?.value; recv17.frontiter = adapted18.frontiter; recv17.backiter = adapted18.backiter } }
+public fun <ItemI, ItemU, IntoIter, Residual, I : DoubleEndedIterator<I, ItemI>, U, Acc, R> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).tryRfold(init: Acc, fold: (Acc, ItemU) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where U : IntoIterator<ItemU, IntoIter>, R : Try<R, Acc, Residual>, IntoIter : DoubleEndedIterator<IntoIter, ItemU>, IntoIter : Iterator<IntoIter, ItemU> =
+    run {
+        val recv17 = this.inner
+        val adapted18 = FlattenCompat(Fuse(recv17.iter.iter?.asDoubleEndedIterator()), recv17.frontiter, recv17.backiter)
+        try {
+            adapted18.tryRfold(init, fold, fromOutputRFn, fromResidualRFn)
+        } finally {
+            recv17.iter.iter = adapted18.iter.iter?.value
+            recv17.frontiter = adapted18.frontiter
+            recv17.backiter = adapted18.backiter
+        }
+    }
 
-public fun <ItemI, ItemU, IntoIter, I : DoubleEndedIterator<I, ItemI>, U, Acc> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).rfold(init: Acc, fold: (Acc, ItemU) -> Acc): Acc where U : IntoIterator<ItemU, IntoIter>, IntoIter : DoubleEndedIterator<IntoIter, ItemU>, IntoIter : Iterator<IntoIter, ItemU> = run { val recv19 = this.inner; val adapted20 = FlattenCompat(Fuse(recv19.iter.iter?.asDoubleEndedIterator()), recv19.frontiter, recv19.backiter); try { adapted20.rfold(init, fold) } finally { recv19.iter.iter = adapted20.iter.iter?.value; recv19.frontiter = adapted20.frontiter; recv19.backiter = adapted20.backiter } }
+public fun <ItemI, ItemU, IntoIter, I : DoubleEndedIterator<I, ItemI>, U, Acc> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).rfold(init: Acc, fold: (Acc, ItemU) -> Acc): Acc where U : IntoIterator<ItemU, IntoIter>, IntoIter : DoubleEndedIterator<IntoIter, ItemU>, IntoIter : Iterator<IntoIter, ItemU> =
+    run {
+        val recv19 = this.inner
+        val adapted20 = FlattenCompat(Fuse(recv19.iter.iter?.asDoubleEndedIterator()), recv19.frontiter, recv19.backiter)
+        try {
+            adapted20.rfold(init, fold)
+        } finally {
+            recv19.iter.iter = adapted20.iter.iter?.value
+            recv19.frontiter = adapted20.frontiter
+            recv19.backiter = adapted20.backiter
+        }
+    }
 
-public fun <ItemI, ItemU, IntoIter, I : DoubleEndedIterator<I, ItemI>, U> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where U : IntoIterator<ItemU, IntoIter>, IntoIter : DoubleEndedIterator<IntoIter, ItemU>, IntoIter : Iterator<IntoIter, ItemU> = run { val recv21 = this.inner; val adapted22 = FlattenCompat(Fuse(recv21.iter.iter?.asDoubleEndedIterator()), recv21.frontiter, recv21.backiter); try { adapted22.advanceBackBy(n) } finally { recv21.iter.iter = adapted22.iter.iter?.value; recv21.frontiter = adapted22.frontiter; recv21.backiter = adapted22.backiter } }
+public fun <ItemI, ItemU, IntoIter, I : DoubleEndedIterator<I, ItemI>, U> (FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>).advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where U : IntoIterator<ItemU, IntoIter>, IntoIter : DoubleEndedIterator<IntoIter, ItemU>, IntoIter : Iterator<IntoIter, ItemU> =
+    run {
+        val recv21 = this.inner
+        val adapted22 = FlattenCompat(Fuse(recv21.iter.iter?.asDoubleEndedIterator()), recv21.frontiter, recv21.backiter)
+        try {
+            adapted22.advanceBackBy(n)
+        } finally {
+            recv21.iter.iter = adapted22.iter.iter?.value
+            recv21.frontiter = adapted22.frontiter
+            recv21.backiter = adapted22.backiter
+        }
+    }
 
 public class FlatMapDoubleEndedIteratorAdapter<ItemI, ItemU, IntoIter, I : DoubleEndedIterator<I, ItemI>, U>(
     public val value: FlatMap<I, U, (ItemI) -> U, ItemU, IntoIter>,
@@ -122,7 +256,13 @@ public fun <ItemI, ItemU, IntoIter, I : DoubleEndedIterator<I, ItemI>, U> (FlatM
 
 public fun <Source, Item, IntoIter, I, U, F> FlatMap<I, U, F, Item, IntoIter>.asInner(): Source where I : SourceIter<Source>, I : TrustedFused, U : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> {
     // SAFETY: unchecked function forwarding to unchecked function with the same requirements
-    return Fuse(this.inner.iter.iter?.let { adaptedItem23 -> object : SourceIter<Source>, TrustedFused { public override fun asInner(): Source = adaptedItem23.asInner() } }).asInner()
+    return Fuse(
+        this.inner.iter.iter?.let { adaptedItem23 ->
+            object : SourceIter<Source>, TrustedFused {
+                public override fun asInner(): Source = adaptedItem23.asInner()
+            }
+        },
+    ).asInner()
 }
 
 /**
@@ -140,7 +280,9 @@ public open class Flatten<I : Iterator<I, Item>, Item, IntoIter> internal constr
 ) where Item : IntoIterator<*, IntoIter> {
     public var inner: FlattenCompat<I, IntoIter>
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
-        internal set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
+        internal set(value) {
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
+        }
 
     internal constructor(inner: FlattenCompat<I, IntoIter>, fieldLayout: TypeLayout<FlattenCompat<I, IntoIter>> = UnresolvedTypeLayout()) : this(allocateNativeCell(inner, fieldLayout), fieldLayout)
 
@@ -155,7 +297,11 @@ public open class Flatten<I : Iterator<I, Item>, Item, IntoIter> internal constr
     }
 }
 
-public fun <ItemI, ItemU, I, U> Flatten<I, ItemI, U>.fmt(f: StringBuilder): Result<Unit, Error> where I : Iterator<I, ItemI>, U : Iterator<U, ItemU>, ItemI : IntoIterator<ItemU, U> = run { DebugStruct(f, "Flatten").field("inner", this.inner).finish(); Result.Ok<Unit, Error>(Unit) }
+public fun <ItemI, ItemU, I, U> Flatten<I, ItemI, U>.fmt(f: StringBuilder): Result<Unit, Error> where I : Iterator<I, ItemI>, U : Iterator<U, ItemU>, ItemI : IntoIterator<ItemU, U> =
+    run {
+        DebugStruct(f, "Flatten").field("inner", this.inner).finish()
+        Result.Ok<Unit, Error>(Unit)
+    }
 
 public fun <ItemI, ItemU, I, U> Flatten<I, ItemI, U>.clone(): Flatten<I, ItemI, U> where I : Clone<I>, I : Iterator<I, ItemI>, U : Clone<U>, U : Iterator<U, ItemU>, ItemI : IntoIterator<ItemU, U> = Flatten(inner = this.inner.clone(), fieldLayout = this.fieldLayout)
 
@@ -259,17 +405,29 @@ public fun <ItemI, ItemU, Residual, I, U, Acc, R> FlattenCompat<I, U>.iterTryFol
         null -> {}
         else -> {
             val iter = matchVal
-            acc1 = when (val tryBranch = fold(acc1, iter).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            acc1 =
+                when (val tryBranch = fold(acc1, iter).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
         }
     }
     this.frontiter = null
-    acc1 = when (val tryBranch = this.iter.tryFold(acc1, flatten(this.frontiter, fold), fromOutputRFn, fromResidualRFn).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+    acc1 =
+        when (val tryBranch = this.iter.tryFold(acc1, flatten(this.frontiter, fold), fromOutputRFn, fromResidualRFn).branch()) {
+            is ControlFlow.Continue -> tryBranch.value
+            is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+        }
     this.frontiter = null
     when (val matchVal1 = this.backiter) {
         null -> {}
         else -> {
             val iter1 = matchVal1
-            acc1 = when (val tryBranch = fold(acc1, iter1).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            acc1 =
+                when (val tryBranch = fold(acc1, iter1).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
         }
     }
     this.backiter = null
@@ -320,17 +478,29 @@ public fun <ItemI, ItemU, Residual, I, U, Acc, R> FlattenCompat<I, U>.iterTryRfo
         null -> {}
         else -> {
             val iter = matchVal
-            acc1 = when (val tryBranch = fold(acc1, iter).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            acc1 =
+                when (val tryBranch = fold(acc1, iter).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
         }
     }
     this.backiter = null
-    acc1 = when (val tryBranch = this.iter.tryRfold(acc1, flatten(this.backiter, fold), fromOutputRFn, fromResidualRFn).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+    acc1 =
+        when (val tryBranch = this.iter.tryRfold(acc1, flatten(this.backiter, fold), fromOutputRFn, fromResidualRFn).branch()) {
+            is ControlFlow.Continue -> tryBranch.value
+            is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+        }
     this.backiter = null
     when (val matchVal1 = this.frontiter) {
         null -> {}
         else -> {
             val iter1 = matchVal1
-            acc1 = when (val tryBranch = fold(acc1, iter1).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            acc1 =
+                when (val tryBranch = fold(acc1, iter1).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
         }
     }
     this.frontiter = null
@@ -345,7 +515,9 @@ public fun <ItemI, ItemU, I, U> FlattenCompat<I, U>.next(): ItemU? where I : Ite
             return elt
         }
         when (val matchVal = this.iter.next()) {
-            null -> { return andThenOrClear(this.backiter, { it.next() }) }
+            null -> {
+                return andThenOrClear(this.backiter, { it.next() })
+            }
             else -> {
                 val inner = matchVal
                 this.frontiter = inner.intoIter()
@@ -355,8 +527,18 @@ public fun <ItemI, ItemU, I, U> FlattenCompat<I, U>.next(): ItemU? where I : Ite
 }
 
 public fun <ItemI, ItemU, I, U> FlattenCompat<I, U>.sizeHint(sizeItemIFn: () -> Int? = { null }): Pair<Int, Int?> where I : Iterator<I, ItemI>, U : Iterator<U, ItemU>, ItemI : IntoIterator<ItemU, U> {
-    val (flo, fhi) = run { val optRecv24 = this.frontiter; val optDefault24 = Pair(0, 0); if (optRecv24 != null) optRecv24.let({ it.sizeHint() }) else optDefault24 }
-    val (blo, bhi) = run { val optRecv25 = this.backiter; val optDefault25 = Pair(0, 0); if (optRecv25 != null) optRecv25.let({ it.sizeHint() }) else optDefault25 }
+    val (flo, fhi) =
+        run {
+            val optRecv24 = this.frontiter
+            val optDefault24 = Pair(0, 0)
+            if (optRecv24 != null) optRecv24.let({ it.sizeHint() }) else optDefault24
+        }
+    val (blo, bhi) =
+        run {
+            val optRecv25 = this.backiter
+            val optDefault25 = Pair(0, 0)
+            if (optRecv25 != null) optRecv25.let({ it.sizeHint() }) else optDefault25
+        }
     val lo = flo.saturatingAdd(blo)
     when (val matchVal = sizeItemIFn()) {
         null -> {}
@@ -395,17 +577,24 @@ public fun <ItemI, ItemU, I, U> FlattenCompat<I, U>.advanceBy(n: Int): Result<Un
     fun <Item, U : Iterator<U, Item>> advance(n1: Int, iter: U): ControlFlow<Unit, Int> =
         run {
             val matchVal = iter.advanceBy(n1)
-            when (matchVal) { is Result.Ok<*, *> -> {
-                ControlFlow.Break(Unit)
-            }; is Result.Err<*, *> -> {
-                val remaining = matchVal.errValue()
-                ControlFlow.Continue(remaining.get())
-            } }
+            when (matchVal) {
+                is Result.Ok<*, *> -> {
+                    ControlFlow.Break(Unit)
+                }
+                is Result.Err<*, *> -> {
+                    val remaining = matchVal.errValue()
+                    ControlFlow.Continue(remaining.get())
+                }
+            }
         }
     return when (val matchVal = this.iterTryFold(n, ::advance, { wArg0: Int -> ControlFlow.fromOutput<Unit, Int>(wArg0) }, { wArg0: ControlFlow<Unit, Nothing> -> ControlFlow.fromResidual<Unit, Int>(wArg0) })) {
         is ControlFlow.Continue -> {
             val remaining = matchVal.cfContinueValue()
-            run { val optRecv27 = NonZero.new<NonZeroUsizeInner, Int>(remaining); val optDefault27 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv27 != null) optRecv27.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault27 }
+            run {
+                val optRecv27 = NonZero.new<NonZeroUsizeInner, Int>(remaining)
+                val optDefault27 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+                if (optRecv27 != null) optRecv27.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault27
+            }
         }
         else -> Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
     }
@@ -437,7 +626,9 @@ public fun <ItemI, ItemU, I, U> FlattenCompat<I, U>.nextBack(): ItemU? where I :
             return elt
         }
         when (val matchVal = this.iter.nextBack()) {
-            null -> { return andThenOrClear(this.frontiter, { f -> f.nextBack() }) }
+            null -> {
+                return andThenOrClear(this.frontiter, { f -> f.nextBack() })
+            }
             else -> {
                 val inner = matchVal
                 this.backiter = inner.intoIter()
@@ -460,17 +651,24 @@ public fun <ItemI, ItemU, I, U> FlattenCompat<I, U>.advanceBackBy(n: Int): Resul
     fun <Item, U : DoubleEndedIterator<U, Item>> advance(n1: Int, iter: U): ControlFlow<Unit, Int> =
         run {
             val matchVal = iter.advanceBackBy(n1)
-            when (matchVal) { is Result.Ok<*, *> -> {
-                ControlFlow.Break(Unit)
-            }; is Result.Err<*, *> -> {
-                val remaining = matchVal.errValue()
-                ControlFlow.Continue(remaining.get())
-            } }
+            when (matchVal) {
+                is Result.Ok<*, *> -> {
+                    ControlFlow.Break(Unit)
+                }
+                is Result.Err<*, *> -> {
+                    val remaining = matchVal.errValue()
+                    ControlFlow.Continue(remaining.get())
+                }
+            }
         }
     return when (val matchVal = this.iterTryRfold(n, ::advance, { wArg0: Int -> ControlFlow.fromOutput<Unit, Int>(wArg0) }, { wArg0: ControlFlow<Unit, Nothing> -> ControlFlow.fromResidual<Unit, Int>(wArg0) })) {
         is ControlFlow.Continue -> {
             val remaining = matchVal.cfContinueValue()
-            run { val optRecv28 = NonZero.new<NonZeroUsizeInner, Int>(remaining); val optDefault28 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); if (optRecv28 != null) optRecv28.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault28 }
+            run {
+                val optRecv28 = NonZero.new<NonZeroUsizeInner, Int>(remaining)
+                val optDefault28 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+                if (optRecv28 != null) optRecv28.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault28
+            }
         }
         else -> Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
     }
@@ -523,22 +721,26 @@ public interface OneShot
 internal fun <Item, IntoIter, I> intoItem(inner: I): Item? where I : IntoIterator<Item, IntoIter>, IntoIter : OneShot, IntoIter : Iterator<IntoIter, Item> = inner.intoIter().next()
 
 internal fun <Item, IntoIter, I : IntoIterator<Item, IntoIter>, Acc> flattenOne(fold: (Acc, Item) -> Acc): (Acc, I) -> Acc where IntoIter : OneShot, IntoIter : Iterator<IntoIter, Item> =
-    { acc, inner -> when (val matchVal = inner.intoIter().next()) {
-        null -> acc
-        else -> {
-            val item = matchVal
-            fold(acc, item)
+    { acc, inner ->
+        when (val matchVal = inner.intoIter().next()) {
+            null -> acc
+            else -> {
+                val item = matchVal
+                fold(acc, item)
+            }
         }
-    } }
+    }
 
 internal fun <Item, IntoIter, Residual, I : IntoIterator<Item, IntoIter>, Acc, R : Try<R, Acc, Residual>> tryFlattenOne(fold: (Acc, Item) -> R, fromOutputRFn: (Acc) -> R): (Acc, I) -> R where IntoIter : OneShot, IntoIter : Iterator<IntoIter, Item> =
-    { acc, inner -> when (val matchVal = inner.intoIter().next()) {
-        null -> fromOutputRFn(acc)
-        else -> {
-            val item = matchVal
-            fold(acc, item)
+    { acc, inner ->
+        when (val matchVal = inner.intoIter().next()) {
+            null -> fromOutputRFn(acc)
+            else -> {
+                val item = matchVal
+                fold(acc, item)
+            }
         }
-    } }
+    }
 
 internal fun <Item, IntoIter, I> advanceByOne(n: NonZero<Int, NonZeroUsizeInner>, inner: I): NonZero<Int, NonZeroUsizeInner>? where I : IntoIterator<Item, IntoIter>, IntoIter : OneShot, IntoIter : Iterator<IntoIter, Item> =
     when (inner.intoIter().next()) {

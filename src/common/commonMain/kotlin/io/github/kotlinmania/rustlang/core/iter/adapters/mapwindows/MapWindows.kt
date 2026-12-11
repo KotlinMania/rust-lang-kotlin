@@ -48,16 +48,21 @@ public open class MapWindows<I : Iterator<I, Item>, F, Item> internal constructo
 
     public val n: Int = 0
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "MapWindows").field("iter", this.inner.iter).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "MapWindows").field("iter", this.inner.iter).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public operator fun <I : Iterator<I, Item>, F, Item> invoke(
             f: F,
             inner: MapWindowsInner<I, Item>,
-        ): MapWindows<I, F, Item> = MapWindows<I, F, Item>(
-            f = f,
-            innerCtorArg = inner,
-        )
+        ): MapWindows<I, F, Item> =
+            MapWindows<I, F, Item>(
+                f = f,
+                innerCtorArg = inner,
+            )
 
         public fun <Item, I : Iterator<I, Item>, F> new(iter: I, f: F, n: Int = 0, typeLayoutI: TypeLayout<I> = UnresolvedTypeLayout()): MapWindows<I, F, Item> {
             check(n != 0) { "array in `Iterator::map_windows` must contain more than 0 elements" }
@@ -133,10 +138,11 @@ public open class MapWindowsInner<I : Iterator<I, Item>, Item> internal construc
         public operator fun <I : Iterator<I, Item>, Item> invoke(
             iter: I,
             buffer: Buffer<Item>?,
-        ): MapWindowsInner<I, Item> = MapWindowsInner<I, Item>(
-            iter = iter,
-            bufferCtorArg = buffer,
-        )
+        ): MapWindowsInner<I, Item> =
+            MapWindowsInner<I, Item>(
+                iter = iter,
+                bufferCtorArg = buffer,
+            )
 
         public fun <Item, I : Iterator<I, Item>> new(iter: I, n: Int = 0): MapWindowsInner<I, Item> = MapWindowsInner(iter = iter, buffer = null)
     }
@@ -157,7 +163,8 @@ public open class MapWindowsInner<I : Iterator<I, Item>, Item> internal construc
 public open class Buffer<T>(
     public var buffer: MutableList<MutableList<MaybeUninit<T>>>,
     public var start: Int,
-) : Drop, AutoCloseable {
+) : Drop,
+    AutoCloseable {
     public val n: Int = 0
 
     override fun close() {
@@ -252,7 +259,12 @@ public open class Buffer<T>(
         // SAFETY: our invariant guarantees that N elements starting from
         // `self.start` are initialized. We drop them here.
         run {
-            val initializedPart: MutPtr = this.bufferMutPtr().add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>()).cast().castSlice(n)
+            val initializedPart: MutPtr =
+                this
+                    .bufferMutPtr()
+                    .add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>())
+                    .cast()
+                    .castSlice(n)
             dropInPlace<List<T>>(initializedPart)
         }
     }

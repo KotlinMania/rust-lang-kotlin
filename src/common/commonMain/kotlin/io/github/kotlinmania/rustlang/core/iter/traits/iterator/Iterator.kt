@@ -81,7 +81,7 @@ import io.github.kotlinmania.rustlang.core.str.len
 /**
  * Helper trait to specialize `advanceBy` via `tryFold` for `Sized` iterators.
  */
-private interface SpecAdvanceBy {
+internal interface SpecAdvanceBy {
     public fun specAdvanceBy(n1: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>>
 }
 
@@ -1899,7 +1899,11 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
             val matchVal = this.next()
             if (matchVal == null) break
             val x = matchVal
-            accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+            accum =
+                when (val tryBranch = f(accum, x).branch()) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
         }
         return fromOutputRFn(accum)
     }
@@ -2168,7 +2172,9 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
     public fun <Residual, TryType, R> tryReduce(f: (Item, Item) -> R, fromOutputRFn: (Item) -> R, fromResidualRFn: (Residual) -> R, fromOutputTryTypeFn: (Item?) -> TryType, fromResidualTryTypeFn: (Residual) -> TryType): TryType where R : Try<R, Item, Residual>, TryType : Try<TryType, Item?, Residual> {
         val first =
             when (val matchVal = this.next()) {
-                null -> { return fromOutputTryTypeFn(null) }
+                null -> {
+                    return fromOutputTryTypeFn(null)
+                }
                 else -> {
                     val i = matchVal
                     i
@@ -2359,13 +2365,15 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      */
     public fun <B> findMap(f: (Item) -> B?): B? {
         fun <T, B> check(f1: (T) -> B?): (Unit, T) -> ControlFlow<B, Unit> =
-            { _, x -> when (val matchVal = f1(x)) {
-                null -> ControlFlow.Continue(Unit)
-                else -> {
-                    val x1 = matchVal
-                    ControlFlow.Break(x1)
+            { _, x ->
+                when (val matchVal = f1(x)) {
+                    null -> ControlFlow.Continue(Unit)
+                    else -> {
+                        val x1 = matchVal
+                        ControlFlow.Break(x1)
+                    }
                 }
-            } }
+            }
         return this.tryFold(Unit, check(f), { wArg0: Unit -> ControlFlow.fromOutput<B, Unit>(wArg0) }, { wArg0: ControlFlow<B, Nothing> -> ControlFlow.fromResidual<B, Unit>(wArg0) }).breakValue()
     }
 
@@ -2419,17 +2427,19 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      */
     public fun <Residual, TryType, R> tryFind(f: (Item) -> R, fromOutputTryTypeFn: (Item?) -> TryType, fromResidualTryTypeFn: (Residual) -> TryType): TryType where R : Try<R, Boolean, Residual>, TryType : Try<TryType, Item?, Residual> {
         fun <TryType, I, V, R> check(f1: (I) -> V, fromOutputTryTypeFn: (I?) -> TryType, fromResidualTryTypeFn: (R) -> TryType): (Unit, I) -> ControlFlow<TryType, Unit> where V : Try<V, Boolean, R>, TryType : Try<TryType, I?, R> =
-            { _, x -> run {
-                val matchVal = f1(x).branch()
-                when {
-                    matchVal is ControlFlow.Continue && matchVal.cfContinueValue() == false -> ControlFlow.Continue(Unit)
-                    matchVal is ControlFlow.Continue && matchVal.cfContinueValue() == true -> ControlFlow.Break(fromOutputTryTypeFn(x))
-                    else -> {
-                        val r = matchVal.cfBreakValue()
-                        ControlFlow.Break(fromResidualTryTypeFn(r))
+            { _, x ->
+                run {
+                    val matchVal = f1(x).branch()
+                    when {
+                        matchVal is ControlFlow.Continue && matchVal.cfContinueValue() == false -> ControlFlow.Continue(Unit)
+                        matchVal is ControlFlow.Continue && matchVal.cfContinueValue() == true -> ControlFlow.Break(fromOutputTryTypeFn(x))
+                        else -> {
+                            val r = matchVal.cfBreakValue()
+                            ControlFlow.Break(fromResidualTryTypeFn(r))
+                        }
                     }
                 }
-            } }
+            }
         return when (val matchVal = this.tryFold(Unit, check(f, fromOutputTryTypeFn, fromResidualTryTypeFn), { wArg0: Unit -> ControlFlow.fromOutput<TryType, Unit>(wArg0) }, { wArg0: ControlFlow<TryType, Nothing> -> ControlFlow.fromResidual<TryType, Unit>(wArg0) })) {
             is ControlFlow.Break -> {
                 val x = matchVal.cfBreakValue()
@@ -2493,7 +2503,11 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
                 if (predicate1(x)) {
                     ControlFlow.Break((acc1).read())
                 } else {
-                    (acc1).let { targetPlace -> var currentValue = targetPlace.read(); currentValue += (1); targetPlace.write(currentValue) }
+                    (acc1).let { targetPlace ->
+                        var currentValue = targetPlace.read()
+                        currentValue += (1)
+                        targetPlace.write(currentValue)
+                    }
                     ControlFlow.Continue(Unit)
                 }
             }
@@ -2821,7 +2835,16 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * check(listOf(1, 2).iter().cmp(listOf(1).iter()) == Ordering.Greater)
      * ```
      */
-    public fun <IntoIter, I> cmp(other: I): Ordering where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> = this.cmpBy(other, { x, y -> kmCompareValues(x, y).let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } } })
+    public fun <IntoIter, I> cmp(other: I): Ordering where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> =
+        this.cmpBy(other, { x, y ->
+            kmCompareValues(x, y).let { cmpSign ->
+                when {
+                    cmpSign < 0 -> Ordering.Less
+                    cmpSign > 0 -> Ordering.Greater
+                    else -> Ordering.Equal
+                }
+            }
+        })
 
     /**
      * [Lexicographically](Ord#lexicographical-comparison) compares the elements of this [Iterator] with those
@@ -2845,13 +2868,15 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
     @Suppress("UNCHECKED_CAST")
     public fun <IntoIter, I> cmpBy(other: I, cmp: (Item, Item) -> Ordering): Ordering where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> {
         fun <X, Y> compare(cmp1: (X, Y) -> Ordering): (X, Y) -> ControlFlow<Ordering, Unit> =
-            { x, y -> when (val matchVal = cmp1(x, y)) {
-                Ordering.Equal -> ControlFlow.Continue(Unit)
-                else -> {
-                    val nonEq = matchVal
-                    ControlFlow.Break(nonEq)
+            { x, y ->
+                when (val matchVal = cmp1(x, y)) {
+                    Ordering.Equal -> ControlFlow.Continue(Unit)
+                    else -> {
+                        val nonEq = matchVal
+                        ControlFlow.Break(nonEq)
+                    }
                 }
-            } }
+            }
         return when (val matchVal = iterCompare((this as SelfType), other.intoIter(), compare(cmp))) {
             is ControlFlow.Continue -> {
                 val ord = matchVal.cfContinueValue()
@@ -2897,7 +2922,16 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * check(doubleArrayOf(Double.NaN, 1.0).iter().partialCmp(doubleArrayOf(Double.NaN, 2.0).iter()) == null)
      * ```
      */
-    public fun <IntoIter, I> partialCmp(other: I): Ordering? where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> = this.partialCmpBy(other, { x, y -> kmPartialCompareValues(x, y)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } } })
+    public fun <IntoIter, I> partialCmp(other: I): Ordering? where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> =
+        this.partialCmpBy(other, { x, y ->
+            kmPartialCompareValues(x, y)?.let { cmpSign ->
+                when {
+                    cmpSign < 0 -> Ordering.Less
+                    cmpSign > 0 -> Ordering.Greater
+                    else -> Ordering.Equal
+                }
+            }
+        })
 
     /**
      * [Lexicographically](Ord#lexicographical-comparison) compares the elements of this [Iterator] with those
@@ -2921,13 +2955,15 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
     @Suppress("UNCHECKED_CAST")
     public fun <IntoIter, I> partialCmpBy(other: I, partialCmp: (Item, Item) -> Ordering?): Ordering? where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> {
         fun <X, Y> compare(partialCmp1: (X, Y) -> Ordering?): (X, Y) -> ControlFlow<Ordering?, Unit> =
-            { x, y -> when (val matchVal = partialCmp1(x, y)) {
-                Ordering.Equal -> ControlFlow.Continue(Unit)
-                else -> {
-                    val nonEq = matchVal
-                    ControlFlow.Break(nonEq)
+            { x, y ->
+                when (val matchVal = partialCmp1(x, y)) {
+                    Ordering.Equal -> ControlFlow.Continue(Unit)
+                    else -> {
+                        val nonEq = matchVal
+                        ControlFlow.Break(nonEq)
+                    }
                 }
-            } }
+            }
         return when (val matchVal = iterCompare((this as SelfType), other.intoIter(), compare(partialCmp))) {
             is ControlFlow.Continue -> {
                 val ord = matchVal.cfContinueValue()
@@ -3007,7 +3043,14 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * check(listOf(1, 2).iter().lt(listOf(1, 2).iter()) == false)
      * ```
      */
-    public fun <IntoIter, I> lt(other: I): Boolean where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> = kmPartialCompareValues(this, other)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } } == Ordering.Less
+    public fun <IntoIter, I> lt(other: I): Boolean where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> =
+        kmPartialCompareValues(this, other)?.let { cmpSign ->
+            when {
+                cmpSign < 0 -> Ordering.Less
+                cmpSign > 0 -> Ordering.Greater
+                else -> Ordering.Equal
+            }
+        } == Ordering.Less
 
     /**
      * Determines if the elements of this [Iterator] are [lexicographically](Ord#lexicographical-comparison)
@@ -3023,7 +3066,15 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     public fun <IntoIter, I> le(other: I): Boolean where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> =
-        when (kmPartialCompareValues(this, other)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
+        when (
+            kmPartialCompareValues(this, other)?.let { cmpSign ->
+                when {
+                    cmpSign < 0 -> Ordering.Less
+                    cmpSign > 0 -> Ordering.Greater
+                    else -> Ordering.Equal
+                }
+            }
+        ) {
             Ordering.Less, Ordering.Equal -> true
             else -> false
         }
@@ -3041,7 +3092,14 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * check(listOf(1, 2).iter().gt(listOf(1, 2).iter()) == false)
      * ```
      */
-    public fun <IntoIter, I> gt(other: I): Boolean where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> = kmPartialCompareValues(this, other)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } } == Ordering.Greater
+    public fun <IntoIter, I> gt(other: I): Boolean where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> =
+        kmPartialCompareValues(this, other)?.let { cmpSign ->
+            when {
+                cmpSign < 0 -> Ordering.Less
+                cmpSign > 0 -> Ordering.Greater
+                else -> Ordering.Equal
+            }
+        } == Ordering.Greater
 
     /**
      * Determines if the elements of this [Iterator] are [lexicographically](Ord#lexicographical-comparison)
@@ -3057,7 +3115,15 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     public fun <IntoIter, I> ge(other: I): Boolean where I : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> =
-        when (kmPartialCompareValues(this, other)?.let { cmpSign -> when { cmpSign < 0 -> Ordering.Less; cmpSign > 0 -> Ordering.Greater; else -> Ordering.Equal } }) {
+        when (
+            kmPartialCompareValues(this, other)?.let { cmpSign ->
+                when {
+                    cmpSign < 0 -> Ordering.Less
+                    cmpSign > 0 -> Ordering.Greater
+                    else -> Ordering.Equal
+                }
+            }
+        ) {
             Ordering.Greater, Ordering.Equal -> true
             else -> false
         }
@@ -3119,7 +3185,9 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
         }
         var last =
             when (val matchVal = this.next()) {
-                null -> { return true }
+                null -> {
+                    return true
+                }
                 else -> {
                     val e = matchVal
                     e
@@ -3419,7 +3487,11 @@ public fun <SelfType : DoubleEndedIterator<SelfType, T>, T> SelfType.partitionIn
         val trueCount1 = trueCount
         return { x ->
             val p = predicate1(x)
-            (trueCount1).let { targetPlace -> var currentValue = targetPlace.read(); currentValue += ((if (p) 1 else 0)); targetPlace.write(currentValue) }
+            (trueCount1).let { targetPlace ->
+                var currentValue = targetPlace.read()
+                currentValue += ((if (p) 1 else 0))
+                targetPlace.write(currentValue)
+            }
             !p
         }
     }
@@ -3573,7 +3645,9 @@ public fun <ItemA, ItemB, A, B> A.specIterEqB(b: B, f: (ItemA, ItemB) -> Control
             // ... or both of them are longer than `Int.MAX` (i.e. have an unknown length).
             matchVal.first.second == null && matchVal.second.second == null -> {}
             // otherwise, we can ascertain that they are unequal without actually comparing items
-            else -> { return false }
+            else -> {
+                return false
+            }
         }
     }
     return iterEq(this, b, f)
@@ -3593,18 +3667,23 @@ public fun <ItemA, ItemB, A, B> A.specIterEqB(b: B, f: (ItemA, ItemB) -> Control
  */
 internal fun <ItemA, ItemB, A, B, T> iterCompare(a: A, b: B, f: (ItemA, ItemB) -> ControlFlow<T, Unit>): ControlFlow<T, Ordering> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> {
     fun <Item, B, X, T> compare(b1: B, f1: (X, Item) -> ControlFlow<T, Unit>): (X) -> ControlFlow<ControlFlow<T, Ordering>, Unit> where B : Iterator<B, Item> =
-        { x -> when (val matchVal = b1.next()) {
-            null -> ControlFlow.Break(ControlFlow.Continue(Ordering.Greater))
-            else -> {
-                val y = matchVal
-                f1(x, y).mapBreak({ ControlFlow.Break(it) })
+        { x ->
+            when (val matchVal = b1.next()) {
+                null -> ControlFlow.Break(ControlFlow.Continue(Ordering.Greater))
+                else -> {
+                    val y = matchVal
+                    f1(x, y).mapBreak({ ControlFlow.Break(it) })
+                }
             }
-        } }
+        }
     return when (val matchVal = a.tryForEach(compare(b, f), { wArg0: Unit -> ControlFlow.fromOutput<ControlFlow<T, Ordering>, Unit>(wArg0) }, { wArg0: ControlFlow<ControlFlow<T, Ordering>, Nothing> -> ControlFlow.fromResidual<ControlFlow<T, Ordering>, Unit>(wArg0) })) {
-        is ControlFlow.Continue -> ControlFlow.Continue(when (b.next()) {
-            null -> Ordering.Equal
-            else -> Ordering.Less
-        })
+        is ControlFlow.Continue ->
+            ControlFlow.Continue(
+                when (b.next()) {
+                    null -> Ordering.Equal
+                    else -> Ordering.Less
+                },
+            )
         is ControlFlow.Break -> {
             val x = matchVal.cfBreakValue()
             x
@@ -3640,7 +3719,11 @@ public fun <Item, Residual, I : Iterator<I, Item>, B, R> I.specTryFold(init: B, 
         val matchVal = this.next()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }

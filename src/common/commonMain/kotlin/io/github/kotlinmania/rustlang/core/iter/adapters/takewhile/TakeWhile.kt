@@ -34,7 +34,11 @@ public open class TakeWhile<I, P>(
 ) {
     public open fun clone(): TakeWhile<I, P> = TakeWhile(iter, flag, predicate)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "TakeWhile").field("iter", this.iter).field("flag", this.flag).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "TakeWhile").field("iter", this.iter).field("flag", this.flag).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun <I, P> new(iter: I, predicate: P): TakeWhile<I, P> = TakeWhile(iter = iter, flag = false, predicate = predicate)

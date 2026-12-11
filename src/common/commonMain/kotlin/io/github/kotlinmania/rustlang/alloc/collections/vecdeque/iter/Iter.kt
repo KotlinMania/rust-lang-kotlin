@@ -27,15 +27,19 @@ import io.github.kotlinmania.rustlang.core.str.len
 public open class Iter<T>(
     public var i1: ArrayDeque<T>,
     public var i2: ArrayDeque<T>,
-) : TrustedLen, TrustedRandomAccess, TrustedRandomAccessNoCoerce, Iterable<T> {
-    override fun iterator(): Iterator<T> = object : AbstractIterator<T>() {
-        override fun computeNext() {
-            when (val v = this@Iter.next()) {
-                null -> done()
-                else -> setNext(v)
+) : TrustedLen,
+    TrustedRandomAccess,
+    TrustedRandomAccessNoCoerce,
+    Iterable<T> {
+    override fun iterator(): Iterator<T> =
+        object : AbstractIterator<T>() {
+            override fun computeNext() {
+                when (val v = this@Iter.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
             }
         }
-    }
 
     /**
      * Views the underlying data as a pair of subslices of the original data.
@@ -67,7 +71,11 @@ public open class Iter<T>(
      */
     public open fun asSlices(): Pair<List<T>, List<T>> = Pair(this.i1.toList(), this.i2.toList())
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugTuple(f, "Iter").field(this.i1.toList()).field(this.i2.toList()).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugTuple(f, "Iter").field(this.i1.toList()).field(this.i2.toList()).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     // Note(#26925) Remove in favor of `@derive(Clone)`
     public open fun clone(): Iter<T> = Iter(i1 = ArrayDeque(this.i1), i2 = ArrayDeque(this.i2))
@@ -90,14 +98,28 @@ public open class Iter<T>(
         }
 
     public open fun advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
-        val remaining = run { val advN0 = n; val advAvail1 = this.i1.size; repeat(minOf(advN0, advAvail1)) { this.i1.removeFirst() }; if (advN0 <= advAvail1) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN0 - advAvail1)) }
-        return when (remaining) { is Result.Ok -> {
-            Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-        }; is Result.Err -> {
-            val n1 = remaining.errValue()
-            swap(this.i1, this.i2)
-            run { val advN2 = n1.get(); val advAvail3 = this.i1.size; repeat(minOf(advN2, advAvail3)) { this.i1.removeFirst() }; if (advN2 <= advAvail3) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN2 - advAvail3)) }
-        } }
+        val remaining =
+            run {
+                val advN0 = n
+                val advAvail1 = this.i1.size
+                repeat(minOf(advN0, advAvail1)) { this.i1.removeFirst() }
+                if (advN0 <= advAvail1) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN0 - advAvail1))
+            }
+        return when (remaining) {
+            is Result.Ok -> {
+                Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+            }
+            is Result.Err -> {
+                val n1 = remaining.errValue()
+                swap(this.i1, this.i2)
+                run {
+                    val advN2 = n1.get()
+                    val advAvail3 = this.i1.size
+                    repeat(minOf(advN2, advAvail3)) { this.i1.removeFirst() }
+                    if (advN2 <= advAvail3) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN2 - advAvail3))
+                }
+            }
+        }
     }
 
     public open fun sizeHint(): Pair<Int, Int?> {
@@ -111,8 +133,38 @@ public open class Iter<T>(
     }
 
     public open fun <Residual, B, R> tryFold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
-        val acc = run { val tryBranch = (run<R> { var tryFoldAcc4 = init; for (tryFoldItem5 in this.i1) { tryFoldAcc4 = when (val tryBranch6 = f(tryFoldAcc4, tryFoldItem5).branch()) { is ControlFlow.Continue -> tryBranch6.value; is ControlFlow.Break -> return@run (fromResidualRFn)(tryBranch6.value) } }; (fromOutputRFn)(tryFoldAcc4) }).branch(); when (tryBranch) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) } }
-        return run<R> { var tryFoldAcc7 = acc; for (tryFoldItem8 in this.i2) { tryFoldAcc7 = when (val tryBranch9 = f(tryFoldAcc7, tryFoldItem8).branch()) { is ControlFlow.Continue -> tryBranch9.value; is ControlFlow.Break -> return@run (fromResidualRFn)(tryBranch9.value) } }; (fromOutputRFn)(tryFoldAcc7) }
+        val acc =
+            run {
+                val tryBranch =
+                    (
+                        run<R> {
+                            var tryFoldAcc4 = init
+                            for (tryFoldItem5 in this.i1) {
+                                tryFoldAcc4 =
+                                    when (val tryBranch6 = f(tryFoldAcc4, tryFoldItem5).branch()) {
+                                        is ControlFlow.Continue -> tryBranch6.value
+                                        is ControlFlow.Break -> return@run (fromResidualRFn)(tryBranch6.value)
+                                    }
+                            }
+                            (fromOutputRFn)(tryFoldAcc4)
+                        }
+                    ).branch()
+                when (tryBranch) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
+            }
+        return run<R> {
+            var tryFoldAcc7 = acc
+            for (tryFoldItem8 in this.i2) {
+                tryFoldAcc7 =
+                    when (val tryBranch9 = f(tryFoldAcc7, tryFoldItem8).branch()) {
+                        is ControlFlow.Continue -> tryBranch9.value
+                        is ControlFlow.Break -> return@run (fromResidualRFn)(tryBranch9.value)
+                    }
+            }
+            (fromOutputRFn)(tryFoldAcc7)
+        }
     }
 
     public open fun last(): T? = this.nextBack()
@@ -149,14 +201,28 @@ public open class Iter<T>(
 
     public open fun advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> =
         run {
-            val matchVal = run { val advN10 = n; val advAvail11 = this.i2.size; repeat(minOf(advN10, advAvail11)) { this.i2.removeLast() }; if (advN10 <= advAvail11) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN10 - advAvail11)) }
-            when (matchVal) { is Result.Ok -> {
-                Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-            }; is Result.Err -> {
-                val n1 = matchVal.errValue()
-                swap(this.i1, this.i2)
-                run { val advN12 = n1.get(); val advAvail13 = this.i2.size; repeat(minOf(advN12, advAvail13)) { this.i2.removeLast() }; if (advN12 <= advAvail13) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN12 - advAvail13)) }
-            } }
+            val matchVal =
+                run {
+                    val advN10 = n
+                    val advAvail11 = this.i2.size
+                    repeat(minOf(advN10, advAvail11)) { this.i2.removeLast() }
+                    if (advN10 <= advAvail11) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN10 - advAvail11))
+                }
+            when (matchVal) {
+                is Result.Ok -> {
+                    Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+                }
+                is Result.Err -> {
+                    val n1 = matchVal.errValue()
+                    swap(this.i1, this.i2)
+                    run {
+                        val advN12 = n1.get()
+                        val advAvail13 = this.i2.size
+                        repeat(minOf(advN12, advAvail13)) { this.i2.removeLast() }
+                        if (advN12 <= advAvail13) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN12 - advAvail13))
+                    }
+                }
+            }
         }
 
     public open fun <Acc> rfold(accum: Acc, f: (Acc, T) -> Acc): Acc {
@@ -165,8 +231,38 @@ public open class Iter<T>(
     }
 
     public open fun <Residual, B, R> tryRfold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
-        val acc = run { val tryBranch = (run<R> { var tryFoldAcc14 = init; for (tryFoldItem15 in this.i2.asReversed()) { tryFoldAcc14 = when (val tryBranch16 = f(tryFoldAcc14, tryFoldItem15).branch()) { is ControlFlow.Continue -> tryBranch16.value; is ControlFlow.Break -> return@run (fromResidualRFn)(tryBranch16.value) } }; (fromOutputRFn)(tryFoldAcc14) }).branch(); when (tryBranch) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) } }
-        return run<R> { var tryFoldAcc17 = acc; for (tryFoldItem18 in this.i1.asReversed()) { tryFoldAcc17 = when (val tryBranch19 = f(tryFoldAcc17, tryFoldItem18).branch()) { is ControlFlow.Continue -> tryBranch19.value; is ControlFlow.Break -> return@run (fromResidualRFn)(tryBranch19.value) } }; (fromOutputRFn)(tryFoldAcc17) }
+        val acc =
+            run {
+                val tryBranch =
+                    (
+                        run<R> {
+                            var tryFoldAcc14 = init
+                            for (tryFoldItem15 in this.i2.asReversed()) {
+                                tryFoldAcc14 =
+                                    when (val tryBranch16 = f(tryFoldAcc14, tryFoldItem15).branch()) {
+                                        is ControlFlow.Continue -> tryBranch16.value
+                                        is ControlFlow.Break -> return@run (fromResidualRFn)(tryBranch16.value)
+                                    }
+                            }
+                            (fromOutputRFn)(tryFoldAcc14)
+                        }
+                    ).branch()
+                when (tryBranch) {
+                    is ControlFlow.Continue -> tryBranch.value
+                    is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+                }
+            }
+        return run<R> {
+            var tryFoldAcc17 = acc
+            for (tryFoldItem18 in this.i1.asReversed()) {
+                tryFoldAcc17 =
+                    when (val tryBranch19 = f(tryFoldAcc17, tryFoldItem18).branch()) {
+                        is ControlFlow.Continue -> tryBranch19.value
+                        is ControlFlow.Break -> return@run (fromResidualRFn)(tryBranch19.value)
+                    }
+            }
+            (fromOutputRFn)(tryFoldAcc17)
+        }
     }
 
     public open fun len(): Int = this.i1.size + this.i2.size

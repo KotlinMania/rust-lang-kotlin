@@ -82,10 +82,11 @@ public open class RepeatNInner<T> internal constructor(
         public operator fun <T> invoke(
             count: NonZero<Int, NonZeroUsizeInner>,
             element: T,
-        ): RepeatNInner<T> = RepeatNInner<T>(
-            countCtorArg = count,
-            element = element,
-        )
+        ): RepeatNInner<T> =
+            RepeatNInner<T>(
+                countCtorArg = count,
+                element = element,
+            )
 
         public fun <T> new(element: T, count: Int): RepeatNInner<T>? {
             val count1 = (NonZero.new<NonZeroUsizeInner, Int>(count) ?: return null)
@@ -119,7 +120,10 @@ public open class RepeatN<A>(
                     Pair(inner.count.get(), inner.element)
                 }
             }
-        return run { DebugStruct(f, "RepeatN").field("count", count).field("element", element).finish(); Result.Ok<Unit, Error>(Unit) }
+        return run {
+            DebugStruct(f, "RepeatN").field("count", count).field("element", element).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
     }
 
     /**
@@ -155,7 +159,12 @@ public fun <A : Clone<A>> RepeatN<A>.sizeHint(): Pair<Int, Int?> {
 }
 
 public fun <A : Clone<A>> RepeatN<A>.advanceBy(skip: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
-    val inner = this.inner ?: return run { val optRecv0 = (NonZero.new<NonZeroUsizeInner, Int>(skip))?.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }); val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); optRecv0 ?: optDefault0 }
+    val inner =
+        this.inner ?: return run {
+            val optRecv0 = (NonZero.new<NonZeroUsizeInner, Int>(skip))?.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) })
+            val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+            optRecv0 ?: optDefault0
+        }
     val len = inner.count.get()
     when (val matchVal = len.checkedSub(skip)?.let({ NonZero.new<NonZeroUsizeInner, Int>(it) })) {
         null -> {}
@@ -166,7 +175,11 @@ public fun <A : Clone<A>> RepeatN<A>.advanceBy(skip: Int): Result<Unit, NonZero<
         }
     }
     this.inner = null
-    return run { val optRecv1 = (NonZero.new<NonZeroUsizeInner, Int>(skip - len))?.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }); val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit); optRecv1 ?: optDefault1 }
+    return run {
+        val optRecv1 = (NonZero.new<NonZeroUsizeInner, Int>(skip - len))?.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) })
+        val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        optRecv1 ?: optDefault1
+    }
 }
 
 public fun <A : Clone<A>> RepeatN<A>.last(): A? = this.takeElement()
@@ -310,7 +323,11 @@ public fun <Residual, A : Clone<A>, B, R> RepeatN<A>.tryFold(init: B, f: (B, A) 
         val matchVal = this.next()
         if (matchVal == null) break
         val x = matchVal
-        accum = when (val tryBranch = f(accum, x).branch()) { is ControlFlow.Continue -> tryBranch.value; is ControlFlow.Break -> return fromResidualRFn(tryBranch.value) }
+        accum =
+            when (val tryBranch = f(accum, x).branch()) {
+                is ControlFlow.Continue -> tryBranch.value
+                is ControlFlow.Break -> return fromResidualRFn(tryBranch.value)
+            }
     }
     return fromOutputRFn(accum)
 }

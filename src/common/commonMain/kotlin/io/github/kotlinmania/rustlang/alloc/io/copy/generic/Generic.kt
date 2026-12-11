@@ -85,7 +85,10 @@ public fun List<UByte>.bufferPriority(): BufferPriority = IN_MEMORY
 public fun <ImplI : Write<ImplI>> kotlin.reflect.KMutableProperty0<List<UByte>>.copyTo(to: ImplI): Result<ULong> {
     var selfMut by this
     val len = selfMut.size
-    when (val tryResult = to.writeAll(selfMut)) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    when (val tryResult = to.writeAll(selfMut)) {
+        is RustResult.Ok -> tryResult.okValue()
+        is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+    }
     selfMut = ((selfMut).subList(len, (selfMut).size))
     return RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(len.toULong())
 }
@@ -96,7 +99,10 @@ public fun <A : Allocator, ImplI : Write<ImplI>> VecDeque<UByte, A>.copyTo(to: I
     val len = this.len()
     val (front, back) = this.asSlices()
     val bufs = mutableListOf(IoSlice.new(front), IoSlice.new(back))
-    when (val tryResult = to.writeAllVectored(bufs)) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+    when (val tryResult = to.writeAllVectored(bufs)) {
+        is RustResult.Ok -> tryResult.okValue()
+        is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+    }
     this.clear()
     return RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(len.toULong())
 }
@@ -114,7 +120,9 @@ public fun <I : Read<I>, ImplI : Write<ImplI>> BufReader<I>.copyTo(to: ImplI): R
             val matchVal = this.read(mutableListOf())
             when {
                 matchVal is RustResult.Ok -> {}
-                matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> { continue }
+                matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> {
+                    continue
+                }
                 matchVal is RustResult.Err -> {
                     val e = matchVal.errValue()
                     return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
@@ -131,7 +139,10 @@ public fun <I : Read<I>, ImplI : Write<ImplI>> BufReader<I>.copyTo(to: ImplI): R
         // buffers to the underlying writer. That code path is @cold
         // but we're still avoiding redundant memcopies when doing
         // a copy between buffered inputs and outputs.
-        when (val tryResult = to.writeAll(buf)) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        when (val tryResult = to.writeAll(buf)) {
+            is RustResult.Ok -> tryResult.okValue()
+            is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
         len += buf.size.toULong()
         this.discardBuffer()
     }
@@ -201,7 +212,10 @@ public fun <I : Write<I>, R : Read<R>> BufWriter<I>.copyFrom(reader: R): Result<
         } else {
             // SAFETY: `flushBuf` will not de-initialize any elements of
             // the spare capacity so we can remember `init` across this.
-            when (val tryResult = this.flushBuf()) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+            when (val tryResult = this.flushBuf()) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            }
         }
     }
 }
@@ -214,7 +228,11 @@ public fun <R : Read<R>> Vec<UByte, Global>.copyFrom(reader: R): Result<ULong> =
  * Copies from `reader` to `writer` using a stack-allocated buffer (a fixed sized array).
  */
 internal fun <R : Read<R>, W : Write<W>> stackBufferCopy(reader: R, writer: W): Result<ULong> {
-    val buf = run { val repeatElem0 = MaybeUninit.uninit(PrimitiveLayouts.U8); MutableList(DEFAULT_BUF_SIZE) { repeatElem0 } }
+    val buf =
+        run {
+            val repeatElem0 = MaybeUninit.uninit(PrimitiveLayouts.U8)
+            MutableList(DEFAULT_BUF_SIZE) { repeatElem0 }
+        }
     val buf1: BorrowedBuf<UByte> = BorrowedBuf.from(buf)
     var len = 0uL
     while (true) {
@@ -222,7 +240,9 @@ internal fun <R : Read<R>, W : Write<W>> stackBufferCopy(reader: R, writer: W): 
             val matchVal = reader.readBuf(buf1.unfilled())
             when {
                 matchVal is RustResult.Ok -> {}
-                matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> { continue }
+                matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> {
+                    continue
+                }
                 matchVal is RustResult.Err -> {
                     val e = matchVal.errValue()
                     return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
@@ -234,7 +254,10 @@ internal fun <R : Read<R>, W : Write<W>> stackBufferCopy(reader: R, writer: W): 
             break
         }
         len += buf1.filled().len().toULong()
-        when (val tryResult = writer.writeAll(buf1.filled())) { is RustResult.Ok -> tryResult.okValue(); is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue()) }
+        when (val tryResult = writer.writeAll(buf1.filled())) {
+            is RustResult.Ok -> tryResult.okValue()
+            is RustResult.Err -> return RustResult.Err<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+        }
         buf1.clear()
     }
     return RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(len)

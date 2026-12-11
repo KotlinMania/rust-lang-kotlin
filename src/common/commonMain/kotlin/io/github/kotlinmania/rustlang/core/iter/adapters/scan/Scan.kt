@@ -30,7 +30,11 @@ public open class Scan<I, St, F>(
 ) {
     public open fun clone(): Scan<I, St, F> = Scan(iter, f, state)
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Error> = run { DebugStruct(f, "Scan").field("iter", this.iter).field("state", this.state).finish(); Result.Ok<Unit, Error>(Unit) }
+    public open fun fmt(f: StringBuilder): Result<Unit, Error> =
+        run {
+            DebugStruct(f, "Scan").field("iter", this.iter).field("state", this.state).finish()
+            Result.Ok<Unit, Error>(Unit)
+        }
 
     public companion object {
         public fun <I, St, F> new(iter: I, state: St, f: F): Scan<I, St, F> = Scan(iter = iter, state = state, f = f)
@@ -50,13 +54,15 @@ public fun <Item, B, I, St> (Scan<I, St, (St, Item) -> B?>).sizeHint(): Pair<Int
 
 public fun <Item, Residual, B, I, St, Acc, R> (Scan<I, St, (St, Item) -> B?>).tryFold(init: Acc, fold: (Acc, B) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : Iterator<I, Item>, R : Try<R, Acc, Residual> {
     fun <Residual, T, St, B, Acc, R : Try<R, Acc, Residual>> scan(state: St, f: (St, T) -> B?, fold1: (Acc, B) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> =
-        { acc, x -> when (val matchVal = f(state, x)) {
-            null -> ControlFlow.Break(fromOutputRFn(acc))
-            else -> {
-                val x1 = matchVal
-                ControlFlow.fromTry(fold1(acc, x1), branchRFn, fromResidualRFn)
+        { acc, x ->
+            when (val matchVal = f(state, x)) {
+                null -> ControlFlow.Break(fromOutputRFn(acc))
+                else -> {
+                    val x1 = matchVal
+                    ControlFlow.fromTry(fold1(acc, x1), branchRFn, fromResidualRFn)
+                }
             }
-        } }
+        }
     val state = this.state
     val f = this.f
     return this.iter.tryFold(init, scan(state, f, fold, branchRFn, fromOutputRFn, fromResidualRFn), { wArg0: Acc -> ControlFlow.fromOutput<R, Acc>(wArg0) }, { wArg0: ControlFlow<R, Nothing> -> ControlFlow.fromResidual<R, Acc>(wArg0) }).intoTry(fromOutputRFn)
