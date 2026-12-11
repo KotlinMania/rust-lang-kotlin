@@ -214,7 +214,7 @@ public fun <T, U> SliceRef<T>.alignTo(targetLayout: TypeLayout<U>): Triple<Slice
         return Triple(this, SliceRef(rawAddress, 0, targetLayout), SliceRef(rawAddress + byteLength, 0, elementLayout))
     }
     val totalBytes = byteLength
-    val rem = rawAddress % uAlign
+    val rem = (rawAddress.toULong() % uAlign.toULong()).toLong()
     val byteOffset = if (rem == 0L) 0L else (uAlign - rem)
     if (byteOffset > totalBytes || (byteOffset % tSize) != 0L) {
         return Triple(this, SliceRef(rawAddress, 0, targetLayout), SliceRef(rawAddress + totalBytes, 0, elementLayout))
