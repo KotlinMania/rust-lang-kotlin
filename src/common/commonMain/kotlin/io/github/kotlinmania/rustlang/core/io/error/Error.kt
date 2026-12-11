@@ -13,6 +13,7 @@ import io.github.kotlinmania.rustlang.core.io.error.osfunctions.formatOsError
 import io.github.kotlinmania.rustlang.core.io.error.osfunctions.isInterrupted
 import io.github.kotlinmania.rustlang.core.io.error.osfunctions.setFunctions
 import io.github.kotlinmania.rustlang.core.io.error.reprunpacked.Repr
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
@@ -636,14 +637,14 @@ public open class Custom internal constructor(
         // SAFETY:
         // `fromRaw` ensures `error` is a valid pointer up to a static scope
         // and is owned by `self`
-        return this.error.asRef<io.github.kotlinmania.rustlang.core.error.Error>()
+        return this.error.asRef(CUSTOM_ERROR_HANDLE_LAYOUT)
     }
 
     public open fun errorMut(): io.github.kotlinmania.rustlang.core.error.Error {
         // SAFETY:
         // `fromRaw` ensures `error` is a valid pointer up to a static scope
         // and is owned by `self`
-        return this.error.asMut()
+        return this.error.asMut(CUSTOM_ERROR_HANDLE_LAYOUT)
     }
 
     public companion object {
@@ -677,6 +678,13 @@ public open class Custom internal constructor(
 
 // INVARIANT: `self.0.outerDrop` must be safe to call once with `self.0`.
 
+// `Custom` and its boxed `dyn Error` payload are allocated as 8-byte native handle slots by
+// `alloc/io/error/Error.kt` (`customOwnerFromBox`), so reads go through the same layouts.
+private val CUSTOM_ERROR_HANDLE_LAYOUT: TypeLayout<io.github.kotlinmania.rustlang.core.error.Error> =
+    NativeHandleTypeLayout("Error")
+
+private val CUSTOM_HANDLE_LAYOUT: TypeLayout<Custom> = NativeHandleTypeLayout("Custom")
+
 /**
  * Effectively a `Holder<Custom>` without `alloc`. The `Custom` holds the call to free this pointer.
  */
@@ -707,7 +715,7 @@ public open class CustomOwner internal constructor(
     public open fun drop() {
         // SAFETY: by `CustomOwner` invariants, this is a drop call on a valid pointer.
         run {
-            (this.value.asRef<Custom>().outerDrop)(this.value)
+            (this.value.asRef(CUSTOM_HANDLE_LAYOUT).outerDrop)(this.value)
         }
     }
 
@@ -722,14 +730,14 @@ public open class CustomOwner internal constructor(
         // SAFETY:
         // `fromRaw` ensures `0` is a valid pointer up to a static scope
         // and is owned by `self`
-        return this.value.asRef<Custom>()
+        return this.value.asRef(CUSTOM_HANDLE_LAYOUT)
     }
 
     public open fun customMut(): Custom {
         // SAFETY:
         // `fromRaw` ensures `0` is a valid pointer up to a static scope
         // and is owned by `self`
-        return this.value.asMut()
+        return this.value.asMut(CUSTOM_HANDLE_LAYOUT)
     }
 
     public companion object {

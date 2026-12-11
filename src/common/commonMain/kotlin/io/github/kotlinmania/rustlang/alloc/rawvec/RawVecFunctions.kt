@@ -17,14 +17,27 @@ public fun capacityOverflow(): Nothing {
     error("capacity overflow")
 }
 
+internal fun <T> requireResolvedElemLayout(typeLayoutT: TypeLayout<T>): TypeLayout<T> {
+    require(typeLayoutT !is UnresolvedTypeLayout) {
+        "Concrete TypeLayout<T> is required (UnresolvedTypeLayout is forbidden)"
+    }
+    return typeLayoutT
+}
+
+internal fun <T> runtimeLayoutFor(typeLayoutT: TypeLayout<T>): Layout {
+    val resolved = requireResolvedElemLayout(typeLayoutT)
+    return Layout.fromSizeAlignUnchecked(resolved.strideBytes.toInt(), resolved.alignBytes.toInt())
+}
+
 /**
  * `Cap(cap)`, except if `T` is a ZST then `Cap.ZERO`.
  *
  * # Safety: cap must be <= `Long.MAX`.
  */
-public fun <T> newCap(cap: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Cap {
+public fun <T> newCap(cap: Int, typeLayoutT: TypeLayout<T>): Cap {
+    val resolved = requireResolvedElemLayout(typeLayoutT)
     // SAFETY: Upheld by caller.
-    return if (((typeLayoutT).sizeBytes == 0L)) {
+    return if (resolved.sizeBytes == 0L) {
         ZERO_CAP
     } else {
         UsizeNoHighBit.newUnchecked(cap)

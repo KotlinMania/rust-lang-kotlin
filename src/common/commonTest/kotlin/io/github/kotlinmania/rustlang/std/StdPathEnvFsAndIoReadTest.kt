@@ -3,12 +3,17 @@
 
 package io.github.kotlinmania.rustlang.std
 
+import io.github.kotlinmania.rustlang.alloc.io.read.Read
+import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
+import io.github.kotlinmania.rustlang.alloc.vec.Vec
+import io.github.kotlinmania.rustlang.alloc.vec.new
 import io.github.kotlinmania.rustlang.core.io.error.Error
 import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
 import io.github.kotlinmania.rustlang.core.io.error.Result
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSliceMut
-import io.github.kotlinmania.rustlang.core.io.read.Read
 import io.github.kotlinmania.rustlang.core.iter.traits.collect.Extend
+import io.github.kotlinmania.rustlang.core.iter.traits.collect.IntoIterator
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.option.expect
 import io.github.kotlinmania.rustlang.std.env.VarError
 import io.github.kotlinmania.rustlang.std.env.varOs
@@ -25,6 +30,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator as RustIterator
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 private class ChunkedMemoryReader(
@@ -55,9 +61,22 @@ private class ChunkedMemoryReader(
 private class ListAppender<A> : Extend<A> {
     val items: MutableList<A> = mutableListOf()
 
-    override fun <T : Iterable<A>> extend(iter: T) {
-        items.addAll(iter)
+    override fun <IntoIter : RustIterator<IntoIter, A>, I : IntoIterator<A, IntoIter>> extend(iter: I) {
+        val it = iter.intoIter()
+        while (true) {
+            val next = it.next() ?: break
+            items.add(next)
+        }
     }
+}
+
+private class SimpleRustIter<A>(
+    private val source: List<A>,
+) : RustIterator<SimpleRustIter<A>, A>,
+    IntoIterator<A, SimpleRustIter<A>> {
+    private var idx = 0
+    override fun next(): A? = if (idx < source.size) source[idx++] else null
+    override fun intoIter(): SimpleRustIter<A> = this
 }
 
 class StdPathEnvFsAndIoReadTest {
@@ -71,24 +90,25 @@ class StdPathEnvFsAndIoReadTest {
     fun readDefaultMethodsHandleChunksInterruptsAndEof() {
         val payload = "hello-rust-kotlin".encodeToByteArray().map { it.toUByte() }
         val reader = ChunkedMemoryReader(payload, maxChunk = 4, interruptOnce = true)
-        val out = mutableListOf<UByte>()
+        val out = Vec.new(PrimitiveLayouts.U8)
         val n = reader.readToEnd(out).unwrap()
         assertEquals(payload.size, n)
-        assertEquals(payload, out)
+        assertEquals(payload, out.asSlice())
+        out.drop()
 
         val strReader = ChunkedMemoryReader(payload, maxChunk = 5, interruptOnce = true)
-        val sb = StringBuilder()
+        val sb = RustAllocString()
         val strBytes = strReader.readToString(sb).unwrap()
         assertEquals(payload.size, strBytes)
-        assertEquals("hello-rust-kotlin", sb.toString())
-
-        val immutableReader = ChunkedMemoryReader(payload, maxChunk = 6)
-        assertEquals(payload.size, immutableReader.readToString("").unwrap())
+        assertEquals("hello-rust-kotlin", sb.asStr())
+        sb.drop()
 
         val invalidUtf8Reader = ChunkedMemoryReader(listOf(0xFFu.toUByte(), 0xFEu.toUByte()), maxChunk = 2)
-        val invalidRes = invalidUtf8Reader.readToString(StringBuilder())
+        val invalidBuf = RustAllocString()
+        val invalidRes = invalidUtf8Reader.readToString(invalidBuf)
         assertTrue(invalidRes.isErr())
         assertEquals(ErrorKind.InvalidData, invalidRes.unwrapErr().kind())
+        invalidBuf.drop()
 
         val exactReader = ChunkedMemoryReader(payload, maxChunk = 3, interruptOnce = true)
         val exactBuf = MutableList(payload.size) { 0u.toUByte() }
@@ -113,7 +133,7 @@ class StdPathEnvFsAndIoReadTest {
     fun extendTraitSupportsExtendAndExtendOne() {
         val appender = ListAppender<Int>()
         appender.extendReserve(4)
-        appender.extend(listOf(1, 2))
+        appender.extend(SimpleRustIter(listOf(1, 2)))
         appender.extendOne(3)
         assertEquals(listOf(1, 2, 3), appender.items)
     }

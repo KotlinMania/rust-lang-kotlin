@@ -175,7 +175,7 @@ public open class BorrowedBuf<T>(
             val filled = buf.filled()
             val init = buf.isBufInit()
             val len = buf.bufLen()
-            return BorrowedBuf(buf = linearMutSliceView(buf.buf.asPtr().add(filled), len - filled, UnresolvedTypeLayout<MaybeUninit<T>>()), filled = 0, init = init)
+            return BorrowedBuf(buf = buf.bufMut().subList(filled, len), filled = 0, init = init)
         }
     }
 }
@@ -288,22 +288,13 @@ public open class BorrowedCursor<T> internal constructor(
 
     // Helpers to access underlying buffer state.
     public open fun bufMut(): MutableList<MaybeUninit<T>> {
-        val len = this.bufLen()
         // SAFETY: `buf` points to `len` elements that this cursor borrows exclusively.
-        return linearMutSliceView(this.buf.asPtr(), len, UnresolvedTypeLayout<MaybeUninit<T>>())
+        return rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).buf
     }
 
     public open fun bufLen(): Int {
         // SAFETY: We read just the metadata of `buf` and avoid retagging the reference.
-        return run {
-            val borrowedBuf = this.borrowedBuf.asPtr()
-            val bufPtr: ConstPtr = addrOf(rustDerefPtr<BorrowedBuf<T>>(borrowedBuf).buf)
-            // Same layout:
-            // https://doc.rust-lang.org/reference/type-layout.html#r-layout.pointer.intro
-            val bufPtr1: ConstPtr = bufPtr.cast()
-            val buf: ConstPtr = (PrimitiveLayouts.constPtrLayout(64L)).readNative((bufPtr1).rawAddress)
-            buf.len()
-        }
+        return rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).buf.size
     }
 
     public open fun unfilledSlice(): MutableList<MaybeUninit<T>> {

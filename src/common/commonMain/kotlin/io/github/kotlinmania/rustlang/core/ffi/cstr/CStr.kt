@@ -9,9 +9,9 @@ import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
 import io.github.kotlinmania.rustlang.core.hint.assertUnchecked
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.kmNormalizeUByteList
 import io.github.kotlinmania.rustlang.core.num.nichetypes.UsizeNoHighBitMinusOne
 import io.github.kotlinmania.rustlang.core.num.uncheckedSub
@@ -357,10 +357,23 @@ public open class CStr internal constructor(
     public override fun asRef(): CStr = this
 
     public companion object {
-        public operator fun invoke(inner: List<CChar>, fieldLayout: TypeLayout<List<CChar>> = UnresolvedTypeLayout()): CStr = CStr(inner, null)
+        public operator fun invoke(
+            inner: List<CChar>,
+            fieldLayout: TypeLayout<List<CChar>> = NativeHandleTypeLayout("CStr"),
+        ): CStr {
+            val unusedLayout = fieldLayout
+            check(unusedLayout.sizeBytes >= 0L)
+            return CStr(inner, null)
+        }
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<List<CChar>> = UnresolvedTypeLayout()): CStr =
-            CStr.fromPtr(ConstPtr(fieldStorage.rawAddress, fieldStorage.rawMeta))
+        public fun fromFieldStorage(
+            fieldStorage: MutPtr,
+            fieldLayout: TypeLayout<List<CChar>> = NativeHandleTypeLayout("CStr"),
+        ): CStr {
+            val unusedLayout = fieldLayout
+            check(unusedLayout.sizeBytes >= 0L)
+            return CStr.fromPtr(ConstPtr(fieldStorage.rawAddress, fieldStorage.rawMeta))
+        }
 
         public fun default(): CStr = CStr.fromBytesWithNulUnchecked(listOf(0u.toUByte()))
 

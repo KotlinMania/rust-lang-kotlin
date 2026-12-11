@@ -188,6 +188,23 @@ public expect fun kmAtomicCxchgU128Pair(
 public expect fun kmSimdFmaF32x4(dstAddr: Long, aAddr: Long, bAddr: Long, cAddr: Long)
 public expect fun kmSimdDotF32(aAddr: Long, bAddr: Long, len: Long): Float
 
+public data class KmVec128(
+    public val lo: ULong,
+    public val hi: ULong,
+)
+
+public expect fun kmNeonMemcpy(dst: Long, src: Long, bytes: Long)
+public expect fun kmNeonMemset(dst: Long, value: UByte, bytes: Long)
+public expect fun kmNeonMemcmp(left: Long, right: Long, bytes: Long): Int
+public expect fun kmNeonMemchr(ptr: Long, needle: UByte, bytes: Long): Long
+public expect fun kmNeonIsAscii(ptr: Long, bytes: Long): Boolean
+public expect fun kmNeonLoad128(addr: Long): KmVec128
+public expect fun kmNeonStore128(addr: Long, lo: ULong, hi: ULong)
+public expect fun kmNeonBitAnd(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128
+public expect fun kmNeonBitOr(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128
+public expect fun kmNeonBitXor(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128
+public expect fun kmNeonBitNot(aLo: ULong, aHi: ULong): KmVec128
+
 public expect fun kmCtpopU8(value: UByte): UInt
 public expect fun kmCtpopU16(value: UShort): UInt
 public expect fun kmCtpopU32(value: UInt): UInt

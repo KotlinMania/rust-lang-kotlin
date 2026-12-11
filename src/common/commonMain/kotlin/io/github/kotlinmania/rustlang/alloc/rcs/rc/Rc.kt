@@ -35,6 +35,7 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
 import io.github.kotlinmania.rustlang.core.intrinsics.kmSpinLoopHint
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU64
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
@@ -585,7 +586,7 @@ public open class Rc<T, A : Allocator> internal constructor(
         if (entry != null) {
             return entry.inner
         }
-        return this.ptr.asRef()
+        return this.ptr.asRef(NativeHandleTypeLayout("RcInner"))
     }
 
     // Non-inlined part of `drop`.
@@ -616,7 +617,7 @@ public open class Rc<T, A : Allocator> internal constructor(
             }
             return entry.inner.value
         }
-        return this.ptr.asRef<RcInner<T>>().value
+        return this.ptr.asRef<RcInner<T>>(NativeHandleTypeLayout("RcInner")).value
     }
 
     // The API of this pointer type enforces that if the `T` is pinned, then *all*
@@ -932,8 +933,9 @@ public open class Rc<T, A : Allocator> internal constructor(
         public fun <T, A : Allocator> newUninitIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<MaybeUninit<T>, A> {
             // ignore-tidy-undocumented-unchecked
             val ptr = Rc.allocateForLayout(safeValueLayout(typeLayoutT), { layout -> alloc.allocate(layout) }, { mem -> mem.cast() })
+            val resolvedLayout = if (typeLayoutT is UnresolvedTypeLayout<*>) NativeHandleTypeLayout("T") else typeLayoutT
             RcInnerSlotTable.withLock {
-                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.uninit(typeLayoutT)
+                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.uninit(resolvedLayout)
             }
             return Rc.fromPtrIn(ptr, alloc)
         }
@@ -963,8 +965,9 @@ public open class Rc<T, A : Allocator> internal constructor(
         public fun <T, A : Allocator> newZeroedIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<MaybeUninit<T>, A> {
             // ignore-tidy-undocumented-unchecked
             val ptr = Rc.allocateForLayout(safeValueLayout(typeLayoutT), { layout -> alloc.allocateZeroed(layout) }, { mem -> mem.cast() })
+            val resolvedLayout = if (typeLayoutT is UnresolvedTypeLayout<*>) NativeHandleTypeLayout("T") else typeLayoutT
             RcInnerSlotTable.withLock {
-                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.zeroed(typeLayoutT)
+                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.zeroed(resolvedLayout)
             }
             return Rc.fromPtrIn(ptr, alloc)
         }
@@ -1009,7 +1012,7 @@ public open class Rc<T, A : Allocator> internal constructor(
                         allocateRcInnerEntry(
                             strong = 0,
                             weak = 1,
-                            value = MaybeUninit.uninit<T>(UnresolvedTypeLayout()),
+                            value = MaybeUninit.uninit<T>(NativeHandleTypeLayout("T")),
                             alloc = alloc,
                         )
                 ) {
@@ -1112,8 +1115,9 @@ public open class Rc<T, A : Allocator> internal constructor(
                     is Result.Ok -> tryResult.value
                     is Result.Err -> return Result.Err(tryResult.value)
                 }
+            val resolvedLayout = if (typeLayoutT is UnresolvedTypeLayout<*>) NativeHandleTypeLayout("T") else typeLayoutT
             RcInnerSlotTable.withLock {
-                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.uninit(typeLayoutT)
+                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.uninit(resolvedLayout)
             }
             return Result.Ok(Rc.fromPtrIn(ptr, alloc))
         }
@@ -1149,8 +1153,9 @@ public open class Rc<T, A : Allocator> internal constructor(
                     is Result.Ok -> tryResult.value
                     is Result.Err -> return Result.Err(tryResult.value)
                 }
+            val resolvedLayout = if (typeLayoutT is UnresolvedTypeLayout<*>) NativeHandleTypeLayout("T") else typeLayoutT
             RcInnerSlotTable.withLock {
-                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.zeroed(typeLayoutT)
+                RcInnerSlotTable.getUnlocked<MaybeUninit<T>>(ptr.rawAddress)?.inner?.value = MaybeUninit.zeroed(resolvedLayout)
             }
             return Result.Ok(Rc.fromPtrIn(ptr, alloc))
         }
@@ -2325,7 +2330,7 @@ public fun <T> Rc.Companion.newZeroedSlice(len: Int, typeLayoutT: TypeLayout<T> 
 public fun <T, A : Allocator> Rc.Companion.newUninitSliceIn(len: Int, alloc: A): Rc<List<MaybeUninit<T>>, A> {
     // ignore-tidy-undocumented-unchecked
     val ptr = Rc.allocateForSliceIn<MaybeUninit<T>, A>(len, alloc)
-    val initial = MutableList(len) { MaybeUninit.uninit<T>(UnresolvedTypeLayout()) }
+    val initial = MutableList(len) { MaybeUninit.uninit<T>(NativeHandleTypeLayout("T")) }
     RcInnerSlotTable.withLock {
         @Suppress("UNCHECKED_CAST")
         (RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress) as RcSlotEntry<List<MaybeUninit<T>>>?)?.inner?.value = initial
@@ -2358,7 +2363,8 @@ public fun <T, A : Allocator> Rc.Companion.newUninitSliceIn(len: Int, alloc: A):
 public fun <T, A : Allocator> Rc.Companion.newZeroedSliceIn(len: Int, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Rc<List<MaybeUninit<T>>, A> {
     // ignore-tidy-undocumented-unchecked
     val ptr = Rc.allocateForLayout(Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap(), { layout -> alloc.allocateZeroed(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) })
-    val initial = MutableList(len) { MaybeUninit.zeroed<T>(typeLayoutT) }
+    val resolvedLayout = if (typeLayoutT is UnresolvedTypeLayout<*>) NativeHandleTypeLayout("T") else typeLayoutT
+    val initial = MutableList(len) { MaybeUninit.zeroed<T>(resolvedLayout) }
     RcInnerSlotTable.withLock {
         @Suppress("UNCHECKED_CAST")
         val slot = RcInnerSlotTable.getUnlocked<Any?>(ptr.rawAddress) as RcSlotEntry<List<MaybeUninit<T>>>?
@@ -3004,6 +3010,7 @@ public fun fromRcString(v: String): Rc<String, Global> = Rc.new(v)
 public fun <T, A : AllocatorNightly> fromRcTSliceA(v: Vec<T, A>): Rc<List<T>, A> {
     // ignore-tidy-undocumented-unchecked
     val items = v.asSlice().toList()
+    val elemLayout = v.elemLayout
     val parts = v.intoRawPartsWithAllocator()
     val vecPtr = parts[0] as MutPtr
     val len = parts[1] as Int
@@ -3013,7 +3020,7 @@ public fun <T, A : AllocatorNightly> fromRcTSliceA(v: Vec<T, A>): Rc<List<T>, A>
     RcInnerSlotTable.withLock {
         (RcInnerSlotTable.getUnlocked<Any?>(rcPtr.rawAddress) as RcSlotEntry<List<T>>?)?.inner?.value = items
     }
-    Vec.fromRawPartsIn<T, A>(vecPtr, 0, cap, alloc).drop()
+    Vec.fromRawPartsIn<T, A>(vecPtr, 0, cap, alloc, elemLayout).drop()
     return Rc.fromPtrIn(rcPtr, alloc)
 }
 
@@ -4050,7 +4057,7 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
         if (entry != null) {
             return entry.inner
         }
-        return this.ptr.asRef()
+        return this.ptr.asRef(NativeHandleTypeLayout("RcInner"))
     }
 
     public override fun deref(): T {
@@ -4062,7 +4069,7 @@ public open class UniqueRc<T, A : Allocator> internal constructor(
             }
             return entry.inner.value
         }
-        return this.ptr.asRef<RcInner<T>>().value
+        return this.ptr.asRef<RcInner<T>>(NativeHandleTypeLayout("RcInner")).value
     }
 
     public override fun derefMut(): T {

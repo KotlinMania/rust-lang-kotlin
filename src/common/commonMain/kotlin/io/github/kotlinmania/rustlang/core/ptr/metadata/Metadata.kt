@@ -9,9 +9,6 @@ import io.github.kotlinmania.rustlang.core.cmp.cmp
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.intrinsics.aggregateRawPtr
 import io.github.kotlinmania.rustlang.core.intrinsics.ptrMetadata
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
@@ -173,11 +170,8 @@ public open class DynMetadata<Dyn> internal constructor(
      * field of `DynMetadata`. To work around that issue, we use `reinterpret` instead of using a
      * field projection.
      */
-    public open fun vtablePtr(): ConstPtr {
-        // SAFETY: this layout assumption is hard-coded into the compiler.
-        // If it's somehow not a size match, the reinterpret will error.
-        return transmuteWithLayouts<DynMetadata<Dyn>, ConstPtr>(this, UnresolvedTypeLayout<DynMetadata<Dyn>>(), PrimitiveLayouts.constPtrLayout(64L))
-    }
+    public open fun vtablePtr(): ConstPtr =
+        ConstPtr(this.vtablePtr.rawAddress, this.vtablePtr.rawMeta)
 
     /**
      * Returns the size of the type associated with this vtable.

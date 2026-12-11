@@ -6,9 +6,25 @@ package io.github.kotlinmania.rustlang.core.str.converts
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.ptr.SliceMut
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.str.StrMut
+import io.github.kotlinmania.rustlang.core.str.StrRef
 import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
 import io.github.kotlinmania.rustlang.core.str.validations.runUtf8Validation
+
+public fun fromUtf8(v: SliceRef<UByte>): Result<StrRef, Utf8Error> =
+    StrRef.fromUtf8(v)
+
+public fun fromUtf8Mut(v: SliceMut<UByte>): Result<StrMut, Utf8Error> =
+    StrMut.fromUtf8Mut(v)
+
+public fun fromUtf8Unchecked(v: SliceRef<UByte>): StrRef =
+    StrRef.fromUtf8Unchecked(v)
+
+public fun fromUtf8UncheckedMut(v: SliceMut<UByte>): StrMut =
+    StrMut.fromUtf8UncheckedMut(v)
 
 public fun fromUtf8(v: List<UByte>): Result<String, Utf8Error> =
     when (val matchVal = runUtf8Validation(v)) {

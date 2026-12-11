@@ -1013,3 +1013,73 @@ JNIEXPORT void JNICALL KM_JNI_FN(kmDoubleToU128UncheckedOut)(JNIEnv* env, jclass
     buf[1] = (jlong)outHi;
     (*env)->SetLongArrayRegion(env, outBuf, 0, 2, buf);
 }
+
+JNIEXPORT void JNICALL KM_JNI_FN(kmNeonMemcpy)(JNIEnv* env, jclass clazz, jlong dst, jlong src, jlong bytes) {
+    (void)env; (void)clazz;
+    kmNeonMemcpy((int64_t)dst, (int64_t)src, (int64_t)bytes);
+}
+JNIEXPORT void JNICALL KM_JNI_FN(kmNeonMemset)(JNIEnv* env, jclass clazz, jlong dst, jbyte value, jlong bytes) {
+    (void)env; (void)clazz;
+    kmNeonMemset((int64_t)dst, (uint8_t)value, (int64_t)bytes);
+}
+JNIEXPORT jint JNICALL KM_JNI_FN(kmNeonMemcmp)(JNIEnv* env, jclass clazz, jlong left, jlong right, jlong bytes) {
+    (void)env; (void)clazz;
+    return (jint)kmNeonMemcmp((int64_t)left, (int64_t)right, (int64_t)bytes);
+}
+JNIEXPORT jlong JNICALL KM_JNI_FN(kmNeonMemchr)(JNIEnv* env, jclass clazz, jlong ptr, jbyte needle, jlong bytes) {
+    (void)env; (void)clazz;
+    return (jlong)kmNeonMemchr((int64_t)ptr, (uint8_t)needle, (int64_t)bytes);
+}
+JNIEXPORT jboolean JNICALL KM_JNI_FN(kmNeonIsAscii)(JNIEnv* env, jclass clazz, jlong ptr, jlong bytes) {
+    (void)env; (void)clazz;
+    return kmNeonIsAscii((int64_t)ptr, (int64_t)bytes) != 0u ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT void JNICALL KM_JNI_FN(kmNeonLoad128Out)(JNIEnv* env, jclass clazz, jlong addr, jlongArray outBuf) {
+    (void)clazz;
+    uint64_t outLo = 0ULL, outHi = 0ULL;
+    kmNeonLoad128Out((int64_t)addr, &outLo, &outHi);
+    jlong buf[2];
+    buf[0] = (jlong)outLo;
+    buf[1] = (jlong)outHi;
+    (*env)->SetLongArrayRegion(env, outBuf, 0, 2, buf);
+}
+JNIEXPORT void JNICALL KM_JNI_FN(kmNeonStore128)(JNIEnv* env, jclass clazz, jlong addr, jlong lo, jlong hi) {
+    (void)env; (void)clazz;
+    kmNeonStore128((int64_t)addr, (uint64_t)lo, (uint64_t)hi);
+}
+JNIEXPORT void JNICALL KM_JNI_FN(kmNeonBitAndOut)(JNIEnv* env, jclass clazz, jlong aLo, jlong aHi, jlong bLo, jlong bHi, jlongArray outBuf) {
+    (void)clazz;
+    uint64_t outLo = 0ULL, outHi = 0ULL;
+    kmNeonBitAndOut((uint64_t)aLo, (uint64_t)aHi, (uint64_t)bLo, (uint64_t)bHi, &outLo, &outHi);
+    jlong buf[2];
+    buf[0] = (jlong)outLo;
+    buf[1] = (jlong)outHi;
+    (*env)->SetLongArrayRegion(env, outBuf, 0, 2, buf);
+}
+JNIEXPORT void JNICALL KM_JNI_FN(kmNeonBitOrOut)(JNIEnv* env, jclass clazz, jlong aLo, jlong aHi, jlong bLo, jlong bHi, jlongArray outBuf) {
+    (void)clazz;
+    uint64_t outLo = 0ULL, outHi = 0ULL;
+    kmNeonBitOrOut((uint64_t)aLo, (uint64_t)aHi, (uint64_t)bLo, (uint64_t)bHi, &outLo, &outHi);
+    jlong buf[2];
+    buf[0] = (jlong)outLo;
+    buf[1] = (jlong)outHi;
+    (*env)->SetLongArrayRegion(env, outBuf, 0, 2, buf);
+}
+JNIEXPORT void JNICALL KM_JNI_FN(kmNeonBitXorOut)(JNIEnv* env, jclass clazz, jlong aLo, jlong aHi, jlong bLo, jlong bHi, jlongArray outBuf) {
+    (void)clazz;
+    uint64_t outLo = 0ULL, outHi = 0ULL;
+    kmNeonBitXorOut((uint64_t)aLo, (uint64_t)aHi, (uint64_t)bLo, (uint64_t)bHi, &outLo, &outHi);
+    jlong buf[2];
+    buf[0] = (jlong)outLo;
+    buf[1] = (jlong)outHi;
+    (*env)->SetLongArrayRegion(env, outBuf, 0, 2, buf);
+}
+JNIEXPORT void JNICALL KM_JNI_FN(kmNeonBitNotOut)(JNIEnv* env, jclass clazz, jlong aLo, jlong aHi, jlongArray outBuf) {
+    (void)clazz;
+    uint64_t outLo = 0ULL, outHi = 0ULL;
+    kmNeonBitNotOut((uint64_t)aLo, (uint64_t)aHi, &outLo, &outHi);
+    jlong buf[2];
+    buf[0] = (jlong)outLo;
+    buf[1] = (jlong)outHi;
+    (*env)->SetLongArrayRegion(env, outBuf, 0, 2, buf);
+}

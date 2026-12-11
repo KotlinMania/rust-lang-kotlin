@@ -52,6 +52,17 @@ public val MAX_THREE_B: UInt = 0x10000u
 /**
  * The highest valid code point a `char` can have, `'\u(10FFFF)'`. Use [char.Max] instead.
  */
+
+/**
+ * The highest valid code point a `char` can have, `'\u{10FFFF}'`.
+ */
+public val MAX_SCALAR: RustChar = RustChar.MAX
+
+/**
+ * `U+FFFD REPLACEMENT CHARACTER` as a 4-byte [RustChar] scalar.
+ */
+public val REPLACEMENT_SCALAR: RustChar = RustChar.REPLACEMENT_CHARACTER
+
 public val MAX: Char = Char.MAX_VALUE
 
 /**

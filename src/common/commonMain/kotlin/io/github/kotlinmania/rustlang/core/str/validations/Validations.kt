@@ -3,9 +3,11 @@
 
 package io.github.kotlinmania.rustlang.core.str.validations
 
-import io.github.kotlinmania.rustlang.core.num.isMultipleOf
+import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU64
+import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonIsAscii
 import io.github.kotlinmania.rustlang.core.num.repeatU8Int
-import io.github.kotlinmania.rustlang.core.num.wrappingSub
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
 
@@ -348,6 +350,106 @@ public val UTF8_CHAR_WIDTH: UByteArray =
 
 public fun containsNonascii(x: Int): Boolean = (x and NONASCII_MASK) != 0
 
+private const val NONASCII_MASK_U64: ULong = 0x8080808080808080uL
+
+/**
+ * Validates contiguous UTF-8 bytes in linear/native memory using a SIMD ASCII fast-path
+ * (`kmNeonIsAscii`) and 8-byte word-at-a-time ASCII skipping (`kmLoadU64`).
+ */
+public fun runUtf8Validation(v: SliceRef<UByte>): Result<Unit, Utf8Error> {
+    val len = v.len
+    if (len == 0) return Result.Ok(Unit)
+    val base = v.rawAddress
+    if (kmNeonIsAscii(base, len.toLong())) {
+        return Result.Ok(Unit)
+    }
+    var index = 0
+    while (index < len) {
+        val oldOffset = index
+        val first = kmLoadU8(base + index.toLong())
+        if (first >= 128u.toUByte()) {
+            val w = utf8CharWidth(first)
+            when (w) {
+                2 -> {
+                    index += 1
+                    if (index >= len) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                    }
+                    if (kmLoadU8(base + index.toLong()).toByte() >= (-64).toByte()) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+                    }
+                }
+                3 -> {
+                    index += 1
+                    if (index >= len) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                    }
+                    val firstInt = first.toInt()
+                    val secondInt = kmLoadU8(base + index.toLong()).toInt()
+                    val validSecond =
+                        when {
+                            firstInt == 0xE0 && secondInt in 0xA0..0xBF -> true
+                            firstInt in 0xE1..0xEC && secondInt in 0x80..0xBF -> true
+                            firstInt == 0xED && secondInt in 0x80..0x9F -> true
+                            firstInt in 0xEE..0xEF && secondInt in 0x80..0xBF -> true
+                            else -> false
+                        }
+                    if (!validSecond) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+                    }
+                    index += 1
+                    if (index >= len) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                    }
+                    if (kmLoadU8(base + index.toLong()).toByte() >= (-64).toByte()) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 2u.toUByte()))
+                    }
+                }
+                4 -> {
+                    index += 1
+                    if (index >= len) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                    }
+                    val firstInt = first.toInt()
+                    val secondInt = kmLoadU8(base + index.toLong()).toInt()
+                    val validSecond =
+                        when {
+                            firstInt == 0xF0 && secondInt in 0x90..0xBF -> true
+                            firstInt in 0xF1..0xF3 && secondInt in 0x80..0xBF -> true
+                            firstInt == 0xF4 && secondInt in 0x80..0x8F -> true
+                            else -> false
+                        }
+                    if (!validSecond) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+                    }
+                    index += 1
+                    if (index >= len) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                    }
+                    if (kmLoadU8(base + index.toLong()).toByte() >= (-64).toByte()) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 2u.toUByte()))
+                    }
+                    index += 1
+                    if (index >= len) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                    }
+                    if (kmLoadU8(base + index.toLong()).toByte() >= (-64).toByte()) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 3u.toUByte()))
+                    }
+                }
+                else -> return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+            }
+            index += 1
+        } else {
+            index += 1
+            while (index + 8 <= len && (kmLoadU64(base + index.toLong()) and NONASCII_MASK_U64) == 0uL) {
+                index += 8
+            }
+        }
+    }
+    return Result.Ok(Unit)
+}
+
 public fun runUtf8Validation(v: List<UByte>): Result<Unit, Utf8Error> {
     var index = 0
     val len = v.size
@@ -428,10 +530,7 @@ public fun runUtf8Validation(v: List<UByte>): Result<Unit, Utf8Error> {
             }
             index += 1
         } else {
-            val delta = index.wrappingSub(oldOffset)
-            if (delta.isMultipleOf(8) || delta >= 0) {
-                index += 1
-            }
+            index += 1
         }
     }
     return Result.Ok<Unit, Utf8Error>(Unit)

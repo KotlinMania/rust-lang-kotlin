@@ -3,9 +3,9 @@
 package io.github.kotlinmania.rustlang.core.pin
 
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignUpBytes
 import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
 import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
@@ -1026,38 +1026,21 @@ import io.github.kotlinmania.rustlang.core.result.Result
  */
 public open class Pin<Ptr> internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<Ptr> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<Ptr> = NativeHandleTypeLayout("Pin"),
 ) {
-    private var hasBoxedPointer: Boolean = false
-    private var boxedPointer: Ptr? = null
-
-    @Suppress("UNCHECKED_CAST")
     public var pointer: Ptr
-        get() =
-            if (fieldLayout is UnresolvedTypeLayout) {
-                check(hasBoxedPointer) { "Uninitialized Pin boxed pointer" }
-                boxedPointer as Ptr
-            } else {
-                fieldLayout.readNative(fieldStorage.rawAddress)
-            }
+        get() = fieldLayout.readNative(fieldStorage.rawAddress)
         set(value) {
-            if (fieldLayout is UnresolvedTypeLayout) {
-                boxedPointer = value
-                hasBoxedPointer = true
-            } else {
-                fieldLayout.writeNative(fieldStorage.rawAddress, value)
-            }
+            fieldLayout.writeNative(fieldStorage.rawAddress, value)
         }
 
-    public constructor(pointer: Ptr, fieldLayout: TypeLayout<Ptr> = UnresolvedTypeLayout()) : this(
-        if (fieldLayout is UnresolvedTypeLayout) MutPtr(0L) else allocateNativeCell(pointer, fieldLayout),
+    public constructor(
+        pointer: Ptr,
+        fieldLayout: TypeLayout<Ptr> = NativeHandleTypeLayout("Pin"),
+    ) : this(
+        allocateNativeCell(pointer, fieldLayout),
         fieldLayout,
-    ) {
-        if (fieldLayout is UnresolvedTypeLayout) {
-            boxedPointer = pointer
-            hasBoxedPointer = true
-        }
-    }
+    )
 
     public fun pointerLayout(): TypeLayout<Pin<Ptr>> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Pin<Ptr>(ptr, layout) }, { it.pointer })
 
@@ -1172,7 +1155,7 @@ public open class Pin<Ptr> internal constructor(
 
     public open fun deref(): Ptr = this.pointer
 
-    public open fun derefMut(typeLayoutPtr: TypeLayout<Ptr> = UnresolvedTypeLayout()): Ptr = this.pointer
+    public open fun derefMut(typeLayoutPtr: TypeLayout<Ptr> = this.fieldLayout): Ptr = this.pointer
 
     // The following implementations allow untrusted trait implementations to access
     // `self.pointer`, which is only sound because these traits are mentioned in
@@ -1218,7 +1201,10 @@ public open class Pin<Ptr> internal constructor(
          * var pinned: Pin<RustMutableReference<UByte>> = Pin.new(RustMutableReference(localStorageL5C0.asMutPtr(), localStorageL5C0.layout))
          * ```
          */
-        public fun <Ptr> new(pointer: Ptr, fieldLayout: TypeLayout<Ptr> = UnresolvedTypeLayout()): Pin<Ptr> {
+        public fun <Ptr> new(
+            pointer: Ptr,
+            fieldLayout: TypeLayout<Ptr> = NativeHandleTypeLayout("Pin"),
+        ): Pin<Ptr> {
             // SAFETY: the value pointed to is `Unpin`, and so has no requirements
             // around pinning.
             return Pin.newUnchecked(pointer, fieldLayout = fieldLayout)
@@ -1380,7 +1366,10 @@ public open class Pin<Ptr> internal constructor(
          * }
          * ```
          */
-        public fun <Ptr> newUnchecked(pointer: Ptr, fieldLayout: TypeLayout<Ptr> = UnresolvedTypeLayout()): Pin<Ptr> = Pin(pointer = pointer, fieldLayout = fieldLayout)
+        public fun <Ptr> newUnchecked(
+            pointer: Ptr,
+            fieldLayout: TypeLayout<Ptr> = NativeHandleTypeLayout("Pin"),
+        ): Pin<Ptr> = Pin(pointer = pointer, fieldLayout = fieldLayout)
 
         /**
          * Unwraps this `Pin<Ptr>`, returning the underlying `Ptr`.
@@ -1450,12 +1439,25 @@ public fun <Ptr, Q> Pin<Ptr>.ge(other: Pin<Q>): Boolean = kmPartialCompareValues
  *
  * [`pin` module]: self#projections-and-structural-pinning
  */
-public fun <T, U> Pin<T>.mapUnchecked(func: (T) -> U): Pin<U> {
+public fun <T, U> Pin<T>.mapUnchecked(func: (T) -> U): Pin<U> = this.mapUnchecked(NativeHandleTypeLayout("Pin"), func)
+
+/**
+ * Constructs a new pin by mapping the interior value, storing the projected pointer in native
+ * memory described by [fieldLayout].
+ *
+ * # Safety
+ *
+ * Same contract as [mapUnchecked].
+ */
+public fun <T, U> Pin<T>.mapUnchecked(
+    fieldLayout: TypeLayout<U>,
+    func: (T) -> U,
+): Pin<U> {
     val pointer = this.pointer
     val newPointer = func(pointer)
     // SAFETY: the safety contract for `newUnchecked` must be
     // upheld by the caller.
-    return Pin.newUnchecked(newPointer, fieldLayout = UnresolvedTypeLayout<U>())
+    return Pin.newUnchecked(newPointer, fieldLayout = fieldLayout)
 }
 
 /**
@@ -1528,14 +1530,27 @@ public fun <T> Pin<T>.getUncheckedMut(): T = this.pointer
  *
  * [`pin` module]: self#projections-and-structural-pinning
  */
-public fun <T, U> Pin<T>.mapUncheckedMut(func: (T) -> U): Pin<U> {
+public fun <T, U> Pin<T>.mapUncheckedMut(func: (T) -> U): Pin<U> = this.mapUncheckedMut(NativeHandleTypeLayout("Pin"), func)
+
+/**
+ * Constructs a new pin by mapping the interior value, storing the projected pointer in native
+ * memory described by [fieldLayout].
+ *
+ * # Safety
+ *
+ * Same contract as [mapUncheckedMut].
+ */
+public fun <T, U> Pin<T>.mapUncheckedMut(
+    fieldLayout: TypeLayout<U>,
+    func: (T) -> U,
+): Pin<U> {
     // SAFETY: the caller is responsible for not moving the
     // value out of this reference.
     val pointer = this.getUncheckedMut()
     val newPointer = func(pointer)
     // SAFETY: as the value of `this` is guaranteed to not have
     // been moved out, this call to `newUnchecked` is safe.
-    return Pin.newUnchecked(newPointer, fieldLayout = UnresolvedTypeLayout<U>())
+    return Pin.newUnchecked(newPointer, fieldLayout = fieldLayout)
 }
 
 /**
@@ -1544,7 +1559,10 @@ public fun <T, U> Pin<T>.mapUncheckedMut(func: (T) -> U): Pin<U> {
  * This is safe because `T` is borrowed immutably for the `static` scope, which
  * never ends.
  */
-public fun <T> Pin.Companion.staticRef(r: T, fieldLayout: TypeLayout<T> = UnresolvedTypeLayout()): Pin<T> {
+public fun <T> Pin.Companion.staticRef(
+    r: T,
+    fieldLayout: TypeLayout<T> = NativeHandleTypeLayout("Pin"),
+): Pin<T> {
     // SAFETY: The static borrow guarantees the data will not be
     // moved/invalidated until it gets dropped (which is never).
     return Pin.newUnchecked(r, fieldLayout = fieldLayout)
@@ -1556,7 +1574,10 @@ public fun <T> Pin.Companion.staticRef(r: T, fieldLayout: TypeLayout<T> = Unreso
  * This is safe because `T` is borrowed for the `static` scope, which
  * never ends.
  */
-public fun <T> Pin.Companion.staticMut(r: T, fieldLayout: TypeLayout<T> = UnresolvedTypeLayout()): Pin<T> {
+public fun <T> Pin.Companion.staticMut(
+    r: T,
+    fieldLayout: TypeLayout<T> = NativeHandleTypeLayout("Pin"),
+): Pin<T> {
     // SAFETY: The static borrow guarantees the data will not be
     // moved/invalidated until it gets dropped (which is never).
     return Pin.newUnchecked(r, fieldLayout = fieldLayout)
@@ -1584,7 +1605,7 @@ public fun <T> Pin.Companion.staticMut(r: T, fieldLayout: TypeLayout<T> = Unreso
  */
 public open class PinHelper<Ptr> internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<Ptr> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<Ptr> = NativeHandleTypeLayout("PinHelper"),
 ) : PinDerefMutHelper<Ptr> {
     public var pointer: Ptr
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
@@ -1592,7 +1613,10 @@ public open class PinHelper<Ptr> internal constructor(
             fieldLayout.writeNative(fieldStorage.rawAddress, value)
         }
 
-    public constructor(pointer: Ptr, fieldLayout: TypeLayout<Ptr> = UnresolvedTypeLayout()) : this(allocateNativeCell(pointer, fieldLayout), fieldLayout)
+    public constructor(
+        pointer: Ptr,
+        fieldLayout: TypeLayout<Ptr> = NativeHandleTypeLayout("PinHelper"),
+    ) : this(allocateNativeCell(pointer, fieldLayout), fieldLayout)
 
     public fun pointerLayout(): TypeLayout<PinHelper<Ptr>> = TransparentTypeLayout(fieldLayout, { ptr, layout -> PinHelper<Ptr>(ptr, layout) }, { it.pointer })
 
@@ -1783,7 +1807,10 @@ public open class PinMacroHelper<T>(
  * Calling this function has the same safety requirements as calling
  * `Pin.newUnchecked` on `pinned.value`
  */
-public fun <T> pinNewUncheckedInHelper(pinned: PinMacroHelper<T>): Pin<T> {
+public fun <T> pinNewUncheckedInHelper(
+    pinned: PinMacroHelper<T>,
+    fieldLayout: TypeLayout<T> = NativeHandleTypeLayout("Pin"),
+): Pin<T> {
     // SAFETY: Ensured by the caller.
-    return Pin.newUnchecked(pinned.value, fieldLayout = UnresolvedTypeLayout<T>())
+    return Pin.newUnchecked(pinned.value, fieldLayout = fieldLayout)
 }

@@ -892,6 +892,137 @@ public actual fun kmDoubleToU128Unchecked(v: Double): U128ValueOutcome =
         KmLinearMemoryArena.doubleToU128Unchecked(v)
     }
 
+public actual fun kmNeonMemcpy(dst: Long, src: Long, bytes: Long) {
+    if (kmCoreNapiAddon != null) {
+        kmCoreNapiAddon.kmNeonMemcpy(lo32(dst), hi32(dst), lo32(src), hi32(src), lo32(bytes), hi32(bytes))
+    } else {
+        KmLinearMemoryArena.neonMemcpy(dst, src, bytes)
+    }
+}
+
+public actual fun kmNeonMemset(dst: Long, value: UByte, bytes: Long) {
+    if (kmCoreNapiAddon != null) {
+        kmCoreNapiAddon.kmNeonMemset(lo32(dst), hi32(dst), value.toInt(), lo32(bytes), hi32(bytes))
+    } else {
+        KmLinearMemoryArena.neonMemset(dst, value, bytes)
+    }
+}
+
+public actual fun kmNeonMemcmp(left: Long, right: Long, bytes: Long): Int =
+    if (kmCoreNapiAddon != null) {
+        kmCoreNapiAddon.kmNeonMemcmp(lo32(left), hi32(left), lo32(right), hi32(right), lo32(bytes), hi32(bytes)) as Int
+    } else {
+        KmLinearMemoryArena.neonMemcmp(left, right, bytes)
+    }
+
+public actual fun kmNeonMemchr(ptr: Long, needle: UByte, bytes: Long): Long =
+    if (kmCoreNapiAddon != null) {
+        val lo = kmCoreNapiAddon.kmNeonMemchr(lo32(ptr), hi32(ptr), needle.toInt(), lo32(bytes), hi32(bytes)) as Int
+        packI64(lo, kmCoreNapiAddon.kmOut1() as Int)
+    } else {
+        KmLinearMemoryArena.neonMemchr(ptr, needle, bytes)
+    }
+
+public actual fun kmNeonIsAscii(ptr: Long, bytes: Long): Boolean =
+    if (kmCoreNapiAddon != null) {
+        (kmCoreNapiAddon.kmNeonIsAscii(lo32(ptr), hi32(ptr), lo32(bytes), hi32(bytes)) as Int) != 0
+    } else {
+        KmLinearMemoryArena.neonIsAscii(ptr, bytes)
+    }
+
+public actual fun kmNeonLoad128(addr: Long): KmVec128 =
+    if (kmCoreNapiAddon != null) {
+        val rLo0 = kmCoreNapiAddon.kmNeonLoad128(lo32(addr), hi32(addr)) as Int
+        KmVec128(
+            packU64(rLo0, kmCoreNapiAddon.kmOut1() as Int),
+            packU64(kmCoreNapiAddon.kmOut2() as Int, kmCoreNapiAddon.kmOut3() as Int),
+        )
+    } else {
+        KmLinearMemoryArena.neonLoad128(addr)
+    }
+
+public actual fun kmNeonStore128(addr: Long, lo: ULong, hi: ULong) {
+    if (kmCoreNapiAddon != null) {
+        kmCoreNapiAddon.kmNeonStore128(lo32(addr), hi32(addr), uLo32(lo), uHi32(lo), uLo32(hi), uHi32(hi))
+    } else {
+        KmLinearMemoryArena.neonStore128(addr, lo, hi)
+    }
+}
+
+public actual fun kmNeonBitAnd(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+    if (kmCoreNapiAddon != null) {
+        val rLo0 =
+            kmCoreNapiAddon.kmNeonBitAnd(
+                uLo32(aLo),
+                uHi32(aLo),
+                uLo32(aHi),
+                uHi32(aHi),
+                uLo32(bLo),
+                uHi32(bLo),
+                uLo32(bHi),
+                uHi32(bHi),
+            ) as Int
+        KmVec128(
+            packU64(rLo0, kmCoreNapiAddon.kmOut1() as Int),
+            packU64(kmCoreNapiAddon.kmOut2() as Int, kmCoreNapiAddon.kmOut3() as Int),
+        )
+    } else {
+        KmLinearMemoryArena.neonBitAnd(aLo, aHi, bLo, bHi)
+    }
+
+public actual fun kmNeonBitOr(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+    if (kmCoreNapiAddon != null) {
+        val rLo0 =
+            kmCoreNapiAddon.kmNeonBitOr(
+                uLo32(aLo),
+                uHi32(aLo),
+                uLo32(aHi),
+                uHi32(aHi),
+                uLo32(bLo),
+                uHi32(bLo),
+                uLo32(bHi),
+                uHi32(bHi),
+            ) as Int
+        KmVec128(
+            packU64(rLo0, kmCoreNapiAddon.kmOut1() as Int),
+            packU64(kmCoreNapiAddon.kmOut2() as Int, kmCoreNapiAddon.kmOut3() as Int),
+        )
+    } else {
+        KmLinearMemoryArena.neonBitOr(aLo, aHi, bLo, bHi)
+    }
+
+public actual fun kmNeonBitXor(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+    if (kmCoreNapiAddon != null) {
+        val rLo0 =
+            kmCoreNapiAddon.kmNeonBitXor(
+                uLo32(aLo),
+                uHi32(aLo),
+                uLo32(aHi),
+                uHi32(aHi),
+                uLo32(bLo),
+                uHi32(bLo),
+                uLo32(bHi),
+                uHi32(bHi),
+            ) as Int
+        KmVec128(
+            packU64(rLo0, kmCoreNapiAddon.kmOut1() as Int),
+            packU64(kmCoreNapiAddon.kmOut2() as Int, kmCoreNapiAddon.kmOut3() as Int),
+        )
+    } else {
+        KmLinearMemoryArena.neonBitXor(aLo, aHi, bLo, bHi)
+    }
+
+public actual fun kmNeonBitNot(aLo: ULong, aHi: ULong): KmVec128 =
+    if (kmCoreNapiAddon != null) {
+        val rLo0 = kmCoreNapiAddon.kmNeonBitNot(uLo32(aLo), uHi32(aLo), uLo32(aHi), uHi32(aHi)) as Int
+        KmVec128(
+            packU64(rLo0, kmCoreNapiAddon.kmOut1() as Int),
+            packU64(kmCoreNapiAddon.kmOut2() as Int, kmCoreNapiAddon.kmOut3() as Int),
+        )
+    } else {
+        KmLinearMemoryArena.neonBitNot(aLo, aHi)
+    }
+
 @JsName("FinalizationRegistry")
 private external class KmJsFinalizationRegistry(
     callback: (Int) -> Unit,

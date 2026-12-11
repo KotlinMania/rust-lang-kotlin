@@ -21,6 +21,7 @@ potential-bugs:
   UnsafeCallOnNullableType: { active: false }
   UnnecessaryNotNullOperator: { active: false }
   ImplicitDefaultLocale: { active: false }
+  IteratorNotThrowingNoSuchElementException: { active: false } # Rust Iterator.next() returns T?, not throwing NoSuchElementException
 
 performance:
   active: true

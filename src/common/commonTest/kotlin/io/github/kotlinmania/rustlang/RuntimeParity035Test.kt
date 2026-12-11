@@ -16,6 +16,7 @@ import io.github.kotlinmania.rustlang.alloc.vec.tryWithCapacity
 import io.github.kotlinmania.rustlang.alloc.vec.withCapacity
 import io.github.kotlinmania.rustlang.core.iter.range.next
 import io.github.kotlinmania.rustlang.core.iter.range.nextBack
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.manuallydrop.ManuallyDrop
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
@@ -52,8 +53,9 @@ private class DropCounter : Drop {
 
 class RuntimeParity035Test {
     @Test
-    fun vecHeapBackedConstructorsSplitOffIndexingFillSwapReverseAndDrain() {
-        val v = Vec.withCapacity<String>(8)
+    fun vecHandleAndPrimitiveConstructorsSplitOffIndexingFillSwapReverseAndDrain() {
+        val strLayout = NativeHandleTypeLayout<String>("String")
+        val v = Vec.withCapacity<String>(8, strLayout)
         assertEquals(0, v.len())
         assertEquals(8, v.capacity())
         v.push("a")
@@ -70,17 +72,17 @@ class RuntimeParity035Test {
         assertEquals(listOf("a", "B"), v.asSlice())
         assertEquals(listOf("c", "d"), tail.asSlice())
 
-        val tryCap = Vec.tryWithCapacity<Int>(4)
+        val tryCap = Vec.tryWithCapacity<Int>(4, PrimitiveLayouts.I32)
         assertTrue(tryCap is Result.Ok)
         assertEquals(4, tryCap.unwrap().capacity())
 
-        val emptyNew = Vec.new<Int>()
+        val emptyNew = Vec.new<Int>(PrimitiveLayouts.I32)
         assertTrue(emptyNew.isEmpty())
 
-        val def = Vec.default<Int>()
+        val def = Vec.default<Int>(PrimitiveLayouts.I32)
         assertTrue(def.isEmpty())
 
-        val fromList = Vec.from(listOf(1, 2, 3, 4, 5))
+        val fromList = Vec.from(listOf(1, 2, 3, 4, 5), PrimitiveLayouts.I32)
         fromList.swap(0, 4)
         assertEquals(listOf(5, 2, 3, 4, 1), fromList.asSlice())
         fromList.reverse()
@@ -99,7 +101,7 @@ class RuntimeParity035Test {
         assertEquals(listOf(1, 5), drainedAll.asSlice())
         assertTrue(fromList.isEmpty())
 
-        val floats = Vec.fromElem(1.5f, 4)
+        val floats = Vec.fromElem(1.5f, 4, PrimitiveLayouts.F32)
         assertEquals(listOf(1.5f, 1.5f, 1.5f, 1.5f), floats.asSlice())
         floats.fill(0.0f)
         assertEquals(listOf(0.0f, 0.0f, 0.0f, 0.0f), floats.asSlice())
@@ -118,7 +120,7 @@ class RuntimeParity035Test {
         assertEquals(listOf(1.0f, 4.0f), drainedByInclusive.asSlice())
         assertTrue(floats.isEmpty())
 
-        val fnVec = Vec.fromFn(3, f = { idx -> idx * 10 })
+        val fnVec = Vec.fromFn(3, f = { idx -> idx * 10 }, typeLayoutT = PrimitiveLayouts.I32)
         assertEquals(listOf(0, 10, 20), fnVec.asSlice())
         assertEquals(listOf(0, 10, 20), fnVec.drain().asSlice())
         assertTrue(fnVec.isEmpty())
@@ -214,7 +216,7 @@ class RuntimeParity035Test {
         }
         assertEquals(listOf(0xFEu, 2u, 0xFCu, 4u, 0xFAu), words.toList())
 
-        val vec = Vec.from(listOf(1, 2, 3, 4, 5))
+        val vec = Vec.from(listOf(1, 2, 3, 4, 5), PrimitiveLayouts.I32)
         for (chunk in vec.chunksExactMut(2)) {
             chunk[1] = chunk[1] + 100
         }
@@ -244,9 +246,9 @@ class RuntimeParity035Test {
         arc2.drop()
         arc.drop()
 
-        val boxed = Box.from("heap-boxed")
+        val boxed = Box.from("heap-boxed", NativeHandleTypeLayout("String"))
         assertEquals("heap-boxed", boxed.deref())
-        val boxed2 = Box.new(1234)
+        val boxed2 = Box.new(1234, PrimitiveLayouts.I32)
         assertEquals(1234, boxed2.deref())
     }
 

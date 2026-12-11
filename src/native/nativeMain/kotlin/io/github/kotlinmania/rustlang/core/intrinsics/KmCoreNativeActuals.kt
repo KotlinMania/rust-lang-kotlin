@@ -268,6 +268,65 @@ public actual fun kmSimdDotF32(aAddr: Long, bAddr: Long, len: Long): Float =
     io.github.kotlinmania.rustlang.core.intrinsics.cinterop
         .kmSimdDotF32(aAddr, bAddr, len)
 
+public actual fun kmNeonMemcpy(dst: Long, src: Long, bytes: Long): Unit =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmNeonMemcpy(dst, src, bytes)
+public actual fun kmNeonMemset(dst: Long, value: UByte, bytes: Long): Unit =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmNeonMemset(dst, value, bytes)
+public actual fun kmNeonMemcmp(left: Long, right: Long, bytes: Long): Int =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmNeonMemcmp(left, right, bytes)
+public actual fun kmNeonMemchr(ptr: Long, needle: UByte, bytes: Long): Long =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmNeonMemchr(ptr, needle, bytes)
+public actual fun kmNeonIsAscii(ptr: Long, bytes: Long): Boolean =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmNeonIsAscii(ptr, bytes) != 0u.toUByte()
+public actual fun kmNeonLoad128(addr: Long): KmVec128 =
+    memScoped {
+        val outLo = alloc<ULongVar>()
+        val outHi = alloc<ULongVar>()
+        io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+            .kmNeonLoad128Out(addr, outLo.ptr, outHi.ptr)
+        KmVec128(outLo.value, outHi.value)
+    }
+public actual fun kmNeonStore128(addr: Long, lo: ULong, hi: ULong): Unit =
+    io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+        .kmNeonStore128(addr, lo, hi)
+public actual fun kmNeonBitAnd(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+    memScoped {
+        val outLo = alloc<ULongVar>()
+        val outHi = alloc<ULongVar>()
+        io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+            .kmNeonBitAndOut(aLo, aHi, bLo, bHi, outLo.ptr, outHi.ptr)
+        KmVec128(outLo.value, outHi.value)
+    }
+public actual fun kmNeonBitOr(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+    memScoped {
+        val outLo = alloc<ULongVar>()
+        val outHi = alloc<ULongVar>()
+        io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+            .kmNeonBitOrOut(aLo, aHi, bLo, bHi, outLo.ptr, outHi.ptr)
+        KmVec128(outLo.value, outHi.value)
+    }
+public actual fun kmNeonBitXor(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
+    memScoped {
+        val outLo = alloc<ULongVar>()
+        val outHi = alloc<ULongVar>()
+        io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+            .kmNeonBitXorOut(aLo, aHi, bLo, bHi, outLo.ptr, outHi.ptr)
+        KmVec128(outLo.value, outHi.value)
+    }
+public actual fun kmNeonBitNot(aLo: ULong, aHi: ULong): KmVec128 =
+    memScoped {
+        val outLo = alloc<ULongVar>()
+        val outHi = alloc<ULongVar>()
+        io.github.kotlinmania.rustlang.core.intrinsics.cinterop
+            .kmNeonBitNotOut(aLo, aHi, outLo.ptr, outHi.ptr)
+        KmVec128(outLo.value, outHi.value)
+    }
+
 public actual fun kmCtpopU8(value: UByte): UInt =
     io.github.kotlinmania.rustlang.core.intrinsics.cinterop
         .kmCtpopU8(value)

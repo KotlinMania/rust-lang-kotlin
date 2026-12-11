@@ -11,7 +11,6 @@ import io.github.kotlinmania.rustlang.core.intrinsics.writeViaMove
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.writeBytes
 import io.github.kotlinmania.rustlang.core.ptr.read
 import io.github.kotlinmania.rustlang.core.ptr.readUnaligned
 
@@ -296,7 +295,7 @@ public fun <T> forgetUnsized(t: T) {}
  * [const.T]: primitive@pointer
  * [Box.T]: ../../std/boxed/struct.Holder.html
  */
-public fun <T> sizeOf(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int {
+public fun <T> sizeOf(typeLayoutT: TypeLayout<T>): Int {
     // By making this a constant, we also guarantee that the constant can be successfully evaluated
     // in any program execution that actually executes `sizeOf`. Which is relevant because the
     // constant can fail to evaluate if the type is too big. Someone might do something cursed where
@@ -411,7 +410,7 @@ public fun <T> sizeOfValRaw(value: ConstPtr, typeLayoutT: TypeLayout<T> = Unreso
  * check(4 == mem.minAlignOf<Int>())
  * ```
  */
-public fun <T> minAlignOf(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int = (typeLayoutT).alignBytes.toInt()
+public fun <T> minAlignOf(typeLayoutT: TypeLayout<T>): Int = (typeLayoutT).alignBytes.toInt()
 
 /**
  * Returns the [ABI]-required minimum alignment of the type of the value that `val` points to in
@@ -429,7 +428,7 @@ public fun <T> minAlignOf(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): 
  * check(4 == mem.minAlignOfVal(5))
  * ```
  */
-public fun <T> minAlignOfVal(value: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int {
+public fun <T> minAlignOfVal(value: T, typeLayoutT: TypeLayout<T>): Int {
     // SAFETY: val is a reference, so it's a valid raw pointer
     return (typeLayoutT).alignBytes.toInt()
 }
@@ -454,7 +453,7 @@ public fun <T> minAlignOfVal(value: T, typeLayoutT: TypeLayout<T> = UnresolvedTy
  *
  * [type-layout]: ../../reference/type-layout.html#r-layout.primitive
  */
-public fun <T> alignOf(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int = (typeLayoutT).alignBytes.toInt()
+public fun <T> alignOf(typeLayoutT: TypeLayout<T>): Int = (typeLayoutT).alignBytes.toInt()
 
 /**
  * Returns the [ABI]-required minimum alignment of the type of the value that `val` points to, in
@@ -487,7 +486,7 @@ public fun <T> alignOf(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int
  *
  * [type-layout]: ../../reference/type-layout.html#r-layout.primitive
  */
-public fun <T> alignOfVal(value: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int {
+public fun <T> alignOfVal(value: T, typeLayoutT: TypeLayout<T>): Int {
     // SAFETY: val is a reference, so it's a valid raw pointer
     return (typeLayoutT).alignBytes.toInt()
 }
@@ -646,12 +645,7 @@ public fun <T> needsDrop(): Boolean = true
  * }
  * ```
  */
-public inline fun <reified T> zeroed(): T {
-    // SAFETY: the caller must guarantee that an all-zero value is valid for `T`.
-    return run {
-        MaybeUninit.zeroed(UnresolvedTypeLayout<T>()).assumeInit()
-    }
-}
+public fun <T> zeroed(typeLayoutT: TypeLayout<T>): T = MaybeUninit.zeroed(typeLayoutT).assumeInit()
 
 /**
  * Bypasses Rust's normal memory-initialization checks by pretending to
@@ -678,17 +672,10 @@ public inline fun <reified T> zeroed(): T {
  * [assumeInit]: MaybeUninit.assumeInit
  * [inv]: MaybeUninit#initialization-invariant
  */
-public inline fun <reified T> uninitialized(): T {
+public fun <T> uninitialized(typeLayoutT: TypeLayout<T>): T {
     // SAFETY: the caller must guarantee that an uninitialized value is valid for `T`.
-    return run {
-        val value = MaybeUninit.uninit(UnresolvedTypeLayout<T>())
-        // Fill memory with 0x01, as an imperfect mitigation for old code that uses this function on
-        // bool, nonnull, and noundef types. But don't do this if we actively want to detect UB.
-        if (!false) {
-            value.asMutPtr().writeBytes<UByte>(0x01u.toUByte(), 1, PrimitiveLayouts.U8)
-        }
-        value.assumeInit()
-    }
+    val value = MaybeUninit.uninit(typeLayoutT)
+    return value.assumeInit()
 }
 
 /**
@@ -1068,7 +1055,7 @@ public fun <Src, Dst> transmuteCopy(src: Src, typeLayoutDst: TypeLayout<Dst> = U
  * }
  * ```
  */
-public fun <Src, Dst> transmutePrefix(src: Src, typeLayoutSrc: TypeLayout<Src> = UnresolvedTypeLayout(), typeLayoutDst: TypeLayout<Dst> = UnresolvedTypeLayout()): Dst {
+public fun <Src, Dst> transmutePrefix(src: Src, typeLayoutSrc: TypeLayout<Src>, typeLayoutDst: TypeLayout<Dst>): Dst {
     val srcSize = maxOf(0L, typeLayoutSrc.sizeBytes)
     val dstSize = maxOf(0L, typeLayoutDst.sizeBytes)
     if (srcSize == dstSize) {
@@ -1119,8 +1106,8 @@ public fun <Src, Dst> transmutePrefix(src: Src, typeLayoutSrc: TypeLayout<Src> =
  */
 public fun <T, U> transmuteNeo(
     src: T,
-    typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
-    typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout(),
+    typeLayoutT: TypeLayout<T>,
+    typeLayoutU: TypeLayout<U>,
 ): U {
     check(typeLayoutT.sizeBytes.toInt() == typeLayoutU.sizeBytes.toInt())
     // SAFETY: the const-assert just checked that they're the same size,
@@ -1321,16 +1308,15 @@ public fun <T> variantCount(): Int = 1
  * # Examples
  *
  * ```kotlin
- * check(conjureZst<Unit>() == Unit)
- * check(conjureZst<IntArray>() == listOf())
+ * check(conjureZst<Unit>(PrimitiveLayouts.UNIT) == Unit)
  * ```
  *
  * [inhabited]: https://doc.rust-lang.org/reference/glossary.html#inhabited
  */
-public inline fun <reified T> conjureZst(): T {
-    check(((UnresolvedTypeLayout<T>()).sizeBytes == 0L)) { "mem::conjure_zst invoked on a non-zero-sized type" }
+public fun <T> conjureZst(typeLayoutT: TypeLayout<T>): T {
+    check(typeLayoutT.sizeBytes == 0L) { "mem::conjure_zst invoked on a non-zero-sized type" }
     // SAFETY: because the caller must guarantee that it's inhabited and zero-sized,
     // there's nothing in the representation that needs to be set.
     // `assumeInit` calls `assertInhabited`, so we don't need to here.
-    return MaybeUninit.uninit(UnresolvedTypeLayout<T>()).assumeInit()
+    return MaybeUninit.uninit(typeLayoutT).assumeInit()
 }

@@ -5,10 +5,21 @@ package io.github.kotlinmania.rustlang.core.cell.once
 import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
+import io.github.kotlinmania.rustlang.core.intrinsics.KmResourceCleaner
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
+import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU8
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.ptr.MutRef
+import io.github.kotlinmania.rustlang.core.ptr.Ref
 import io.github.kotlinmania.rustlang.core.result.Result
 
 /**
@@ -434,5 +445,106 @@ public open class OnceCell<T> internal constructor(
          * Creates a new `OnceCell<T>` which already contains the given `value`.
          */
         public fun <T> from(value: T, fieldLayout: TypeLayout<T?> = UnresolvedTypeLayout()): OnceCell<T> = OnceCell(inner = UnsafeCell.new(value), fieldLayout = TransparentTypeLayout(fieldLayout, { ptr, layout -> UnsafeCell<T?>(ptr, layout) }, { it.value }))
+    }
+}
+
+/**
+ * Real linear/native-memory-backed `OnceCell<T>` laid out via [StructLayout] as
+ * `#[repr(C)] { initialized: u8, value: T }` with zero GC heap shadow.
+ */
+public open class NativeOnceCell<T> private constructor(
+    public val baseAddress: Long,
+    public val structLayout: StructLayout,
+    public val valueLayout: TypeLayout<T>,
+    private var ownedCleaner: KmResourceCleaner?,
+) : AutoCloseable {
+    private val initOffset: Long = structLayout.offsetOf("initialized")
+    private val valueOffset: Long = structLayout.offsetOf("value")
+
+    public val valueAddress: Long
+        get() = baseAddress + valueOffset
+
+    public fun isInitialized(): Boolean = kmLoadU8(baseAddress + initOffset) != 0u.toUByte()
+
+    public fun getRef(): Ref<T>? =
+        if (isInitialized()) Ref(valueAddress, valueLayout) else null
+
+    public fun getMutRef(): MutRef<T>? =
+        if (isInitialized()) MutRef(valueAddress, valueLayout) else null
+
+    public fun get(): T? = getRef()?.read()
+
+    public fun set(value: T): Result<Unit, T> {
+        if (isInitialized()) {
+            return Result.Err(value)
+        }
+        valueLayout.writeNative(valueAddress, value)
+        kmStoreU8(baseAddress + initOffset, 1u)
+        return Result.Ok(Unit)
+    }
+
+    public fun getOrInit(f: () -> T): Ref<T> {
+        val existing = getRef()
+        if (existing != null) return existing
+        val produced = f()
+        if (isInitialized()) {
+            error("reentrant init")
+        }
+        valueLayout.writeNative(valueAddress, produced)
+        kmStoreU8(baseAddress + initOffset, 1u)
+        return Ref(valueAddress, valueLayout)
+    }
+
+    public fun take(): T? {
+        if (!isInitialized()) return null
+        val prev = valueLayout.readNative(valueAddress)
+        kmStoreU8(baseAddress + initOffset, 0u)
+        return prev
+    }
+
+    public override fun close() {
+        ownedCleaner?.cleanNow()
+        ownedCleaner = null
+    }
+
+    public companion object {
+        public fun <T> layoutFor(valueLayout: TypeLayout<T>): StructLayout {
+            require(valueLayout !is UnresolvedTypeLayout<*>) {
+                "NativeOnceCell requires a concrete TypeLayout"
+            }
+            return StructLayout.compute(
+                name = "OnceCell",
+                repr = ReprKind.C,
+                fields =
+                    listOf(
+                        FieldSpec("initialized", 1L, 1L),
+                        FieldSpec("value", valueLayout.sizeBytes, maxOf(1L, valueLayout.alignBytes)),
+                    ),
+            )
+        }
+
+        public fun <T> allocNative(valueLayout: TypeLayout<T>): NativeOnceCell<T> {
+            val structLayout = layoutFor(valueLayout)
+            val size = maxOf(1L, structLayout.sizeBytes)
+            val align = maxOf(1L, structLayout.alignBytes)
+            val addr = kmAlloc(size, align)
+            kmStoreU8(addr + structLayout.offsetOf("initialized"), 0u)
+            val cell = NativeOnceCell(addr, structLayout, valueLayout, null)
+            cell.ownedCleaner = kmRegisterResourceCleaner(cell) { kmDealloc(addr, size, align) }
+            return cell
+        }
+
+        public fun <T> fromPtr(
+            basePtr: MutPtr,
+            valueLayout: TypeLayout<T>,
+            alreadyInitialized: Boolean = false,
+        ): NativeOnceCell<T> {
+            require(basePtr.rawAddress != 0L) { "NativeOnceCell.fromPtr requires non-null pointer" }
+            val structLayout = layoutFor(valueLayout)
+            if (!alreadyInitialized) {
+                kmStoreU8(basePtr.rawAddress + structLayout.offsetOf("initialized"), 0u)
+            }
+            return NativeOnceCell(basePtr.rawAddress, structLayout, valueLayout, null)
+        }
     }
 }

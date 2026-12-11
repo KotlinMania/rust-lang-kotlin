@@ -26,15 +26,17 @@ JVM-only or third-party Java dependencies in common code.
 
 ## Status
 
-Version `0.3.5` publishes `core`, `alloc` (`Vec`, `Box`, `Rc`/`Weak`, `Arc`/`Weak`, `CString`),
-`core.fmt` (`Formatter`, `DebugStruct`, `DebugTuple`, `DebugList`, `DebugSet`, `DebugMap`, `Error`),
-`core.future` / `core.task` (`Future`, `Context`, `Poll`, `Waker`, `LocalWaker`, `RawWaker`),
-`core.time` / `std.time` (`Duration`, `Instant`, `SystemTime`), and `std` (`std.ffi`, `std.path`,
-`std.env`, `std.fs`, `std.process`, `std.thread`, `std.sync`: `OnceLock`,
-`LazyLock`, `Mutex`, `RwLock`, `Condvar`, `Barrier`) with the 17-target `KmCore` + `StdSysOs` FFI PAL
+Version `0.4.0` publishes the zero-fallback linear-memory Rust Kernel (`core.mem.StructLayout`,
+`StructTypeLayout`, `BitfieldLayout`, `NativeHandleTypeLayout`, `PrimitiveLayouts`, `KmStackArena`,
+`Ref`/`MutRef`/`SliceRef`/`SliceMut`, `core`, `alloc` including `Vec`, `VecDeque`, `Box`, `Rc`/`Weak`,
+`Arc`/`Weak`, `CString`, `alloc.io`), `core.fmt` (`DebugStruct`, `DebugTuple`, `DebugList`, `DebugSet`,
+`DebugMap`, `Error`), `core.future` / `core.task` (`Future`, `Context`, `Poll`, `Waker`, `LocalWaker`,
+`RawWaker`), `core.time` / `std.time` (`Duration`, `Instant`, `SystemTime`), and `std` (`std.ffi`, `std.path`,
+`std.env`, `std.fs`, `std.process`, `std.thread`, `std.sync`: `OnceLock`, `LazyLock`, `Mutex`, `RwLock`,
+`Condvar`, `Barrier`) with the 17-target `KmCore` (NEON/JNI/N-API/KLang) + `StdSysOs` FFI PAL
 (zero external dependencies beyond `kotlin-stdlib`) to Maven Central as
-`io.github.kotlinmania:rust-lang-kotlin:0.3.5`. It passes all 17 KotlinMania targets, Android
-emulator device tests, JNI/N-API/cinterop FFI tests, and Debug/Release Swift Export tests.
+`io.github.kotlinmania:rust-lang-kotlin:0.4.0`. It passes all 17 KotlinMania targets, Android
+emulator device tests, JNI/N-API/cinterop FFI tests, and Swift Export tests.
 
 Additional `std`, `core_arch`, `core_simd`, `compiler_builtins`, `libm`, `std_detect`,
 and unwinding/panic modules continue to expand in subsequent releases. Treat pre-`1.0` APIs as evolving.
@@ -51,7 +53,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.kotlinmania:rust-lang-kotlin:0.3.5")
+    implementation("io.github.kotlinmania:rust-lang-kotlin:0.4.0")
 }
 ```
 
@@ -63,7 +65,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'io.github.kotlinmania:rust-lang-kotlin:0.3.5'
+    implementation 'io.github.kotlinmania:rust-lang-kotlin:0.4.0'
 }
 ```
 
@@ -73,7 +75,7 @@ dependencies {
 <dependency>
     <groupId>io.github.kotlinmania</groupId>
     <artifactId>rust-lang-kotlin</artifactId>
-    <version>0.3.5</version>
+    <version>0.4.0</version>
 </dependency>
 ```
 

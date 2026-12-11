@@ -1,4 +1,3 @@
-// port-lint: source ffi/primitives.rs
 package io.github.kotlinmania.rustlang.core.ffi.primitives
 
 // Defines primitive types that match C's type definitions for FFI compatibility.
@@ -30,7 +29,7 @@ public typealias CLonglong = Long
 
 public typealias CUlonglong = ULong
 
-public typealias CFloat = kotlin.Float
+public typealias CFloat = Float
 
 public typealias CDouble = Double
 
@@ -40,7 +39,7 @@ public typealias CDouble = Double
  * This type is currently always [usize], however in the future there may be
  * platforms where this is not the case.
  */
-public typealias CSizeT = Int
+public typealias CSizeT = ULong
 
 /**
  * Equivalent to C's `ptrdiffT` type, from `stddef.h` (or `cstddef` for C++).

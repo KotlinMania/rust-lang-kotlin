@@ -5,6 +5,8 @@ package io.github.kotlinmania.rustlang.core.slice
 
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
+import io.github.kotlinmania.rustlang.core.ptr.SliceMut
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 
 private fun ubyteArraySliceView(array: UByteArray): MutableList<UByte> =
     object : AbstractMutableList<UByte>() {
@@ -425,3 +427,251 @@ public fun IntArray.chunksExact(chunkSize: Int): ChunksExact<Int> =
 
 public fun IntArray.chunksExactMut(chunkSize: Int): ChunksExactMut<Int> =
     ChunksExactMut(intArraySliceView(this), chunkSize)
+
+/**
+ * Zero-copy strided chunk iterator over a contiguous linear-memory [SliceRef].
+ */
+public open class SliceChunks<T> internal constructor(
+    private val slice: SliceRef<T>,
+    private val chunkSize: Int,
+) : Iterable<SliceRef<T>> {
+    private var start: Int = 0
+    private var end: Int = slice.len
+
+    init {
+        require(chunkSize > 0) { "chunk size must be non-zero" }
+    }
+
+    public open fun len(): Int {
+        val remaining = end - start
+        return if (remaining <= 0) 0 else (remaining + chunkSize - 1) / chunkSize
+    }
+
+    public open fun isEmpty(): Boolean = start >= end
+
+    public open fun next(): SliceRef<T>? {
+        if (start >= end) return null
+        val chunkEnd = minOf(start + chunkSize, end)
+        val chunk = slice.subslice(start, chunkEnd)
+        start = chunkEnd
+        return chunk
+    }
+
+    public open fun nextBack(): SliceRef<T>? {
+        if (start >= end) return null
+        val remaining = end - start
+        val rem = remaining % chunkSize
+        val size = if (rem != 0) rem else chunkSize
+        val chunkStart = end - size
+        val chunk = slice.subslice(chunkStart, end)
+        end = chunkStart
+        return chunk
+    }
+
+    public override fun iterator(): Iterator<SliceRef<T>> =
+        object : Iterator<SliceRef<T>> {
+            override fun hasNext(): Boolean = !this@SliceChunks.isEmpty()
+
+            override fun next(): SliceRef<T> =
+                this@SliceChunks.next() ?: throw NoSuchElementException("SliceChunks exhausted")
+        }
+}
+
+/**
+ * Zero-copy strided mutable chunk iterator over a contiguous linear-memory [SliceMut].
+ */
+public open class SliceChunksMut<T> internal constructor(
+    private val slice: SliceMut<T>,
+    private val chunkSize: Int,
+) : Iterable<SliceMut<T>> {
+    private var start: Int = 0
+    private var end: Int = slice.len
+
+    init {
+        require(chunkSize > 0) { "chunk size must be non-zero" }
+    }
+
+    public open fun len(): Int {
+        val remaining = end - start
+        return if (remaining <= 0) 0 else (remaining + chunkSize - 1) / chunkSize
+    }
+
+    public open fun isEmpty(): Boolean = start >= end
+
+    public open fun next(): SliceMut<T>? {
+        if (start >= end) return null
+        val chunkEnd = minOf(start + chunkSize, end)
+        val chunk = slice.subsliceMut(start, chunkEnd)
+        start = chunkEnd
+        return chunk
+    }
+
+    public open fun nextBack(): SliceMut<T>? {
+        if (start >= end) return null
+        val remaining = end - start
+        val rem = remaining % chunkSize
+        val size = if (rem != 0) rem else chunkSize
+        val chunkStart = end - size
+        val chunk = slice.subsliceMut(chunkStart, end)
+        end = chunkStart
+        return chunk
+    }
+
+    public override fun iterator(): Iterator<SliceMut<T>> =
+        object : Iterator<SliceMut<T>> {
+            override fun hasNext(): Boolean = !this@SliceChunksMut.isEmpty()
+
+            override fun next(): SliceMut<T> =
+                this@SliceChunksMut.next() ?: throw NoSuchElementException("SliceChunksMut exhausted")
+        }
+}
+
+/**
+ * Zero-copy strided exact-chunk iterator over a contiguous linear-memory [SliceRef].
+ */
+public open class SliceChunksExact<T> internal constructor(
+    private val slice: SliceRef<T>,
+    private val chunkSize: Int,
+) : Iterable<SliceRef<T>> {
+    private val fullEnd: Int
+    private var start: Int = 0
+    private var end: Int
+
+    init {
+        require(chunkSize > 0) { "chunk size must be non-zero" }
+        fullEnd = (slice.len / chunkSize) * chunkSize
+        end = fullEnd
+    }
+
+    public open fun len(): Int = if (end <= start) 0 else (end - start) / chunkSize
+
+    public open fun isEmpty(): Boolean = start >= end
+
+    public open fun remainder(): SliceRef<T> = slice.subslice(fullEnd, slice.len)
+
+    public open fun next(): SliceRef<T>? {
+        if (start >= end) return null
+        val chunkEnd = start + chunkSize
+        val chunk = slice.subslice(start, chunkEnd)
+        start = chunkEnd
+        return chunk
+    }
+
+    public open fun nextBack(): SliceRef<T>? {
+        if (start >= end) return null
+        val chunkStart = end - chunkSize
+        val chunk = slice.subslice(chunkStart, end)
+        end = chunkStart
+        return chunk
+    }
+
+    public override fun iterator(): Iterator<SliceRef<T>> =
+        object : Iterator<SliceRef<T>> {
+            override fun hasNext(): Boolean = !this@SliceChunksExact.isEmpty()
+
+            override fun next(): SliceRef<T> =
+                this@SliceChunksExact.next() ?: throw NoSuchElementException("SliceChunksExact exhausted")
+        }
+}
+
+/**
+ * Zero-copy strided mutable exact-chunk iterator over a contiguous linear-memory [SliceMut].
+ */
+public open class SliceChunksExactMut<T> internal constructor(
+    private val slice: SliceMut<T>,
+    private val chunkSize: Int,
+) : Iterable<SliceMut<T>> {
+    private val fullEnd: Int
+    private var start: Int = 0
+    private var end: Int
+
+    init {
+        require(chunkSize > 0) { "chunk size must be non-zero" }
+        fullEnd = (slice.len / chunkSize) * chunkSize
+        end = fullEnd
+    }
+
+    public open fun len(): Int = if (end <= start) 0 else (end - start) / chunkSize
+
+    public open fun isEmpty(): Boolean = start >= end
+
+    public open fun remainder(): SliceRef<T> = slice.subslice(fullEnd, slice.len)
+
+    public open fun intoRemainder(): SliceMut<T> = slice.subsliceMut(fullEnd, slice.len)
+
+    public open fun next(): SliceMut<T>? {
+        if (start >= end) return null
+        val chunkEnd = start + chunkSize
+        val chunk = slice.subsliceMut(start, chunkEnd)
+        start = chunkEnd
+        return chunk
+    }
+
+    public open fun nextBack(): SliceMut<T>? {
+        if (start >= end) return null
+        val chunkStart = end - chunkSize
+        val chunk = slice.subsliceMut(chunkStart, end)
+        end = chunkStart
+        return chunk
+    }
+
+    public override fun iterator(): Iterator<SliceMut<T>> =
+        object : Iterator<SliceMut<T>> {
+            override fun hasNext(): Boolean = !this@SliceChunksExactMut.isEmpty()
+
+            override fun next(): SliceMut<T> =
+                this@SliceChunksExactMut.next() ?: throw NoSuchElementException("SliceChunksExactMut exhausted")
+        }
+}
+
+/**
+ * Zero-copy overlapping sliding window iterator over a contiguous linear-memory [SliceRef].
+ */
+public open class SliceWindows<T> internal constructor(
+    private val slice: SliceRef<T>,
+    private val windowSize: Int,
+) : Iterable<SliceRef<T>> {
+    private var start: Int = 0
+    private var lastStart: Int
+
+    init {
+        require(windowSize > 0) { "window size must be non-zero" }
+        lastStart = slice.len - windowSize
+    }
+
+    public open fun len(): Int = if (start > lastStart) 0 else (lastStart - start + 1)
+
+    public open fun isEmpty(): Boolean = start > lastStart
+
+    public open fun next(): SliceRef<T>? {
+        if (start > lastStart) return null
+        val window = slice.subslice(start, start + windowSize)
+        start += 1
+        return window
+    }
+
+    public open fun nextBack(): SliceRef<T>? {
+        if (start > lastStart) return null
+        val window = slice.subslice(lastStart, lastStart + windowSize)
+        lastStart -= 1
+        return window
+    }
+
+    public override fun iterator(): Iterator<SliceRef<T>> =
+        object : Iterator<SliceRef<T>> {
+            override fun hasNext(): Boolean = !this@SliceWindows.isEmpty()
+
+            override fun next(): SliceRef<T> =
+                this@SliceWindows.next() ?: throw NoSuchElementException("SliceWindows exhausted")
+        }
+}
+
+public fun <T> SliceRef<T>.chunks(chunkSize: Int): SliceChunks<T> = SliceChunks(this, chunkSize)
+
+public fun <T> SliceMut<T>.chunksMut(chunkSize: Int): SliceChunksMut<T> = SliceChunksMut(this, chunkSize)
+
+public fun <T> SliceRef<T>.chunksExact(chunkSize: Int): SliceChunksExact<T> = SliceChunksExact(this, chunkSize)
+
+public fun <T> SliceMut<T>.chunksExactMut(chunkSize: Int): SliceChunksExactMut<T> = SliceChunksExactMut(this, chunkSize)
+
+public fun <T> SliceRef<T>.windows(windowSize: Int): SliceWindows<T> = SliceWindows(this, windowSize)

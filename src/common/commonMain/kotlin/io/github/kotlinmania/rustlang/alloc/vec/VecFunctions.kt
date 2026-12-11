@@ -4,7 +4,6 @@ package io.github.kotlinmania.rustlang.alloc.vec
 import io.github.kotlinmania.rustlang.alloc.alloc.Global
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.fixedListTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
@@ -13,7 +12,7 @@ import io.github.kotlinmania.rustlang.core.ptr.read
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.getUnchecked
 
-public fun <T> dedupSimdChunkSize(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int? {
+public fun <T> dedupSimdChunkSize(typeLayoutT: TypeLayout<T>): Int? {
     // The minimal SIMD width on supported platforms
     val SIMD_WIDTH: Int = 16
     val size = sizeOf<T>(typeLayoutT = typeLayoutT)
@@ -110,7 +109,7 @@ public fun <T> findFirstDuplicate(v: List<T>, chunkSize: Int): Int? {
 // I.e. it should never have been used even in version 1.0.
 public fun <T> fromElemGlobal(elem: T, n: Int, fromElemTFn: (T, Int, Global) -> Vec<T, Global>): Vec<T, Global> = fromElemTFn(elem, n, Global())
 
-public fun <T> fromElem(elem: T, n: Int): Vec<T, Global> = Vec.fromElem(elem, n)
+public fun <T> fromElem(elem: T, n: Int, typeLayoutT: TypeLayout<T>): Vec<T, Global> = Vec.fromElem(elem, n, typeLayoutT)
 
 public fun <T, A : Allocator> fromElemIn(elem: T, n: Int, alloc: A, fromElemTFn: (T, Int, A) -> Vec<T, A>): Vec<T, A> = fromElemTFn(elem, n, alloc)
 
@@ -171,7 +170,7 @@ public fun <T, A : Allocator> fromBoxTSliceA(v: Vec<T, A>): List<T> = v.intoBoxe
  * check(b == 100u.toUByte())
  * ```
  */
-public fun <T, A : Allocator> tryFromTArrayn(vec: Vec<T, A>, n: Int = 0, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<List<T>, Vec<T, A>> {
+public fun <T, A : Allocator> tryFromTArrayn(vec: Vec<T, A>, n: Int = 0, typeLayoutT: TypeLayout<T> = vec.elemLayout): Result<List<T>, Vec<T, A>> {
     if (vec.len() != n) {
         return Result.Err<List<T>, Vec<T, A>>(vec)
     }

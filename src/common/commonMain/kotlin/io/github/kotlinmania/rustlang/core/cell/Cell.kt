@@ -4,6 +4,12 @@ package io.github.kotlinmania.rustlang.core.cell
 
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
+import io.github.kotlinmania.rustlang.core.intrinsics.KmResourceCleaner
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonMemcpy
+import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
@@ -12,13 +18,16 @@ import io.github.kotlinmania.rustlang.core.mem.forget
 import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.mem.kmPartialCompareValues
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
-import io.github.kotlinmania.rustlang.core.mem.sizeOf
+import io.github.kotlinmania.rustlang.core.mem.withStackFrame
 import io.github.kotlinmania.rustlang.core.ops.deref.DerefPure
 import io.github.kotlinmania.rustlang.core.panic.location.Location
 import io.github.kotlinmania.rustlang.core.pin.PinSafePointer
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.ptr.MutRef as PtrMutRef
+import io.github.kotlinmania.rustlang.core.ptr.Ref as PtrRef
 
 private class UnsafeCellHeapSlot<T>(
     var value: T,
@@ -289,8 +298,19 @@ private fun kmOrderingFromSign(sign: Int): Ordering =
 public open class Cell<T> internal constructor(
     public val fieldStorage: MutPtr,
     public val fieldLayout: TypeLayout<UnsafeCell<T>> = UnresolvedTypeLayout(),
-) {
+) : AutoCloseable {
     private var heapValue: UnsafeCell<T>? = null
+    internal var ownedCleaner: KmResourceCleaner? = null
+
+    public override fun close() {
+        ownedCleaner?.cleanNow()
+        ownedCleaner = null
+    }
+
+    public open fun asRawPtr(): MutPtr {
+        require(fieldStorage.rawAddress != 0L) { "Cell is not backed by native/linear memory" }
+        return fieldStorage
+    }
 
     public var value: UnsafeCell<T>
         get() = heapValue ?: fieldLayout.readNative(fieldStorage.rawAddress)
@@ -379,12 +399,22 @@ public open class Cell<T> internal constructor(
             val srcUsize = this.fieldStorage.rawAddress.toULong()
             val dstUsize = other.fieldStorage.rawAddress.toULong()
             val diff = if (srcUsize >= dstUsize) srcUsize - dstUsize else dstUsize - srcUsize
-            val elemSize = sizeOf<T>(typeLayoutT = this.value.fieldLayout).toULong()
+            val elemLayout = this.value.fieldLayout
+            val elemSize = elemLayout.sizeBytes.toULong()
             if (elemSize > 0uL && diff == 0uL) {
                 return
             }
             if (elemSize > 0uL && diff < elemSize) {
                 error("`Cell::swap` on overlapping non-identical `Cell`s")
+            }
+            if (elemLayout.sizeBytes > 0L) {
+                withStackFrame { frame ->
+                    val tmp = frame.allocRaw(elemLayout.sizeBytes, maxOf(1L, elemLayout.alignBytes))
+                    kmNeonMemcpy(tmp.rawAddress, this.fieldStorage.rawAddress, elemLayout.sizeBytes)
+                    kmNeonMemcpy(this.fieldStorage.rawAddress, other.fieldStorage.rawAddress, elemLayout.sizeBytes)
+                    kmNeonMemcpy(other.fieldStorage.rawAddress, tmp.rawAddress, elemLayout.sizeBytes)
+                }
+                return
             }
         }
         val tmp = this.value.value
@@ -551,6 +581,46 @@ public open class Cell<T> internal constructor(
         public operator fun <T> invoke(value: UnsafeCell<T>, fieldLayout: TypeLayout<UnsafeCell<T>> = UnresolvedTypeLayout()): Cell<T> = Cell<T>(value, fieldLayout)
 
         public fun <T> fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<UnsafeCell<T>> = UnresolvedTypeLayout()): Cell<T> = Cell<T>(fieldStorage, fieldLayout)
+
+        /**
+         * Allocates a native/linear-memory-backed [Cell] via `kmAlloc` with deterministic cleanup.
+         */
+        public fun <T> allocNative(
+            value: T,
+            layout: TypeLayout<T>,
+        ): Cell<T> {
+            require(layout !is UnresolvedTypeLayout<*>) { "Cell.allocNative requires a concrete TypeLayout" }
+            val align = maxOf(1L, layout.alignBytes)
+            val size = maxOf(1L, layout.sizeBytes)
+            val addr = kmAlloc(size, align)
+            layout.writeNative(addr, value)
+            val unsafeLayout = TransparentTypeLayout(layout, { ptr, l -> UnsafeCell<T>(ptr, l) }, { it.value })
+            val cell = Cell<T>(MutPtr(addr), unsafeLayout)
+            cell.ownedCleaner = kmRegisterResourceCleaner(cell) { kmDealloc(addr, size, align) }
+            return cell
+        }
+
+        /**
+         * Zero-copy `#[repr(transparent)]` projection of a mutable typed reference into a [Cell].
+         */
+        public fun <T> fromMutRef(ref: PtrMutRef<T>): Cell<T> {
+            require(ref.layout !is UnresolvedTypeLayout<*>) { "Cell.fromMutRef requires a concrete TypeLayout" }
+            val unsafeLayout = TransparentTypeLayout(ref.layout, { ptr, l -> UnsafeCell<T>(ptr, l) }, { it.value })
+            return Cell<T>(ref.asMutPtr(), unsafeLayout)
+        }
+
+        /**
+         * Projects a mutable linear-memory slice into strided zero-copy [Cell] views without closures.
+         */
+        public fun <T> fromSliceMut(slice: SliceMut<T>): List<Cell<T>> {
+            val layout = slice.elementLayout
+            require(layout !is UnresolvedTypeLayout<*>) { "Cell.fromSliceMut requires a concrete TypeLayout" }
+            val unsafeLayout = TransparentTypeLayout(layout, { ptr, l -> UnsafeCell<T>(ptr, l) }, { it.value })
+            val stride = layout.strideBytes
+            return List(slice.len) { index ->
+                Cell<T>(MutPtr(slice.rawAddress + index.toLong() * stride), unsafeLayout)
+            }
+        }
 
         /**
          * Creates a `Cell<T>`, with the `Default` value for T.
@@ -722,8 +792,48 @@ public open class RefCell<T> internal constructor(
     borrowCtorArg: Cell<BorrowCounter>,
     borrowedAtCtorArg: Cell<Location?>,
     public var value: UnsafeCell<T>,
-) {
+) : AutoCloseable {
     internal var borrow: Cell<BorrowCounter> = borrowCtorArg
+    internal var ownedCleaner: KmResourceCleaner? = null
+
+    public override fun close() {
+        ownedCleaner?.cleanNow()
+        ownedCleaner = null
+    }
+
+    public open fun asRawPtr(): MutPtr = value.asRawPtr()
+
+    public open fun tryBorrowRef(): Result<RefGuard<T>, BorrowError> =
+        when (val b = BorrowRef.new(this.borrow)) {
+            null -> Result.Err(BorrowError(location = this.borrowedAt.get() ?: Location.caller()))
+            else -> {
+                if (b.borrow.get() == 1) {
+                    this.borrowedAt.replace(Location.caller())
+                }
+                Result.Ok(RefGuard(ref = this.value.asRef(), borrow = b))
+            }
+        }
+
+    public open fun borrowRef(): RefGuard<T> =
+        when (val res = tryBorrowRef()) {
+            is Result.Ok -> res.value
+            is Result.Err -> panicAlreadyMutablyBorrowed(res.value)
+        }
+
+    public open fun tryBorrowMutRef(): Result<RefMutGuard<T>, BorrowMutError> =
+        when (val b = BorrowRefMut.new(this.borrow)) {
+            null -> Result.Err(BorrowMutError(location = this.borrowedAt.get() ?: Location.caller()))
+            else -> {
+                this.borrowedAt.replace(Location.caller())
+                Result.Ok(RefMutGuard(mutRef = this.value.asMutRef(), borrow = b))
+            }
+        }
+
+    public open fun borrowMutRef(): RefMutGuard<T> =
+        when (val res = tryBorrowMutRef()) {
+            is Result.Ok -> res.value
+            is Result.Err -> panicAlreadyBorrowed(res.value)
+        }
 
     // Stores the location of the earliest currently active borrow.
     // This gets updated whenever we go from having zero borrows
@@ -1279,6 +1389,53 @@ public open class RefCell<T> internal constructor(
                 borrow = Cell.new(UNUSED),
                 borrowedAt = Cell.new(null),
             )
+
+        /**
+         * Allocates a native/linear-memory-backed [RefCell] whose borrow flag (`I32`) and payload (`layout`)
+         * both reside in real `kmAlloc` memory.
+         */
+        public fun <T> allocNative(
+            value: T,
+            layout: TypeLayout<T>,
+        ): RefCell<T> {
+            require(layout !is UnresolvedTypeLayout<*>) { "RefCell.allocNative requires a concrete TypeLayout" }
+            val valueAlign = maxOf(1L, layout.alignBytes)
+            val totalAlign = maxOf(4L, valueAlign)
+            val valueOffset = ((4L + valueAlign - 1L) / valueAlign) * valueAlign
+            val totalSize = maxOf(valueOffset + layout.sizeBytes, totalAlign)
+            val baseAddr = kmAlloc(totalSize, totalAlign)
+            PrimitiveLayouts.I32.writeNative(baseAddr, UNUSED)
+            layout.writeNative(baseAddr + valueOffset, value)
+            val borrowCell = Cell.fromMutRef(PtrMutRef(baseAddr, PrimitiveLayouts.I32))
+            val unsafeValue = UnsafeCell.fromMutPtr(MutPtr(baseAddr + valueOffset), layout)
+            val refCell =
+                RefCell(
+                    borrowCtorArg = borrowCell,
+                    borrowedAtCtorArg = Cell.new(null),
+                    value = unsafeValue,
+                )
+            refCell.ownedCleaner = kmRegisterResourceCleaner(refCell) { kmDealloc(baseAddr, totalSize, totalAlign) }
+            return refCell
+        }
+
+        /**
+         * Constructs a zero-allocation [RefCell] directly over caller-provided borrow flag and value pointers.
+         */
+        public fun <T> fromFieldStorage(
+            borrowPtr: MutPtr,
+            valuePtr: MutPtr,
+            layout: TypeLayout<T>,
+        ): RefCell<T> {
+            require(layout !is UnresolvedTypeLayout<*>) { "RefCell.fromFieldStorage requires a concrete TypeLayout" }
+            PrimitiveLayouts.I32.writeNative(borrowPtr.rawAddress, UNUSED)
+            val borrowCell = Cell.fromMutRef(PtrMutRef(borrowPtr.rawAddress, PrimitiveLayouts.I32))
+            val unsafeValue = UnsafeCell.fromMutPtr(valuePtr, layout)
+            return RefCell(
+                borrowCtorArg = borrowCell,
+                borrowedAtCtorArg = Cell.new(null),
+                value = unsafeValue,
+            )
+        }
 
         /**
          * Creates a `RefCell<T>`, with the `Default` value for T.
@@ -2087,11 +2244,32 @@ public open class RefMut<T>(
  * check(contents == 0)
  * ```
  */
-public open class UnsafeCell<T> {
+public open class UnsafeCell<T> : AutoCloseable {
     public val fieldStorage: MutPtr
     public val fieldLayout: TypeLayout<T>
     private var heapSlot: UnsafeCellHeapSlot<T>? = null
     private var virtualSlot: UnsafeCellVirtualSlot<T>? = null
+    internal var ownedCleaner: KmResourceCleaner? = null
+
+    public override fun close() {
+        ownedCleaner?.cleanNow()
+        ownedCleaner = null
+    }
+
+    public open fun asRawPtr(): MutPtr {
+        require(fieldStorage.rawAddress != 0L) { "UnsafeCell is not backed by native/linear memory" }
+        return fieldStorage
+    }
+
+    public open fun asRef(): PtrRef<T> {
+        require(fieldLayout !is UnresolvedTypeLayout<*>) { "UnsafeCell.asRef requires a concrete TypeLayout" }
+        return PtrRef(asRawPtr().rawAddress, fieldLayout)
+    }
+
+    public open fun asMutRef(): PtrMutRef<T> {
+        require(fieldLayout !is UnresolvedTypeLayout<*>) { "UnsafeCell.asMutRef requires a concrete TypeLayout" }
+        return PtrMutRef(asRawPtr().rawAddress, fieldLayout)
+    }
 
     internal constructor(
         fieldStorage: MutPtr,
@@ -2291,6 +2469,41 @@ public open class UnsafeCell<T> {
         public fun <T> new(value: T, fieldLayout: TypeLayout<T> = UnresolvedTypeLayout()): UnsafeCell<T> = UnsafeCell(value = value, fieldLayout = fieldLayout)
 
         /**
+         * Allocates a native/linear-memory-backed [UnsafeCell] via `kmAlloc` with deterministic cleanup.
+         */
+        public fun <T> allocNative(
+            value: T,
+            layout: TypeLayout<T>,
+        ): UnsafeCell<T> {
+            require(layout !is UnresolvedTypeLayout<*>) { "UnsafeCell.allocNative requires a concrete TypeLayout" }
+            val align = maxOf(1L, layout.alignBytes)
+            val size = maxOf(1L, layout.sizeBytes)
+            val addr = kmAlloc(size, align)
+            layout.writeNative(addr, value)
+            val cell = UnsafeCell<T>(MutPtr(addr), layout)
+            cell.ownedCleaner = kmRegisterResourceCleaner(cell) { kmDealloc(addr, size, align) }
+            return cell
+        }
+
+        /**
+         * Zero-copy projection over an existing mutable pointer and concrete [TypeLayout].
+         */
+        public fun <T> fromMutPtr(
+            ptr: MutPtr,
+            layout: TypeLayout<T>,
+        ): UnsafeCell<T> {
+            require(layout !is UnresolvedTypeLayout<*>) { "UnsafeCell.fromMutPtr requires a concrete TypeLayout" }
+            require(ptr.rawAddress != 0L) { "UnsafeCell.fromMutPtr requires non-null pointer" }
+            return UnsafeCell<T>(ptr, layout)
+        }
+
+        /**
+         * Zero-copy `#[repr(transparent)]` projection of a mutable typed reference into an [UnsafeCell].
+         */
+        public fun <T> fromMutRef(ref: PtrMutRef<T>): UnsafeCell<T> =
+            fromMutPtr(ref.asMutPtr(), ref.layout)
+
+        /**
          * Converts from `T` to `UnsafeCell<T>`.
          *
          * # Examples
@@ -2477,3 +2690,46 @@ public open class SyncUnsafeCell<T> internal constructor(
 // @unstable(feature = "syncUnsafeCell", issue = "95439")
 
 public fun assertCoerceUnsized(a: UnsafeCell<Int>, b: SyncUnsafeCell<Int>, c: Cell<Int>, d: RefCell<Int>) {}
+
+/**
+ * Shared borrow guard backed by a real native/linear-memory [PtrRef].
+ */
+public open class RefGuard<T> internal constructor(
+    public val ref: PtrRef<T>,
+    public val borrow: BorrowRef,
+) : AutoCloseable {
+    public fun read(): T = ref.read()
+
+    public fun asRef(): PtrRef<T> = ref
+
+    public override fun close() {
+        borrow.close()
+    }
+}
+
+/**
+ * Exclusive mutable borrow guard backed by a real native/linear-memory [PtrMutRef]
+ * whose writes mutate linear/native memory directly in-place.
+ */
+public open class RefMutGuard<T> internal constructor(
+    public val mutRef: PtrMutRef<T>,
+    public val borrow: BorrowRefMut,
+) : AutoCloseable {
+    public fun read(): T = mutRef.read()
+
+    public fun write(value: T) {
+        mutRef.write(value)
+    }
+
+    public fun writeCopyFrom(src: PtrRef<T>) {
+        mutRef.writeCopyFrom(src)
+    }
+
+    public fun asMutRef(): PtrMutRef<T> = mutRef
+
+    public fun asRef(): PtrRef<T> = mutRef.asRef()
+
+    public override fun close() {
+        borrow.close()
+    }
+}

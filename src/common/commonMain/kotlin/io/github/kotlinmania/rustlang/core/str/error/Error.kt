@@ -128,6 +128,13 @@ public open class Utf8Error(
             }
         }
 
+    override fun equals(other: Any?): Boolean =
+        other is Utf8Error && validUpTo == other.validUpTo && errorLen == other.errorLen
+
+    override fun hashCode(): Int = 31 * validUpTo + (errorLen?.hashCode() ?: 0)
+
+    override fun toString(): String = "Utf8Error(validUpTo=$validUpTo, errorLen=$errorLen)"
+
     public companion object
 }
 
@@ -142,6 +149,12 @@ public open class ParseBoolError {
             f.append("provided string was not `true` or `false`")
             Result.Ok<Unit, Unit>(Unit)
         }
+
+    override fun equals(other: Any?): Boolean = other is ParseBoolError
+
+    override fun hashCode(): Int = 0
+
+    override fun toString(): String = "ParseBoolError"
 
     public companion object
 }

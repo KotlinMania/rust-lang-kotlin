@@ -123,13 +123,24 @@ KM_ALWAYS_INLINE int32_t kmCompareBytes(int64_t left, int64_t right, int64_t byt
 }
 
 /* Aligned system allocator backing GlobalAlloc */
+KM_ALWAYS_INLINE size_t kmNormalizeAlign(int64_t align) {
+    if (align <= 1) return 1;
+    size_t al = (size_t)align;
+    if ((al & (al - 1)) != 0) {
+        size_t pow2 = 1;
+        while (pow2 < al && (pow2 << 1) > pow2) pow2 <<= 1;
+        al = pow2;
+    }
+    return al;
+}
+
 KM_ALWAYS_INLINE int64_t kmAlloc(int64_t size, int64_t align) {
     size_t sz = size <= 0 ? 1 : (size_t)size;
-    size_t al = align <= 1 ? 1 : (size_t)align;
+    size_t al = kmNormalizeAlign(align);
 #if defined(_WIN32)
     return (int64_t)(uintptr_t)_aligned_malloc(sz, al < sizeof(void*) ? sizeof(void*) : al);
 #else
-    if (al <= sizeof(void*) * 2) {
+    if (al <= sizeof(void*)) {
         return (int64_t)(uintptr_t)malloc(sz);
     }
     void* out = NULL;
@@ -140,13 +151,13 @@ KM_ALWAYS_INLINE int64_t kmAlloc(int64_t size, int64_t align) {
 
 KM_ALWAYS_INLINE int64_t kmAllocZeroed(int64_t size, int64_t align) {
     size_t sz = size <= 0 ? 1 : (size_t)size;
-    size_t al = align <= 1 ? 1 : (size_t)align;
+    size_t al = kmNormalizeAlign(align);
 #if defined(_WIN32)
     void* ptr = _aligned_malloc(sz, al < sizeof(void*) ? sizeof(void*) : al);
     if (ptr != NULL) memset(ptr, 0, sz);
     return (int64_t)(uintptr_t)ptr;
 #else
-    if (al <= sizeof(void*) * 2) {
+    if (al <= sizeof(void*)) {
         return (int64_t)(uintptr_t)calloc(1, sz);
     }
     void* out = NULL;
@@ -159,17 +170,18 @@ KM_ALWAYS_INLINE int64_t kmAllocZeroed(int64_t size, int64_t align) {
 KM_ALWAYS_INLINE int64_t kmRealloc(int64_t ptr, int64_t oldSize, int64_t align, int64_t newSize) {
     if (ptr == 0) return kmAlloc(newSize, align);
     size_t nsz = newSize <= 0 ? 1 : (size_t)newSize;
-    size_t al = align <= 1 ? 1 : (size_t)align;
+    size_t al = kmNormalizeAlign(align);
 #if defined(_WIN32)
     (void)oldSize;
     return (int64_t)(uintptr_t)_aligned_realloc((void*)(uintptr_t)ptr, nsz, al < sizeof(void*) ? sizeof(void*) : al);
 #else
-    if (al <= sizeof(void*) * 2) {
+    if (al <= sizeof(void*)) {
         return (int64_t)(uintptr_t)realloc((void*)(uintptr_t)ptr, nsz);
     }
-    int64_t fresh = kmAlloc(newSize, align);
+    int64_t fresh = kmAlloc(newSize, (int64_t)al);
     if (fresh != 0) {
-        size_t copyLen = (size_t)oldSize < nsz ? (size_t)oldSize : nsz;
+        size_t osz = oldSize <= 0 ? 0 : (size_t)oldSize;
+        size_t copyLen = osz < nsz ? osz : nsz;
         if (copyLen > 0) memcpy((void*)(uintptr_t)fresh, (const void*)(uintptr_t)ptr, copyLen);
         free((void*)(uintptr_t)ptr);
     }
@@ -200,7 +212,15 @@ KM_ALWAYS_INLINE void kmAtomicFence(int32_t ord) {
         case 3: __atomic_thread_fence(__ATOMIC_ACQ_REL); break;
         default: __atomic_thread_fence(__ATOMIC_SEQ_CST); break;
     }
-#elif !defined(__cplusplus)
+#elif defined(__cplusplus)
+    switch (ord) {
+        case 0: std::atomic_thread_fence(std::memory_order_relaxed); break;
+        case 1: std::atomic_thread_fence(std::memory_order_release); break;
+        case 2: std::atomic_thread_fence(std::memory_order_acquire); break;
+        case 3: std::atomic_thread_fence(std::memory_order_acq_rel); break;
+        default: std::atomic_thread_fence(std::memory_order_seq_cst); break;
+    }
+#else
     switch (ord) {
         case 0: atomic_thread_fence(memory_order_relaxed); break;
         case 1: atomic_thread_fence(memory_order_release); break;
@@ -220,7 +240,15 @@ KM_ALWAYS_INLINE void kmAtomicSignalFence(int32_t ord) {
         case 3: __atomic_signal_fence(__ATOMIC_ACQ_REL); break;
         default: __atomic_signal_fence(__ATOMIC_SEQ_CST); break;
     }
-#elif !defined(__cplusplus)
+#elif defined(__cplusplus)
+    switch (ord) {
+        case 0: std::atomic_signal_fence(std::memory_order_relaxed); break;
+        case 1: std::atomic_signal_fence(std::memory_order_release); break;
+        case 2: std::atomic_signal_fence(std::memory_order_acquire); break;
+        case 3: std::atomic_signal_fence(std::memory_order_acq_rel); break;
+        default: std::atomic_signal_fence(std::memory_order_seq_cst); break;
+    }
+#else
     switch (ord) {
         case 0: atomic_signal_fence(memory_order_relaxed); break;
         case 1: atomic_signal_fence(memory_order_release); break;
@@ -444,8 +472,12 @@ KM_ALWAYS_INLINE void kmAbort(void) {
 }
 
 /* Architecture-guarded SIMD f32x4 / f64x2 fused kernels for core::arch */
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(_M_ARM64)
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <arm64_neon.h>
+#else
 #include <arm_neon.h>
+#endif
 KM_ALWAYS_INLINE void kmSimdFmaF32x4(int64_t dstAddr, int64_t aAddr, int64_t bAddr, int64_t cAddr) {
     float32x4_t a = vld1q_f32((const float*)(uintptr_t)aAddr);
     float32x4_t b = vld1q_f32((const float*)(uintptr_t)bAddr);
@@ -1460,5 +1492,473 @@ KM_ALWAYS_INLINE void kmDoubleToU128UncheckedOut(double v, uint64_t* outLo, uint
 }
 
 
+
+/* ============================================================================
+ * Rust Kernel SIMD byte & 128-bit vector kernels:
+ *   - ARM64: real AArch64 NEON (<arm_neon.h>)
+ *   - x86_64: real AVX2 (#if defined(__AVX2__)) + baseline SSE2 (<immintrin.h>)
+ * ============================================================================ */
+#if defined(__aarch64__) || defined(_M_ARM64)
+
+KM_ALWAYS_INLINE void kmNeonMemcpy(int64_t dst, int64_t src, int64_t bytes) {
+    if (bytes <= 0 || dst == src) return;
+    uint8_t* d = (uint8_t*)(uintptr_t)dst;
+    const uint8_t* s = (const uint8_t*)(uintptr_t)src;
+    int64_t i = 0;
+    for (; i + 64 <= bytes; i += 64) {
+        uint8x16_t v0 = vld1q_u8(s + i);
+        uint8x16_t v1 = vld1q_u8(s + i + 16);
+        uint8x16_t v2 = vld1q_u8(s + i + 32);
+        uint8x16_t v3 = vld1q_u8(s + i + 48);
+        vst1q_u8(d + i, v0);
+        vst1q_u8(d + i + 16, v1);
+        vst1q_u8(d + i + 32, v2);
+        vst1q_u8(d + i + 48, v3);
+    }
+    for (; i + 16 <= bytes; i += 16) {
+        vst1q_u8(d + i, vld1q_u8(s + i));
+    }
+    for (; i < bytes; i++) {
+        d[i] = s[i];
+    }
+}
+
+KM_ALWAYS_INLINE void kmNeonMemset(int64_t dst, uint8_t value, int64_t bytes) {
+    if (bytes <= 0) return;
+    uint8_t* d = (uint8_t*)(uintptr_t)dst;
+    uint8x16_t v = vdupq_n_u8(value);
+    int64_t i = 0;
+    for (; i + 64 <= bytes; i += 64) {
+        vst1q_u8(d + i, v);
+        vst1q_u8(d + i + 16, v);
+        vst1q_u8(d + i + 32, v);
+        vst1q_u8(d + i + 48, v);
+    }
+    for (; i + 16 <= bytes; i += 16) {
+        vst1q_u8(d + i, v);
+    }
+    for (; i < bytes; i++) {
+        d[i] = value;
+    }
+}
+
+KM_ALWAYS_INLINE int32_t kmNeonMemcmp(int64_t left, int64_t right, int64_t bytes) {
+    if (bytes <= 0 || left == right) return 0;
+    const uint8_t* a = (const uint8_t*)(uintptr_t)left;
+    const uint8_t* b = (const uint8_t*)(uintptr_t)right;
+    int64_t i = 0;
+    for (; i + 64 <= bytes; i += 64) {
+        uint8x16_t d0 = veorq_u8(vld1q_u8(a + i), vld1q_u8(b + i));
+        uint8x16_t d1 = veorq_u8(vld1q_u8(a + i + 16), vld1q_u8(b + i + 16));
+        uint8x16_t d2 = veorq_u8(vld1q_u8(a + i + 32), vld1q_u8(b + i + 32));
+        uint8x16_t d3 = veorq_u8(vld1q_u8(a + i + 48), vld1q_u8(b + i + 48));
+        uint8x16_t any = vorrq_u8(vorrq_u8(d0, d1), vorrq_u8(d2, d3));
+        if (vmaxvq_u32(vreinterpretq_u32_u8(any)) != 0u) {
+            break;
+        }
+    }
+    for (; i + 16 <= bytes; i += 16) {
+        uint8x16_t va = vld1q_u8(a + i);
+        uint8x16_t vb = vld1q_u8(b + i);
+        uint8x16_t neq = vmvnq_u8(vceqq_u8(va, vb));
+        uint8x8_t nibbles = vshrn_n_u16(vreinterpretq_u16_u8(neq), 4);
+        uint64_t mask = vget_lane_u64(vreinterpret_u64_u8(nibbles), 0);
+        if (mask != 0ULL) {
+            int64_t off = (int64_t)(kmCttzU64(mask) >> 2);
+            return (int32_t)a[i + off] - (int32_t)b[i + off];
+        }
+    }
+    for (; i < bytes; i++) {
+        if (a[i] != b[i]) {
+            return (int32_t)a[i] - (int32_t)b[i];
+        }
+    }
+    return 0;
+}
+
+KM_ALWAYS_INLINE int64_t kmNeonMemchr(int64_t ptr, uint8_t needle, int64_t bytes) {
+    if (bytes <= 0) return -1LL;
+    const uint8_t* p = (const uint8_t*)(uintptr_t)ptr;
+    uint8x16_t vneedle = vdupq_n_u8(needle);
+    int64_t i = 0;
+    for (; i + 64 <= bytes; i += 64) {
+        uint8x16_t eq0 = vceqq_u8(vld1q_u8(p + i), vneedle);
+        uint8x16_t eq1 = vceqq_u8(vld1q_u8(p + i + 16), vneedle);
+        uint8x16_t eq2 = vceqq_u8(vld1q_u8(p + i + 32), vneedle);
+        uint8x16_t eq3 = vceqq_u8(vld1q_u8(p + i + 48), vneedle);
+        uint8x16_t any = vorrq_u8(vorrq_u8(eq0, eq1), vorrq_u8(eq2, eq3));
+        if (vmaxvq_u32(vreinterpretq_u32_u8(any)) != 0u) {
+            uint64_t m0 = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(eq0), 4)), 0);
+            if (m0 != 0ULL) return i + (int64_t)(kmCttzU64(m0) >> 2);
+            uint64_t m1 = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(eq1), 4)), 0);
+            if (m1 != 0ULL) return i + 16 + (int64_t)(kmCttzU64(m1) >> 2);
+            uint64_t m2 = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(eq2), 4)), 0);
+            if (m2 != 0ULL) return i + 32 + (int64_t)(kmCttzU64(m2) >> 2);
+            uint64_t m3 = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(eq3), 4)), 0);
+            return i + 48 + (int64_t)(kmCttzU64(m3) >> 2);
+        }
+    }
+    for (; i + 16 <= bytes; i += 16) {
+        uint8x16_t eq = vceqq_u8(vld1q_u8(p + i), vneedle);
+        uint8x8_t nibbles = vshrn_n_u16(vreinterpretq_u16_u8(eq), 4);
+        uint64_t mask = vget_lane_u64(vreinterpret_u64_u8(nibbles), 0);
+        if (mask != 0ULL) {
+            return i + (int64_t)(kmCttzU64(mask) >> 2);
+        }
+    }
+    for (; i < bytes; i++) {
+        if (p[i] == needle) return i;
+    }
+    return -1LL;
+}
+
+KM_ALWAYS_INLINE uint8_t kmNeonIsAscii(int64_t ptr, int64_t bytes) {
+    if (bytes <= 0) return 1u;
+    const uint8_t* p = (const uint8_t*)(uintptr_t)ptr;
+    uint8x16_t acc0 = vdupq_n_u8(0u);
+    uint8x16_t acc1 = vdupq_n_u8(0u);
+    uint8x16_t acc2 = vdupq_n_u8(0u);
+    uint8x16_t acc3 = vdupq_n_u8(0u);
+    int64_t i = 0;
+    for (; i + 64 <= bytes; i += 64) {
+        acc0 = vorrq_u8(acc0, vld1q_u8(p + i));
+        acc1 = vorrq_u8(acc1, vld1q_u8(p + i + 16));
+        acc2 = vorrq_u8(acc2, vld1q_u8(p + i + 32));
+        acc3 = vorrq_u8(acc3, vld1q_u8(p + i + 48));
+    }
+    uint8x16_t acc = vorrq_u8(vorrq_u8(acc0, acc1), vorrq_u8(acc2, acc3));
+    for (; i + 16 <= bytes; i += 16) {
+        acc = vorrq_u8(acc, vld1q_u8(p + i));
+    }
+    if ((vmaxvq_u8(acc) & 0x80u) != 0u) return 0u;
+    uint8_t tail = 0u;
+    for (; i < bytes; i++) {
+        tail |= p[i];
+    }
+    return (tail & 0x80u) == 0u ? 1u : 0u;
+}
+
+KM_ALWAYS_INLINE void kmNeonLoad128Out(int64_t addr, uint64_t* outLo, uint64_t* outHi) {
+    uint64x2_t lanes = vreinterpretq_u64_u8(vld1q_u8((const uint8_t*)(uintptr_t)addr));
+    *outLo = vgetq_lane_u64(lanes, 0);
+    *outHi = vgetq_lane_u64(lanes, 1);
+}
+
+KM_ALWAYS_INLINE void kmNeonStore128(int64_t addr, uint64_t lo, uint64_t hi) {
+    uint64x2_t lanes = vsetq_lane_u64(hi, vdupq_n_u64(lo), 1);
+    vst1q_u8((uint8_t*)(uintptr_t)addr, vreinterpretq_u8_u64(lanes));
+}
+
+KM_ALWAYS_INLINE void kmNeonBitAndOut(uint64_t aLo, uint64_t aHi, uint64_t bLo, uint64_t bHi, uint64_t* outLo, uint64_t* outHi) {
+    uint64x2_t va = vsetq_lane_u64(aHi, vdupq_n_u64(aLo), 1);
+    uint64x2_t vb = vsetq_lane_u64(bHi, vdupq_n_u64(bLo), 1);
+    uint64x2_t vr = vandq_u64(va, vb);
+    *outLo = vgetq_lane_u64(vr, 0);
+    *outHi = vgetq_lane_u64(vr, 1);
+}
+
+KM_ALWAYS_INLINE void kmNeonBitOrOut(uint64_t aLo, uint64_t aHi, uint64_t bLo, uint64_t bHi, uint64_t* outLo, uint64_t* outHi) {
+    uint64x2_t va = vsetq_lane_u64(aHi, vdupq_n_u64(aLo), 1);
+    uint64x2_t vb = vsetq_lane_u64(bHi, vdupq_n_u64(bLo), 1);
+    uint64x2_t vr = vorrq_u64(va, vb);
+    *outLo = vgetq_lane_u64(vr, 0);
+    *outHi = vgetq_lane_u64(vr, 1);
+}
+
+KM_ALWAYS_INLINE void kmNeonBitXorOut(uint64_t aLo, uint64_t aHi, uint64_t bLo, uint64_t bHi, uint64_t* outLo, uint64_t* outHi) {
+    uint64x2_t va = vsetq_lane_u64(aHi, vdupq_n_u64(aLo), 1);
+    uint64x2_t vb = vsetq_lane_u64(bHi, vdupq_n_u64(bLo), 1);
+    uint64x2_t vr = veorq_u64(va, vb);
+    *outLo = vgetq_lane_u64(vr, 0);
+    *outHi = vgetq_lane_u64(vr, 1);
+}
+
+KM_ALWAYS_INLINE void kmNeonBitNotOut(uint64_t aLo, uint64_t aHi, uint64_t* outLo, uint64_t* outHi) {
+    uint64x2_t va = vsetq_lane_u64(aHi, vdupq_n_u64(aLo), 1);
+    uint64x2_t vr = vreinterpretq_u64_u8(vmvnq_u8(vreinterpretq_u8_u64(va)));
+    *outLo = vgetq_lane_u64(vr, 0);
+    *outHi = vgetq_lane_u64(vr, 1);
+}
+
+#elif defined(__x86_64__) || defined(_M_X64)
+
+KM_ALWAYS_INLINE void kmNeonMemcpy(int64_t dst, int64_t src, int64_t bytes) {
+    if (bytes <= 0 || dst == src) return;
+    uint8_t* d = (uint8_t*)(uintptr_t)dst;
+    const uint8_t* s = (const uint8_t*)(uintptr_t)src;
+    int64_t i = 0;
+#if defined(__AVX2__)
+    for (; i + 64 <= bytes; i += 64) {
+        __m256i v0 = _mm256_loadu_si256((const __m256i*)(s + i));
+        __m256i v1 = _mm256_loadu_si256((const __m256i*)(s + i + 32));
+        _mm256_storeu_si256((__m256i*)(d + i), v0);
+        _mm256_storeu_si256((__m256i*)(d + i + 32), v1);
+    }
+    for (; i + 32 <= bytes; i += 32) {
+        _mm256_storeu_si256((__m256i*)(d + i), _mm256_loadu_si256((const __m256i*)(s + i)));
+    }
+#else
+    for (; i + 64 <= bytes; i += 64) {
+        __m128i v0 = _mm_loadu_si128((const __m128i*)(s + i));
+        __m128i v1 = _mm_loadu_si128((const __m128i*)(s + i + 16));
+        __m128i v2 = _mm_loadu_si128((const __m128i*)(s + i + 32));
+        __m128i v3 = _mm_loadu_si128((const __m128i*)(s + i + 48));
+        _mm_storeu_si128((__m128i*)(d + i), v0);
+        _mm_storeu_si128((__m128i*)(d + i + 16), v1);
+        _mm_storeu_si128((__m128i*)(d + i + 32), v2);
+        _mm_storeu_si128((__m128i*)(d + i + 48), v3);
+    }
+#endif
+    for (; i + 16 <= bytes; i += 16) {
+        _mm_storeu_si128((__m128i*)(d + i), _mm_loadu_si128((const __m128i*)(s + i)));
+    }
+    for (; i < bytes; i++) {
+        d[i] = s[i];
+    }
+}
+
+KM_ALWAYS_INLINE void kmNeonMemset(int64_t dst, uint8_t value, int64_t bytes) {
+    if (bytes <= 0) return;
+    uint8_t* d = (uint8_t*)(uintptr_t)dst;
+    int64_t i = 0;
+#if defined(__AVX2__)
+    __m256i v256 = _mm256_set1_epi8((char)value);
+    for (; i + 64 <= bytes; i += 64) {
+        _mm256_storeu_si256((__m256i*)(d + i), v256);
+        _mm256_storeu_si256((__m256i*)(d + i + 32), v256);
+    }
+    for (; i + 32 <= bytes; i += 32) {
+        _mm256_storeu_si256((__m256i*)(d + i), v256);
+    }
+    __m128i v128 = _mm256_castsi256_si128(v256);
+#else
+    __m128i v128 = _mm_set1_epi8((char)value);
+    for (; i + 64 <= bytes; i += 64) {
+        _mm_storeu_si128((__m128i*)(d + i), v128);
+        _mm_storeu_si128((__m128i*)(d + i + 16), v128);
+        _mm_storeu_si128((__m128i*)(d + i + 32), v128);
+        _mm_storeu_si128((__m128i*)(d + i + 48), v128);
+    }
+#endif
+    for (; i + 16 <= bytes; i += 16) {
+        _mm_storeu_si128((__m128i*)(d + i), v128);
+    }
+    for (; i < bytes; i++) {
+        d[i] = value;
+    }
+}
+
+KM_ALWAYS_INLINE int32_t kmNeonMemcmp(int64_t left, int64_t right, int64_t bytes) {
+    if (bytes <= 0 || left == right) return 0;
+    const uint8_t* a = (const uint8_t*)(uintptr_t)left;
+    const uint8_t* b = (const uint8_t*)(uintptr_t)right;
+    int64_t i = 0;
+#if defined(__AVX2__)
+    for (; i + 32 <= bytes; i += 32) {
+        __m256i va = _mm256_loadu_si256((const __m256i*)(a + i));
+        __m256i vb = _mm256_loadu_si256((const __m256i*)(b + i));
+        uint32_t eqMask = (uint32_t)_mm256_movemask_epi8(_mm256_cmpeq_epi8(va, vb));
+        if (eqMask != 0xFFFFFFFFu) {
+            int64_t off = (int64_t)kmCttzU32(~eqMask);
+            return (int32_t)a[i + off] - (int32_t)b[i + off];
+        }
+    }
+#endif
+    for (; i + 16 <= bytes; i += 16) {
+        __m128i va = _mm_loadu_si128((const __m128i*)(a + i));
+        __m128i vb = _mm_loadu_si128((const __m128i*)(b + i));
+        uint32_t eqMask = (uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi8(va, vb));
+        if (eqMask != 0xFFFFu) {
+            int64_t off = (int64_t)kmCttzU32((~eqMask) & 0xFFFFu);
+            return (int32_t)a[i + off] - (int32_t)b[i + off];
+        }
+    }
+    for (; i < bytes; i++) {
+        if (a[i] != b[i]) {
+            return (int32_t)a[i] - (int32_t)b[i];
+        }
+    }
+    return 0;
+}
+
+KM_ALWAYS_INLINE int64_t kmNeonMemchr(int64_t ptr, uint8_t needle, int64_t bytes) {
+    if (bytes <= 0) return -1LL;
+    const uint8_t* p = (const uint8_t*)(uintptr_t)ptr;
+    int64_t i = 0;
+#if defined(__AVX2__)
+    __m256i vneedle256 = _mm256_set1_epi8((char)needle);
+    for (; i + 32 <= bytes; i += 32) {
+        __m256i v = _mm256_loadu_si256((const __m256i*)(p + i));
+        uint32_t mask = (uint32_t)_mm256_movemask_epi8(_mm256_cmpeq_epi8(v, vneedle256));
+        if (mask != 0u) {
+            return i + (int64_t)kmCttzU32(mask);
+        }
+    }
+#endif
+    __m128i vneedle128 = _mm_set1_epi8((char)needle);
+    for (; i + 16 <= bytes; i += 16) {
+        __m128i v = _mm_loadu_si128((const __m128i*)(p + i));
+        uint32_t mask = (uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi8(v, vneedle128));
+        if (mask != 0u) {
+            return i + (int64_t)kmCttzU32(mask);
+        }
+    }
+    for (; i < bytes; i++) {
+        if (p[i] == needle) return i;
+    }
+    return -1LL;
+}
+
+KM_ALWAYS_INLINE uint8_t kmNeonIsAscii(int64_t ptr, int64_t bytes) {
+    if (bytes <= 0) return 1u;
+    const uint8_t* p = (const uint8_t*)(uintptr_t)ptr;
+    int64_t i = 0;
+#if defined(__AVX2__)
+    __m256i a0 = _mm256_setzero_si256();
+    __m256i a1 = _mm256_setzero_si256();
+    __m256i a2 = _mm256_setzero_si256();
+    __m256i a3 = _mm256_setzero_si256();
+    for (; i + 128 <= bytes; i += 128) {
+        a0 = _mm256_or_si256(a0, _mm256_loadu_si256((const __m256i*)(p + i)));
+        a1 = _mm256_or_si256(a1, _mm256_loadu_si256((const __m256i*)(p + i + 32)));
+        a2 = _mm256_or_si256(a2, _mm256_loadu_si256((const __m256i*)(p + i + 64)));
+        a3 = _mm256_or_si256(a3, _mm256_loadu_si256((const __m256i*)(p + i + 96)));
+    }
+    __m256i acc256 = _mm256_or_si256(_mm256_or_si256(a0, a1), _mm256_or_si256(a2, a3));
+    for (; i + 32 <= bytes; i += 32) {
+        acc256 = _mm256_or_si256(acc256, _mm256_loadu_si256((const __m256i*)(p + i)));
+    }
+    if (_mm256_movemask_epi8(acc256) != 0) return 0u;
+    __m128i acc128 = _mm_setzero_si128();
+#else
+    __m128i s0 = _mm_setzero_si128();
+    __m128i s1 = _mm_setzero_si128();
+    __m128i s2 = _mm_setzero_si128();
+    __m128i s3 = _mm_setzero_si128();
+    for (; i + 64 <= bytes; i += 64) {
+        s0 = _mm_or_si128(s0, _mm_loadu_si128((const __m128i*)(p + i)));
+        s1 = _mm_or_si128(s1, _mm_loadu_si128((const __m128i*)(p + i + 16)));
+        s2 = _mm_or_si128(s2, _mm_loadu_si128((const __m128i*)(p + i + 32)));
+        s3 = _mm_or_si128(s3, _mm_loadu_si128((const __m128i*)(p + i + 48)));
+    }
+    __m128i acc128 = _mm_or_si128(_mm_or_si128(s0, s1), _mm_or_si128(s2, s3));
+#endif
+    for (; i + 16 <= bytes; i += 16) {
+        acc128 = _mm_or_si128(acc128, _mm_loadu_si128((const __m128i*)(p + i)));
+    }
+    if (_mm_movemask_epi8(acc128) != 0) return 0u;
+    uint8_t tail = 0u;
+    for (; i < bytes; i++) {
+        tail |= p[i];
+    }
+    return (tail & 0x80u) == 0u ? 1u : 0u;
+}
+
+KM_ALWAYS_INLINE void kmNeonLoad128Out(int64_t addr, uint64_t* outLo, uint64_t* outHi) {
+    __m128i v = _mm_loadu_si128((const __m128i*)(uintptr_t)addr);
+    *outLo = (uint64_t)_mm_cvtsi128_si64(v);
+    *outHi = (uint64_t)_mm_cvtsi128_si64(_mm_srli_si128(v, 8));
+}
+
+KM_ALWAYS_INLINE void kmNeonStore128(int64_t addr, uint64_t lo, uint64_t hi) {
+    __m128i v = _mm_set_epi64x((long long)hi, (long long)lo);
+    _mm_storeu_si128((__m128i*)(uintptr_t)addr, v);
+}
+
+KM_ALWAYS_INLINE void kmNeonBitAndOut(uint64_t aLo, uint64_t aHi, uint64_t bLo, uint64_t bHi, uint64_t* outLo, uint64_t* outHi) {
+    __m128i va = _mm_set_epi64x((long long)aHi, (long long)aLo);
+    __m128i vb = _mm_set_epi64x((long long)bHi, (long long)bLo);
+    __m128i vr = _mm_and_si128(va, vb);
+    *outLo = (uint64_t)_mm_cvtsi128_si64(vr);
+    *outHi = (uint64_t)_mm_cvtsi128_si64(_mm_srli_si128(vr, 8));
+}
+
+KM_ALWAYS_INLINE void kmNeonBitOrOut(uint64_t aLo, uint64_t aHi, uint64_t bLo, uint64_t bHi, uint64_t* outLo, uint64_t* outHi) {
+    __m128i va = _mm_set_epi64x((long long)aHi, (long long)aLo);
+    __m128i vb = _mm_set_epi64x((long long)bHi, (long long)bLo);
+    __m128i vr = _mm_or_si128(va, vb);
+    *outLo = (uint64_t)_mm_cvtsi128_si64(vr);
+    *outHi = (uint64_t)_mm_cvtsi128_si64(_mm_srli_si128(vr, 8));
+}
+
+KM_ALWAYS_INLINE void kmNeonBitXorOut(uint64_t aLo, uint64_t aHi, uint64_t bLo, uint64_t bHi, uint64_t* outLo, uint64_t* outHi) {
+    __m128i va = _mm_set_epi64x((long long)aHi, (long long)aLo);
+    __m128i vb = _mm_set_epi64x((long long)bHi, (long long)bLo);
+    __m128i vr = _mm_xor_si128(va, vb);
+    *outLo = (uint64_t)_mm_cvtsi128_si64(vr);
+    *outHi = (uint64_t)_mm_cvtsi128_si64(_mm_srli_si128(vr, 8));
+}
+
+KM_ALWAYS_INLINE void kmNeonBitNotOut(uint64_t aLo, uint64_t aHi, uint64_t* outLo, uint64_t* outHi) {
+    __m128i va = _mm_set_epi64x((long long)aHi, (long long)aLo);
+    __m128i vr = _mm_xor_si128(va, _mm_set1_epi32(-1));
+    *outLo = (uint64_t)_mm_cvtsi128_si64(vr);
+    *outHi = (uint64_t)_mm_cvtsi128_si64(_mm_srli_si128(vr, 8));
+}
+
+#else
+
+KM_ALWAYS_INLINE void kmNeonMemcpy(int64_t dst, int64_t src, int64_t bytes) {
+    if (bytes <= 0 || dst == src) return;
+    memcpy((void*)(uintptr_t)dst, (const void*)(uintptr_t)src, (size_t)bytes);
+}
+
+KM_ALWAYS_INLINE void kmNeonMemset(int64_t dst, uint8_t value, int64_t bytes) {
+    if (bytes <= 0) return;
+    memset((void*)(uintptr_t)dst, (int)value, (size_t)bytes);
+}
+
+KM_ALWAYS_INLINE int32_t kmNeonMemcmp(int64_t left, int64_t right, int64_t bytes) {
+    if (bytes <= 0 || left == right) return 0;
+    return (int32_t)memcmp((const void*)(uintptr_t)left, (const void*)(uintptr_t)right, (size_t)bytes);
+}
+
+KM_ALWAYS_INLINE int64_t kmNeonMemchr(int64_t ptr, uint8_t needle, int64_t bytes) {
+    if (bytes <= 0) return -1LL;
+    const uint8_t* p = (const uint8_t*)(uintptr_t)ptr;
+    const void* hit = memchr(p, (int)needle, (size_t)bytes);
+    if (hit == NULL) return -1LL;
+    return (int64_t)((const uint8_t*)hit - p);
+}
+
+KM_ALWAYS_INLINE uint8_t kmNeonIsAscii(int64_t ptr, int64_t bytes) {
+    if (bytes <= 0) return 1u;
+    const uint8_t* p = (const uint8_t*)(uintptr_t)ptr;
+    uint8_t acc = 0u;
+    for (int64_t i = 0; i < bytes; i++) acc |= p[i];
+    return (acc & 0x80u) == 0u ? 1u : 0u;
+}
+
+KM_ALWAYS_INLINE void kmNeonLoad128Out(int64_t addr, uint64_t* outLo, uint64_t* outHi) {
+    *outLo = kmLoadU64(addr);
+    *outHi = kmLoadU64(addr + 8);
+}
+
+KM_ALWAYS_INLINE void kmNeonStore128(int64_t addr, uint64_t lo, uint64_t hi) {
+    kmStoreU64(addr, lo);
+    kmStoreU64(addr + 8, hi);
+}
+
+KM_ALWAYS_INLINE void kmNeonBitAndOut(uint64_t aLo, uint64_t aHi, uint64_t bLo, uint64_t bHi, uint64_t* outLo, uint64_t* outHi) {
+    *outLo = aLo & bLo;
+    *outHi = aHi & bHi;
+}
+
+KM_ALWAYS_INLINE void kmNeonBitOrOut(uint64_t aLo, uint64_t aHi, uint64_t bLo, uint64_t bHi, uint64_t* outLo, uint64_t* outHi) {
+    *outLo = aLo | bLo;
+    *outHi = aHi | bHi;
+}
+
+KM_ALWAYS_INLINE void kmNeonBitXorOut(uint64_t aLo, uint64_t aHi, uint64_t bLo, uint64_t bHi, uint64_t* outLo, uint64_t* outHi) {
+    *outLo = aLo ^ bLo;
+    *outHi = aHi ^ bHi;
+}
+
+KM_ALWAYS_INLINE void kmNeonBitNotOut(uint64_t aLo, uint64_t aHi, uint64_t* outLo, uint64_t* outHi) {
+    *outLo = ~aLo;
+    *outHi = ~aHi;
+}
+
+#endif
 
 #endif /* KM_CORE_INTRINSICS_INLINE_H */
