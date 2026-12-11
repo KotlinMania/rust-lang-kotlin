@@ -69,14 +69,14 @@ public fun <Item, I : Iterator<I, Item>> (TakeWhile<I, (Item) -> Boolean>).sizeH
     }
 
 public fun <Item, Residual, I : Iterator<I, Item>, Acc, R> (TakeWhile<I, (Item) -> Boolean>).tryFold(init: Acc, fold: (Acc, Item) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, Acc, Residual> {
-    fun <Residual, T, Acc, R : Try<R, Acc, Residual>> check(flag: RustMutableReference<Boolean>, p: (T) -> Boolean, fold1: (Acc, T) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> {
+    fun <Residual, T, Acc, R : Try<R, Acc, Residual>> check(flag: RustMutableReference<Boolean>, p: (T) -> Boolean, fold1: (Acc, T) -> R, innerBranchRFn: (R) -> ControlFlow<Residual, Acc>, innerFromOutputRFn: (Acc) -> R, innerFromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> {
         val flag1 = flag
         return { acc, x ->
             if (p(x)) {
-                ControlFlow.fromTry(fold1(acc, x), branchRFn, fromResidualRFn)
+                ControlFlow.fromTry(fold1(acc, x), innerBranchRFn, innerFromResidualRFn)
             } else {
                 (flag1).write(true)
-                ControlFlow.Break(fromOutputRFn(acc))
+                ControlFlow.Break(innerFromOutputRFn(acc))
             }
         }
     }

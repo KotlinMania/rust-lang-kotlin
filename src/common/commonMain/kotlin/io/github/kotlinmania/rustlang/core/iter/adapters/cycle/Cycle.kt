@@ -2,7 +2,6 @@
 package io.github.kotlinmania.rustlang.core.iter.adapters.cycle
 
 import io.github.kotlinmania.rustlang.core.clone.Clone
-import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero

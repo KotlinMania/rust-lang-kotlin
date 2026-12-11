@@ -7,11 +7,9 @@ import io.github.kotlinmania.rustlang.alloc.io.buffered.linewritershim.LineWrite
 import io.github.kotlinmania.rustlang.core.fmt.Arguments
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.writeFmt
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
 import io.github.kotlinmania.rustlang.core.io.write.Write
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.getMut
 
 /**
  * Wraps a writer and buffers output to it, flushing whenever a newline

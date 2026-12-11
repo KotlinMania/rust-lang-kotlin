@@ -110,7 +110,7 @@ public fun <Item, I> Take<I>.sizeHint(): Pair<Int, Int?> where I : Iterator<I, I
 }
 
 public fun <Item, Residual, I, Acc, R> Take<I>.tryFold(init: Acc, fold: (Acc, Item) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : Iterator<I, Item>, R : Try<R, Acc, Residual> {
-    fun <Residual, T, Acc, R : Try<R, Acc, Residual>> check(n: RustMutableReference<Int>, fold1: (Acc, T) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> {
+    fun <Residual, T, Acc, R : Try<R, Acc, Residual>> check(n: RustMutableReference<Int>, fold1: (Acc, T) -> R, innerBranchRFn: (R) -> ControlFlow<Residual, Acc>, innerFromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> {
         val n1 = n
         return { acc, x ->
             (n1).let { targetPlace ->
@@ -122,7 +122,7 @@ public fun <Item, Residual, I, Acc, R> Take<I>.tryFold(init: Acc, fold: (Acc, It
             if ((n1).read() == 0) {
                 ControlFlow.Break(r)
             } else {
-                ControlFlow.fromTry(r, branchRFn, fromResidualRFn)
+                ControlFlow.fromTry(r, innerBranchRFn, innerFromResidualRFn)
             }
         }
     }

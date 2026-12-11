@@ -13,7 +13,6 @@ import io.github.kotlinmania.rustlang.core.mem.drop
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.nonzero.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.saturatingSub
@@ -281,7 +280,7 @@ public fun <Item, I> Skip<I>.nthBack(n: Int): Item? where I : DoubleEndedIterato
 }
 
 public fun <Item, Residual, I, Acc, R> Skip<I>.tryRfold(init: Acc, fold: (Acc, Item) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item>, R : Try<R, Acc, Residual> {
-    fun <Residual, T, Acc, R : Try<R, Acc, Residual>> check(n: Int, fold1: (Acc, T) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> {
+    fun <Residual, T, Acc, R : Try<R, Acc, Residual>> check(n: Int, fold1: (Acc, T) -> R, innerBranchRFn: (R) -> ControlFlow<Residual, Acc>, innerFromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> {
         var n1 = n
         return { acc, x ->
             n1 -= 1
@@ -289,7 +288,7 @@ public fun <Item, Residual, I, Acc, R> Skip<I>.tryRfold(init: Acc, fold: (Acc, I
             if (n1 == 0) {
                 ControlFlow.Break(r)
             } else {
-                ControlFlow.fromTry(r, branchRFn, fromResidualRFn)
+                ControlFlow.fromTry(r, innerBranchRFn, innerFromResidualRFn)
             }
         }
     }

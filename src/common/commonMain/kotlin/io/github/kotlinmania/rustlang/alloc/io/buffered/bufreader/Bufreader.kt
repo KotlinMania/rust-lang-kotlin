@@ -31,7 +31,6 @@ import io.github.kotlinmania.rustlang.core.mem.drop
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.len
 
@@ -359,7 +358,7 @@ public fun <R : Read<R>> BufReader<R>.peek(n: Int): io.github.kotlinmania.rustla
 public fun <R : Seek> BufReader<R>.seekRelative(offset: Long): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
     val pos = this.buf.pos().toULong()
     if (offset < 0L) {
-        when (val matchVal = pos.checkedSub((-offset).toULong())) {
+        when (pos.checkedSub((-offset).toULong())) {
             null -> {}
             else -> {
                 this.buf.unconsume((-offset).toInt())
@@ -417,6 +416,7 @@ public fun <R : Read<R>> BufReader<R>.read(buf: MutableList<UByte>): io.github.k
                 (
                     (
                         object {
+                            @Suppress("VarCouldBeVal")
                             var borrowedSlice: List<UByte>
                                 get() = rem
                                 set(newSlice) {
@@ -453,6 +453,7 @@ public fun <R : Read<R>> BufReader<R>.readBuf(cursor: BorrowedCursor<UByte>): io
             (
                 (
                     object {
+                        @Suppress("VarCouldBeVal")
                         var borrowedSlice: List<UByte>
                             get() = rem
                             set(newSlice) {
@@ -514,6 +515,7 @@ public fun <R : Read<R>> BufReader<R>.readVectored(bufs: MutableList<IoSliceMut>
                 (
                     (
                         object {
+                            @Suppress("VarCouldBeVal")
                             var borrowedSlice: List<UByte>
                                 get() = rem
                                 set(newSlice) {

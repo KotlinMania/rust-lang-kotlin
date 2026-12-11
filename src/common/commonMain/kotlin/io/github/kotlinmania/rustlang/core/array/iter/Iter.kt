@@ -17,9 +17,7 @@ import io.github.kotlinmania.rustlang.core.array.iter.iterinner.sizeHint
 import io.github.kotlinmania.rustlang.core.array.iter.iterinner.tryFold
 import io.github.kotlinmania.rustlang.core.array.iter.iterinner.tryRfold
 import io.github.kotlinmania.rustlang.core.default.Default
-import io.github.kotlinmania.rustlang.core.default.default
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
@@ -37,13 +35,9 @@ import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ops.indexrange.IndexRange
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.ptr.read
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.asPtr
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 // Defines the `IntoIter` owned iterator for arrays.
 

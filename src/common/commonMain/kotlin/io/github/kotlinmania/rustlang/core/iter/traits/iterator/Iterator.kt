@@ -70,13 +70,7 @@ import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Break
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Continue
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Residual
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.read
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.asMutPtr
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 /**
  * Helper trait to specialize `advanceBy` via `tryFold` for `Sized` iterators.
@@ -2426,16 +2420,16 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     public fun <Residual, TryType, R> tryFind(f: (Item) -> R, fromOutputTryTypeFn: (Item?) -> TryType, fromResidualTryTypeFn: (Residual) -> TryType): TryType where R : Try<R, Boolean, Residual>, TryType : Try<TryType, Item?, Residual> {
-        fun <TryType, I, V, R> check(f1: (I) -> V, fromOutputTryTypeFn: (I?) -> TryType, fromResidualTryTypeFn: (R) -> TryType): (Unit, I) -> ControlFlow<TryType, Unit> where V : Try<V, Boolean, R>, TryType : Try<TryType, I?, R> =
+        fun <TryType, I, V, R> check(f1: (I) -> V, innerFromOutputTryTypeFn: (I?) -> TryType, innerFromResidualTryTypeFn: (R) -> TryType): (Unit, I) -> ControlFlow<TryType, Unit> where V : Try<V, Boolean, R>, TryType : Try<TryType, I?, R> =
             { _, x ->
                 run {
                     val matchVal = f1(x).branch()
                     when {
                         matchVal is ControlFlow.Continue && matchVal.cfContinueValue() == false -> ControlFlow.Continue(Unit)
-                        matchVal is ControlFlow.Continue && matchVal.cfContinueValue() == true -> ControlFlow.Break(fromOutputTryTypeFn(x))
+                        matchVal is ControlFlow.Continue && matchVal.cfContinueValue() == true -> ControlFlow.Break(innerFromOutputTryTypeFn(x))
                         else -> {
                             val r = matchVal.cfBreakValue()
-                            ControlFlow.Break(fromResidualTryTypeFn(r))
+                            ControlFlow.Break(innerFromResidualTryTypeFn(r))
                         }
                     }
                 }
@@ -3183,7 +3177,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
                 true
             }
         }
-        var last =
+        val last =
             when (val matchVal = this.next()) {
                 null -> {
                     return true

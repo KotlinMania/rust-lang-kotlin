@@ -2,7 +2,6 @@
 package io.github.kotlinmania.rustlang.core.iter.adapters.intersperse
 
 import io.github.kotlinmania.rustlang.core.clone.Clone
-import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
