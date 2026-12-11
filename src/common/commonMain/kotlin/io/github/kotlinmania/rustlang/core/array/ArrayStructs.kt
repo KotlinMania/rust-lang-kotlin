@@ -1,6 +1,7 @@
 package io.github.kotlinmania.rustlang.core.array
 
 import io.github.kotlinmania.rustlang.core.convert.From
+import io.github.kotlinmania.rustlang.core.convert.Infallible
 import io.github.kotlinmania.rustlang.core.error.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -18,7 +19,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
 public open class TryFromSliceError(
     public var value: Unit,
 ) : Error,
-    From<Nothing, TryFromSliceError> {
+    From<Infallible, TryFromSliceError> {
     public var field0: Unit
         get() = value
         set(v) {
@@ -33,7 +34,7 @@ public open class TryFromSliceError(
             Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
         }
 
-    public override fun from(value: Nothing): TryFromSliceError = Companion.from(value)
+    public override fun from(value: Infallible): TryFromSliceError = Companion.from(value)
 
     public companion object {
         public fun typeLayout(): TypeLayout<TryFromSliceError> =
@@ -56,7 +57,7 @@ public open class TryFromSliceError(
                 }
             }
 
-        public fun from(x: Nothing): TryFromSliceError {
+        public fun from(x: Infallible): TryFromSliceError {
             error("unreachable")
         }
     }
