@@ -1,75 +1,75 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.intrinsics
 
-public actual fun kmLoadU8(addr: Long): UByte = KmLinearMemoryArena.loadU8(addr)
-public actual fun kmLoadU16(addr: Long): UShort = KmLinearMemoryArena.loadU16(addr)
-public actual fun kmLoadU32(addr: Long): UInt = KmLinearMemoryArena.loadU32(addr)
-public actual fun kmLoadU64(addr: Long): ULong = KmLinearMemoryArena.loadU64(addr)
-public actual fun kmLoadF32(addr: Long): Float = KmLinearMemoryArena.loadF32(addr)
-public actual fun kmLoadF64(addr: Long): Double = KmLinearMemoryArena.loadF64(addr)
+public actual fun kmLoadU8(addr: Long): UByte = KmWasmWasiLinearMemory.loadU8(addr)
+public actual fun kmLoadU16(addr: Long): UShort = KmWasmWasiLinearMemory.loadU16(addr)
+public actual fun kmLoadU32(addr: Long): UInt = KmWasmWasiLinearMemory.loadU32(addr)
+public actual fun kmLoadU64(addr: Long): ULong = KmWasmWasiLinearMemory.loadU64(addr)
+public actual fun kmLoadF32(addr: Long): Float = KmWasmWasiLinearMemory.loadF32(addr)
+public actual fun kmLoadF64(addr: Long): Double = KmWasmWasiLinearMemory.loadF64(addr)
 
-public actual fun kmStoreU8(addr: Long, value: UByte): Unit = KmLinearMemoryArena.storeU8(addr, value)
-public actual fun kmStoreU16(addr: Long, value: UShort): Unit = KmLinearMemoryArena.storeU16(addr, value)
-public actual fun kmStoreU32(addr: Long, value: UInt): Unit = KmLinearMemoryArena.storeU32(addr, value)
-public actual fun kmStoreU64(addr: Long, value: ULong): Unit = KmLinearMemoryArena.storeU64(addr, value)
-public actual fun kmStoreF32(addr: Long, value: Float): Unit = KmLinearMemoryArena.storeF32(addr, value)
-public actual fun kmStoreF64(addr: Long, value: Double): Unit = KmLinearMemoryArena.storeF64(addr, value)
+public actual fun kmStoreU8(addr: Long, value: UByte): Unit = KmWasmWasiLinearMemory.storeU8(addr, value)
+public actual fun kmStoreU16(addr: Long, value: UShort): Unit = KmWasmWasiLinearMemory.storeU16(addr, value)
+public actual fun kmStoreU32(addr: Long, value: UInt): Unit = KmWasmWasiLinearMemory.storeU32(addr, value)
+public actual fun kmStoreU64(addr: Long, value: ULong): Unit = KmWasmWasiLinearMemory.storeU64(addr, value)
+public actual fun kmStoreF32(addr: Long, value: Float): Unit = KmWasmWasiLinearMemory.storeF32(addr, value)
+public actual fun kmStoreF64(addr: Long, value: Double): Unit = KmWasmWasiLinearMemory.storeF64(addr, value)
 
-public actual fun kmVolatileLoadU8(addr: Long): UByte = KmLinearMemoryArena.loadU8(addr)
-public actual fun kmVolatileLoadU16(addr: Long): UShort = KmLinearMemoryArena.loadU16(addr)
-public actual fun kmVolatileLoadU32(addr: Long): UInt = KmLinearMemoryArena.loadU32(addr)
-public actual fun kmVolatileLoadU64(addr: Long): ULong = KmLinearMemoryArena.loadU64(addr)
+public actual fun kmVolatileLoadU8(addr: Long): UByte = KmWasmWasiLinearMemory.loadU8(addr)
+public actual fun kmVolatileLoadU16(addr: Long): UShort = KmWasmWasiLinearMemory.loadU16(addr)
+public actual fun kmVolatileLoadU32(addr: Long): UInt = KmWasmWasiLinearMemory.loadU32(addr)
+public actual fun kmVolatileLoadU64(addr: Long): ULong = KmWasmWasiLinearMemory.loadU64(addr)
 
-public actual fun kmVolatileStoreU8(addr: Long, value: UByte): Unit = KmLinearMemoryArena.storeU8(addr, value)
-public actual fun kmVolatileStoreU16(addr: Long, value: UShort): Unit = KmLinearMemoryArena.storeU16(addr, value)
-public actual fun kmVolatileStoreU32(addr: Long, value: UInt): Unit = KmLinearMemoryArena.storeU32(addr, value)
-public actual fun kmVolatileStoreU64(addr: Long, value: ULong): Unit = KmLinearMemoryArena.storeU64(addr, value)
+public actual fun kmVolatileStoreU8(addr: Long, value: UByte): Unit = KmWasmWasiLinearMemory.storeU8(addr, value)
+public actual fun kmVolatileStoreU16(addr: Long, value: UShort): Unit = KmWasmWasiLinearMemory.storeU16(addr, value)
+public actual fun kmVolatileStoreU32(addr: Long, value: UInt): Unit = KmWasmWasiLinearMemory.storeU32(addr, value)
+public actual fun kmVolatileStoreU64(addr: Long, value: ULong): Unit = KmWasmWasiLinearMemory.storeU64(addr, value)
 
 public actual fun kmCopyNonoverlapping(dst: Long, src: Long, bytes: Long): Unit =
-    KmLinearMemoryArena.copyNonoverlapping(dst, src, bytes)
+    KmWasmWasiLinearMemory.copyNonoverlapping(dst, src, bytes)
 public actual fun kmCopy(dst: Long, src: Long, bytes: Long): Unit =
-    KmLinearMemoryArena.copy(dst, src, bytes)
+    KmWasmWasiLinearMemory.copy(dst, src, bytes)
 public actual fun kmWriteBytes(dst: Long, value: UByte, bytes: Long): Unit =
-    KmLinearMemoryArena.writeBytes(dst, value, bytes)
+    KmWasmWasiLinearMemory.writeBytes(dst, value, bytes)
 public actual fun kmCompareBytes(left: Long, right: Long, bytes: Long): Int =
-    KmLinearMemoryArena.compareBytes(left, right, bytes)
+    KmWasmWasiLinearMemory.compareBytes(left, right, bytes)
 
-public actual fun kmAlloc(size: Long, align: Long): Long = KmLinearMemoryArena.alloc(size, align)
-public actual fun kmAllocZeroed(size: Long, align: Long): Long = KmLinearMemoryArena.allocZeroed(size, align)
+public actual fun kmAlloc(size: Long, align: Long): Long = KmWasmWasiLinearMemory.alloc(size, align)
+public actual fun kmAllocZeroed(size: Long, align: Long): Long = KmWasmWasiLinearMemory.allocZeroed(size, align)
 public actual fun kmRealloc(ptr: Long, oldSize: Long, align: Long, newSize: Long): Long =
-    KmLinearMemoryArena.realloc(ptr, oldSize, align, newSize)
-public actual fun kmDealloc(ptr: Long, size: Long, align: Long): Unit = KmLinearMemoryArena.dealloc(ptr, size, align)
+    KmWasmWasiLinearMemory.realloc(ptr, oldSize, align, newSize)
+public actual fun kmDealloc(ptr: Long, size: Long, align: Long): Unit = KmWasmWasiLinearMemory.dealloc(ptr, size, align)
 
 public actual fun kmAtomicFence(ord: Int) {}
 public actual fun kmAtomicSignalFence(ord: Int) {}
-public actual fun kmAtomicLoadU8(addr: Long, ord: Int): UByte = KmLinearMemoryArena.loadU8(addr)
-public actual fun kmAtomicLoadU16(addr: Long, ord: Int): UShort = KmLinearMemoryArena.loadU16(addr)
-public actual fun kmAtomicLoadU32(addr: Long, ord: Int): UInt = KmLinearMemoryArena.loadU32(addr)
-public actual fun kmAtomicLoadU64(addr: Long, ord: Int): ULong = KmLinearMemoryArena.loadU64(addr)
-public actual fun kmAtomicStoreU8(addr: Long, value: UByte, ord: Int): Unit = KmLinearMemoryArena.storeU8(addr, value)
-public actual fun kmAtomicStoreU16(addr: Long, value: UShort, ord: Int): Unit = KmLinearMemoryArena.storeU16(addr, value)
-public actual fun kmAtomicStoreU32(addr: Long, value: UInt, ord: Int): Unit = KmLinearMemoryArena.storeU32(addr, value)
-public actual fun kmAtomicStoreU64(addr: Long, value: ULong, ord: Int): Unit = KmLinearMemoryArena.storeU64(addr, value)
-public actual fun kmAtomicXchgU8(addr: Long, value: UByte, ord: Int): UByte = KmLinearMemoryArena.atomicXchgU8(addr, value)
-public actual fun kmAtomicXchgU16(addr: Long, value: UShort, ord: Int): UShort = KmLinearMemoryArena.atomicXchgU16(addr, value)
-public actual fun kmAtomicXchgU32(addr: Long, value: UInt, ord: Int): UInt = KmLinearMemoryArena.atomicXchgU32(addr, value)
-public actual fun kmAtomicXchgU64(addr: Long, value: ULong, ord: Int): ULong = KmLinearMemoryArena.atomicXchgU64(addr, value)
+public actual fun kmAtomicLoadU8(addr: Long, ord: Int): UByte = KmWasmWasiLinearMemory.loadU8(addr)
+public actual fun kmAtomicLoadU16(addr: Long, ord: Int): UShort = KmWasmWasiLinearMemory.loadU16(addr)
+public actual fun kmAtomicLoadU32(addr: Long, ord: Int): UInt = KmWasmWasiLinearMemory.loadU32(addr)
+public actual fun kmAtomicLoadU64(addr: Long, ord: Int): ULong = KmWasmWasiLinearMemory.loadU64(addr)
+public actual fun kmAtomicStoreU8(addr: Long, value: UByte, ord: Int): Unit = KmWasmWasiLinearMemory.storeU8(addr, value)
+public actual fun kmAtomicStoreU16(addr: Long, value: UShort, ord: Int): Unit = KmWasmWasiLinearMemory.storeU16(addr, value)
+public actual fun kmAtomicStoreU32(addr: Long, value: UInt, ord: Int): Unit = KmWasmWasiLinearMemory.storeU32(addr, value)
+public actual fun kmAtomicStoreU64(addr: Long, value: ULong, ord: Int): Unit = KmWasmWasiLinearMemory.storeU64(addr, value)
+public actual fun kmAtomicXchgU8(addr: Long, value: UByte, ord: Int): UByte = KmWasmWasiLinearMemory.atomicXchgU8(addr, value)
+public actual fun kmAtomicXchgU16(addr: Long, value: UShort, ord: Int): UShort = KmWasmWasiLinearMemory.atomicXchgU16(addr, value)
+public actual fun kmAtomicXchgU32(addr: Long, value: UInt, ord: Int): UInt = KmWasmWasiLinearMemory.atomicXchgU32(addr, value)
+public actual fun kmAtomicXchgU64(addr: Long, value: ULong, ord: Int): ULong = KmWasmWasiLinearMemory.atomicXchgU64(addr, value)
 public actual fun kmAtomicCxchgU8(addr: Long, expected: UByte, desired: UByte, succ: Int, fail: Int): AtomicCxchgU8Outcome =
-    KmLinearMemoryArena.atomicCxchgU8(addr, expected, desired)
+    KmWasmWasiLinearMemory.atomicCxchgU8(addr, expected, desired)
 public actual fun kmAtomicCxchgU16(addr: Long, expected: UShort, desired: UShort, succ: Int, fail: Int): AtomicCxchgU16Outcome =
-    KmLinearMemoryArena.atomicCxchgU16(addr, expected, desired)
+    KmWasmWasiLinearMemory.atomicCxchgU16(addr, expected, desired)
 public actual fun kmAtomicCxchgU32(addr: Long, expected: UInt, desired: UInt, succ: Int, fail: Int): AtomicCxchgU32Outcome =
-    KmLinearMemoryArena.atomicCxchgU32(addr, expected, desired)
+    KmWasmWasiLinearMemory.atomicCxchgU32(addr, expected, desired)
 public actual fun kmAtomicCxchgU64(addr: Long, expected: ULong, desired: ULong, succ: Int, fail: Int): AtomicCxchgU64Outcome =
-    KmLinearMemoryArena.atomicCxchgU64(addr, expected, desired)
+    KmWasmWasiLinearMemory.atomicCxchgU64(addr, expected, desired)
 public actual fun kmAtomicRmwU8(addr: Long, value: UByte, op: Int, ord: Int): UByte =
-    KmLinearMemoryArena.atomicRmwU8(addr, value, op)
+    KmWasmWasiLinearMemory.atomicRmwU8(addr, value, op)
 public actual fun kmAtomicRmwU16(addr: Long, value: UShort, op: Int, ord: Int): UShort =
-    KmLinearMemoryArena.atomicRmwU16(addr, value, op)
+    KmWasmWasiLinearMemory.atomicRmwU16(addr, value, op)
 public actual fun kmAtomicRmwU32(addr: Long, value: UInt, op: Int, ord: Int): UInt =
-    KmLinearMemoryArena.atomicRmwU32(addr, value, op)
+    KmWasmWasiLinearMemory.atomicRmwU32(addr, value, op)
 public actual fun kmAtomicRmwU64(addr: Long, value: ULong, op: Int, ord: Int): ULong =
-    KmLinearMemoryArena.atomicRmwU64(addr, value, op)
+    KmWasmWasiLinearMemory.atomicRmwU64(addr, value, op)
 
 public actual fun kmCtpopU64(value: ULong): UInt = KmLinearMemoryArena.ctpopU64(value)
 public actual fun kmCtlzU64(value: ULong): UInt = KmLinearMemoryArena.ctlzU64(value)
@@ -94,11 +94,11 @@ public actual fun kmAtomicCxchgU128Pair(
     expHi: ULong,
     desLo: ULong,
     desHi: ULong,
-): AtomicCxchgU128Outcome = KmLinearMemoryArena.atomicCxchgU128Pair(addr, expLo, expHi, desLo, desHi)
+): AtomicCxchgU128Outcome = KmWasmWasiLinearMemory.atomicCxchgU128Pair(addr, expLo, expHi, desLo, desHi)
 public actual fun kmSimdFmaF32x4(dstAddr: Long, aAddr: Long, bAddr: Long, cAddr: Long): Unit =
-    KmLinearMemoryArena.simdFmaF32x4(dstAddr, aAddr, bAddr, cAddr)
+    KmWasmWasiLinearMemory.simdFmaF32x4(dstAddr, aAddr, bAddr, cAddr)
 public actual fun kmSimdDotF32(aAddr: Long, bAddr: Long, len: Long): Float =
-    KmLinearMemoryArena.simdDotF32(aAddr, bAddr, len)
+    KmWasmWasiLinearMemory.simdDotF32(aAddr, bAddr, len)
 
 public actual fun kmCtpopU8(value: UByte): UInt = KmLinearMemoryArena.ctpopU8(value)
 public actual fun kmCtpopU16(value: UShort): UInt = KmLinearMemoryArena.ctpopU16(value)
@@ -229,19 +229,19 @@ public actual fun kmFloatToU128Unchecked(v: Float): U128ValueOutcome = KmLinearM
 public actual fun kmDoubleToU128Unchecked(v: Double): U128ValueOutcome = KmLinearMemoryArena.doubleToU128Unchecked(v)
 
 public actual fun kmNeonMemcpy(dst: Long, src: Long, bytes: Long): Unit =
-    KmLinearMemoryArena.neonMemcpy(dst, src, bytes)
+    KmWasmWasiLinearMemory.copyNonoverlapping(dst, src, bytes)
 public actual fun kmNeonMemset(dst: Long, value: UByte, bytes: Long): Unit =
-    KmLinearMemoryArena.neonMemset(dst, value, bytes)
+    KmWasmWasiLinearMemory.writeBytes(dst, value, bytes)
 public actual fun kmNeonMemcmp(left: Long, right: Long, bytes: Long): Int =
-    KmLinearMemoryArena.neonMemcmp(left, right, bytes)
+    KmWasmWasiLinearMemory.compareBytes(left, right, bytes)
 public actual fun kmNeonMemchr(ptr: Long, needle: UByte, bytes: Long): Long =
-    KmLinearMemoryArena.neonMemchr(ptr, needle, bytes)
+    KmWasmWasiLinearMemory.neonMemchr(ptr, needle, bytes)
 public actual fun kmNeonIsAscii(ptr: Long, bytes: Long): Boolean =
-    KmLinearMemoryArena.neonIsAscii(ptr, bytes)
+    KmWasmWasiLinearMemory.neonIsAscii(ptr, bytes)
 public actual fun kmNeonLoad128(addr: Long): KmVec128 =
-    KmLinearMemoryArena.neonLoad128(addr)
+    KmWasmWasiLinearMemory.neonLoad128(addr)
 public actual fun kmNeonStore128(addr: Long, lo: ULong, hi: ULong): Unit =
-    KmLinearMemoryArena.neonStore128(addr, lo, hi)
+    KmWasmWasiLinearMemory.neonStore128(addr, lo, hi)
 public actual fun kmNeonBitAnd(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
     KmLinearMemoryArena.neonBitAnd(aLo, aHi, bLo, bHi)
 public actual fun kmNeonBitOr(aLo: ULong, aHi: ULong, bLo: ULong, bHi: ULong): KmVec128 =
