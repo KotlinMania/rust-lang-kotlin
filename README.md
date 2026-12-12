@@ -26,7 +26,7 @@ JVM-only or third-party Java dependencies in common code.
 
 ## Status
 
-Version `0.4.5` publishes the zero-fallback linear-memory Rust Kernel (`core.mem.StructLayout`,
+Version `0.4.6` publishes the zero-fallback linear-memory Rust Kernel (`core.mem.StructLayout`,
 `StructTypeLayout`, `BitfieldLayout`, `NativeHandleTypeLayout`, `PrimitiveLayouts`, `KmStackArena`,
 `Ref`/`MutRef`/`SliceRef`/`SliceMut`, `core`, `alloc` including `Vec`, `VecDeque`, `Box`, `Rc`/`Weak`,
 `Arc`/`Weak`, `CString`, `alloc.io`), `core.fmt` (`DebugStruct`, `DebugTuple`, `DebugList`, `DebugSet`,
@@ -35,7 +35,7 @@ Version `0.4.5` publishes the zero-fallback linear-memory Rust Kernel (`core.mem
 `std.env`, `std.fs`, `std.process`, `std.thread`, `std.sync`: `OnceLock`, `LazyLock`, `Mutex`, `RwLock`,
 `Condvar`, `Barrier`) with the 17-target `KmCore` (NEON/JNI/N-API/KLang/WasmWasi linear memory) + `StdSysOs` FFI PAL
 (zero external dependencies beyond `kotlin-stdlib`) to Maven Central as
-`io.github.kotlinmania:rust-lang-kotlin:0.4.5`. It passes all 17 KotlinMania targets, Android
+`io.github.kotlinmania:rust-lang-kotlin:0.4.6`. It passes all 17 KotlinMania targets, Android
 emulator device tests, JNI/N-API/cinterop FFI tests, and Swift Export tests.
 
 Additional `std`, `core_arch`, `core_simd`, `compiler_builtins`, `libm`, `std_detect`,
@@ -53,7 +53,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.kotlinmania:rust-lang-kotlin:0.4.5")
+    implementation("io.github.kotlinmania:rust-lang-kotlin:0.4.6")
 }
 ```
 
@@ -65,7 +65,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'io.github.kotlinmania:rust-lang-kotlin:0.4.5'
+    implementation 'io.github.kotlinmania:rust-lang-kotlin:0.4.6'
 }
 ```
 
@@ -75,7 +75,7 @@ dependencies {
 <dependency>
     <groupId>io.github.kotlinmania</groupId>
     <artifactId>rust-lang-kotlin</artifactId>
-    <version>0.4.5</version>
+    <version>0.4.6</version>
 </dependency>
 ```
 
