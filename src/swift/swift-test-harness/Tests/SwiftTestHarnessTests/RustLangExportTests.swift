@@ -100,6 +100,18 @@ struct RustLangExportTests {
         let swapped = atomicPtr.swap(ptr: bufB, order: AtomicPkg.Ordering.SeqCst)
         #expect(swapped.rawAddress == bufA.rawAddress)
         #expect(atomicPtr.load(order: AtomicPkg.Ordering.SeqCst).rawAddress == bufB.rawAddress)
+
+        var providerCalls = 0
+        let lazyFnPtr = FfiPkg.CFnPtr(addressProvider: {
+            providerCalls += 1
+            return 0x1234_5678
+        })
+        #expect(providerCalls == 0)
+        #expect(lazyFnPtr.rawAddress == 0x1234_5678)
+        #expect(providerCalls == 1)
+        let directFnPtr = FfiPkg.CFnPtr.Companion.shared.fromRawAddress(rawAddress: 0x1234_5678)
+        #expect(directFnPtr.rawAddress == 0x1234_5678)
+        #expect(lazyFnPtr == directFnPtr)
     }
 
     @Test("C-FFI linear memory ops and Core F64 classify/sign exports bridge cleanly to Swift")
