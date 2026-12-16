@@ -5,8 +5,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
@@ -14,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import java.util.stream.Stream;
 import javax.inject.Inject;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
@@ -1054,6 +1057,7 @@ public final class FfiBuildSupport {
                 });
             }
             task.into(project.getLayout().getBuildDirectory().dir("generated/napiResources"));
+            task.doLast(packaged -> writeNodeBinariesAsJavaScript(((Sync) packaged).getDestinationDir()));
         });
 
         project.getTasks().register("verifyNapiDistribution", task -> {
@@ -1111,6 +1115,38 @@ public final class FfiBuildSupport {
         }
 
         return packageFfiNapi;
+    }
+
+    /**
+     * Writes each add-on {@code x.node} of {@code directory} as the module {@code x.node.js} too. The Kotlin plugin gives
+     * the users of a library only its JavaScript files, and Node takes that name where there is no {@code x.node}.
+     */
+    private static void writeNodeBinariesAsJavaScript(File directory) {
+        try (Stream<Path> files = Files.walk(directory.toPath())) {
+            for (Path addon : files.filter(file -> file.toString().endsWith(".node")).toList()) {
+                String name = addon.getFileName().toString();
+                String module = """
+                    const fs = require('fs');
+                    const os = require('os');
+                    const path = require('path');
+                    const directory = fs.mkdtempSync(path.join(os.tmpdir(), '%1$s-'));
+                    try {
+                        const file = path.join(directory, '%1$s');
+                        fs.writeFileSync(file, Buffer.from('%2$s', 'base64'), { mode: 0o700 });
+                        process.dlopen(module, file);
+                    } finally {
+                        try {
+                            fs.rmSync(directory, { recursive: true, force: true });
+                        } catch (_) {
+                            // Windows keeps the file of a library that is in use.
+                        }
+                    }
+                    """.formatted(name, Base64.getEncoder().encodeToString(Files.readAllBytes(addon)));
+                Files.writeString(addon.resolveSibling(name + ".js"), module);
+            }
+        } catch (IOException e) {
+            throw new GradleException("Failed writing the Node add-ons of " + directory + " as JavaScript", e);
+        }
     }
 
     private static void verifyNonEmptyNodeBinaryDir(File dir, String label) {
