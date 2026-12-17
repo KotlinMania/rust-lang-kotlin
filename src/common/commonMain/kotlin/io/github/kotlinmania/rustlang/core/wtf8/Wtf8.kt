@@ -624,7 +624,7 @@ public fun sliceUnchecked(s: Wtf8, begin: Int, end: Int): Wtf8 {
     return run {
         val len = end - begin
         val start = s.asBytes().asPtr().add(begin.toUsize(), PrimitiveLayouts.U8)
-        Wtf8.fromBytesUnchecked(linearSliceView(start, len, PrimitiveLayouts.U8))
+        Wtf8.fromBytesUnchecked(linearSliceView(start, len.toUsize(), PrimitiveLayouts.U8))
     }
 }
 

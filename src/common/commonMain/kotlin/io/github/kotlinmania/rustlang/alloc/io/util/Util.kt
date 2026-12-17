@@ -26,6 +26,7 @@ import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.read
 import io.github.kotlinmania.rustlang.core.slice.len
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 public fun Empty.read(buf: MutableList<UByte>): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
@@ -375,7 +376,7 @@ internal fun <R : Read<R>> inlinedSlowReadByte(reader: R): Result<UByte>? {
     val byte by localStorageL377C4
     while (true) {
         return run {
-            val matchVal = reader.read(linearMutSliceView(localStorageL377C4.asMutPtr(), 1, localStorageL377C4.layout))
+            val matchVal = reader.read(linearMutSliceView(localStorageL377C4.asMutPtr(), 1u.toUsize(), localStorageL377C4.layout))
             when {
                 matchVal is RustResult.Ok && matchVal.okValue() == 0 -> null
                 matchVal is RustResult.Ok -> RustResult.Ok<UByte, io.github.kotlinmania.rustlang.core.io.error.Error>(byte)

@@ -33,6 +33,7 @@ import io.github.kotlinmania.rustlang.core.mem.ReprKind
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.withStackFrame
 import io.github.kotlinmania.rustlang.core.ptr.MutRef
+import io.github.kotlinmania.rustlang.core.toUsize
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -584,17 +585,17 @@ class RustKernelOracleTest {
                 s2.copyFromSlice(s1.asSliceRef())
                 assertEquals(listOf(1u, 11u, 21u, 31u, 41u, 51u), s2.toList())
 
-                val sub = s2.subsliceMut(2, 5)
-                sub[1] = 0xCAFEBABEu
-                assertEquals(0xCAFEBABEu, s2[3])
-                assertEquals(0xCAFEBABEu, s2.refAt(3).read())
+                val sub = s2.subsliceMut(2.toUsize(), 5.toUsize())
+                sub[1.toUsize()] = 0xCAFEBABEu
+                assertEquals(0xCAFEBABEu, s2[3.toUsize()])
+                assertEquals(0xCAFEBABEu, s2.refAt(3.toUsize()).read())
 
                 val bytesSlice = outer.allocBytes(byteArrayOf(1, 2, 3, 4))
                 bytesSlice.fillBytes(0x7Eu)
                 assertContentEquals(byteArrayOf(0x7E, 0x7E, 0x7E, 0x7E), readNativeBytes(bytesSlice.rawAddress, 4))
 
-                assertFailsWith<IndexOutOfBoundsException> { s2[6] }
-                assertFailsWith<IndexOutOfBoundsException> { s2.subslice(4, 3) }
+                assertFailsWith<IndexOutOfBoundsException> { s2[6.toUsize()] }
+                assertFailsWith<IndexOutOfBoundsException> { s2.subslice(4.toUsize(), 3.toUsize()) }
             }
             assertEquals(0L, arena.usedBytes())
         } finally {

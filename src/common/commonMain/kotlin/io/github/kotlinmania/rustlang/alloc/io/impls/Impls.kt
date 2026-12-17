@@ -33,6 +33,7 @@ import io.github.kotlinmania.rustlang.core.slice.splitAtChecked
 import io.github.kotlinmania.rustlang.core.slice.splitAtMutChecked
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public fun <R : Read<R>, A : Allocator> Box<R, A>.read(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> = this.deref().read(buf)
 
@@ -104,7 +105,7 @@ public fun <B : BufRead<B>, A : Allocator> Box<B, A>.readLine(buf: RustAllocStri
 public fun kotlin.reflect.KMutableProperty0<List<UByte>>.read(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     var selfMut by this
     val amt = min(buf.size, selfMut.size)
-    val (a, b) = selfMut.splitAt(amt)
+    val (a, b) = selfMut.splitAt(amt.toUsize())
     // First check if the amount of bytes we want to read is small:
     // `copyFromSlice` will generally expand to a call to `memcpy`, and
     // for a single byte the overhead is significant.
@@ -124,7 +125,7 @@ public fun kotlin.reflect.KMutableProperty0<List<UByte>>.read(buf: MutableList<U
 public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readBuf(cursor: BorrowedCursor<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
     var selfMut by this
     val amt = min(cursor.capacity(), selfMut.size)
-    val (a, b) = selfMut.splitAt(amt)
+    val (a, b) = selfMut.splitAt(amt.toUsize())
     cursor.append(a)
     selfMut = b
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
@@ -171,7 +172,7 @@ public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readExact(buf: MutableL
         selfMut = ((selfMut).subList(selfMut.size, (selfMut).size))
         return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.READ_EXACT_EOF)
     }
-    val (a, b) = selfMut.splitAt(buf.size)
+    val (a, b) = selfMut.splitAt(buf.size.toUsize())
     // First check if the amount of bytes we want to read is small:
     // `copyFromSlice` will generally expand to a call to `memcpy`, and
     // for a single byte the overhead is significant.
@@ -196,7 +197,7 @@ public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readBufExact(cursor: Bo
         selfMut = ((selfMut).subList(selfMut.size, (selfMut).size))
         return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.READ_EXACT_EOF)
     }
-    val (a, b) = selfMut.splitAt(cursor.capacity())
+    val (a, b) = selfMut.splitAt(cursor.capacity().toUsize())
     cursor.append(a)
     selfMut = b
     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
@@ -336,7 +337,7 @@ public fun <A : Allocator> VecDeque<UByte, A>.readExact(buf: MutableList<UByte>)
     val (front, back) = this.asSlices()
     // Use only the front buffer if it is big enough to fill `buf`, else use
     // the back buffer too.
-    when (val matchVal = buf.splitAtMutChecked(front.size)) {
+    when (val matchVal = buf.splitAtMutChecked(front.size.toUsize())) {
         null ->
             run {
                 val dstTmp4 = buf
@@ -346,7 +347,7 @@ public fun <A : Allocator> VecDeque<UByte, A>.readExact(buf: MutableList<UByte>)
         else -> {
             val bufFront = matchVal.first
             val bufBack = matchVal.second
-            when (val matchVal1 = back.splitAtChecked(bufBack.size)) {
+            when (val matchVal1 = back.splitAtChecked(bufBack.size.toUsize())) {
                 null -> {
                     this.clear()
                     return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.READ_EXACT_EOF)
@@ -414,10 +415,10 @@ public fun <A : Allocator> VecDeque<UByte, A>.readBuf(cursor: BorrowedCursor<UBy
 public fun <A : Allocator> VecDeque<UByte, A>.readBufExact(cursor: BorrowedCursor<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
     val len = cursor.capacity()
     val (front, back) = this.asSlices()
-    when (val matchVal = front.splitAtChecked(cursor.capacity())) {
+    when (val matchVal = front.splitAtChecked(cursor.capacity().toUsize())) {
         null -> {
             cursor.append(front)
-            when (val matchVal1 = back.splitAtChecked(cursor.capacity())) {
+            when (val matchVal1 = back.splitAtChecked(cursor.capacity().toUsize())) {
                 null -> {
                     cursor.append(back)
                     this.clear()

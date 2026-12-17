@@ -161,7 +161,7 @@ public fun Cursor<List<UByte>>.readToString(buf: RustAllocString): io.github.kot
             is Result.Ok -> tryResult.okValue()
             is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
-    val len = content.len()
+    val len = content.len().toCount()
     when (val tryResult = buf.tryReserve(len)) {
         is Result.Ok -> tryResult.okValue()
         is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))

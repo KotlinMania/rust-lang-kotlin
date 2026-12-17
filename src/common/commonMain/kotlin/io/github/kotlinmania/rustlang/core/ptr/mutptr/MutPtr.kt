@@ -1742,7 +1742,7 @@ public fun <T> MutPtr.asUninitSlice(typeLayoutT: TypeLayout<T>): List<MaybeUnini
         null
     } else {
         // SAFETY: the caller must uphold the safety contract for `asUninitSlice`.
-        linearSliceView(ConstPtr(this.rawAddress, this.rawMeta), this.len().toIndex(), MaybeUninit.typeLayout(typeLayoutT))
+        linearSliceView(ConstPtr(this.rawAddress, this.rawMeta), this.len(), MaybeUninit.typeLayout(typeLayoutT))
     }
 
 /**
@@ -1797,7 +1797,7 @@ public fun <T> MutPtr.asUninitSliceMut(): List<MaybeUninit<T>>? =
     } else {
         // SAFETY: the caller must uphold the safety contract for `asUninitSliceMut`.
         io.github.kotlinmania.rustlang.core.slice.raw
-            .fromRawPartsMut(MutPtr(this.rawAddress, this.rawMeta), this.len().toIndex())
+            .fromRawPartsMut(MutPtr(this.rawAddress, this.rawMeta), this.len())
     }
 
 /**

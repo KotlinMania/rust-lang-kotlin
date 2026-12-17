@@ -863,6 +863,22 @@ public fun rustPow(base: ULong, exp: UInt): ULong {
     return result
 }
 
+public fun Byte.pow(exp: UInt): Byte = rustPow(this.toInt(), exp).toByte()
+
+public fun UByte.pow(exp: UInt): UByte = rustPow(this.toInt(), exp).toUByte()
+
+public fun Short.pow(exp: UInt): Short = rustPow(this.toInt(), exp).toShort()
+
+public fun UShort.pow(exp: UInt): UShort = rustPow(this.toInt(), exp).toUShort()
+
+public fun Int.pow(exp: UInt): Int = rustPow(this, exp)
+
+public fun UInt.pow(exp: UInt): UInt = rustPow(this, exp)
+
+public fun Long.pow(exp: UInt): Long = rustPow(this, exp)
+
+public fun ULong.pow(exp: UInt): ULong = rustPow(this, exp)
+
 public fun rustDoubleToULongUnchecked(v: Double): ULong = kmDoubleToU64Unchecked(v)
 public fun rustFloatToULongUnchecked(v: Float): ULong = kmFloatToU64Unchecked(v)
 public fun rustIsSignNegative(v: Double): Boolean = (v.toRawBits().toULong() and 0x8000_0000_0000_0000uL) != 0uL

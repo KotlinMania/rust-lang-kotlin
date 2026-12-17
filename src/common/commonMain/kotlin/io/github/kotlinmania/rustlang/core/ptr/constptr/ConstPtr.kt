@@ -1340,7 +1340,7 @@ public fun <T> ConstPtr.asUninitSlice(typeLayoutT: TypeLayout<T>): List<MaybeUni
         null
     } else {
         // SAFETY: the caller must uphold the safety contract for `asUninitSlice`.
-        linearSliceView(ConstPtr(this.rawAddress, this.rawMeta), this.len().toIndex(), MaybeUninit.typeLayout(typeLayoutT))
+        linearSliceView(ConstPtr(this.rawAddress, this.rawMeta), this.len(), MaybeUninit.typeLayout(typeLayoutT))
     }
 
 /**

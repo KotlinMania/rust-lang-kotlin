@@ -90,6 +90,12 @@ public fun rustPow(base: Isize, exp: UInt): Isize {
     return result
 }
 
+public fun Usize.pow(exp: UInt): Usize = rustPow(this, exp)
+
+public fun Isize.pow(exp: UInt): Isize = rustPow(this, exp)
+
+public fun repeatU8Usize(x: UByte): Usize = (Usize.MAX / 0xFFu) * x.toUsize()
+
 // ---- Usize ----
 public fun Usize.wrappingAdd(rhs: Usize): Usize = this + rhs
 

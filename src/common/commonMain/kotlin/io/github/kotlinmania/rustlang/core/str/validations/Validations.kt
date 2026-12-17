@@ -3,13 +3,15 @@
 
 package io.github.kotlinmania.rustlang.core.str.validations
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
 import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonIsAscii
-import io.github.kotlinmania.rustlang.core.num.repeatU8Int
+import io.github.kotlinmania.rustlang.core.num.repeatU8Usize
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public fun utf8FirstByte(byte: UByte, width: UInt): UInt =
     (byte.toUInt() and (0x7Fu shr width.toInt()))
@@ -348,7 +350,7 @@ public val UTF8_CHAR_WIDTH: UByteArray =
         0u,
     )
 
-public fun containsNonascii(x: Int): Boolean = (x and NONASCII_MASK) != 0
+public fun containsNonascii(x: Usize): Boolean = (x and NONASCII_MASK) != Usize.ZERO
 
 private const val NONASCII_MASK_U64: ULong = 0x8080808080808080uL
 
@@ -357,35 +359,35 @@ private const val NONASCII_MASK_U64: ULong = 0x8080808080808080uL
  * (`kmNeonIsAscii`) and 8-byte word-at-a-time ASCII skipping (`kmLoadU64`).
  */
 public fun runUtf8Validation(v: SliceRef<UByte>): Result<Unit, Utf8Error> {
-    val len = v.len
-    if (len == 0) return Result.Ok(Unit)
+    if (v.len == Usize.ZERO) return Result.Ok(Unit)
+    val len = v.len.toLong()
     val base = v.rawAddress
-    if (kmNeonIsAscii(base, len.toLong())) {
+    if (kmNeonIsAscii(base, len)) {
         return Result.Ok(Unit)
     }
-    var index = 0
+    var index = 0L
     while (index < len) {
         val oldOffset = index
-        val first = kmLoadU8(base + index.toLong())
+        val first = kmLoadU8(base + index)
         if (first >= 128u.toUByte()) {
-            val w = utf8CharWidth(first)
+            val w = utf8CharWidth(first).toInt()
             when (w) {
                 2 -> {
-                    index += 1
+                    index += 1L
                     if (index >= len) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
-                    if (kmLoadU8(base + index.toLong()).toByte() >= (-64).toByte()) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+                    if (kmLoadU8(base + index).toByte() >= (-64).toByte()) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 1u.toUByte()))
                     }
                 }
                 3 -> {
-                    index += 1
+                    index += 1L
                     if (index >= len) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
                     val firstInt = first.toInt()
-                    val secondInt = kmLoadU8(base + index.toLong()).toInt()
+                    val secondInt = kmLoadU8(base + index).toInt()
                     val validSecond =
                         when {
                             firstInt == 0xE0 && secondInt in 0xA0..0xBF -> true
@@ -395,23 +397,23 @@ public fun runUtf8Validation(v: SliceRef<UByte>): Result<Unit, Utf8Error> {
                             else -> false
                         }
                     if (!validSecond) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 1u.toUByte()))
                     }
-                    index += 1
+                    index += 1L
                     if (index >= len) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
-                    if (kmLoadU8(base + index.toLong()).toByte() >= (-64).toByte()) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 2u.toUByte()))
+                    if (kmLoadU8(base + index).toByte() >= (-64).toByte()) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 2u.toUByte()))
                     }
                 }
                 4 -> {
-                    index += 1
+                    index += 1L
                     if (index >= len) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
                     val firstInt = first.toInt()
-                    val secondInt = kmLoadU8(base + index.toLong()).toInt()
+                    val secondInt = kmLoadU8(base + index).toInt()
                     val validSecond =
                         when {
                             firstInt == 0xF0 && secondInt in 0x90..0xBF -> true
@@ -420,30 +422,30 @@ public fun runUtf8Validation(v: SliceRef<UByte>): Result<Unit, Utf8Error> {
                             else -> false
                         }
                     if (!validSecond) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 1u.toUByte()))
                     }
-                    index += 1
+                    index += 1L
                     if (index >= len) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
-                    if (kmLoadU8(base + index.toLong()).toByte() >= (-64).toByte()) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 2u.toUByte()))
+                    if (kmLoadU8(base + index).toByte() >= (-64).toByte()) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 2u.toUByte()))
                     }
-                    index += 1
+                    index += 1L
                     if (index >= len) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
-                    if (kmLoadU8(base + index.toLong()).toByte() >= (-64).toByte()) {
-                        return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 3u.toUByte()))
+                    if (kmLoadU8(base + index).toByte() >= (-64).toByte()) {
+                        return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 3u.toUByte()))
                     }
                 }
-                else -> return Result.Err(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+                else -> return Result.Err(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 1u.toUByte()))
             }
-            index += 1
+            index += 1L
         } else {
-            index += 1
-            while (index + 8 <= len && (kmLoadU64(base + index.toLong()) and NONASCII_MASK_U64) == 0uL) {
-                index += 8
+            index += 1L
+            while (index + 8L <= len && (kmLoadU64(base + index) and NONASCII_MASK_U64) == 0uL) {
+                index += 8L
             }
         }
     }
@@ -457,21 +459,21 @@ public fun runUtf8Validation(v: List<UByte>): Result<Unit, Utf8Error> {
         val oldOffset = index
         val first = v[index]
         if (first >= 128u.toUByte()) {
-            val w = utf8CharWidth(first)
+            val w = utf8CharWidth(first).toInt()
             when (w) {
                 2 -> {
                     index += 1
                     if (index >= len) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
                     if (v[index].toByte() >= (-64).toByte()) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 1u.toUByte()))
                     }
                 }
                 3 -> {
                     index += 1
                     if (index >= len) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
                     val firstInt = first.toInt()
                     val secondInt = v[index].toInt()
@@ -484,20 +486,20 @@ public fun runUtf8Validation(v: List<UByte>): Result<Unit, Utf8Error> {
                             else -> false
                         }
                     if (!validSecond) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 1u.toUByte()))
                     }
                     index += 1
                     if (index >= len) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
                     if (v[index].toByte() >= (-64).toByte()) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = 2u.toUByte()))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 2u.toUByte()))
                     }
                 }
                 4 -> {
                     index += 1
                     if (index >= len) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
                     val firstInt = first.toInt()
                     val secondInt = v[index].toInt()
@@ -509,24 +511,24 @@ public fun runUtf8Validation(v: List<UByte>): Result<Unit, Utf8Error> {
                             else -> false
                         }
                     if (!validSecond) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 1u.toUByte()))
                     }
                     index += 1
                     if (index >= len) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
                     if (v[index].toByte() >= (-64).toByte()) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = 2u.toUByte()))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 2u.toUByte()))
                     }
                     index += 1
                     if (index >= len) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = null))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = null))
                     }
                     if (v[index].toByte() >= (-64).toByte()) {
-                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = 3u.toUByte()))
+                        return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 3u.toUByte()))
                     }
                 }
-                else -> return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset, errorLen = 1u.toUByte()))
+                else -> return Result.Err<Unit, Utf8Error>(Utf8Error(validUpTo = oldOffset.toUsize(), errorLen = 1u.toUByte()))
             }
             index += 1
         } else {
@@ -538,6 +540,7 @@ public fun runUtf8Validation(v: List<UByte>): Result<Unit, Utf8Error> {
 
 public val CONT_MASK: UByte = 0x3Fu.toUByte()
 
-public fun utf8CharWidth(b: UByte): Int = UTF8_CHAR_WIDTH[b.toInt()].toInt()
+public fun utf8CharWidth(b: UByte): Usize = UTF8_CHAR_WIDTH[b.toInt()].toUsize()
 
-public val NONASCII_MASK: Int = repeatU8Int(0x80u.toUByte())
+public val NONASCII_MASK: Usize
+    get() = repeatU8Usize(0x80u.toUByte())

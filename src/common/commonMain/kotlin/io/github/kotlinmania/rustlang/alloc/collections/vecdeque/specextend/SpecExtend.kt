@@ -11,6 +11,7 @@ import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.slice.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Specialization trait used for VecDeque.extend
 public interface SpecExtend<T, I> {
@@ -62,23 +63,25 @@ public fun <T, I, A : Allocator> VecDeque<T, A>.specExtendTI(iter: I) where I : 
 
 public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtend(iterator: ArrayDeque<T>) {
     val slice = iterator.toList()
-    this.reserve(slice.len())
+    val sliceCount = slice.len().toIndex()
+    this.reserve(sliceCount)
     // ignore-tidy-undocumented-unchecked
     run {
         this.copySlice(this.toWrappedIndex(this.len), slice)
     }
-    this.len += slice.len()
+    this.len += sliceCount
     iterator.clear()
 }
 
 public fun <T, A : Allocator> VecDeque<T, A>.specExtendTIterT(iterator: ArrayDeque<T>) {
     val slice = iterator.toList()
-    this.reserve(slice.len())
+    val sliceCount = slice.len().toIndex()
+    this.reserve(sliceCount)
     // ignore-tidy-undocumented-unchecked
     run {
         this.copySlice(this.toWrappedIndex(this.len), slice)
     }
-    this.len += slice.len()
+    this.len += sliceCount
 }
 
 // Specialization trait used for VecDeque.extendFront
@@ -111,7 +114,7 @@ public fun <T, I, A : Allocator> VecDeque<T, A>.specExtendFront(iter: I) where I
 
 public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(iterator: ArrayDeque<T>) {
     val slice = iterator.toList()
-    this.reserve(slice.len())
+    this.reserve(slice.len().toIndex())
     // SAFETY: `slice.len()` space was just reserved and elements in the slice are forgotten after this call
     prependReversed(this, slice)
     iterator.clear()
@@ -120,7 +123,7 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(i
 public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(iterator: Rev<ArrayDeque<T>>) {
     val iterator1 = iterator.intoInner()
     val slice = iterator1.toList()
-    this.reserve(slice.len())
+    this.reserve(slice.len().toIndex())
     // SAFETY: `slice.len()` space was just reserved and elements in the slice are forgotten after this call
     prepend(this, slice)
     iterator1.clear()
@@ -128,14 +131,14 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(i
 
 public fun <T, A : Allocator> VecDeque<T, A>.specExtendFront(iter: Copied<ArrayDeque<T>>) {
     val slice = iter.intoInner().toList()
-    this.reserve(slice.len())
+    this.reserve(slice.len().toIndex())
     // SAFETY: `slice.len()` space was just reserved and T is Copy because Copied<slice.Iter<a, T>> is Iterator
     prependReversed(this, slice)
 }
 
 public fun <T, A : Allocator> VecDeque<T, A>.specExtendFrontTRevCopiedIterT(iter: Rev<Copied<ArrayDeque<T>>>) {
     val slice = iter.intoInner().intoInner().toList()
-    this.reserve(slice.len())
+    this.reserve(slice.len().toIndex())
     // SAFETY: `slice.len()` space was just reserved and T is Copy because Rev<Copied<slice.Iter<a, T>>> is Iterator
     prepend(this, slice)
 }
@@ -152,8 +155,8 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(i
     // - The elements in `left` and `right` are forgotten after these calls.
     val layout = this.elemLayout
     run {
-        prependReversed(this, linearSliceView(left.asConstPtr(), left.len().toIndex(), layout))
-        prependReversed(this, linearSliceView(right.asConstPtr(), right.len().toIndex(), layout))
+        prependReversed(this, linearSliceView(left.asConstPtr(), left.len(), layout))
+        prependReversed(this, linearSliceView(right.asConstPtr(), right.len(), layout))
     }
     iter.idx += iter.remaining
     iter.remaining = 0
@@ -172,8 +175,8 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFrontTR
     // - The elements in `left` and `right` are forgotten after these calls.
     val layout = this.elemLayout
     run {
-        prepend(this, linearSliceView(right.asConstPtr(), right.len().toIndex(), layout))
-        prepend(this, linearSliceView(left.asConstPtr(), left.len().toIndex(), layout))
+        prepend(this, linearSliceView(right.asConstPtr(), right.len(), layout))
+        prepend(this, linearSliceView(left.asConstPtr(), left.len(), layout))
     }
     iter1.idx += iter1.remaining
     iter1.remaining = 0

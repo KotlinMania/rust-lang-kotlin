@@ -66,6 +66,7 @@ import io.github.kotlinmania.rustlang.core.slice.splitFirstChunk
 import io.github.kotlinmania.rustlang.core.slice.splitFirstChunkMut
 import io.github.kotlinmania.rustlang.core.slice.splitLastChunk
 import io.github.kotlinmania.rustlang.core.slice.splitLastChunkMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Creates an array of type `[T; N]` by repeatedly cloning a value.
@@ -816,7 +817,7 @@ public fun <T> MutableList<T>.eachMut(
  * }
  * ```
  */
-public fun <T> List<T>.splitArrayRef(n: Int = 0, m: Int = 0): Pair<List<T>, List<T>> = this.splitFirstChunk(m)!!
+public fun <T> List<T>.splitArrayRef(n: Int = 0, m: Int = 0): Pair<List<T>, List<T>> = this.splitFirstChunk(m.toUsize())!!
 
 /**
  * Divides one mutable array reference into two at an index.
@@ -844,7 +845,7 @@ public fun <T> List<T>.splitArrayRef(n: Int = 0, m: Int = 0): Pair<List<T>, List
  * }
  * ```
  */
-public fun <T> MutableList<T>.splitArrayMut(n: Int = 0, m: Int = 0): Pair<List<T>, MutableList<T>> = this.splitFirstChunkMut(m)!!
+public fun <T> MutableList<T>.splitArrayMut(n: Int = 0, m: Int = 0): Pair<List<T>, MutableList<T>> = this.splitFirstChunkMut(m.toUsize())!!
 
 /**
  * Divides one array reference into two at an index from the end.
@@ -881,7 +882,7 @@ public fun <T> MutableList<T>.splitArrayMut(n: Int = 0, m: Int = 0): Pair<List<T
  * }
  * ```
  */
-public fun <T> List<T>.rsplitArrayRef(n: Int = 0, m: Int = 0): Pair<List<T>, List<T>> = this.splitLastChunk(m)!!
+public fun <T> List<T>.rsplitArrayRef(n: Int = 0, m: Int = 0): Pair<List<T>, List<T>> = this.splitLastChunk(m.toUsize())!!
 
 /**
  * Divides one mutable array reference into two at an index from the end.
@@ -909,7 +910,7 @@ public fun <T> List<T>.rsplitArrayRef(n: Int = 0, m: Int = 0): Pair<List<T>, Lis
  * }
  * ```
  */
-public fun <T> MutableList<T>.rsplitArrayMut(n: Int = 0, m: Int = 0): Pair<MutableList<T>, List<T>> = this.splitLastChunkMut(m)!!
+public fun <T> MutableList<T>.rsplitArrayMut(n: Int = 0, m: Int = 0): Pair<MutableList<T>, List<T>> = this.splitLastChunkMut(m.toUsize())!!
 
 public fun <I : Iterator<I, T>, T> I.specNextChunk(
     n: Int = 0,

@@ -31,6 +31,7 @@ import io.github.kotlinmania.rustlang.core.slice.chunks
 import io.github.kotlinmania.rustlang.core.slice.chunksExact
 import io.github.kotlinmania.rustlang.core.slice.chunksExactMut
 import io.github.kotlinmania.rustlang.core.slice.chunksMut
+import io.github.kotlinmania.rustlang.core.toUsize
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -175,20 +176,20 @@ class RuntimeParity035Test {
     @Test
     fun sliceChunksAndChunksExactMutWriteThrough() {
         val list = mutableListOf(1, 2, 3, 4, 5)
-        assertEquals(listOf(listOf(1, 2), listOf(3, 4), listOf(5)), list.chunks(2).toList())
-        val backChunks = list.chunks(2)
-        assertEquals(3, backChunks.len())
+        assertEquals(listOf(listOf(1, 2), listOf(3, 4), listOf(5)), list.chunks(2.toUsize()).toList())
+        val backChunks = list.chunks(2.toUsize())
+        assertEquals(3.toUsize(), backChunks.len())
         assertEquals(listOf(5), backChunks.nextBack())
         assertEquals(listOf(3, 4), backChunks.nextBack())
         assertEquals(listOf(1, 2), backChunks.next())
         assertTrue(backChunks.isEmpty())
 
-        val exact = list.chunksExact(2)
-        assertEquals(2, exact.len())
+        val exact = list.chunksExact(2.toUsize())
+        assertEquals(2.toUsize(), exact.len())
         assertEquals(listOf(5), exact.remainder())
         assertEquals(listOf(listOf(1, 2), listOf(3, 4)), exact.toList())
 
-        val exactMut = list.chunksExactMut(2)
+        val exactMut = list.chunksExactMut(2.toUsize())
         for (chunk in exactMut) {
             chunk[0] = chunk[0] * 10
             chunk[1] = chunk[1] * 10
@@ -198,7 +199,7 @@ class RuntimeParity035Test {
         assertEquals(listOf(10, 20, 30, 40, 500), list)
 
         val bytes = ubyteArrayOf(1u, 2u, 3u, 4u, 5u, 6u, 7u)
-        val byteChunks = bytes.chunksExactMut(3)
+        val byteChunks = bytes.chunksExactMut(3.toUsize())
         for (chunk in byteChunks) {
             for (i in 0 until chunk.size) {
                 chunk[i] = (chunk[i].toInt() + 10).toUByte()
@@ -211,22 +212,22 @@ class RuntimeParity035Test {
         )
 
         val words = uintArrayOf(1u, 2u, 3u, 4u, 5u)
-        for (chunk in words.chunksMut(2)) {
+        for (chunk in words.chunksMut(2.toUsize())) {
             chunk[0] = chunk[0] xor 0xFFu
         }
         assertEquals(listOf(0xFEu, 2u, 0xFCu, 4u, 0xFAu), words.toList())
 
         val vec = Vec.from(listOf(1, 2, 3, 4, 5), PrimitiveLayouts.I32)
-        for (chunk in vec.chunksExactMut(2)) {
+        for (chunk in vec.chunksExactMut(2.toUsize())) {
             chunk[1] = chunk[1] + 100
         }
         assertEquals(listOf(1, 102, 3, 104, 5), vec.asSlice())
 
         assertFailsWith<IllegalStateException> {
-            list.chunks(0)
+            list.chunks(0.toUsize())
         }
         assertFailsWith<IllegalStateException> {
-            list.chunksExactMut(0)
+            list.chunksExactMut(0.toUsize())
         }
     }
 

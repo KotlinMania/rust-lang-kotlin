@@ -149,13 +149,13 @@ public open class VecDeque<T, A : Allocator> internal constructor(
     private fun bufferSliceView(range: Range<Int>): List<T> {
         val count = range.end - range.start
         if (count <= 0) return emptyList()
-        return linearSliceView(this.ptr().add(range.start.toUsize(), this.elemLayout).asConstPtr(), count, this.elemLayout)
+        return linearSliceView(this.ptr().add(range.start.toUsize(), this.elemLayout).asConstPtr(), count.toUsize(), this.elemLayout)
     }
 
     private fun bufferMutSliceView(range: Range<Int>): MutableList<T> {
         val count = range.end - range.start
         if (count <= 0) return mutableListOf()
-        return linearMutSliceView(this.ptr().add(range.start.toUsize(), this.elemLayout), count, this.elemLayout)
+        return linearMutSliceView(this.ptr().add(range.start.toUsize(), this.elemLayout), count.toUsize(), this.elemLayout)
     }
 
     override fun iterator(): Iterator<T> = this.intoIter().iterator()
@@ -491,7 +491,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
                 this.bufferWrite(dst.add(i), src[i])
             }
         } else {
-            val (left, right) = src.splitAt(headRoom)
+            val (left, right) = src.splitAt(headRoom.toUsize())
             for (i in left.indices) {
                 this.bufferWrite(dst.add(i), left[i])
             }
@@ -514,7 +514,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
                 this.bufferWrite(dst.add(i), src[src.size - 1 - i])
             }
         } else {
-            val (left, right) = src.splitAt(src.size - headRoom)
+            val (left, right) = src.splitAt((src.size - headRoom).toUsize())
             for (i in right.indices) {
                 this.bufferWrite(dst.add(i), right[right.size - 1 - i])
             }
@@ -1476,8 +1476,8 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         val aLen = aRange.end - aRange.start
         val bLen = bRange.end - bRange.start
         return Pair(
-            SliceRef(this.ptr().add(aRange.start.toUsize(), this.elemLayout).rawAddress, aLen, this.elemLayout),
-            SliceRef(this.ptr().add(bRange.start.toUsize(), this.elemLayout).rawAddress, bLen, this.elemLayout),
+            SliceRef(this.ptr().add(aRange.start.toUsize(), this.elemLayout).rawAddress, aLen.toUsize(), this.elemLayout),
+            SliceRef(this.ptr().add(bRange.start.toUsize(), this.elemLayout).rawAddress, bLen.toUsize(), this.elemLayout),
         )
     }
 
@@ -1493,8 +1493,8 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         val aLen = aRange.end - aRange.start
         val bLen = bRange.end - bRange.start
         return Pair(
-            SliceMut(this.ptr().add(aRange.start.toUsize(), this.elemLayout).rawAddress, aLen, this.elemLayout),
-            SliceMut(this.ptr().add(bRange.start.toUsize(), this.elemLayout).rawAddress, bLen, this.elemLayout),
+            SliceMut(this.ptr().add(aRange.start.toUsize(), this.elemLayout).rawAddress, aLen.toUsize(), this.elemLayout),
+            SliceMut(this.ptr().add(bRange.start.toUsize(), this.elemLayout).rawAddress, bLen.toUsize(), this.elemLayout),
         )
     }
 
@@ -2698,7 +2698,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         if (this.isContiguous()) {
             // ignore-tidy-undocumented-unchecked
             run {
-                return linearMutSliceView(this.ptr().add(this.head.asIndex().toUsize(), typeLayoutT), this.len, typeLayoutT)
+                return linearMutSliceView(this.ptr().add(this.head.asIndex().toUsize(), typeLayoutT), this.len.toUsize(), typeLayoutT)
             }
         }
         val head = this.head
@@ -2779,7 +2779,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
                     val slice = this.bufferMutSliceView(Range(start = free, end = this.capacity()))
                     // because the deque wasn't contiguous, we know that `tailLen<self.len == slice.len()`,
                     // so this will never panic.
-                    slice.rotateLeft(tailLen)
+                    slice.rotateLeft(tailLen.toUsize())
                     // the used part of the buffer now is `free .. self.capacity()`, so set
                     // `head` to the beginning of that range.
                     this.head = WrappedIndex.fromArbitraryNumber(free)
@@ -2802,7 +2802,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
                     val slice1 = this.bufferMutSliceView(Range(start = 0, end = this.len))
                     // because the deque wasn't contiguous, we know that `headLen<self.len == slice.len()`
                     // so this will never panic.
-                    slice1.rotateRight(headLen)
+                    slice1.rotateRight(headLen.toUsize())
                     // the used part of the buffer now is `0 .. self.len`, so set
                     // `head` to the beginning of that range.
                     this.head = WrappedIndex.zero()
@@ -2810,7 +2810,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
             }
         }
         // ignore-tidy-undocumented-unchecked
-        return linearMutSliceView(ptr.add(this.head.asIndex().toUsize(), typeLayoutT), this.len, typeLayoutT)
+        return linearMutSliceView(ptr.add(this.head.asIndex().toUsize(), typeLayoutT), this.len.toUsize(), typeLayoutT)
     }
 
     /**
@@ -3032,9 +3032,9 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         return if (cmpBack == Ordering.Equal) {
             Result.Ok<Int, Int>(front.size)
         } else if (cmpBack == Ordering.Less) {
-            back.binarySearchBy(f).map({ idx -> idx + front.size }).mapErr({ idx -> idx + front.size })
+            back.binarySearchBy(f).map({ idx -> idx.toCount() + front.size }).mapErr({ idx -> idx.toCount() + front.size })
         } else {
-            front.binarySearchBy(f)
+            front.binarySearchBy(f).map({ idx -> idx.toCount() }).mapErr({ idx -> idx.toCount() })
         }
     }
 
@@ -3136,9 +3136,9 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         return run {
             val matchVal = back.first()?.let(pred)
             if (matchVal == true) {
-                back.partitionPoint(pred) + front.size
+                back.partitionPoint(pred).toCount() + front.size
             } else {
-                front.partitionPoint(pred)
+                front.partitionPoint(pred).toCount()
             }
         }
     }
@@ -3377,8 +3377,8 @@ public open class VecDeque<T, A : Allocator> internal constructor(
             // [a b c] == [0 1 2] && [d] == [3] && [e f] == [4 5]
             val front = sa.size
             val mid = oa.size - front
-            val (oaFront, oaMid) = oa.splitAt(front)
-            val (sbMid, sbBack) = sb.splitAt(mid)
+            val (oaFront, oaMid) = oa.splitAt(front.toUsize())
+            val (sbMid, sbBack) = sb.splitAt(mid.toUsize())
             check(sa.size == oaFront.size)
             check(sbMid.size == oaMid.size)
             check(sbBack.size == ob.size)
@@ -3386,8 +3386,8 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         } else {
             val front1 = oa.size
             val mid1 = sa.size - front1
-            val (saFront, saMid) = sa.splitAt(front1)
-            val (obMid, obBack) = ob.splitAt(mid1)
+            val (saFront, saMid) = sa.splitAt(front1.toUsize())
+            val (obMid, obBack) = ob.splitAt(mid1.toUsize())
             check(saFront.size == oa.size)
             check(saMid.size == obMid.size)
             check(sb.size == obBack.size)
@@ -3626,7 +3626,7 @@ public fun <T, U, A : Allocator> VecDeque<T, A>.eq(other: Vec<U, A>): Boolean {
         return false
     }
     val (sa, sb) = this.asSlices()
-    val (oa, ob) = (other).asSlice().splitAt(sa.size)
+    val (oa, ob) = (other).asSlice().splitAt(sa.size.toUsize())
     return sa == oa && sb == ob
 }
 
@@ -3635,7 +3635,7 @@ public fun <T, U, A : Allocator> VecDeque<T, A>.eq(other: List<U>): Boolean {
         return false
     }
     val (sa, sb) = this.asSlices()
-    val (oa, ob) = other.splitAt(sa.size)
+    val (oa, ob) = other.splitAt(sa.size.toUsize())
     return sa == oa && sb == ob
 }
 
@@ -3645,7 +3645,7 @@ public fun <T, U, A : Allocator> VecDeque<T, A>.eq(other: MutableList<U>): Boole
         return false
     }
     val (sa, sb) = this.asSlices()
-    val (oa, ob) = other.splitAt(sa.size)
+    val (oa, ob) = other.splitAt(sa.size.toUsize())
     return sa == oa && sb == ob
 }
 
@@ -3654,7 +3654,7 @@ public fun <T, U, A : Allocator> VecDeque<T, A>.eq(other: List<U>, n: Int = othe
         return false
     }
     val (sa, sb) = this.asSlices()
-    val (oa, ob) = other.splitAt(sa.size)
+    val (oa, ob) = other.splitAt(sa.size.toUsize())
     return sa == oa && sb == ob
 }
 
@@ -3663,7 +3663,7 @@ public fun <T, U, A : Allocator> VecDeque<T, A>.eqUArrayn(other: List<U>, n: Int
         return false
     }
     val (sa, sb) = this.asSlices()
-    val (oa, ob) = other.splitAt(sa.size)
+    val (oa, ob) = other.splitAt(sa.size.toUsize())
     return sa == oa && sb == ob
 }
 

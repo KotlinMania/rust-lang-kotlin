@@ -4,6 +4,7 @@ package io.github.kotlinmania.rustlang.core.io.ioslice.reprgeneric
 import io.github.kotlinmania.rustlang.core.mem.replace
 import io.github.kotlinmania.rustlang.core.slice.splitAt
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public open class IoSlice(
     public var value: List<UByte>,
@@ -18,7 +19,7 @@ public open class IoSlice(
 
     public open fun advance(n: Int) {
         // Note(const-Note): Use `self.0[n ..]` once const.
-        val (_, remaining) = this.value.splitAt(n)
+        val (_, remaining) = this.value.splitAt(n.toUsize())
         this.value = remaining
     }
 
@@ -41,7 +42,7 @@ public open class IoSliceMut(
     public open fun advance(n: Int) {
         // Note(const-Note): Use `mem.take` once const.
         val slice = replace(this.value, listOf())
-        val (_, remaining) = slice.splitAtMut(n)
+        val (_, remaining) = slice.splitAtMut(n.toUsize())
         this.value = remaining
     }
 

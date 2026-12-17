@@ -617,7 +617,7 @@ public open class Cell<T> internal constructor(
             require(layout !is UnresolvedTypeLayout<*>) { "Cell.fromSliceMut requires a concrete TypeLayout" }
             val unsafeLayout = TransparentTypeLayout(layout, { ptr, l -> UnsafeCell<T>(ptr, l) }, { it.value })
             val stride = layout.strideBytes
-            return List(slice.len) { index ->
+            return List(slice.len.toIndex()) { index ->
                 Cell<T>(MutPtr(slice.rawAddress + index.toLong() * stride), unsafeLayout)
             }
         }

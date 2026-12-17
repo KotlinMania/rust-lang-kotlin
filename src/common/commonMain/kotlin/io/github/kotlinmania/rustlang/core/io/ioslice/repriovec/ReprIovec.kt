@@ -78,7 +78,7 @@ public open class IoSlice(
     public open fun asSlice(): List<UByte> {
         // SAFETY:
         // * `iovBase` and `iovLen` come from a prior decomposition of a valid slice.
-        return linearSliceView((this.vec.iovBase).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, this.vec.iovLen, PrimitiveLayouts.U8)
+        return linearSliceView((this.vec.iovBase).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, this.vec.iovLen.toUsize(), PrimitiveLayouts.U8)
     }
 
     public companion object {
@@ -128,19 +128,19 @@ public open class IoSliceMut(
     public open fun asSlice(): List<UByte> {
         // SAFETY:
         // * `iovBase` and `iovLen` come from a prior decomposition of a valid slice.
-        return linearSliceView((this.vec.iovBase).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, this.vec.iovLen, PrimitiveLayouts.U8)
+        return linearSliceView((this.vec.iovBase).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, this.vec.iovLen.toUsize(), PrimitiveLayouts.U8)
     }
 
     public open fun intoSlice(): MutableList<UByte> {
         // SAFETY:
         // * `iovBase` and `iovLen` come from a prior decomposition of a valid slice.
-        return linearMutSliceView((this.vec.iovBase).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, this.vec.iovLen, PrimitiveLayouts.U8)
+        return linearMutSliceView((this.vec.iovBase).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, this.vec.iovLen.toUsize(), PrimitiveLayouts.U8)
     }
 
     public open fun asMutSlice(): MutableList<UByte> {
         // SAFETY:
         // * `iovBase` and `iovLen` come from a prior decomposition of a valid slice.
-        return linearMutSliceView((this.vec.iovBase).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, this.vec.iovLen, PrimitiveLayouts.U8)
+        return linearMutSliceView((this.vec.iovBase).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, this.vec.iovLen.toUsize(), PrimitiveLayouts.U8)
     }
 
     public companion object {

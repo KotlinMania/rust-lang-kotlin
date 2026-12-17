@@ -4,6 +4,7 @@
 package io.github.kotlinmania.rustlang.core
 
 import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
+import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.chainingGreater
 import io.github.kotlinmania.rustlang.core.cmp.chainingLess
@@ -17,6 +18,9 @@ import io.github.kotlinmania.rustlang.core.cmp.max
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.cmp.partialCmp
 import io.github.kotlinmania.rustlang.core.ffi.bcmp
+import io.github.kotlinmania.rustlang.core.ffi.cstr.Bytes
+import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
+import io.github.kotlinmania.rustlang.core.ffi.cstr.FromBytesWithNulError
 import io.github.kotlinmania.rustlang.core.ffi.memcmp
 import io.github.kotlinmania.rustlang.core.ffi.memcpy
 import io.github.kotlinmania.rustlang.core.ffi.memmove
@@ -55,7 +59,9 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
 import io.github.kotlinmania.rustlang.core.mem.alignment.Alignment
+import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
+import io.github.kotlinmania.rustlang.core.mem.withStackFrame
 import io.github.kotlinmania.rustlang.core.num.abs
 import io.github.kotlinmania.rustlang.core.num.absDiff
 import io.github.kotlinmania.rustlang.core.num.borrowingSub
@@ -121,7 +127,9 @@ import io.github.kotlinmania.rustlang.core.num.overflowingNeg
 import io.github.kotlinmania.rustlang.core.num.overflowingShl
 import io.github.kotlinmania.rustlang.core.num.overflowingShr
 import io.github.kotlinmania.rustlang.core.num.overflowingSub
+import io.github.kotlinmania.rustlang.core.num.pow
 import io.github.kotlinmania.rustlang.core.num.remEuclid
+import io.github.kotlinmania.rustlang.core.num.repeatU8Usize
 import io.github.kotlinmania.rustlang.core.num.reverseBits
 import io.github.kotlinmania.rustlang.core.num.rotateLeft
 import io.github.kotlinmania.rustlang.core.num.rotateRight
@@ -211,9 +219,25 @@ import io.github.kotlinmania.rustlang.core.ptr.withExposedProvenance
 import io.github.kotlinmania.rustlang.core.ptr.withExposedProvenanceMut
 import io.github.kotlinmania.rustlang.core.ptr.withoutProvenance
 import io.github.kotlinmania.rustlang.core.ptr.withoutProvenanceMut
+import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.getOrNull
 import io.github.kotlinmania.rustlang.core.slice.len
+import io.github.kotlinmania.rustlang.core.slice.memchr.HI_USIZE
+import io.github.kotlinmania.rustlang.core.slice.memchr.LO_USIZE
+import io.github.kotlinmania.rustlang.core.slice.memchr.USIZE_BYTES
+import io.github.kotlinmania.rustlang.core.slice.memchr.containsZeroByte
+import io.github.kotlinmania.rustlang.core.slice.memchr.memchr
+import io.github.kotlinmania.rustlang.core.slice.memchr.memrchr
 import io.github.kotlinmania.rustlang.core.slice.set
+import io.github.kotlinmania.rustlang.core.slice.windows
+import io.github.kotlinmania.rustlang.core.str.StrRef
+import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
+import io.github.kotlinmania.rustlang.core.str.isCharBoundary
+import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.str.validations.NONASCII_MASK
+import io.github.kotlinmania.rustlang.core.str.validations.containsNonascii
+import io.github.kotlinmania.rustlang.core.str.validations.utf8CharWidth
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicIsize
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicUsize
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.AcqRel
@@ -1162,5 +1186,145 @@ class UsizeIsizeAndCTypesTest {
         assertEquals(7.toUsize(), nnSlice.nonNullLen())
         assertFalse(nnSlice.nonNullIsEmpty())
         assertTrue(NonNull.sliceFromRawParts(nn, Usize.ZERO).nonNullIsEmpty())
+    }
+
+    @Test
+    fun usizeToCountAndIntegerPowSemantics() {
+        assertEquals(0, Usize.ZERO.toCount())
+        assertEquals(42, 42.toUsize().toCount())
+        assertEquals(Int.MAX_VALUE, Int.MAX_VALUE.toUsize().toCount())
+        assertEquals(Int.MAX_VALUE, (Int.MAX_VALUE.toULong() + 1uL).toUsize().toCount())
+        assertEquals(Int.MAX_VALUE, Usize.MAX.toCount())
+
+        assertEquals(Usize.ONE, 0.toUsize().pow(0u))
+        assertEquals(1024.toUsize(), 2.toUsize().pow(10u))
+        assertEquals((-27).toIsize(), (-3).toIsize().pow(3u))
+        assertEquals(81, 3.pow(4u))
+        assertEquals(32u, 2u.pow(5u))
+        assertEquals(1L shl 40, 2L.pow(40u))
+        assertEquals(1uL shl 40, 2uL.pow(40u))
+        assertEquals((-8).toByte(), (-2).toByte().pow(3u))
+        assertEquals(81u.toUByte(), 3u.toUByte().pow(4u))
+        assertEquals((-125).toShort(), (-5).toShort().pow(3u))
+        assertEquals(1024u.toUShort(), 2u.toUShort().pow(10u))
+
+        assertEquals(LO_USIZE, repeatU8Usize(0x01u.toUByte()))
+        assertEquals(HI_USIZE, repeatU8Usize(0x80u.toUByte()))
+        assertEquals(NONASCII_MASK, repeatU8Usize(0x80u.toUByte()))
+        if (POINTER_WIDTH == 64) {
+            assertEquals(0x01010101_01010101uL, LO_USIZE.toULong())
+            assertEquals(0x80808080_80808080uL, HI_USIZE.toULong())
+        } else {
+            assertEquals(0x01010101uL, LO_USIZE.toULong())
+            assertEquals(0x80808080uL, HI_USIZE.toULong())
+        }
+    }
+
+    @Test
+    fun sliceRefMutAndListUsizeApiSemantics() {
+        val list = listOf(10, 20, 30, 40, 50)
+        assertEquals(30, list.getOrNull(2.toUsize()))
+        assertNull(list.getOrNull(5.toUsize()))
+        assertNull(list.getOrNull(Usize.MAX))
+
+        val intArr = intArrayOf(1, 2, 3)
+        assertEquals(2, intArr.getOrNull(1.toUsize()))
+        assertNull(intArr.getOrNull(Usize.MAX))
+        val byteArr = byteArrayOf(4, 5, 6, 7)
+        assertEquals(6.toByte(), byteArr.getOrNull(2.toUsize()))
+        assertNull(byteArr.getOrNull(9.toUsize()))
+        val ubyteArr = ubyteArrayOf(7u, 8u, 9u, 10u)
+        assertEquals(9u.toUByte(), ubyteArr.getOrNull(2.toUsize()))
+        assertNull(ubyteArr.getOrNull(Usize.MAX))
+
+        val range = 1.toUsize()..3.toUsize()
+        val emptyRange = 0.toUsize() until 0.toUsize()
+        assertEquals(listOf(20, 30, 40), list[range])
+        assertEquals(emptyList(), list[emptyRange])
+        val mutList = mutableListOf(10, 20, 30, 40, 50)
+        assertEquals(listOf(20, 30, 40), mutList[range])
+        assertEquals(emptyList(), mutList[emptyRange])
+        assertEquals("bcd", "abcde"[range])
+        assertEquals("", "abcde"[emptyRange])
+        assertContentEquals(byteArrayOf(5, 6, 7), byteArr[range])
+        assertContentEquals(byteArrayOf(), byteArr[emptyRange])
+        assertContentEquals(ubyteArrayOf(8u, 9u, 10u), ubyteArr[range])
+        assertContentEquals(ubyteArrayOf(), ubyteArr[emptyRange])
+
+        assertEquals(listOf(listOf(10, 20), listOf(20, 30), listOf(30, 40), listOf(40, 50)), list.windows(2.toUsize()).toList())
+        val emptyListWin = list.windows(10.toUsize())
+        assertEquals(Usize.ZERO, emptyListWin.len())
+        assertNull(emptyListWin.next())
+
+        assertEquals((POINTER_WIDTH / 8).toUsize(), USIZE_BYTES)
+        val nonZeroWord = repeatU8Usize(0x41u.toUByte())
+        assertFalse(containsZeroByte(nonZeroWord))
+        assertTrue(containsZeroByte(nonZeroWord xor (0x41uL shl 8).toUsize()))
+
+        withStackFrame { frame ->
+            val sliceMut = frame.allocSlice(PrimitiveLayouts.I32, 2) { idx -> idx + 1 }
+            val sliceWin = sliceMut.asSliceRef().windows(3.toUsize())
+            assertEquals(Usize.ZERO, sliceWin.len())
+            assertTrue(sliceWin.isEmpty())
+            assertNull(sliceWin.next())
+
+            val haystack = frame.allocBytes("0123456789abcdefghij0123".encodeToByteArray()).asSliceRef()
+            assertEquals(10.toUsize(), memchr('a'.code.toUByte(), haystack))
+            assertEquals(20.toUsize(), memrchr('0'.code.toUByte(), haystack))
+            assertNull(memchr('Z'.code.toUByte(), haystack))
+        }
+    }
+
+    @Test
+    fun strCharAndCStrUsizeSemantics() {
+        val sample = "aé€😀"
+        assertEquals(10.toUsize(), sample.len())
+        assertTrue(sample.isCharBoundary(0.toUsize()))
+        assertTrue(sample.isCharBoundary(1.toUsize()))
+        assertFalse(sample.isCharBoundary(2.toUsize()))
+        assertTrue(sample.isCharBoundary(3.toUsize()))
+        assertTrue(sample.isCharBoundary(6.toUsize()))
+        assertTrue(sample.isCharBoundary(10.toUsize()))
+        assertFalse(sample.isCharBoundary(Usize.MAX))
+
+        assertFalse(containsNonascii(0x41424344.toUsize()))
+        assertTrue(containsNonascii(0x41804344.toUsize()))
+        assertEquals(1.toUsize(), utf8CharWidth('A'.code.toUByte()))
+        assertEquals(2.toUsize(), utf8CharWidth(0xC3u.toUByte()))
+        assertEquals(3.toUsize(), utf8CharWidth(0xE2u.toUByte()))
+        assertEquals(4.toUsize(), utf8CharWidth(0xF0u.toUByte()))
+        assertEquals(0.toUsize(), utf8CharWidth(0xFFu.toUByte()))
+
+        val euro = RustChar('€'.code.toUInt())
+        assertEquals(3.toUsize(), euro.lenUtf8())
+        assertEquals(1.toUsize(), euro.lenUtf16())
+        val err = Utf8Error(validUpTo = 2.toUsize(), errorLen = 1u.toUByte())
+        assertEquals(2.toUsize(), err.validUpTo())
+        assertEquals(1.toUsize(), err.errorLen())
+
+        withStackFrame { frame ->
+            val strRef = StrRef.allocIn(frame, sample)
+            assertEquals(10.toUsize(), strRef.len())
+            assertTrue(strRef.isCharBoundary(6.toUsize()))
+            assertFalse(strRef.isCharBoundary(Usize.MAX))
+            assertEquals(
+                listOf(0.toUsize(), 1.toUsize(), 3.toUsize(), 6.toUsize()),
+                strRef.charIndices().toList().map { it.first },
+            )
+
+            val nativeNulBuf = frame.allocBytes("hello\u0000".encodeToByteArray())
+            val nativeCStr = CStr.fromPtr(nativeNulBuf.asPtr())
+            assertEquals(5.toUsize(), nativeCStr.countBytes())
+            val bytesIter = Bytes.new(nativeCStr)
+            assertEquals(Pair(Usize.ONE, null), bytesIter.sizeHint())
+            assertEquals(5.toUsize(), bytesIter.count())
+        }
+
+        val okCStr = CStr.fromBytesWithNul("hello\u0000".encodeToByteArray().map { it.toUByte() })
+        assertTrue(okCStr is Result.Ok)
+        assertEquals(5.toUsize(), okCStr.value.countBytes())
+
+        val badCStr = CStr.fromBytesWithNul("he\u0000llo\u0000".encodeToByteArray().map { it.toUByte() })
+        assertEquals(Result.Err<CStr, FromBytesWithNulError>(FromBytesWithNulError.InteriorNul(2.toUsize())), badCStr)
     }
 }

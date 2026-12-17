@@ -22,6 +22,7 @@ import io.github.kotlinmania.rustlang.core.slice.getUnchecked
 import io.github.kotlinmania.rustlang.core.slice.getUncheckedMut
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A borrowed buffer of initially uninitialized elements, which is incrementally filled.
@@ -82,7 +83,7 @@ public open class BorrowedBuf<T>(
     public open fun filled(): List<T> {
         // SAFETY: We only slice the filled part of the buffer, which is always valid
         return run {
-            val buf = this.buf.getUnchecked(0 until this.filled)
+            val buf = this.buf.getUnchecked(0u.toUsize() until this.filled.toUsize())
             buf.assumeInitRef()
         }
     }
@@ -93,7 +94,7 @@ public open class BorrowedBuf<T>(
     public open fun filledMut(): MutableList<T> {
         // SAFETY: We only slice the filled part of the buffer, which is always valid
         return run {
-            val buf = this.buf.getUncheckedMut(0 until this.filled)
+            val buf = this.buf.getUncheckedMut(0u.toUsize() until this.filled.toUsize())
             buf.assumeInitMut()
         }
     }
@@ -104,7 +105,7 @@ public open class BorrowedBuf<T>(
     public open fun intoFilled(): List<T> {
         // SAFETY: We only slice the filled part of the buffer, which is always valid
         return run {
-            val buf = this.buf.getUnchecked(0 until this.filled)
+            val buf = this.buf.getUnchecked(0u.toUsize() until this.filled.toUsize())
             buf.assumeInitRef()
         }
     }
@@ -115,7 +116,7 @@ public open class BorrowedBuf<T>(
     public open fun intoFilledMut(): MutableList<T> {
         // SAFETY: We only slice the filled part of the buffer, which is always valid
         return run {
-            val buf = this.buf.getUncheckedMut(0 until this.filled)
+            val buf = this.buf.getUncheckedMut(0u.toUsize() until this.filled.toUsize())
             buf.assumeInitMut()
         }
     }
@@ -295,7 +296,8 @@ public open class BorrowedCursor<T> internal constructor(
     public open fun unfilledSlice(): MutableList<MaybeUninit<T>> {
         val filled = this.filled()
         // SAFETY: always in bounds
-        return this.bufMut().getUncheckedMut(filled until Int.MAX_VALUE)
+        val buf = this.bufMut()
+        return buf.getUncheckedMut(filled.toUsize() until buf.size.toUsize())
     }
 
     public open fun filled(): Int {

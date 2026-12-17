@@ -102,11 +102,11 @@ class RustKernelMemPtrTest {
 
             // Byte view reflects exact little-endian representation
             val bytes = u.asByteSlice()
-            assertEquals(8, bytes.len)
-            assertEquals(0x08u.toUByte(), bytes[0])
-            assertEquals(0x01u.toUByte(), bytes[7])
+            assertEquals(8.toUsize(), bytes.len)
+            assertEquals(0x08u.toUByte(), bytes[0.toUsize()])
+            assertEquals(0x01u.toUByte(), bytes[7.toUsize()])
 
-            u.asByteSliceMut()[0] = 0xFFu
+            u.asByteSliceMut()[0.toUsize()] = 0xFFu
             assertEquals(0x01020304050607FFuL, u.assumeInit())
 
             u.clone().use { copy ->
@@ -119,7 +119,7 @@ class RustKernelMemPtrTest {
         withStackFrame { frame ->
             val src = frame.allocSlice(PrimitiveLayouts.I32, 5) { (it + 1) * 10 }
             val dstUninit = MaybeUninit.allocSliceUninitIn(frame, 5, PrimitiveLayouts.I32)
-            assertEquals(20, dstUninit.asByteSlice().len)
+            assertEquals(20.toUsize(), dstUninit.asByteSlice().len)
             val initMut = dstUninit.writeCopyOfSlice(src.asSliceRef())
             assertEquals(listOf(10, 20, 30, 40, 50), initMut.toList())
             assertEquals(listOf(10, 20, 30, 40, 50), dstUninit.asSliceRef().sliceAssumeInitRef(PrimitiveLayouts.I32).toList())
@@ -128,8 +128,8 @@ class RustKernelMemPtrTest {
             assertEquals(listOf<UByte>(0u, 0u, 0u, 0u), fillUninit.sliceAssumeInitMut(PrimitiveLayouts.U8).toList())
             val filled = fillUninit.writeFilled(0xABu.toUByte(), PrimitiveLayouts.U8)
             assertEquals(listOf<UByte>(0xABu, 0xABu, 0xABu, 0xABu), filled.toList())
-            fillUninit.asByteSliceMut()[1] = 0xCDu
-            assertEquals(0xCDu.toUByte(), filled[1])
+            fillUninit.asByteSliceMut()[1.toUsize()] = 0xCDu
+            assertEquals(0xCDu.toUByte(), filled[1.toUsize()])
         }
 
         // UnresolvedTypeLayout must fail loud
@@ -152,7 +152,7 @@ class RustKernelMemPtrTest {
             val dstNn = NonNull.fromSliceMut(dst)
             assertEquals(6.toUsize(), srcNn.len())
             assertEquals(src.rawAddress, srcNn.asPtr().rawAddress)
-            assertEquals(6, srcNn.asSliceRef(PrimitiveLayouts.I32).len)
+            assertEquals(6.toUsize(), srcNn.asSliceRef(PrimitiveLayouts.I32).len)
 
             // NEON copyToNonoverlapping
             srcNn.copyToNonoverlapping(dstNn, 6.toUsize(), PrimitiveLayouts.I32)
@@ -165,37 +165,37 @@ class RustKernelMemPtrTest {
             assertEquals(8.toIsize(), elem2.byteOffsetFrom(dstNn))
             assertEquals(102, elem2.read(PrimitiveLayouts.I32))
             assertEquals(102, elem2.replace(202, PrimitiveLayouts.I32))
-            assertEquals(202, dst[2])
+            assertEquals(202, dst[2.toUsize()])
 
             val elem4 = dstNn.add(4.toUsize(), PrimitiveLayouts.I32)
             elem2.swap(elem4, PrimitiveLayouts.I32)
-            assertEquals(104, dst[2])
-            assertEquals(202, dst[4])
+            assertEquals(104, dst[2.toUsize()])
+            assertEquals(202, dst[4.toUsize()])
 
             // Zero-copy typed ref & uninit ref projections
             val typedMut = elem2.asTypedMutRef(PrimitiveLayouts.I32)
             typedMut.write(999)
-            assertEquals(999, dst[2])
+            assertEquals(999, dst[2.toUsize()])
             assertEquals(999, elem2.asTypedRef(PrimitiveLayouts.I32).read())
 
             val uninitRef = elem4.asUninitMut(PrimitiveLayouts.I32)
             assertEquals(elem4.rawAddress, uninitRef.asMutPtr().rawAddress)
             uninitRef.write(777)
-            assertEquals(777, dst[4])
+            assertEquals(777, dst[4.toUsize()])
 
             // Zero-copy sliceFromRawParts + asUninitSlice / asUninitSliceMut (no UnresolvedTypeLayout!)
             val sliceNn = NonNull.sliceFromRawParts(dstNn, 6.toUsize())
             assertEquals(6, sliceNn.asUninitSlice(PrimitiveLayouts.I32).size)
             val uninitMutList = sliceNn.asUninitSliceMut(PrimitiveLayouts.I32)
             uninitMutList[0].write(555)
-            assertEquals(555, dst[0])
+            assertEquals(555, dst[0.toUsize()])
 
             // NEON writeBytes
             val byteSlice = frame.allocSlice(PrimitiveLayouts.U8, 24) { 0u }
             val byteNn = NonNull.fromSliceMut(byteSlice)
             byteNn.writeBytes(0x3Cu.toUByte(), 24.toUsize(), PrimitiveLayouts.U8)
             for (i in 0 until 24) {
-                assertEquals(0x3Cu.toUByte(), byteSlice[i])
+                assertEquals(0x3Cu.toUByte(), byteSlice[i.toUsize()])
             }
 
             // tryCastAligned

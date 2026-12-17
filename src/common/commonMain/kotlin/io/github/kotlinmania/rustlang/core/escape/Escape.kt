@@ -17,6 +17,7 @@ import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asAscii
 import io.github.kotlinmania.rustlang.core.slice.getUnchecked
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Helper code for character escaping.
 
@@ -254,7 +255,7 @@ public fun <Escaping> EscapeIterInner<Escaping>.toStrUnchecked(n: Int = 0): Stri
     // characters in its `escapeSeq` variant, and `self.alive` is
     // a valid range for `self.data.escapeSeq`.
     return this.data.escapeSeq!!
-        .getUnchecked(Int.from(this.alive.start) until Int.from(this.alive.end))
+        .getUnchecked(Int.from(this.alive.start).toUsize() until Int.from(this.alive.end).toUsize())
         .asStr()
 }
 
@@ -265,7 +266,7 @@ public fun EscapeIterInner<AlwaysEscaped>.next(n: Int = 0): UByte? {
     // variant, and `i` is guaranteed to be a valid index for
     // `self.data.escapeSeq`.
     return this.data.escapeSeq!!
-        .getUnchecked(Int.from(i))
+        .getUnchecked(Int.from(i).toUsize())
         .toU8()
 }
 
@@ -276,7 +277,7 @@ public fun EscapeIterInner<AlwaysEscaped>.nextBack(n: Int = 0): UByte? {
     // variant, and `i` is guaranteed to be a valid index for
     // `self.data.escapeSeq`.
     return this.data.escapeSeq!!
-        .getUnchecked(Int.from(i))
+        .getUnchecked(Int.from(i).toUsize())
         .toU8()
 }
 

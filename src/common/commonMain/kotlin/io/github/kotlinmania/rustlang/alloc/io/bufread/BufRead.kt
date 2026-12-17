@@ -447,7 +447,7 @@ internal fun <R : BufRead<R>> defaultReadUntil(r: R, delim: UByte, buf: Vec<UByt
                         null -> Pair(false, available)
                         else -> {
                             val i = matchVal1
-                            Pair(true, ((available).subList(0, ((i) + 1))))
+                            Pair(true, ((available).subList(0, ((i.toInt()) + 1))))
                         }
                     }
                 val count = available1.size
@@ -504,7 +504,7 @@ internal fun <R : BufRead<R>> defaultSkipUntil(r: R, delim: UByte): Result<Int> 
                     null -> Pair(false, available.size)
                     else -> {
                         val i = matchVal1
-                        Pair(true, i + 1)
+                        Pair(true, i.toInt() + 1)
                     }
                 }
             }

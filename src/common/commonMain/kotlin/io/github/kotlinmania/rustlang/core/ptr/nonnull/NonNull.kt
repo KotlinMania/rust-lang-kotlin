@@ -124,13 +124,13 @@ public open class NonNull(
      * Zero-copy typed [SliceRef] using this fat pointer's element length metadata.
      */
     public open fun <T> asSliceRef(typeLayoutT: TypeLayout<T>): SliceRef<T> =
-        asSliceRef(this.len().toIndex(), typeLayoutT)
+        asSliceRef(this.len(), typeLayoutT)
 
     /**
      * Zero-copy typed [SliceRef] with explicit element length [len].
      */
     public open fun <T> asSliceRef(
-        len: Int,
+        len: Usize,
         typeLayoutT: TypeLayout<T>,
     ): SliceRef<T> {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.asSliceRef requires a concrete TypeLayout" }
@@ -141,13 +141,13 @@ public open class NonNull(
      * Zero-copy typed [SliceMut] using this fat pointer's element length metadata.
      */
     public open fun <T> asSliceMut(typeLayoutT: TypeLayout<T>): SliceMut<T> =
-        asSliceMut(this.len().toIndex(), typeLayoutT)
+        asSliceMut(this.len(), typeLayoutT)
 
     /**
      * Zero-copy typed [SliceMut] with explicit element length [len].
      */
     public open fun <T> asSliceMut(
-        len: Int,
+        len: Usize,
         typeLayoutT: TypeLayout<T>,
     ): SliceMut<T> {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.asSliceMut requires a concrete TypeLayout" }
@@ -547,10 +547,10 @@ public fun NonNull.asMutPtr(): MutPtr = this.asNonNullPtr().asPtr()
 
 public fun <T> NonNull.asUninitSlice(typeLayoutT: TypeLayout<T>): List<MaybeUninit<T>> {
     require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.asUninitSlice requires a concrete TypeLayout" }
-    return linearSliceView(this.cast().asPtr().castConst(), this.len().toIndex(), MaybeUninit.typeLayout(typeLayoutT))
+    return linearSliceView(this.cast().asPtr().castConst(), this.len(), MaybeUninit.typeLayout(typeLayoutT))
 }
 
 public fun <T> NonNull.asUninitSliceMut(typeLayoutT: TypeLayout<T>): MutableList<MaybeUninit<T>> {
     require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.asUninitSliceMut requires a concrete TypeLayout" }
-    return linearMutSliceView(this.cast().asPtr(), this.len().toIndex(), MaybeUninit.typeLayout(typeLayoutT))
+    return linearMutSliceView(this.cast().asPtr(), this.len(), MaybeUninit.typeLayout(typeLayoutT))
 }

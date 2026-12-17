@@ -1,12 +1,14 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.char
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU8
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.ptr.MutRef
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * 32-bit Rust Unicode scalar value (`char`), valid in `0x0..=0xD7FF` or `0xE000..=0x10FFFF`.
@@ -36,66 +38,66 @@ public data class RustChar(
 
     public fun toBmpCharOrThrow(): Char = toChar()
 
-    public fun lenUtf8(): Int =
+    public fun lenUtf8(): Usize =
         when {
-            value < 0x80u -> 1
-            value < 0x800u -> 2
-            value < 0x10000u -> 3
-            else -> 4
+            value < 0x80u -> 1u.toUsize()
+            value < 0x800u -> 2u.toUsize()
+            value < 0x10000u -> 3u.toUsize()
+            else -> 4u.toUsize()
         }
 
-    public fun lenUtf16(): Int =
-        if (value <= 0xFFFFu) 1 else 2
+    public fun lenUtf16(): Usize =
+        if (value <= 0xFFFFu) 1u.toUsize() else 2u.toUsize()
 
     public fun encodeUtf8(dst: SliceMut<UByte>): SliceMut<UByte> {
         val code = value.toInt()
         val base = dst.rawAddress
-        return when (lenUtf8()) {
+        return when (lenUtf8().toInt()) {
             1 -> {
-                require(dst.len >= 1) { "encodeUtf8 needs at least 1 byte, got ${dst.len}" }
+                require(dst.len >= 1u.toUsize()) { "encodeUtf8 needs at least 1 byte, got ${dst.len}" }
                 kmStoreU8(base, code.toUByte())
-                dst.subsliceMut(0, 1)
+                dst.subsliceMut(Usize.ZERO, 1u.toUsize())
             }
             2 -> {
-                require(dst.len >= 2) { "encodeUtf8 needs at least 2 bytes, got ${dst.len}" }
+                require(dst.len >= 2u.toUsize()) { "encodeUtf8 needs at least 2 bytes, got ${dst.len}" }
                 kmStoreU8(base, (0xC0 or (code shr 6)).toUByte())
                 kmStoreU8(base + 1L, (0x80 or (code and 0x3F)).toUByte())
-                dst.subsliceMut(0, 2)
+                dst.subsliceMut(Usize.ZERO, 2u.toUsize())
             }
             3 -> {
-                require(dst.len >= 3) { "encodeUtf8 needs at least 3 bytes, got ${dst.len}" }
+                require(dst.len >= 3u.toUsize()) { "encodeUtf8 needs at least 3 bytes, got ${dst.len}" }
                 kmStoreU8(base, (0xE0 or (code shr 12)).toUByte())
                 kmStoreU8(base + 1L, (0x80 or ((code shr 6) and 0x3F)).toUByte())
                 kmStoreU8(base + 2L, (0x80 or (code and 0x3F)).toUByte())
-                dst.subsliceMut(0, 3)
+                dst.subsliceMut(Usize.ZERO, 3u.toUsize())
             }
             else -> {
-                require(dst.len >= 4) { "encodeUtf8 needs at least 4 bytes, got ${dst.len}" }
+                require(dst.len >= 4u.toUsize()) { "encodeUtf8 needs at least 4 bytes, got ${dst.len}" }
                 kmStoreU8(base, (0xF0 or (code shr 18)).toUByte())
                 kmStoreU8(base + 1L, (0x80 or ((code shr 12) and 0x3F)).toUByte())
                 kmStoreU8(base + 2L, (0x80 or ((code shr 6) and 0x3F)).toUByte())
                 kmStoreU8(base + 3L, (0x80 or (code and 0x3F)).toUByte())
-                dst.subsliceMut(0, 4)
+                dst.subsliceMut(Usize.ZERO, 4u.toUsize())
             }
         }
     }
 
     public fun encodeUtf16(dst: SliceMut<UShort>): SliceMut<UShort> {
         if (value <= 0xFFFFu) {
-            require(dst.len >= 1) { "encodeUtf16 needs at least 1 code unit, got ${dst.len}" }
-            dst[0] = value.toUShort()
-            return dst.subsliceMut(0, 1)
+            require(dst.len >= 1u.toUsize()) { "encodeUtf16 needs at least 1 code unit, got ${dst.len}" }
+            dst[Usize.ZERO] = value.toUShort()
+            return dst.subsliceMut(Usize.ZERO, 1u.toUsize())
         }
-        require(dst.len >= 2) { "encodeUtf16 needs at least 2 code units, got ${dst.len}" }
+        require(dst.len >= 2u.toUsize()) { "encodeUtf16 needs at least 2 code units, got ${dst.len}" }
         val adjusted = value - 0x10000u
-        dst[0] = ((adjusted shr 10) or 0xD800u).toUShort()
-        dst[1] = ((adjusted and 0x3FFu) or 0xDC00u).toUShort()
-        return dst.subsliceMut(0, 2)
+        dst[Usize.ZERO] = ((adjusted shr 10) or 0xD800u).toUShort()
+        dst[Usize.ONE] = ((adjusted and 0x3FFu) or 0xDC00u).toUShort()
+        return dst.subsliceMut(Usize.ZERO, 2u.toUsize())
     }
 
     public fun encodeUtf8(dst: MutableList<UByte>): List<UByte> {
         val code = value.toInt()
-        when (lenUtf8()) {
+        when (lenUtf8().toInt()) {
             1 -> {
                 require(dst.isNotEmpty())
                 dst[0] = code.toUByte()

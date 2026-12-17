@@ -11,6 +11,7 @@ import io.github.kotlinmania.rustlang.core.num.trailingZeros
 import io.github.kotlinmania.rustlang.core.ptr.read
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.getUnchecked
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public fun <T> dedupSimdChunkSize(typeLayoutT: TypeLayout<T>): Int? {
     // The minimal SIMD width on supported platforms
@@ -44,7 +45,7 @@ public fun <T> findFirstDuplicate(v: List<T>, chunkSize: Int): Int? {
         check(32u.toInt() >= chunkSize1) { "the bit width of mask must be greater than or equal to chunk_size" }
         for (j in 0 until chunkSize1) {
             // SAFETY: start + j always in range [1..v.len())
-            val eq = v1.getUnchecked(start + j) == v1.getUnchecked(start + j - 1)
+            val eq = v1.getUnchecked((start + j).toUsize()) == v1.getUnchecked((start + j - 1).toUsize())
             mask = mask or ((if (eq) 1u else 0u) shl j)
         }
         if (mask != 0u) {
@@ -63,7 +64,7 @@ public fun <T> findFirstDuplicate(v: List<T>, chunkSize: Int): Int? {
             // It keeps the same comparison order as `dedupTail`
             //
             // SAFETY: i always in range [1..len)
-            if (v.getUnchecked(i) == v.getUnchecked(i - 1)) {
+            if (v.getUnchecked(i.toUsize()) == v.getUnchecked((i - 1).toUsize())) {
                 return i
             }
             i += 1

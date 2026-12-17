@@ -4,6 +4,7 @@ package io.github.kotlinmania.rustlang.alloc.vec
 import io.github.kotlinmania.rustlang.alloc.alloc.Global
 import io.github.kotlinmania.rustlang.alloc.collections.TryReserveError
 import io.github.kotlinmania.rustlang.alloc.rawvec.RawVec
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.convert.AsMut
@@ -42,6 +43,7 @@ import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 private fun orderingFromCmpInt(cmp: Int): Ordering =
     when {
@@ -371,9 +373,9 @@ public open class Vec<T, A : Allocator> internal constructor(
         this.truncate(0)
     }
 
-    public open fun asSliceRef(): SliceRef<T> = SliceRef(this.buf.ptr().rawAddress, this.len, this.elemLayout)
+    public open fun asSliceRef(): SliceRef<T> = SliceRef(this.buf.ptr().rawAddress, this.len.toUsize(), this.elemLayout)
 
-    public open fun asSliceMut(): SliceMut<T> = SliceMut(this.buf.ptr().rawAddress, this.len, this.elemLayout)
+    public open fun asSliceMut(): SliceMut<T> = SliceMut(this.buf.ptr().rawAddress, this.len.toUsize(), this.elemLayout)
 
     /**
      * Returns the remaining spare capacity of the vector as a slice of
@@ -382,7 +384,7 @@ public open class Vec<T, A : Allocator> internal constructor(
     public open fun spareCapacityMut(): MutableList<MaybeUninit<T>> {
         val spareLen = this.capacity() - this.len
         val spareAddr = if (this.isZst) this.buf.ptr().rawAddress else this.buf.ptr().rawAddress + this.len.toLong() * this.elemStride
-        return linearMutSliceView(MutPtr(spareAddr, spareLen.toLong()), spareLen, MaybeUninit.typeLayout(this.elemLayout))
+        return linearMutSliceView(MutPtr(spareAddr, spareLen.toLong()), spareLen.toUsize(), MaybeUninit.typeLayout(this.elemLayout))
     }
 
     public open fun refAt(index: Int): Ref<T> {
@@ -794,16 +796,19 @@ public open class Vec<T, A : Allocator> internal constructor(
 
     public open fun extendFromSliceRef(other: SliceRef<T>) {
         val count = other.len
-        if (count == 0) return
-        this.reserve(count)
+        if (count == Usize.ZERO) return
+        val countInt = count.toIndex()
+        this.reserve(countInt)
         if (!this.isZst && this.elemLayout !is NativeHandleTypeLayout<*>) {
             val stride = this.elemStride
             kmNeonMemcpy(this.buf.ptr().rawAddress + this.len.toLong() * stride, other.rawAddress, count.toLong() * stride)
-            this.len += count
+            this.len += countInt
             return
         }
-        for (i in 0 until count) {
+        var i = Usize.ZERO
+        while (i < count) {
             this.push(other[i])
+            i += Usize.ONE
         }
     }
 

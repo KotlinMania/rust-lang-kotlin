@@ -4,9 +4,11 @@
 package io.github.kotlinmania.rustlang.core.slice
 
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
+import io.github.kotlinmania.rustlang.core.toUsize
 
 private fun ubyteArraySliceView(array: UByteArray): MutableList<UByte> =
     object : AbstractMutableList<UByte>() {
@@ -164,25 +166,30 @@ private fun <T> asMutableBackingList(list: List<T>): MutableList<T> =
  */
 public open class Chunks<T> internal constructor(
     private val slice: List<T>,
-    private val chunkSize: Int,
+    chunkSize: Usize,
 ) : Iterable<List<T>> {
+    private val chunkCount: Int = chunkSize.toCount()
     private var start: Int = 0
     private var end: Int = slice.size
 
     init {
-        check(chunkSize > 0) { "chunk size must be non-zero" }
+        check(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
     }
 
-    public open fun len(): Int {
+    public open fun len(): Usize {
         val remaining = end - start
-        return if (remaining <= 0) 0 else (remaining + chunkSize - 1) / chunkSize
+        return if (remaining <= 0) {
+            Usize.ZERO
+        } else {
+            ((remaining.toLong() + chunkCount.toLong() - 1L) / chunkCount.toLong()).toUsize()
+        }
     }
 
     public open fun isEmpty(): Boolean = start >= end
 
     public open fun next(): List<T>? {
         if (start >= end) return null
-        val chunkEnd = minOf(start + chunkSize, end)
+        val chunkEnd = minOf(start.toLong() + chunkCount.toLong(), end.toLong()).toInt()
         val chunk = slice.subList(start, chunkEnd)
         start = chunkEnd
         return chunk
@@ -191,8 +198,8 @@ public open class Chunks<T> internal constructor(
     public open fun nextBack(): List<T>? {
         if (start >= end) return null
         val remaining = end - start
-        val rem = remaining % chunkSize
-        val size = if (rem != 0) rem else chunkSize
+        val rem = remaining % chunkCount
+        val size = if (rem != 0) rem else chunkCount
         val chunkStart = end - size
         val chunk = slice.subList(chunkStart, end)
         end = chunkStart
@@ -214,25 +221,30 @@ public open class Chunks<T> internal constructor(
  */
 public open class ChunksMut<T> internal constructor(
     private val slice: MutableList<T>,
-    private val chunkSize: Int,
+    chunkSize: Usize,
 ) : Iterable<MutableList<T>> {
+    private val chunkCount: Int = chunkSize.toCount()
     private var start: Int = 0
     private var end: Int = slice.size
 
     init {
-        check(chunkSize > 0) { "chunk size must be non-zero" }
+        check(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
     }
 
-    public open fun len(): Int {
+    public open fun len(): Usize {
         val remaining = end - start
-        return if (remaining <= 0) 0 else (remaining + chunkSize - 1) / chunkSize
+        return if (remaining <= 0) {
+            Usize.ZERO
+        } else {
+            ((remaining.toLong() + chunkCount.toLong() - 1L) / chunkCount.toLong()).toUsize()
+        }
     }
 
     public open fun isEmpty(): Boolean = start >= end
 
     public open fun next(): MutableList<T>? {
         if (start >= end) return null
-        val chunkEnd = minOf(start + chunkSize, end)
+        val chunkEnd = minOf(start.toLong() + chunkCount.toLong(), end.toLong()).toInt()
         val chunk = slice.subList(start, chunkEnd)
         start = chunkEnd
         return chunk
@@ -241,8 +253,8 @@ public open class ChunksMut<T> internal constructor(
     public open fun nextBack(): MutableList<T>? {
         if (start >= end) return null
         val remaining = end - start
-        val rem = remaining % chunkSize
-        val size = if (rem != 0) rem else chunkSize
+        val rem = remaining % chunkCount
+        val size = if (rem != 0) rem else chunkCount
         val chunkStart = end - size
         val chunk = slice.subList(chunkStart, end)
         end = chunkStart
@@ -264,19 +276,21 @@ public open class ChunksMut<T> internal constructor(
  */
 public open class ChunksExact<T> internal constructor(
     private val slice: List<T>,
-    private val chunkSize: Int,
+    chunkSize: Usize,
 ) : Iterable<List<T>> {
+    private val chunkCount: Int = chunkSize.toCount()
     private val fullEnd: Int
     private var start: Int = 0
     private var end: Int
 
     init {
-        check(chunkSize > 0) { "chunk size must be non-zero" }
-        fullEnd = (slice.size / chunkSize) * chunkSize
+        check(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
+        fullEnd = (slice.size / chunkCount) * chunkCount
         end = fullEnd
     }
 
-    public open fun len(): Int = if (end <= start) 0 else (end - start) / chunkSize
+    public open fun len(): Usize =
+        if (end <= start) Usize.ZERO else ((end - start) / chunkCount).toUsize()
 
     public open fun isEmpty(): Boolean = start >= end
 
@@ -284,7 +298,7 @@ public open class ChunksExact<T> internal constructor(
 
     public open fun next(): List<T>? {
         if (start >= end) return null
-        val chunkEnd = start + chunkSize
+        val chunkEnd = start + chunkCount
         val chunk = slice.subList(start, chunkEnd)
         start = chunkEnd
         return chunk
@@ -292,7 +306,7 @@ public open class ChunksExact<T> internal constructor(
 
     public open fun nextBack(): List<T>? {
         if (start >= end) return null
-        val chunkStart = end - chunkSize
+        val chunkStart = end - chunkCount
         val chunk = slice.subList(chunkStart, end)
         end = chunkStart
         return chunk
@@ -314,19 +328,21 @@ public open class ChunksExact<T> internal constructor(
  */
 public open class ChunksExactMut<T> internal constructor(
     private val slice: MutableList<T>,
-    private val chunkSize: Int,
+    chunkSize: Usize,
 ) : Iterable<MutableList<T>> {
+    private val chunkCount: Int = chunkSize.toCount()
     private val fullEnd: Int
     private var start: Int = 0
     private var end: Int
 
     init {
-        check(chunkSize > 0) { "chunk size must be non-zero" }
-        fullEnd = (slice.size / chunkSize) * chunkSize
+        check(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
+        fullEnd = (slice.size / chunkCount) * chunkCount
         end = fullEnd
     }
 
-    public open fun len(): Int = if (end <= start) 0 else (end - start) / chunkSize
+    public open fun len(): Usize =
+        if (end <= start) Usize.ZERO else ((end - start) / chunkCount).toUsize()
 
     public open fun isEmpty(): Boolean = start >= end
 
@@ -336,7 +352,7 @@ public open class ChunksExactMut<T> internal constructor(
 
     public open fun next(): MutableList<T>? {
         if (start >= end) return null
-        val chunkEnd = start + chunkSize
+        val chunkEnd = start + chunkCount
         val chunk = slice.subList(start, chunkEnd)
         start = chunkEnd
         return chunk
@@ -344,7 +360,7 @@ public open class ChunksExactMut<T> internal constructor(
 
     public open fun nextBack(): MutableList<T>? {
         if (start >= end) return null
-        val chunkStart = end - chunkSize
+        val chunkStart = end - chunkCount
         val chunk = slice.subList(chunkStart, end)
         end = chunkStart
         return chunk
@@ -359,99 +375,170 @@ public open class ChunksExactMut<T> internal constructor(
         }
 }
 
-public fun <T> List<T>.chunks(chunkSize: Int): Chunks<T> = Chunks(this, chunkSize)
+/**
+ * An iterator over all contiguous windows of length `windowSize`.
+ */
+public open class Windows<T> internal constructor(
+    private val slice: List<T>,
+    windowSize: Usize,
+) : Iterable<List<T>> {
+    private var start: Int = 0
+    private var remaining: Int
+    private val winCount: Int
 
-public fun <T> List<T>.chunksMut(chunkSize: Int): ChunksMut<T> = ChunksMut(asMutableBackingList(this), chunkSize)
+    init {
+        check(windowSize > Usize.ZERO) { "window size must be non-zero" }
+        if (windowSize.toULong() > slice.size.toULong()) {
+            remaining = 0
+            winCount = 0
+        } else {
+            winCount = windowSize.toInt()
+            remaining = slice.size - winCount + 1
+        }
+    }
 
-public fun <T> List<T>.chunksExact(chunkSize: Int): ChunksExact<T> = ChunksExact(this, chunkSize)
+    public open fun len(): Usize = remaining.toUsize()
 
-public fun <T> List<T>.chunksExactMut(chunkSize: Int): ChunksExactMut<T> =
+    public open fun isEmpty(): Boolean = remaining == 0
+
+    public open fun next(): List<T>? {
+        if (remaining == 0) return null
+        val window = slice.subList(start, start + winCount)
+        start += 1
+        remaining -= 1
+        return window
+    }
+
+    public open fun nextBack(): List<T>? {
+        if (remaining == 0) return null
+        val backStart = start + remaining - 1
+        val window = slice.subList(backStart, backStart + winCount)
+        remaining -= 1
+        return window
+    }
+
+    public override fun iterator(): Iterator<List<T>> =
+        object : Iterator<List<T>> {
+            override fun hasNext(): Boolean = !this@Windows.isEmpty()
+
+            override fun next(): List<T> =
+                this@Windows.next() ?: throw NoSuchElementException("Windows iterator exhausted")
+        }
+}
+
+public fun <T> List<T>.chunks(chunkSize: Usize): Chunks<T> = Chunks(this, chunkSize)
+
+public fun <T> List<T>.chunksMut(chunkSize: Usize): ChunksMut<T> = ChunksMut(asMutableBackingList(this), chunkSize)
+
+public fun <T> List<T>.chunksExact(chunkSize: Usize): ChunksExact<T> = ChunksExact(this, chunkSize)
+
+public fun <T> List<T>.chunksExactMut(chunkSize: Usize): ChunksExactMut<T> =
     ChunksExactMut(asMutableBackingList(this), chunkSize)
 
-public fun <T, A : Allocator> Vec<T, A>.chunks(chunkSize: Int): Chunks<T> =
+public fun <T> List<T>.windows(windowSize: Usize): Windows<T> = Windows(this, windowSize)
+
+public fun <T, A : Allocator> Vec<T, A>.chunks(chunkSize: Usize): Chunks<T> =
     Chunks(vecSliceView(this), chunkSize)
 
-public fun <T, A : Allocator> Vec<T, A>.chunksMut(chunkSize: Int): ChunksMut<T> =
+public fun <T, A : Allocator> Vec<T, A>.chunksMut(chunkSize: Usize): ChunksMut<T> =
     ChunksMut(vecSliceView(this), chunkSize)
 
-public fun <T, A : Allocator> Vec<T, A>.chunksExact(chunkSize: Int): ChunksExact<T> =
+public fun <T, A : Allocator> Vec<T, A>.chunksExact(chunkSize: Usize): ChunksExact<T> =
     ChunksExact(vecSliceView(this), chunkSize)
 
-public fun <T, A : Allocator> Vec<T, A>.chunksExactMut(chunkSize: Int): ChunksExactMut<T> =
+public fun <T, A : Allocator> Vec<T, A>.chunksExactMut(chunkSize: Usize): ChunksExactMut<T> =
     ChunksExactMut(vecSliceView(this), chunkSize)
 
-public fun UByteArray.chunks(chunkSize: Int): Chunks<UByte> =
+public fun <T, A : Allocator> Vec<T, A>.windows(windowSize: Usize): Windows<T> =
+    Windows(vecSliceView(this), windowSize)
+
+public fun UByteArray.chunks(chunkSize: Usize): Chunks<UByte> =
     Chunks(ubyteArraySliceView(this), chunkSize)
 
-public fun UByteArray.chunksMut(chunkSize: Int): ChunksMut<UByte> =
+public fun UByteArray.chunksMut(chunkSize: Usize): ChunksMut<UByte> =
     ChunksMut(ubyteArraySliceView(this), chunkSize)
 
-public fun UByteArray.chunksExact(chunkSize: Int): ChunksExact<UByte> =
+public fun UByteArray.chunksExact(chunkSize: Usize): ChunksExact<UByte> =
     ChunksExact(ubyteArraySliceView(this), chunkSize)
 
-public fun UByteArray.chunksExactMut(chunkSize: Int): ChunksExactMut<UByte> =
+public fun UByteArray.chunksExactMut(chunkSize: Usize): ChunksExactMut<UByte> =
     ChunksExactMut(ubyteArraySliceView(this), chunkSize)
 
-public fun UIntArray.chunks(chunkSize: Int): Chunks<UInt> =
+public fun UByteArray.windows(windowSize: Usize): Windows<UByte> =
+    Windows(ubyteArraySliceView(this), windowSize)
+
+public fun UIntArray.chunks(chunkSize: Usize): Chunks<UInt> =
     Chunks(uintArraySliceView(this), chunkSize)
 
-public fun UIntArray.chunksMut(chunkSize: Int): ChunksMut<UInt> =
+public fun UIntArray.chunksMut(chunkSize: Usize): ChunksMut<UInt> =
     ChunksMut(uintArraySliceView(this), chunkSize)
 
-public fun UIntArray.chunksExact(chunkSize: Int): ChunksExact<UInt> =
+public fun UIntArray.chunksExact(chunkSize: Usize): ChunksExact<UInt> =
     ChunksExact(uintArraySliceView(this), chunkSize)
 
-public fun UIntArray.chunksExactMut(chunkSize: Int): ChunksExactMut<UInt> =
+public fun UIntArray.chunksExactMut(chunkSize: Usize): ChunksExactMut<UInt> =
     ChunksExactMut(uintArraySliceView(this), chunkSize)
 
-public fun ByteArray.chunks(chunkSize: Int): Chunks<Byte> =
+public fun UIntArray.windows(windowSize: Usize): Windows<UInt> =
+    Windows(uintArraySliceView(this), windowSize)
+
+public fun ByteArray.chunks(chunkSize: Usize): Chunks<Byte> =
     Chunks(byteArraySliceView(this), chunkSize)
 
-public fun ByteArray.chunksMut(chunkSize: Int): ChunksMut<Byte> =
+public fun ByteArray.chunksMut(chunkSize: Usize): ChunksMut<Byte> =
     ChunksMut(byteArraySliceView(this), chunkSize)
 
-public fun ByteArray.chunksExact(chunkSize: Int): ChunksExact<Byte> =
+public fun ByteArray.chunksExact(chunkSize: Usize): ChunksExact<Byte> =
     ChunksExact(byteArraySliceView(this), chunkSize)
 
-public fun ByteArray.chunksExactMut(chunkSize: Int): ChunksExactMut<Byte> =
+public fun ByteArray.chunksExactMut(chunkSize: Usize): ChunksExactMut<Byte> =
     ChunksExactMut(byteArraySliceView(this), chunkSize)
 
-public fun IntArray.chunks(chunkSize: Int): Chunks<Int> =
+public fun ByteArray.windows(windowSize: Usize): Windows<Byte> =
+    Windows(byteArraySliceView(this), windowSize)
+
+public fun IntArray.chunks(chunkSize: Usize): Chunks<Int> =
     Chunks(intArraySliceView(this), chunkSize)
 
-public fun IntArray.chunksMut(chunkSize: Int): ChunksMut<Int> =
+public fun IntArray.chunksMut(chunkSize: Usize): ChunksMut<Int> =
     ChunksMut(intArraySliceView(this), chunkSize)
 
-public fun IntArray.chunksExact(chunkSize: Int): ChunksExact<Int> =
+public fun IntArray.chunksExact(chunkSize: Usize): ChunksExact<Int> =
     ChunksExact(intArraySliceView(this), chunkSize)
 
-public fun IntArray.chunksExactMut(chunkSize: Int): ChunksExactMut<Int> =
+public fun IntArray.chunksExactMut(chunkSize: Usize): ChunksExactMut<Int> =
     ChunksExactMut(intArraySliceView(this), chunkSize)
+
+public fun IntArray.windows(windowSize: Usize): Windows<Int> =
+    Windows(intArraySliceView(this), windowSize)
 
 /**
  * Zero-copy strided chunk iterator over a contiguous linear-memory [SliceRef].
  */
 public open class SliceChunks<T> internal constructor(
     private val slice: SliceRef<T>,
-    private val chunkSize: Int,
+    private val chunkSize: Usize,
 ) : Iterable<SliceRef<T>> {
-    private var start: Int = 0
-    private var end: Int = slice.len
+    private var start: Usize = Usize.ZERO
+    private var end: Usize = slice.len
 
     init {
-        require(chunkSize > 0) { "chunk size must be non-zero" }
+        require(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
     }
 
-    public open fun len(): Int {
+    public open fun len(): Usize {
         val remaining = end - start
-        return if (remaining <= 0) 0 else (remaining + chunkSize - 1) / chunkSize
+        if (remaining == Usize.ZERO) return Usize.ZERO
+        return (remaining - Usize.ONE) / chunkSize + Usize.ONE
     }
 
     public open fun isEmpty(): Boolean = start >= end
 
     public open fun next(): SliceRef<T>? {
         if (start >= end) return null
-        val chunkEnd = minOf(start + chunkSize, end)
+        val remaining = end - start
+        val step = minOf(chunkSize, remaining)
+        val chunkEnd = start + step
         val chunk = slice.subslice(start, chunkEnd)
         start = chunkEnd
         return chunk
@@ -461,7 +548,7 @@ public open class SliceChunks<T> internal constructor(
         if (start >= end) return null
         val remaining = end - start
         val rem = remaining % chunkSize
-        val size = if (rem != 0) rem else chunkSize
+        val size = if (rem != Usize.ZERO) rem else chunkSize
         val chunkStart = end - size
         val chunk = slice.subslice(chunkStart, end)
         end = chunkStart
@@ -482,25 +569,28 @@ public open class SliceChunks<T> internal constructor(
  */
 public open class SliceChunksMut<T> internal constructor(
     private val slice: SliceMut<T>,
-    private val chunkSize: Int,
+    private val chunkSize: Usize,
 ) : Iterable<SliceMut<T>> {
-    private var start: Int = 0
-    private var end: Int = slice.len
+    private var start: Usize = Usize.ZERO
+    private var end: Usize = slice.len
 
     init {
-        require(chunkSize > 0) { "chunk size must be non-zero" }
+        require(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
     }
 
-    public open fun len(): Int {
+    public open fun len(): Usize {
         val remaining = end - start
-        return if (remaining <= 0) 0 else (remaining + chunkSize - 1) / chunkSize
+        if (remaining == Usize.ZERO) return Usize.ZERO
+        return (remaining - Usize.ONE) / chunkSize + Usize.ONE
     }
 
     public open fun isEmpty(): Boolean = start >= end
 
     public open fun next(): SliceMut<T>? {
         if (start >= end) return null
-        val chunkEnd = minOf(start + chunkSize, end)
+        val remaining = end - start
+        val step = minOf(chunkSize, remaining)
+        val chunkEnd = start + step
         val chunk = slice.subsliceMut(start, chunkEnd)
         start = chunkEnd
         return chunk
@@ -510,7 +600,7 @@ public open class SliceChunksMut<T> internal constructor(
         if (start >= end) return null
         val remaining = end - start
         val rem = remaining % chunkSize
-        val size = if (rem != 0) rem else chunkSize
+        val size = if (rem != Usize.ZERO) rem else chunkSize
         val chunkStart = end - size
         val chunk = slice.subsliceMut(chunkStart, end)
         end = chunkStart
@@ -531,19 +621,19 @@ public open class SliceChunksMut<T> internal constructor(
  */
 public open class SliceChunksExact<T> internal constructor(
     private val slice: SliceRef<T>,
-    private val chunkSize: Int,
+    private val chunkSize: Usize,
 ) : Iterable<SliceRef<T>> {
-    private val fullEnd: Int
-    private var start: Int = 0
-    private var end: Int
+    private val fullEnd: Usize
+    private var start: Usize = Usize.ZERO
+    private var end: Usize
 
     init {
-        require(chunkSize > 0) { "chunk size must be non-zero" }
+        require(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
         fullEnd = (slice.len / chunkSize) * chunkSize
         end = fullEnd
     }
 
-    public open fun len(): Int = if (end <= start) 0 else (end - start) / chunkSize
+    public open fun len(): Usize = if (end <= start) Usize.ZERO else (end - start) / chunkSize
 
     public open fun isEmpty(): Boolean = start >= end
 
@@ -579,19 +669,19 @@ public open class SliceChunksExact<T> internal constructor(
  */
 public open class SliceChunksExactMut<T> internal constructor(
     private val slice: SliceMut<T>,
-    private val chunkSize: Int,
+    private val chunkSize: Usize,
 ) : Iterable<SliceMut<T>> {
-    private val fullEnd: Int
-    private var start: Int = 0
-    private var end: Int
+    private val fullEnd: Usize
+    private var start: Usize = Usize.ZERO
+    private var end: Usize
 
     init {
-        require(chunkSize > 0) { "chunk size must be non-zero" }
+        require(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
         fullEnd = (slice.len / chunkSize) * chunkSize
         end = fullEnd
     }
 
-    public open fun len(): Int = if (end <= start) 0 else (end - start) / chunkSize
+    public open fun len(): Usize = if (end <= start) Usize.ZERO else (end - start) / chunkSize
 
     public open fun isEmpty(): Boolean = start >= end
 
@@ -629,31 +719,33 @@ public open class SliceChunksExactMut<T> internal constructor(
  */
 public open class SliceWindows<T> internal constructor(
     private val slice: SliceRef<T>,
-    private val windowSize: Int,
+    private val windowSize: Usize,
 ) : Iterable<SliceRef<T>> {
-    private var start: Int = 0
-    private var lastStart: Int
+    private var start: Usize = Usize.ZERO
+    private var remaining: Usize
 
     init {
-        require(windowSize > 0) { "window size must be non-zero" }
-        lastStart = slice.len - windowSize
+        require(windowSize > Usize.ZERO) { "window size must be non-zero" }
+        remaining = if (slice.len < windowSize) Usize.ZERO else slice.len - windowSize + Usize.ONE
     }
 
-    public open fun len(): Int = if (start > lastStart) 0 else (lastStart - start + 1)
+    public open fun len(): Usize = remaining
 
-    public open fun isEmpty(): Boolean = start > lastStart
+    public open fun isEmpty(): Boolean = remaining == Usize.ZERO
 
     public open fun next(): SliceRef<T>? {
-        if (start > lastStart) return null
+        if (remaining == Usize.ZERO) return null
         val window = slice.subslice(start, start + windowSize)
-        start += 1
+        start += Usize.ONE
+        remaining -= Usize.ONE
         return window
     }
 
     public open fun nextBack(): SliceRef<T>? {
-        if (start > lastStart) return null
-        val window = slice.subslice(lastStart, lastStart + windowSize)
-        lastStart -= 1
+        if (remaining == Usize.ZERO) return null
+        val backStart = start + remaining - Usize.ONE
+        val window = slice.subslice(backStart, backStart + windowSize)
+        remaining -= Usize.ONE
         return window
     }
 
@@ -666,12 +758,12 @@ public open class SliceWindows<T> internal constructor(
         }
 }
 
-public fun <T> SliceRef<T>.chunks(chunkSize: Int): SliceChunks<T> = SliceChunks(this, chunkSize)
+public fun <T> SliceRef<T>.chunks(chunkSize: Usize): SliceChunks<T> = SliceChunks(this, chunkSize)
 
-public fun <T> SliceMut<T>.chunksMut(chunkSize: Int): SliceChunksMut<T> = SliceChunksMut(this, chunkSize)
+public fun <T> SliceMut<T>.chunksMut(chunkSize: Usize): SliceChunksMut<T> = SliceChunksMut(this, chunkSize)
 
-public fun <T> SliceRef<T>.chunksExact(chunkSize: Int): SliceChunksExact<T> = SliceChunksExact(this, chunkSize)
+public fun <T> SliceRef<T>.chunksExact(chunkSize: Usize): SliceChunksExact<T> = SliceChunksExact(this, chunkSize)
 
-public fun <T> SliceMut<T>.chunksExactMut(chunkSize: Int): SliceChunksExactMut<T> = SliceChunksExactMut(this, chunkSize)
+public fun <T> SliceMut<T>.chunksExactMut(chunkSize: Usize): SliceChunksExactMut<T> = SliceChunksExactMut(this, chunkSize)
 
-public fun <T> SliceRef<T>.windows(windowSize: Int): SliceWindows<T> = SliceWindows(this, windowSize)
+public fun <T> SliceRef<T>.windows(windowSize: Usize): SliceWindows<T> = SliceWindows(this, windowSize)

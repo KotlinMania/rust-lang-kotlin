@@ -89,14 +89,14 @@ public open class Drain<T, F> internal constructor(
             if ((this.elemLayout.sizeBytes == 0L)) {
                 linearMutSliceView(
                     this.ptr.asPtr(),
-                    this.endOrLen.addr().toIndex(),
+                    this.endOrLen.addr(),
                     this.elemLayout,
                 )
             } else {
                 // SAFETY: we cant read more than N elements
                 linearMutSliceView(
                     this.ptr.asPtr(),
-                    this.endOrLen.offsetFromUnsigned((this.ptr.asPtr()).asConstPtr(), this.elemLayout).toIndex(),
+                    this.endOrLen.offsetFromUnsigned((this.ptr.asPtr()).asConstPtr(), this.elemLayout),
                     this.elemLayout,
                 )
             }

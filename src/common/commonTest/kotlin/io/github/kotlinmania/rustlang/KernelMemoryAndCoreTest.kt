@@ -139,7 +139,7 @@ class KernelMemoryAndCoreTest {
             assertEquals(33, base.add(2.toUsize(), typeLayoutT = PrimitiveLayouts.I32).read(typeLayoutT = PrimitiveLayouts.I32))
             assertEquals(44, PrimitiveLayouts.I32.readNative(addr + elemBytes * 3L))
 
-            val view = linearSliceView(ConstPtr(addr), 4, PrimitiveLayouts.I32)
+            val view = linearSliceView(ConstPtr(addr), 4.toUsize(), PrimitiveLayouts.I32)
             assertEquals(listOf(11, 22, 33, 44), view.toList())
         } finally {
             kmDealloc(addr, totalBytes, PrimitiveLayouts.I32.alignBytes)
@@ -225,7 +225,7 @@ class KernelMemoryAndCoreTest {
     fun charAndUtf8SliceConversions() {
         val ch = RustChar.fromU32('€'.code.toUInt())
         assertNotNull(ch)
-        assertEquals(3, ch.lenUtf8())
+        assertEquals(3.toUsize(), ch.lenUtf8())
         assertFalse(ch.isAscii())
         val buf = mutableListOf<UByte>(0u, 0u, 0u)
         val encoded = ch.encodeUtf8(buf)
@@ -258,11 +258,11 @@ class KernelMemoryAndCoreTest {
         assertEquals(50, sl.first)
         assertEquals(listOf(10, 20, 30, 40), sl.second)
 
-        assertEquals<List<Int>?>(listOf(20, 30), nums.getMut(1..2))
-        nums.copyWithin(KernelRangeBounds(0, 2), 3)
+        assertEquals<List<Int>?>(listOf(20, 30), nums.getMut(1.toUsize()..2.toUsize()))
+        nums.copyWithin(KernelRangeBounds(0, 2), 3.toUsize())
         assertEquals(listOf(10, 20, 30, 10, 20), nums)
 
-        val chunks = listOf(1, 2, 3, 4, 5).asChunksMut(2)
+        val chunks = listOf(1, 2, 3, 4, 5).asChunksMut(2.toUsize())
         assertEquals(2, chunks.first.size)
         assertEquals(listOf(5), chunks.second)
 
@@ -272,8 +272,8 @@ class KernelMemoryAndCoreTest {
         // Buffer >= 16 bytes exercises memchr/memrchr 4-byte aligned word scanning path.
         val haystack = "alpha-beta-gamma-omega-needle-z".encodeToByteArray().map { it.toUByte() }
         val target = 'e'.code.toUByte()
-        assertEquals(7, memchr(target, haystack))
-        assertEquals(28, memrchr(target, haystack))
+        assertEquals(7.toUsize(), memchr(target, haystack))
+        assertEquals(28.toUsize(), memrchr(target, haystack))
         assertNull(memchr('Q'.code.toUByte(), haystack))
     }
 
@@ -427,7 +427,7 @@ class KernelMemoryAndCoreTest {
         try {
             val ptrCStr = CStr.fromPtr(cstr1.asPtr())
             assertEquals("hello", ptrCStr.toStr().unwrap())
-            assertEquals(5, ptrCStr.countBytes())
+            assertEquals(5.toUsize(), ptrCStr.countBytes())
         } finally {
             cstr1.drop()
         }

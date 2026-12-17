@@ -243,7 +243,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
                                 override fun endBound(): Bound<Int> = Bound.Unbounded()
                             }
                         },
-                        0,
+                        0u.toUsize(),
                     )
                     // SAFETY: Assumes `Vec.truncate` will not de-initialize
                     // any elements of `self.buf`s spare capacity,

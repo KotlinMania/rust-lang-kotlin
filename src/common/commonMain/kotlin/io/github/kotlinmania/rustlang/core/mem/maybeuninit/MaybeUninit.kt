@@ -2,6 +2,7 @@
 // port-lint: source mem/maybe_uninit.rs
 package io.github.kotlinmania.rustlang.core.mem.maybeuninit
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.TrivialClone
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.intrinsics.KmResourceCleaner
@@ -30,6 +31,7 @@ import io.github.kotlinmania.rustlang.core.ptr.Ref
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A wrapper type to construct uninitialized instances of `T` in real native/linear memory.
@@ -171,13 +173,13 @@ public open class MaybeUninit<T> internal constructor(
      * Views the raw bytes of this `MaybeUninit<T>` as a contiguous [SliceRef] of `UByte`.
      */
     public open fun asByteSlice(): SliceRef<UByte> =
-        SliceRef(fieldStorage.rawAddress, layout.sizeBytes.toInt(), PrimitiveLayouts.U8)
+        SliceRef(fieldStorage.rawAddress, layout.sizeBytes.toUsize(), PrimitiveLayouts.U8)
 
     /**
      * Views the raw bytes of this `MaybeUninit<T>` as a contiguous mutable [SliceMut] of `UByte`.
      */
     public open fun asByteSliceMut(): SliceMut<UByte> =
-        SliceMut(fieldStorage.rawAddress, layout.sizeBytes.toInt(), PrimitiveLayouts.U8)
+        SliceMut(fieldStorage.rawAddress, layout.sizeBytes.toUsize(), PrimitiveLayouts.U8)
 
     /**
      * Returns the contents of this `MaybeUninit<T>` as a list of `MaybeUninit<UByte>` views.
@@ -185,7 +187,7 @@ public open class MaybeUninit<T> internal constructor(
     public open fun asBytes(): List<MaybeUninit<UByte>> =
         linearSliceView(
             ConstPtr(fieldStorage.rawAddress),
-            layout.sizeBytes.toInt(),
+            layout.sizeBytes.toUsize(),
             MaybeUninit.typeLayout(PrimitiveLayouts.U8),
         )
 
@@ -195,7 +197,7 @@ public open class MaybeUninit<T> internal constructor(
     public open fun asBytesMut(): MutableList<MaybeUninit<UByte>> =
         linearMutSliceView(
             fieldStorage,
-            layout.sizeBytes.toInt(),
+            layout.sizeBytes.toUsize(),
             MaybeUninit.typeLayout(PrimitiveLayouts.U8),
         )
 
@@ -344,7 +346,7 @@ public open class MaybeUninit<T> internal constructor(
             require(count >= 0) { "allocSliceUninitIn count must be >= 0, got $count" }
             val totalBytes = count.toLong() * layout.strideBytes
             val ptr = frame.allocRaw(totalBytes, maxOf(1L, layout.alignBytes))
-            return SliceMut(ptr.rawAddress, count, typeLayout(layout))
+            return SliceMut(ptr.rawAddress, count.toUsize(), typeLayout(layout))
         }
 
         /**
@@ -413,15 +415,18 @@ public fun <T> SliceMut<MaybeUninit<T>>.writeFilled(
 ): SliceMut<T> {
     require(elemLayout !is UnresolvedTypeLayout<*>) { "writeFilled requires a concrete TypeLayout" }
     val out = SliceMut(rawAddress, len, elemLayout)
-    if (len > 0) {
+    if (len > Usize.ZERO) {
         if (value is UByte && elemLayout.sizeBytes == 1L && elemLayout.strideBytes == 1L) {
             kmNeonMemset(rawAddress, value, len.toLong())
         } else if (value is Byte && elemLayout.sizeBytes == 1L && elemLayout.strideBytes == 1L) {
             kmNeonMemset(rawAddress, value.toUByte(), len.toLong())
         } else {
             val stride = elemLayout.strideBytes
-            for (i in 0 until len) {
-                elemLayout.writeNative(rawAddress + i.toLong() * stride, value)
+            var i = 0L
+            val n = len.toLong()
+            while (i < n) {
+                elemLayout.writeNative(rawAddress + i * stride, value)
+                i += 1L
             }
         }
     }
@@ -448,13 +453,13 @@ public fun <T> SliceMut<MaybeUninit<T>>.sliceAssumeInitMut(elemLayout: TypeLayou
  * Zero-copy O(1) view of `&[MaybeUninit<T>]` as contiguous raw bytes.
  */
 public fun <T> SliceRef<MaybeUninit<T>>.asByteSlice(): SliceRef<UByte> =
-    SliceRef(rawAddress, byteLength.toInt(), PrimitiveLayouts.U8)
+    SliceRef(rawAddress, byteLength.toUsize(), PrimitiveLayouts.U8)
 
 /**
  * Zero-copy O(1) view of `&mut [MaybeUninit<T>]` as contiguous mutable raw bytes.
  */
 public fun <T> SliceMut<MaybeUninit<T>>.asByteSliceMut(): SliceMut<UByte> =
-    SliceMut(rawAddress, byteLength.toInt(), PrimitiveLayouts.U8)
+    SliceMut(rawAddress, byteLength.toUsize(), PrimitiveLayouts.U8)
 
 public fun <T> MutableList<MaybeUninit<T>>.writeCopyOfSlice(src: List<T>): MutableList<T> {
     require(this.size == src.size) { "destination and source slices have different lengths" }

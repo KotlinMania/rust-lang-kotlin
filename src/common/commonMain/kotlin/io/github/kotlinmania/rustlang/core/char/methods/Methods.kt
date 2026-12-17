@@ -1,6 +1,7 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.char.methods
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
 import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonIsAscii
@@ -8,6 +9,7 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU8
 import io.github.kotlinmania.rustlang.core.mem.LinearSliceView
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
+import io.github.kotlinmania.rustlang.core.toUsize
 
 private fun isAsciiCodePoint(cp: UInt): Boolean = cp <= 0x7Fu
 
@@ -389,15 +391,15 @@ public fun RustChar.escapeDebugExt(args: EscapeDebugExtArgs): String =
  */
 public fun encodeUtf16Raw(code: UInt, dst: SliceMut<UShort>): SliceMut<UShort> {
     if ((code and 0xFFFFu) == code) {
-        require(dst.len >= 1) { "encodeUtf16Raw needs at least 1 code unit, got ${dst.len}" }
-        dst[0] = code.toUShort()
-        return dst.subsliceMut(0, 1)
+        require(dst.len >= 1u.toUsize()) { "encodeUtf16Raw needs at least 1 code unit, got ${dst.len}" }
+        dst[Usize.ZERO] = code.toUShort()
+        return dst.subsliceMut(Usize.ZERO, 1u.toUsize())
     }
-    require(dst.len >= 2) { "encodeUtf16Raw needs at least 2 code units, got ${dst.len}" }
+    require(dst.len >= 2u.toUsize()) { "encodeUtf16Raw needs at least 2 code units, got ${dst.len}" }
     val adjusted = code - 0x10000u
-    dst[0] = ((adjusted shr 10) or 0xD800u).toUShort()
-    dst[1] = ((adjusted and 0x3FFu) or 0xDC00u).toUShort()
-    return dst.subsliceMut(0, 2)
+    dst[Usize.ZERO] = ((adjusted shr 10) or 0xD800u).toUShort()
+    dst[Usize.ONE] = ((adjusted and 0x3FFu) or 0xDC00u).toUShort()
+    return dst.subsliceMut(Usize.ZERO, 2u.toUsize())
 }
 
 /**
@@ -439,12 +441,15 @@ public fun SliceRef<UByte>.eqIgnoreAsciiCase(other: SliceRef<UByte>): Boolean {
     if (len != other.len) return false
     val aBase = rawAddress
     val bBase = other.rawAddress
-    for (i in 0 until len) {
-        val a = kmLoadU8(aBase + i.toLong())
-        val b = kmLoadU8(bBase + i.toLong())
+    val n = len.toLong()
+    var i = 0L
+    while (i < n) {
+        val a = kmLoadU8(aBase + i)
+        val b = kmLoadU8(bBase + i)
         if (a != b && a.toAsciiLowercase() != b.toAsciiLowercase()) {
             return false
         }
+        i += 1L
     }
     return true
 }
@@ -454,12 +459,15 @@ public fun SliceRef<UByte>.eqIgnoreAsciiCase(other: SliceRef<UByte>): Boolean {
  */
 public fun SliceMut<UByte>.makeAsciiLowercase() {
     val base = rawAddress
-    for (i in 0 until len) {
-        val addr = base + i.toLong()
+    val n = len.toLong()
+    var i = 0L
+    while (i < n) {
+        val addr = base + i
         val b = kmLoadU8(addr)
         if (b >= 0x41u && b <= 0x5Au) {
             kmStoreU8(addr, (b.toUInt() or 0x20u).toUByte())
         }
+        i += 1L
     }
 }
 
@@ -468,12 +476,15 @@ public fun SliceMut<UByte>.makeAsciiLowercase() {
  */
 public fun SliceMut<UByte>.makeAsciiUppercase() {
     val base = rawAddress
-    for (i in 0 until len) {
-        val addr = base + i.toLong()
+    val n = len.toLong()
+    var i = 0L
+    while (i < n) {
+        val addr = base + i
         val b = kmLoadU8(addr)
         if (b >= 0x61u && b <= 0x7Au) {
             kmStoreU8(addr, (b.toUInt() and 0x5Fu).toUByte())
         }
+        i += 1L
     }
 }
 

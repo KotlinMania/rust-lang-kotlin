@@ -406,7 +406,7 @@ public fun u8to64Le(buf: List<UByte>, start: Int, len: Int): ULong {
     }
     if (i < len) {
         // SAFETY: same as above.
-        out = out or (((buf.getUnchecked(start + i)).toULong()) shl (i * 8))
+        out = out or (((buf.getUnchecked((start + i).toUsize())).toULong()) shl (i * 8))
         i += 1
     }
     if (false) {

@@ -2,6 +2,7 @@
 // port-lint: source ffi/c_str.rs
 package io.github.kotlinmania.rustlang.alloc.ffi.cstr
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.borrow.Borrow
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
@@ -24,6 +25,7 @@ import io.github.kotlinmania.rustlang.core.slice.memchr.memchr
 import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.fromUtf8Lossy
+import io.github.kotlinmania.rustlang.core.toUsize
 
 internal class CStringAllocState(
     var addr: Long,
@@ -318,7 +320,7 @@ public open class CString private constructor(
             val normalized = kmNormalizeUByteList(t)
             return when (val nulPos = memchr(0u.toUByte(), normalized)) {
                 null -> Result.Ok(CString.fromVecUnchecked(normalized))
-                else -> Result.Err(NulError(nulPos, normalized))
+                else -> Result.Err(NulError(nulPos.toInt(), normalized))
             }
         }
 
@@ -437,7 +439,7 @@ public open class CString private constructor(
          */
         public fun fromVecWithNulUnchecked(v: List<UByte>): CString {
             val normalized = kmNormalizeUByteList(v)
-            check(memchr(0u.toUByte(), normalized)!! + 1 == normalized.size)
+            check(memchr(0u.toUByte(), normalized)!! + Usize.ONE == normalized.size.toUsize())
             // SAFETY: Upheld by caller.
             return CString(normalized.toList())
         }
@@ -480,14 +482,14 @@ public open class CString private constructor(
             val normalized = kmNormalizeUByteList(v)
             val nulPos = memchr(0u.toUByte(), normalized)
             return when {
-                nulPos != null && nulPos + 1 == normalized.size -> {
+                nulPos != null && nulPos + Usize.ONE == normalized.size.toUsize() -> {
                     // SAFETY: We know there is only one nul byte, at the end
-                    // of the vec.
+                    // of the byte slice.
                     Result.Ok<CString, FromVecWithNulError>(CString.fromVecWithNulUnchecked(normalized))
                 }
                 nulPos != null -> {
                     val nulPos2 = nulPos
-                    Result.Err<CString, FromVecWithNulError>(FromVecWithNulError(errorKind = FromBytesWithNulErrorKind.InteriorNul(nulPos2), bytes = normalized))
+                    Result.Err<CString, FromVecWithNulError>(FromVecWithNulError(errorKind = FromBytesWithNulErrorKind.InteriorNul(nulPos2.toInt()), bytes = normalized))
                 }
                 else -> Result.Err<CString, FromVecWithNulError>(FromVecWithNulError(errorKind = FromBytesWithNulErrorKind.NotNulTerminated, bytes = normalized))
             }

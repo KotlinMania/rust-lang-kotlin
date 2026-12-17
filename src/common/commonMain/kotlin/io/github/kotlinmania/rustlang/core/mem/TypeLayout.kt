@@ -10,6 +10,7 @@ import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.POINTER_WIDTH
 import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.UsizeRange
 import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
@@ -1526,22 +1527,22 @@ internal interface LinearMutSliceMeta {
 
 public fun <T> linearSliceView(
     ptr: ConstPtr,
-    len: Int,
+    len: Usize,
     layout: TypeLayout<T>,
-): List<T> = LinearSliceView(ptr, maxOf(0, len), layout)
+): List<T> = LinearSliceView(ptr, len.toIndex(), layout)
 
 public fun <T> linearSliceView(
     ptr: MutPtr,
-    len: Int,
+    len: Usize,
     layout: TypeLayout<T>,
-): List<T> = LinearSliceView(ConstPtr(ptr.rawAddress, ptr.rawMeta), maxOf(0, len), layout)
+): List<T> = LinearSliceView(ConstPtr(ptr.rawAddress, ptr.rawMeta), len.toIndex(), layout)
 
 public fun <T> linearMutSliceView(
     ptr: MutPtr,
-    len: Int,
+    len: Usize,
     layout: TypeLayout<T>,
 ): MutableList<T> {
-    val boundedLen = maxOf(0, len)
+    val boundedLen = len.toIndex()
     return object : AbstractMutableList<T>(), LinearMutSliceMeta {
         override val pointer: MutPtr = ptr
         override val sliceSize: Int = boundedLen
@@ -1583,14 +1584,52 @@ public fun <T> linearMutSliceView(
                 throw IndexOutOfBoundsException("Slice subView($fromIndex, $toIndex) out of bounds for length $size")
             }
             val offsetPtr = MutPtr(ptr.rawAddress + fromIndex.toLong() * layout.strideBytes, ptr.rawMeta)
-            return linearMutSliceView(offsetPtr, toIndex - fromIndex, layout)
+            return linearMutSliceView(offsetPtr, (toIndex - fromIndex).toUsize(), layout)
         }
     }
 }
 
+internal fun usizeRangeToBoundsOrNull(
+    range: UsizeRange,
+    len: Int,
+): Pair<Int, Int>? =
+    if (range.first == Usize.ONE && range.last == Usize.ZERO) {
+        Pair(0, 0)
+    } else if (range.isEmpty()) {
+        if (range.last + Usize.ONE == range.first && range.first.toULong() <= len.toULong()) {
+            val s = range.first.toInt()
+            Pair(s, s)
+        } else {
+            null
+        }
+    } else {
+        if (range.last == Usize.MAX) {
+            null
+        } else {
+            val s = range.first.toULong()
+            val e = range.last.toULong() + 1uL
+            if (e <= len.toULong()) Pair(s.toInt(), e.toInt()) else null
+        }
+    }
+
+private fun usizeRangeToBoundsOrThrow(
+    range: UsizeRange,
+    len: Int,
+): Pair<Int, Int> =
+    usizeRangeToBoundsOrNull(range, len)
+        ?: throw IndexOutOfBoundsException("UsizeRange $range out of bounds for length $len")
+
 public operator fun <T> List<T>.get(range: IntRange): List<T> {
     val start = range.first
     val endExclusive = range.last + 1
+    return when (this) {
+        is LinearSliceView<T> -> subView(start, endExclusive)
+        else -> subList(start, endExclusive)
+    }
+}
+
+public operator fun <T> List<T>.get(range: UsizeRange): List<T> {
+    val (start, endExclusive) = usizeRangeToBoundsOrThrow(range, size)
     return when (this) {
         is LinearSliceView<T> -> subView(start, endExclusive)
         else -> subList(start, endExclusive)
@@ -1604,12 +1643,34 @@ public operator fun <T> MutableList<T>.get(range: IntRange): MutableList<T> {
     return subList(start, endExclusive)
 }
 
+@kotlin.jvm.JvmName("getMutableUsizeRange")
+public operator fun <T> MutableList<T>.get(range: UsizeRange): MutableList<T> {
+    val (start, endExclusive) = usizeRangeToBoundsOrThrow(range, size)
+    return subList(start, endExclusive)
+}
+
 public operator fun String.get(range: IntRange): String = substring(range)
+
+public operator fun String.get(range: UsizeRange): String {
+    val (start, endExclusive) = usizeRangeToBoundsOrThrow(range, length)
+    return substring(start, endExclusive)
+}
 
 public operator fun ByteArray.get(range: IntRange): ByteArray = sliceArray(range)
 
+public operator fun ByteArray.get(range: UsizeRange): ByteArray {
+    val (start, endExclusive) = usizeRangeToBoundsOrThrow(range, size)
+    return sliceArray(start until endExclusive)
+}
+
 @OptIn(ExperimentalUnsignedTypes::class)
 public operator fun UByteArray.get(range: IntRange): UByteArray = sliceArray(range)
+
+@OptIn(ExperimentalUnsignedTypes::class)
+public operator fun UByteArray.get(range: UsizeRange): UByteArray {
+    val (start, endExclusive) = usizeRangeToBoundsOrThrow(range, size)
+    return sliceArray(start until endExclusive)
+}
 
 public fun BooleanArray.asPtr(): ConstPtr = constPtrFromRustCast(this)
 

@@ -596,7 +596,7 @@ public fun <R : Read<R>> BufReader<R>.readToString(buf: RustAllocString): io.git
             is Result.Ok -> tryResult.okValue()
             is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
         }
-        Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(string.len())
+        Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(string.len().toCount())
     }
 }
 

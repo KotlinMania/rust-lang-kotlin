@@ -36,6 +36,7 @@ import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
+import io.github.kotlinmania.rustlang.core.toUsize
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -116,12 +117,12 @@ class RustKernelAllocTest {
         assertNotEquals(0L, bytes.asPtr().rawAddress)
         val sliceRef = bytes.asSliceRef()
         assertEquals(64L, sliceRef.byteLength)
-        assertEquals(0xABu.toUByte(), sliceRef[0])
-        assertEquals(0xABu.toUByte(), sliceRef[63])
+        assertEquals(0xABu.toUByte(), sliceRef[0.toUsize()])
+        assertEquals(0xABu.toUByte(), sliceRef[63.toUsize()])
         val bytesClone = bytes.clone()
         assertTrue(bytes.eq(bytesClone))
         assertEquals(Ordering.Equal, bytes.cmp(bytesClone))
-        bytes.asSliceMut()[10] = 0xACu.toUByte()
+        bytes.asSliceMut()[10.toUsize()] = 0xACu.toUByte()
         assertFalse(bytes.eq(bytesClone))
         assertEquals(Ordering.Greater, bytes.cmp(bytesClone))
         bytes.drop()
@@ -281,7 +282,7 @@ class RustKernelAllocTest {
         assertEquals(3, dq.get(3))
 
         val (frontRef, backRef) = dq.asSliceRefs()
-        assertEquals(4, frontRef.len + backRef.len)
+        assertEquals(4.toUsize(), frontRef.len + backRef.len)
 
         val contig = dq.makeContiguous()
         assertEquals(listOf(0, 1, 2, 3), contig.toList())

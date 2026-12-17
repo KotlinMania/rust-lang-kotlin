@@ -118,6 +118,10 @@ public value class Usize internal constructor(
         return bits.toInt()
     }
 
+    /** Converts this `Usize` to a non-negative Kotlin count, saturating at `Int.MAX_VALUE` without throwing. */
+    public fun toCount(): Int =
+        if (bits > Int.MAX_VALUE.toULong()) Int.MAX_VALUE else bits.toInt()
+
     override fun toString(): String = bits.toString()
 
     public fun toString(radix: Int): String = bits.toString(radix)

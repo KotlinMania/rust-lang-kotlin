@@ -3,6 +3,7 @@
 
 package io.github.kotlinmania.rustlang.core.str
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.intrinsics.threeWayCompare
@@ -11,6 +12,7 @@ import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public fun fromUtf8(v: SliceRef<UByte>): Result<StrRef, Utf8Error> =
     StrRef.fromUtf8(v)
@@ -46,16 +48,16 @@ public fun fromUtf8Lossy(v: List<UByte>): String {
     return bytes.decodeToString(throwOnInvalidSequence = false)
 }
 
-public fun String.len(): Int = this.encodeToByteArray().size
+public fun String.len(): Usize = this.encodeToByteArray().size.toUsize()
 
 public fun String.asBytes(): List<UByte> =
     this.encodeToByteArray().map { it.toUByte() }
 
-public fun String.isCharBoundary(index: Int): Boolean {
+public fun String.isCharBoundary(index: Usize): Boolean {
     val bytes = this.encodeToByteArray()
-    if (index == 0 || index == bytes.size) return true
-    if (index < 0 || index > bytes.size) return false
-    return bytes[index] >= (-64).toByte()
+    if (index == Usize.ZERO || index.toULong() == bytes.size.toULong()) return true
+    if (index.toULong() > bytes.size.toULong()) return false
+    return bytes[index.toInt()] >= (-64).toByte()
 }
 
 public fun String.cmp(other: String): Ordering = threeWayCompare(this, other)

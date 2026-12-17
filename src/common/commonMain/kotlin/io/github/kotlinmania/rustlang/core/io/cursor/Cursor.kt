@@ -19,6 +19,7 @@ import io.github.kotlinmania.rustlang.core.num.checkedAddSigned
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.splitAt
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 // Note(#74481): Hard-links required to link from `core` to `std`
@@ -214,7 +215,7 @@ public open class Cursor<T>(
 public fun Cursor<List<UByte>>.split(): Pair<List<UByte>, List<UByte>> {
     val slice = this.inner
     val pos = this.pos.min(slice.len().toULong())
-    return slice.splitAt(pos.toInt())
+    return slice.splitAt(pos.toUsize())
 }
 
 /**
@@ -240,7 +241,7 @@ public fun Cursor<List<UByte>>.split(): Pair<List<UByte>, List<UByte>> {
 public fun <T> Cursor<T>.splitMut(): Pair<MutableList<UByte>, MutableList<UByte>> where T : AsMut<List<UByte>> {
     val slice = this.inner.asMut()
     val pos = this.pos.min(slice.len().toULong())
-    return slice.splitAtMut(pos.toInt())
+    return slice.splitAtMut(pos.toUsize())
 }
 
 /**

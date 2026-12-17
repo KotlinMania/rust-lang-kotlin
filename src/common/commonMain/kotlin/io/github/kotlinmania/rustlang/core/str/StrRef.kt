@@ -1,6 +1,7 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.str
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.rustlang.core.char.methods.makeAsciiLowercase
 import io.github.kotlinmania.rustlang.core.char.methods.makeAsciiUppercase
@@ -22,14 +23,15 @@ import io.github.kotlinmania.rustlang.core.str.validations.runUtf8Validation
 import io.github.kotlinmania.rustlang.core.str.validations.utf8AccContByte
 import io.github.kotlinmania.rustlang.core.str.validations.utf8FirstByte
 import io.github.kotlinmania.rustlang.core.str.validations.utf8IsContByte
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Bidirectional iterator over the 32-bit [RustChar] Unicode scalars of a UTF-8 [StrRef].
  */
 public open class StrChars internal constructor(
     private val baseAddr: Long,
-    private var start: Int,
-    private var end: Int,
+    private var start: Usize,
+    private var end: Usize,
 ) : Iterable<RustChar> {
     public fun asStr(): StrRef =
         StrRef(SliceRef(baseAddr + start.toLong(), end - start, PrimitiveLayouts.U8))
@@ -37,22 +39,22 @@ public open class StrChars internal constructor(
     public fun next(): RustChar? {
         if (start >= end) return null
         val x = kmLoadU8(baseAddr + start.toLong())
-        start += 1
+        start += Usize.ONE
         if (x < 128u) {
             return RustChar.fromU32Unchecked(x.toUInt())
         }
         val init = utf8FirstByte(x, 2u)
         val y = kmLoadU8(baseAddr + start.toLong())
-        start += 1
+        start += Usize.ONE
         var ch = utf8AccContByte(init, y)
         if (x >= 0xE0u) {
             val z = kmLoadU8(baseAddr + start.toLong())
-            start += 1
+            start += Usize.ONE
             val yZ = utf8AccContByte((y and CONT_MASK).toUInt(), z)
             ch = (init shl 12) or yZ
             if (x >= 0xF0u) {
                 val w = kmLoadU8(baseAddr + start.toLong())
-                start += 1
+                start += Usize.ONE
                 ch = ((init and 7u) shl 18) or utf8AccContByte(yZ, w)
             }
         }
@@ -61,20 +63,20 @@ public open class StrChars internal constructor(
 
     public fun nextBack(): RustChar? {
         if (start >= end) return null
-        end -= 1
+        end -= Usize.ONE
         val b0 = kmLoadU8(baseAddr + end.toLong())
         if (b0 < 128u) {
             return RustChar.fromU32Unchecked(b0.toUInt())
         }
-        end -= 1
+        end -= Usize.ONE
         val z = kmLoadU8(baseAddr + end.toLong())
         var ch = utf8AccContByte(utf8FirstByte(z, 2u), b0)
         if (utf8IsContByte(z)) {
-            end -= 1
+            end -= Usize.ONE
             val y = kmLoadU8(baseAddr + end.toLong())
             var acc = utf8FirstByte(y, 3u)
             if (utf8IsContByte(y)) {
-                end -= 1
+                end -= Usize.ONE
                 val x = kmLoadU8(baseAddr + end.toLong())
                 acc = utf8AccContByte(utf8FirstByte(x, 4u), y)
             }
@@ -98,31 +100,31 @@ public open class StrChars internal constructor(
  */
 public open class StrCharIndices internal constructor(
     baseAddr: Long,
-    start: Int,
-    end: Int,
-) : Iterable<Pair<Int, RustChar>> {
+    start: Usize,
+    end: Usize,
+) : Iterable<Pair<Usize, RustChar>> {
     private val inner: StrChars = StrChars(baseAddr, start, end)
-    private var frontOffset: Int = 0
-    private var backOffset: Int = end - start
+    private var frontOffset: Usize = Usize.ZERO
+    private var backOffset: Usize = end - start
 
-    public fun next(): Pair<Int, RustChar>? {
+    public fun next(): Pair<Usize, RustChar>? {
         val idx = frontOffset
         val ch = inner.next() ?: return null
         frontOffset += ch.lenUtf8()
         return Pair(idx, ch)
     }
 
-    public fun nextBack(): Pair<Int, RustChar>? {
+    public fun nextBack(): Pair<Usize, RustChar>? {
         val ch = inner.nextBack() ?: return null
         backOffset -= ch.lenUtf8()
         return Pair(backOffset, ch)
     }
 
-    public override fun iterator(): Iterator<Pair<Int, RustChar>> =
-        object : Iterator<Pair<Int, RustChar>> {
+    public override fun iterator(): Iterator<Pair<Usize, RustChar>> =
+        object : Iterator<Pair<Usize, RustChar>> {
             override fun hasNext(): Boolean = frontOffset < backOffset
 
-            override fun next(): Pair<Int, RustChar> =
+            override fun next(): Pair<Usize, RustChar> =
                 this@StrCharIndices.next() ?: throw NoSuchElementException("StrCharIndices exhausted")
         }
 }
@@ -135,17 +137,17 @@ public open class StrCharIndices internal constructor(
 public open class StrRef internal constructor(
     public val bytes: SliceRef<UByte>,
 ) : Comparable<StrRef> {
-    public fun len(): Int = bytes.len
+    public fun len(): Usize = bytes.len
 
-    public fun isEmpty(): Boolean = bytes.len == 0
+    public fun isEmpty(): Boolean = bytes.len == Usize.ZERO
 
     public fun asBytes(): SliceRef<UByte> = bytes
 
     public fun asPtr(): ConstPtr = bytes.asPtr()
 
-    public fun isCharBoundary(index: Int): Boolean {
-        if (index == 0 || index == bytes.len) return true
-        if (index < 0 || index > bytes.len) return false
+    public fun isCharBoundary(index: Usize): Boolean {
+        if (index == Usize.ZERO || index == bytes.len) return true
+        if (index > bytes.len) return false
         return kmLoadU8(bytes.rawAddress + index.toLong()).toByte() >= (-64).toByte()
     }
 
@@ -156,12 +158,13 @@ public open class StrRef internal constructor(
             kmNeonMemcmp(bytes.rawAddress, other.bytes.rawAddress, bytes.len.toLong()) == 0
 
     public fun cmp(other: StrRef): Ordering {
-        val minLen = if (bytes.len < other.bytes.len) bytes.len else other.bytes.len
+        val minLen = minOf(bytes.len, other.bytes.len)
         val order = kmNeonMemcmp(bytes.rawAddress, other.bytes.rawAddress, minLen.toLong())
-        val finalOrder = if (order != 0) order else (bytes.len - other.bytes.len)
         return when {
-            finalOrder < 0 -> Ordering.Less
-            finalOrder > 0 -> Ordering.Greater
+            order < 0 -> Ordering.Less
+            order > 0 -> Ordering.Greater
+            bytes.len < other.bytes.len -> Ordering.Less
+            bytes.len > other.bytes.len -> Ordering.Greater
             else -> Ordering.Equal
         }
     }
@@ -187,17 +190,17 @@ public open class StrRef internal constructor(
         if (startsWith(prefix)) StrRef(bytes.subslice(prefix.len(), bytes.len)) else null
 
     public fun stripSuffix(suffix: StrRef): StrRef? =
-        if (endsWith(suffix)) StrRef(bytes.subslice(0, bytes.len - suffix.len())) else null
+        if (endsWith(suffix)) StrRef(bytes.subslice(Usize.ZERO, bytes.len - suffix.len())) else null
 
-    public fun findByte(needle: UByte): Int? {
-        if (bytes.len <= 0) return null
+    public fun findByte(needle: UByte): Usize? {
+        if (bytes.len == Usize.ZERO) return null
         val pos = kmNeonMemchr(bytes.rawAddress, needle, bytes.len.toLong())
-        return if (pos < 0L) null else pos.toInt()
+        return if (pos < 0L) null else pos.toUsize()
     }
 
     public fun subslice(
-        fromIndex: Int,
-        toIndex: Int,
+        fromIndex: Usize,
+        toIndex: Usize,
     ): StrRef {
         require(fromIndex <= toIndex && isCharBoundary(fromIndex) && isCharBoundary(toIndex)) {
             "byte range $fromIndex..<$toIndex is not a valid UTF-8 char boundary in str of len ${bytes.len}"
@@ -205,19 +208,19 @@ public open class StrRef internal constructor(
         return StrRef(bytes.subslice(fromIndex, toIndex))
     }
 
-    public fun splitAt(mid: Int): Pair<StrRef, StrRef> {
+    public fun splitAt(mid: Usize): Pair<StrRef, StrRef> {
         require(isCharBoundary(mid)) {
             "byte index $mid is not a UTF-8 char boundary in str of len ${bytes.len}"
         }
-        return Pair(StrRef(bytes.subslice(0, mid)), StrRef(bytes.subslice(mid, bytes.len)))
+        return Pair(StrRef(bytes.subslice(Usize.ZERO, mid)), StrRef(bytes.subslice(mid, bytes.len)))
     }
 
-    public fun chars(): StrChars = StrChars(bytes.rawAddress, 0, bytes.len)
+    public fun chars(): StrChars = StrChars(bytes.rawAddress, Usize.ZERO, bytes.len)
 
-    public fun charIndices(): StrCharIndices = StrCharIndices(bytes.rawAddress, 0, bytes.len)
+    public fun charIndices(): StrCharIndices = StrCharIndices(bytes.rawAddress, Usize.ZERO, bytes.len)
 
     public fun toKotlinString(): String {
-        val raw = ByteArray(bytes.len) { i -> kmLoadU8(bytes.rawAddress + i.toLong()).toByte() }
+        val raw = ByteArray(bytes.len.toIndex()) { i -> kmLoadU8(bytes.rawAddress + i.toLong()).toByte() }
         return raw.decodeToString(throwOnInvalidSequence = true)
     }
 
@@ -227,8 +230,11 @@ public open class StrRef internal constructor(
     override fun hashCode(): Int {
         var h = 1
         val base = bytes.rawAddress
-        for (i in 0 until bytes.len) {
-            h = 31 * h + kmLoadU8(base + i.toLong()).toInt()
+        val n = bytes.len.toLong()
+        var i = 0L
+        while (i < n) {
+            h = 31 * h + kmLoadU8(base + i).toInt()
+            i += 1L
         }
         return h
     }
@@ -246,7 +252,7 @@ public open class StrRef internal constructor(
 
         public fun fromRawParts(
             ptr: ConstPtr,
-            len: Int,
+            len: Usize,
         ): StrRef = StrRef(SliceRef(ptr.rawAddress, len, PrimitiveLayouts.U8))
 
         public fun allocIn(
@@ -280,11 +286,11 @@ public open class StrMut internal constructor(
         bytesMut.makeAsciiUppercase()
     }
 
-    public fun splitAtMut(mid: Int): Pair<StrMut, StrMut> {
+    public fun splitAtMut(mid: Usize): Pair<StrMut, StrMut> {
         require(isCharBoundary(mid)) {
             "byte index $mid is not a UTF-8 char boundary in str of len ${bytesMut.len}"
         }
-        return Pair(StrMut(bytesMut.subsliceMut(0, mid)), StrMut(bytesMut.subsliceMut(mid, bytesMut.len)))
+        return Pair(StrMut(bytesMut.subsliceMut(Usize.ZERO, mid)), StrMut(bytesMut.subsliceMut(mid, bytesMut.len)))
     }
 
     public companion object {
@@ -298,7 +304,7 @@ public open class StrMut internal constructor(
 
         public fun fromRawPartsMut(
             ptr: MutPtr,
-            len: Int,
+            len: Usize,
         ): StrMut = StrMut(SliceMut(ptr.rawAddress, len, PrimitiveLayouts.U8))
 
         public fun allocMutIn(

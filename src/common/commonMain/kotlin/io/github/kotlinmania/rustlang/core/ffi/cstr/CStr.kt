@@ -204,9 +204,11 @@ public open class CStr internal constructor(
      * check("".countBytes() == 0)
      * ```
      */
-    public open fun countBytes(): Int {
+    public open fun countBytes(): Usize {
         // SAFETY: This length includes the nul-terminator, so it's at least one.
-        return this.inner.size.uncheckedSub(1)
+        return this.inner.size
+            .toUsize()
+            .uncheckedSub(Usize.ONE)
     }
 
     /**
@@ -347,14 +349,14 @@ public open class CStr internal constructor(
 
     public open fun cmp(other: CStr): Ordering = this.toBytes().cmp(other.toBytes())
 
-    public open fun index(index: RangeFrom<Int>): CStr {
+    public open fun index(index: RangeFrom<Usize>): CStr {
         val bytes = this.toBytesWithNul()
         // we need to manually check the starting index to account for the null
         // byte, since otherwise we could get an empty string that doesn't end
         // in a null.
-        return if (index.start < bytes.size) {
+        return if (index.start < bytes.size.toUsize()) {
             // SAFETY: Non-empty tail of a valid `CStr` is still a valid `CStr`.
-            CStr.fromBytesWithNulUnchecked(((bytes).subList(index.start, (bytes).size)))
+            CStr.fromBytesWithNulUnchecked(((bytes).subList(index.start.toInt(), (bytes).size)))
         } else {
             error("index out of bounds: the len is ${bytes.size} but the index is ${index.start}")
         }
@@ -506,7 +508,7 @@ import io.github.kotlinmania.rustlang.core.ffi.primitives.toCChar
                     val nulPos1 = nulPos
                     // SAFETY: We know there is a nul byte at nulPos, so this slice
                     // (ending at the nul byte) is a well-formed C string.
-                    val subslice = normalized.subList(0, nulPos1 + 1)
+                    val subslice = normalized.subList(0, nulPos1.toInt() + 1)
                     Result.Ok<CStr, FromBytesUntilNulError>(CStr.fromBytesWithNulUnchecked(subslice))
                 }
             }
@@ -556,7 +558,7 @@ import io.github.kotlinmania.rustlang.core.ffi.primitives.toCChar
             val normalized = kmNormalizeUByteList(bytes)
             val nulPos = memchr(0u.toUByte(), normalized)
             return when {
-                nulPos != null && nulPos + 1 == normalized.size -> {
+                nulPos != null && nulPos + Usize.ONE == normalized.size.toUsize() -> {
                     // SAFETY: We know there is only one nul byte, at the end
                     // of the byte slice.
                     Result.Ok<CStr, FromBytesWithNulError>(CStr.fromBytesWithNulUnchecked(normalized))
@@ -621,7 +623,7 @@ public sealed class FromBytesWithNulError {
      * Data provided contains an interior nul byte at byte `position`.
      */
     public data class InteriorNul(
-        public var position: Int,
+        public var position: Usize,
     ) : FromBytesWithNulError()
 
     /**
@@ -749,16 +751,16 @@ public open class Bytes internal constructor(
         }
     }
 
-    public open fun sizeHint(): Pair<Int, Int?> =
+    public open fun sizeHint(): Pair<Usize, Usize?> =
         if (this.isEmpty()) {
-            Pair(0, 0)
+            Pair(Usize.ZERO, Usize.ZERO)
         } else {
-            Pair(1, null)
+            Pair(Usize.ONE, null)
         }
 
-    public open fun count(): Int {
+    public open fun count(): Usize {
         // SAFETY: We always hold a valid pointer to a C string
-        return strlen(ConstPtr(this.ptr.asPtr().rawAddress, this.ptr.asPtr().rawMeta)).asInner().toInt()
+        return strlen(ConstPtr(this.ptr.asPtr().rawAddress, this.ptr.asPtr().rawMeta)).asInner()
     }
 
     public companion object {

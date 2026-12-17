@@ -10,6 +10,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.memchr.memchr
 import io.github.kotlinmania.rustlang.core.slice.memchr.memrchr
 import io.github.kotlinmania.rustlang.core.slice.splitAt
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Private helper struct for implementing the line-buffered writing logic.
@@ -95,7 +96,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
         }
         // This is what we're going to try to write directly to the inner
         // writer. The rest will be buffered, if nothing goes wrong.
-        val (lines, tail) = bufs.splitAt(lastNewlineBufIdx1 + 1)
+        val (lines, tail) = bufs.splitAt((lastNewlineBufIdx1 + 1).toUsize())
         // Write `lines` directly to the inner writer. In keeping with the
         // `write` convention, make at most one attempt to add new (unbuffered)
         // data. Because this write doesn't touch the BufWriter state directly,
@@ -168,7 +169,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
                 // inner writer.
                 else -> {
                     val newlineIdx = matchVal
-                    newlineIdx + 1
+                    newlineIdx.toInt() + 1
                 }
             }
         // Flush existing content to prepare for our write. We have to do this
@@ -230,7 +231,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
                     null -> scanArea1
                     else -> {
                         val newlineIdx2 = matchVal1
-                        ((scanArea1).subList(0, newlineIdx2 + 1))
+                        ((scanArea1).subList(0, newlineIdx2.toInt() + 1))
                     }
                 }
             }
@@ -332,7 +333,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
             }
             else -> {
                 val newlineIdx = matchVal
-                val (lines, tail) = buf.splitAt(newlineIdx + 1)
+                val (lines, tail) = buf.splitAt((newlineIdx.toInt() + 1).toUsize())
                 if (this.buffered().isEmpty()) {
                     when (val tryResult = this.innerMut().writeAll(lines)) {
                         is Result.Ok -> tryResult.okValue()

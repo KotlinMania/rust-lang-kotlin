@@ -10,6 +10,7 @@ import io.github.kotlinmania.rustlang.core.io.sizehint.upperBound
 import io.github.kotlinmania.rustlang.core.mem.take
 import io.github.kotlinmania.rustlang.core.slice.copyFromSlice
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 // =============================================================================
@@ -38,7 +39,7 @@ public fun List<UByte>.upperBound(): Int? = this.size
 public fun MutableList<UByte>.write(data: List<UByte>): Result<Int> {
     var selfMut = this
     val amt = minOf(data.size, selfMut.size)
-    val (a, b) = take(selfMut, { mutableListOf() }).splitAtMut(amt)
+    val (a, b) = take(selfMut, { mutableListOf() }).splitAtMut(amt.toUsize())
     a.copyFromSlice(((data).subList(0, amt)))
     selfMut = b
     return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(amt)

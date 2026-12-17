@@ -9,6 +9,7 @@ import io.github.kotlinmania.rustlang.core.mem.maybeuninit.writeCopyOfSlice
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.getMut
 import io.github.kotlinmania.rustlang.core.str.fromUtf8Unchecked
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Used for slow path in `Display` implementations when alignment is required.
@@ -48,7 +49,7 @@ public open class DisplayBuffer internal constructor(
 
     public open fun writeStr(s: String): Result<Unit, Error> {
         val bytes = s.encodeToByteArray().map { it.toUByte() }
-        return when (val matchVal = this.buf.getMut(this.len until (this.len + bytes.size))) {
+        return when (val matchVal = this.buf.getMut(this.len.toUsize() until (this.len + bytes.size).toUsize())) {
             null -> {
                 Result.Err<Unit, Error>(Error())
             }

@@ -88,7 +88,7 @@ struct RustLangExportTests {
         let ptr: PtrPkg.ConstPtr = cstr.asPtr()
         #expect(ptr.rawAddress != 0)
         #expect(FfiCstrPkg.strlen(ptr: ptr).value == CorePkg.toUsize(UInt32(13)))
-        #expect(FfiCstrPkg.CStr.Companion.shared.fromPtr(ptr: ptr).countBytes() == 13)
+        #expect(FfiCstrPkg.CStr.Companion.shared.fromPtr(ptr: ptr).countBytes() == CorePkg.toUsize(UInt32(13)))
 
         let bufA = PtrPkg.MutPtr(rawAddress: Intrinsics.kmAlloc(size: 8, align: 8), rawMeta: 0)
         let bufB = PtrPkg.MutPtr(rawAddress: Intrinsics.kmAlloc(size: 8, align: 8), rawMeta: 0)
@@ -244,5 +244,14 @@ struct RustLangExportTests {
         let reversedRange = CorePkg.UsizeRange(start: CorePkg.toUsize(UInt32(1)), endInclusive: CorePkg.toUsize(UInt32(4))).reversed()
         #expect(reversedRange.first.toULong() == 4)
         #expect(reversedRange.last.toULong() == 1)
+
+        typealias NumPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.num
+        typealias CharPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.char
+        typealias StrErrPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.str.error
+        #expect(CorePkg.toUsize(UInt32(42)).toCount() == 42)
+        #expect(CorePkg.Usize.Companion.shared.MAX.toCount() == Int32.max)
+        #expect(NumPkg.pow(CorePkg.toUsize(UInt32(2)), exp: 10) == CorePkg.toUsize(UInt32(1024)))
+        #expect(CharPkg.RustChar.Companion.shared.fromU32(i: 0x20AC)!.lenUtf8() == CorePkg.toUsize(UInt32(3)))
+        #expect(StrErrPkg.Utf8Error(validUpTo: CorePkg.toUsize(UInt32(2)), errorLen: 1).validUpTo() == CorePkg.toUsize(UInt32(2)))
     }
 }

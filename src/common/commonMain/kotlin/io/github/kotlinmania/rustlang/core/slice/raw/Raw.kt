@@ -2,6 +2,7 @@
 // port-lint: source slice/raw.rs
 package io.github.kotlinmania.rustlang.core.slice.raw
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
@@ -134,7 +135,7 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.castConst
  * [valid]: ptr#safety
  * [NonNull.dangling]: ptr.NonNull.dangling
  */
-public fun <T> fromRawParts(data: ConstPtr, len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): List<T> {
+public fun <T> fromRawParts(data: ConstPtr, len: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): List<T> {
     // SAFETY: the caller must uphold the safety contract for `fromRawParts`.
     return linearSliceView(data, len, typeLayoutT)
 }
@@ -171,7 +172,7 @@ public fun <T> fromRawParts(data: ConstPtr, len: Int, typeLayoutT: TypeLayout<T>
  * [valid]: ptr#safety
  * [NonNull.dangling]: ptr.NonNull.dangling
  */
-public fun <T> fromRawPartsMut(data: MutPtr, len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutableList<T> {
+public fun <T> fromRawPartsMut(data: MutPtr, len: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutableList<T> {
     // SAFETY: the caller must uphold the safety contract for `fromRawPartsMut`.
     return linearMutSliceView(data, len, typeLayoutT)
 }
@@ -181,11 +182,10 @@ public fun <T> fromRawPartsMut(data: MutPtr, len: Int, typeLayoutT: TypeLayout<T
  */
 public fun <T> sliceFromRawParts(
     data: ConstPtr,
-    len: Int,
+    len: Usize,
     typeLayoutT: TypeLayout<T>,
 ): SliceRef<T> {
     require(typeLayoutT !is UnresolvedTypeLayout<*>) { "sliceFromRawParts requires a concrete TypeLayout" }
-    require(len >= 0) { "sliceFromRawParts len must be >= 0, got $len" }
     return SliceRef(data.rawAddress, len, typeLayoutT)
 }
 
@@ -194,23 +194,22 @@ public fun <T> sliceFromRawParts(
  */
 public fun <T> sliceFromRawPartsMut(
     data: MutPtr,
-    len: Int,
+    len: Usize,
     typeLayoutT: TypeLayout<T>,
 ): SliceMut<T> {
     require(typeLayoutT !is UnresolvedTypeLayout<*>) { "sliceFromRawPartsMut requires a concrete TypeLayout" }
-    require(len >= 0) { "sliceFromRawPartsMut len must be >= 0, got $len" }
     return SliceMut(data.rawAddress, len, typeLayoutT)
 }
 
 /**
  * Forms a zero-copy [SliceRef] of length 1 directly over [s]'s memory address.
  */
-public fun <T> fromRef(s: Ref<T>): SliceRef<T> = SliceRef(s.rawAddress, 1, s.layout)
+public fun <T> fromRef(s: Ref<T>): SliceRef<T> = SliceRef(s.rawAddress, Usize.ONE, s.layout)
 
 /**
  * Forms a zero-copy [SliceMut] of length 1 directly over [s]'s memory address.
  */
-public fun <T> fromMut(s: MutRef<T>): SliceMut<T> = SliceMut(s.rawAddress, 1, s.layout)
+public fun <T> fromMut(s: MutRef<T>): SliceMut<T> = SliceMut(s.rawAddress, Usize.ONE, s.layout)
 
 /**
  * Forms a zero-copy [SliceRef] from a half-open pointer range.
@@ -220,7 +219,7 @@ public fun <T> sliceFromPtrRange(
     typeLayoutT: TypeLayout<T>,
 ): SliceRef<T> {
     require(typeLayoutT !is UnresolvedTypeLayout<*>) { "sliceFromPtrRange requires a concrete TypeLayout" }
-    val len = range.end.offsetFromUnsigned(range.start, typeLayoutT).toIndex()
+    val len = range.end.offsetFromUnsigned(range.start, typeLayoutT)
     return SliceRef(range.start.rawAddress, len, typeLayoutT)
 }
 
@@ -236,7 +235,6 @@ public fun <T> sliceFromMutPtrRange(
         range.end
             .castConst()
             .offsetFromUnsigned(range.start.castConst(), typeLayoutT)
-            .toIndex()
     return SliceMut(range.start.rawAddress, len, typeLayoutT)
 }
 
@@ -313,7 +311,7 @@ public fun <T> fromMut(s: T): List<T> = mutableListOf(s)
  */
 public fun <T> fromPtrRange(range: Range<ConstPtr>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): List<T> {
     // SAFETY: the caller must uphold the safety contract for `fromPtrRange`.
-    return linearSliceView(range.start, range.end.offsetFromUnsigned(range.start, typeLayoutT).toIndex(), typeLayoutT)
+    return linearSliceView(range.start, range.end.offsetFromUnsigned(range.start, typeLayoutT), typeLayoutT)
 }
 
 /**
@@ -387,8 +385,7 @@ public fun <T> fromMutPtrRange(range: Range<MutPtr>, typeLayoutT: TypeLayout<T> 
         range.start,
         range.end
             .castConst()
-            .offsetFromUnsigned(range.start.castConst(), typeLayoutT)
-            .toIndex(),
+            .offsetFromUnsigned(range.start.castConst(), typeLayoutT),
         typeLayoutT,
     )
 }

@@ -44,7 +44,7 @@ public interface PartialDrop {
 
 public fun <T> MutableList<MaybeUninit<T>>.partialDrop(alive: IndexRange) {
     // SAFETY: We know that all elements within `alive` are properly initialized.
-    this.getUncheckedMut(alive.start() until alive.end()).assumeInitDrop()
+    this.getUncheckedMut(alive.start().toUsize() until alive.end().toUsize()).assumeInitDrop()
 }
 
 public fun <T> MutableList<MaybeUninit<T>>.partialDropFromMaybeUninitTArrayn(alive: IndexRange, n: Int = 0) {
@@ -160,7 +160,7 @@ public fun <T : TrivialClone<T>> specPolymorphicIterCloneSpecCloneTN(
 public fun <T> PolymorphicIter<MutableList<MaybeUninit<T>>>.asSlice(): List<T> {
     // SAFETY: We know that all elements within `alive` are properly initialized.
     return run {
-        val slice = this.data.getUnchecked((this.alive.clone()).let { idxRange -> idxRange.start() until idxRange.end() })
+        val slice = this.data.getUnchecked((this.alive.clone()).let { idxRange -> idxRange.start().toUsize() until idxRange.end().toUsize() })
         slice.assumeInitRef()
     }
 }
@@ -168,7 +168,7 @@ public fun <T> PolymorphicIter<MutableList<MaybeUninit<T>>>.asSlice(): List<T> {
 public fun <T> PolymorphicIter<MutableList<MaybeUninit<T>>>.asMutSlice(): MutableList<T> {
     // SAFETY: We know that all elements within `alive` are properly initialized.
     return run {
-        val slice = this.data.getUncheckedMut((this.alive.clone()).let { idxRange -> idxRange.start() until idxRange.end() })
+        val slice = this.data.getUncheckedMut((this.alive.clone()).let { idxRange -> idxRange.start().toUsize() until idxRange.end().toUsize() })
         slice.assumeInitMut()
     }
 }
@@ -217,7 +217,7 @@ public fun <T> PolymorphicIter<MutableList<MaybeUninit<T>>>.advanceBy(n: Int): R
     val remaining = n - rangeToDrop.len()
     // SAFETY: These elements are currently initialized, so it's fine to drop them.
     run {
-        val slice = this.data.getUncheckedMut(rangeToDrop.start() until rangeToDrop.end())
+        val slice = this.data.getUncheckedMut(rangeToDrop.start().toUsize() until rangeToDrop.end().toUsize())
         slice.assumeInitDrop()
     }
     return run {
@@ -238,7 +238,7 @@ public fun <Residual, T, B, R> PolymorphicIter<MutableList<MaybeUninit<T>>>.tryF
         // SAFETY: `idx` has been removed from the alive range, so we're not
         // going to drop it (even if `f` panics) and thus its ok to give
         // out ownership of that item to `f` to handle.
-        val elem = data.getUnchecked(idx).assumeInitRead()
+        val elem = data.getUnchecked(idx.toUsize()).assumeInitRead()
         f(accum, elem)
     }, fromOutputRFn, fromResidualRFn)
 }
@@ -267,7 +267,7 @@ public fun <T> PolymorphicIter<MutableList<MaybeUninit<T>>>.advanceBackBy(n: Int
     val remaining = n - rangeToDrop.len()
     // SAFETY: These elements are currently initialized, so it's fine to drop them.
     run {
-        val slice = this.data.getUncheckedMut(rangeToDrop.start() until rangeToDrop.end())
+        val slice = this.data.getUncheckedMut(rangeToDrop.start().toUsize() until rangeToDrop.end().toUsize())
         slice.assumeInitDrop()
     }
     return run {
@@ -288,7 +288,7 @@ public fun <Residual, T, B, R> PolymorphicIter<MutableList<MaybeUninit<T>>>.tryR
         // SAFETY: `idx` has been removed from the alive range, so we're not
         // going to drop it (even if `f` panics) and thus its ok to give
         // out ownership of that item to `f` to handle.
-        val elem = data.getUnchecked(idx).assumeInitRead()
+        val elem = data.getUnchecked(idx.toUsize()).assumeInitRead()
         f(accum, elem)
     }, fromOutputRFn, fromResidualRFn)
 }

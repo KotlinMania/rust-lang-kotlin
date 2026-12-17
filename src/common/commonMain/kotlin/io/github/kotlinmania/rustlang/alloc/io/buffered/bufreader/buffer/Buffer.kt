@@ -18,6 +18,7 @@ import io.github.kotlinmania.rustlang.core.ops.range.Bound
 import io.github.kotlinmania.rustlang.core.ops.range.RangeBounds
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.copyWithin
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // An encapsulation of `BufReader`s buffer management logic.
 //
@@ -133,7 +134,7 @@ public open class Buffer internal constructor(
                     override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
                 }
             },
-            0,
+            0u.toUsize(),
         )
         this.filled -= this.pos
         this.pos = 0

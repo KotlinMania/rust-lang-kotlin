@@ -3,6 +3,7 @@
 
 package io.github.kotlinmania.rustlang.core.str.converts
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
@@ -46,10 +47,10 @@ public fun fromUtf8Unchecked(v: List<UByte>): String {
 public fun fromUtf8UncheckedMut(v: MutableList<UByte>): String =
     fromUtf8Unchecked(v)
 
-public fun fromRawParts(ptr: ConstPtr, len: Int): String {
-    val bytes = ByteArray(len) { idx -> kmLoadU8(ptr.rawAddress + idx.toLong()).toByte() }
+public fun fromRawParts(ptr: ConstPtr, len: Usize): String {
+    val bytes = ByteArray(len.toIndex()) { idx -> kmLoadU8(ptr.rawAddress + idx.toLong()).toByte() }
     return bytes.decodeToString(throwOnInvalidSequence = false)
 }
 
-public fun fromRawPartsMut(ptr: MutPtr, len: Int): String =
+public fun fromRawPartsMut(ptr: MutPtr, len: Usize): String =
     fromRawParts(ptr.asConstPtr(), len)
