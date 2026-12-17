@@ -5,14 +5,6 @@ import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.panicking.AssertKind
 import io.github.kotlinmania.rustlang.core.panicking.assertFailed
-import io.github.kotlinmania.rustlang.core.toUsize
-
-public interface ExactLength {
-    public fun len(): Usize
-}
-
-public fun Collection<*>.len(): Usize =
-    if (this is ExactLength) this.len() else this.size.toUsize()
 
 /**
  * An iterator that knows its exact length.

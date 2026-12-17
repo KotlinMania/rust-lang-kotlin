@@ -113,7 +113,6 @@ import io.github.kotlinmania.rustlang.core.iter.range.forwardChecked
 import io.github.kotlinmania.rustlang.core.iter.range.stepForwardOverflowingAsciiChar
 import io.github.kotlinmania.rustlang.core.iter.range.stepsBetween
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.repeatN
-import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactLength
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
@@ -389,7 +388,6 @@ import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.sizeHint as step
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.len as repeatNLen
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.next as repeatNNext
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.sizeHint as repeatNSizeHint
-import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.len as exactLen
 import io.github.kotlinmania.rustlang.core.num.saturating.MAX_ISIZE as SATURATING_MAX_ISIZE
 import io.github.kotlinmania.rustlang.core.num.saturating.MAX_USIZE as SATURATING_MAX_USIZE
 import io.github.kotlinmania.rustlang.core.num.saturating.MIN_ISIZE as SATURATING_MIN_ISIZE
@@ -2026,7 +2024,7 @@ class UsizeIsizeAndCTypesTest {
     }
 
     @Test
-    fun zeroCopyMaybeUninitExactLengthRChunksAndIntParity() {
+    fun zeroCopyMaybeUninitRChunksAndIntParity() {
         // 1. Zero-copy Vec.asMutSlice() -> sliceAsMaybeUninitMut -> chunksMut -> asMutPtr -> assumeInitMut / Vec.asSlice
         val bufVec = Vec.withCapacity<UByte>(6.toUsize(), PrimitiveLayouts.U8)
         repeat(6) { bufVec.push(0u.toUByte()) }
@@ -2073,20 +2071,7 @@ class UsizeIsizeAndCTypesTest {
         assertEquals(0xA1u.toUByte(), PrimitiveLayouts.U8.readNative(uninitMutPtr.rawAddress))
         assertEquals(0xB2u.toUByte(), PrimitiveLayouts.U8.readNative(uninitConstPtr.rawAddress + 1L))
 
-        // 3. ExactLength custom collection Usize len() and List<T>.len()
-        val hugeExactList =
-            object : AbstractList<Int>(), ExactLength {
-                override val size: Int get() = 1
-
-                override fun get(index: Int): Int = 0
-
-                override fun len(): Usize = Usize.MAX
-            }
-        assertEquals(Usize.MAX, (hugeExactList as Collection<*>).exactLen())
-        assertEquals(Usize.MAX, hugeExactList.len())
-        assertEquals(3.toUsize(), (listOf(1, 2, 3) as Collection<*>).exactLen())
-
-        // 4. rchunks / rchunksMut / rchunksExact / rchunksExactMut
+        // 3. rchunks / rchunksMut / rchunksExact / rchunksExactMut
         val rc = listOf(1, 2, 3, 4, 5).rchunks(2.toUsize())
         assertEquals(listOf(4, 5), rc.next())
         assertEquals(listOf(1), rc.nextBack())
@@ -2112,7 +2097,7 @@ class UsizeIsizeAndCTypesTest {
         rcem.next()!![1] = 55
         assertEquals(listOf(99, 2, 3, 4, 55), rceMutBacking)
 
-        // 5. IntParityNumFunctions: Long.absDiff & unsigned/signed parity helpers
+        // 4. IntParityNumFunctions: Long.absDiff & unsigned/signed parity helpers
         assertEquals(ULong.MAX_VALUE, Long.MAX_VALUE.absDiff(Long.MIN_VALUE))
 
         assertEquals(4u.toUByte(), 250u.toUByte().wrappingAddSigned(10.toByte()))
