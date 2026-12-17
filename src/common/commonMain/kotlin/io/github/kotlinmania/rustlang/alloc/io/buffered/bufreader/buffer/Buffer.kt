@@ -1,6 +1,7 @@
 // port-lint: source io/buffered/bufreader/buffer.rs
 package io.github.kotlinmania.rustlang.alloc.io.buffered.bufreader.buffer
 
+import io.github.kotlinmania.rustlang.alloc.alloc.Global
 import io.github.kotlinmania.rustlang.alloc.io.read.Read
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.tryWithCapacity
@@ -44,10 +45,15 @@ public open class Buffer internal constructor(
     // initialization as possible. Calls to `fillBuf` are not required to actually fill the buffer,
     // and omitting this is a huge perf regression for `Read` impls that do not.
     internal var initialized: Boolean,
+    private val backingOwner: Vec<UByte, Global>? = null,
 ) {
     // The buffer.
     public var buf: MutableList<MaybeUninit<UByte>> = bufCtorArg
         internal set
+
+    public open fun drop() {
+        backingOwner?.drop()
+    }
 
     public open fun buffer(): List<UByte> {
         // SAFETY: self.pos and self.filled are valid, and self.filled >= self.pos, and
@@ -182,21 +188,34 @@ public open class Buffer internal constructor(
             )
 
         public fun withCapacity(capacity: Usize): Buffer {
-            val buf = Vec.withCapacity<UByte>(capacity, PrimitiveLayouts.U8).spareCapacityMut().subList(0, capacity.toCount())
-            return Buffer(buf = buf, pos = Usize.ZERO, filled = Usize.ZERO, initialized = false)
+            val owner = Vec.withCapacity<UByte>(capacity, PrimitiveLayouts.U8)
+            val buf = owner.spareCapacityMut().subList(0, capacity.toCount())
+            return Buffer(
+                bufCtorArg = buf,
+                pos = Usize.ZERO,
+                filled = Usize.ZERO,
+                initialized = false,
+                backingOwner = owner,
+            )
         }
 
         public fun tryWithCapacity(capacity: Usize): io.github.kotlinmania.rustlang.core.io.error.Result<Buffer> =
-            run {
-                val matchVal = Vec.tryWithCapacity<UByte>(capacity, PrimitiveLayouts.U8).map { vec -> vec.spareCapacityMut().subList(0, capacity.toCount()) }
-                when (matchVal) {
-                    is Result.Ok -> {
-                        val buf = matchVal.okValue()
-                        Result.Ok<Buffer, io.github.kotlinmania.rustlang.core.io.error.Error>(Buffer(buf = buf, pos = Usize.ZERO, filled = Usize.ZERO, initialized = false))
-                    }
-                    is Result.Err -> {
-                        Result.Err<Buffer, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.fromStaticMessage(SimpleMessage(kind = ErrorKind.OutOfMemory, message = "failed to allocate read buffer")))
-                    }
+            when (val matchVal = Vec.tryWithCapacity<UByte>(capacity, PrimitiveLayouts.U8)) {
+                is Result.Ok -> {
+                    val owner = matchVal.okValue()
+                    val buf = owner.spareCapacityMut().subList(0, capacity.toCount())
+                    Result.Ok<Buffer, io.github.kotlinmania.rustlang.core.io.error.Error>(
+                        Buffer(
+                            bufCtorArg = buf,
+                            pos = Usize.ZERO,
+                            filled = Usize.ZERO,
+                            initialized = false,
+                            backingOwner = owner,
+                        ),
+                    )
+                }
+                is Result.Err -> {
+                    Result.Err<Buffer, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.fromStaticMessage(SimpleMessage(kind = ErrorKind.OutOfMemory, message = "failed to allocate read buffer")))
                 }
             }
     }
