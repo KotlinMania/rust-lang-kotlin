@@ -2,6 +2,7 @@
 package io.github.kotlinmania.rustlang.core.iter.adapters.rev
 
 import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.iter.adapters.copied.Copied
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
@@ -23,8 +24,9 @@ import io.github.kotlinmania.rustlang.core.result.Result
  */
 public open class Rev<T>(
     public var iter: T,
-) {
-    public open fun clone(): Rev<T> = Rev(iter)
+) : Clone<Rev<T>> {
+    @Suppress("UNCHECKED_CAST")
+    public override fun clone(): Rev<T> = Rev(if (iter is Clone<*>) (iter as Clone<T>).clone() else iter)
 
     /**
      * Consumes the `Rev`, returning the inner iterator.

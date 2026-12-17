@@ -5,6 +5,7 @@ import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.array.iter.IntoIter
 import io.github.kotlinmania.rustlang.core.array.iterNextChunk
 import io.github.kotlinmania.rustlang.core.array.specNextChunk
+import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
 import io.github.kotlinmania.rustlang.core.iter.adapters.zip.tryGetUnchecked
@@ -42,8 +43,9 @@ import io.github.kotlinmania.rustlang.core.toUsize
  */
 public open class Copied<I>(
     public var it: I,
-) {
-    public open fun clone(): Copied<I> = Copied(it)
+) : Clone<Copied<I>> {
+    @Suppress("UNCHECKED_CAST")
+    public override fun clone(): Copied<I> = Copied(if (it is Clone<*>) (it as Clone<I>).clone() else it)
 
     public open fun intoInner(): I = this.it
 

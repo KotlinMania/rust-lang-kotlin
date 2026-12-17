@@ -112,7 +112,10 @@ import io.github.kotlinmania.rustlang.core.iter.range.backwardChecked
 import io.github.kotlinmania.rustlang.core.iter.range.forwardChecked
 import io.github.kotlinmania.rustlang.core.iter.range.stepForwardOverflowingAsciiChar
 import io.github.kotlinmania.rustlang.core.iter.range.stepsBetween
+import io.github.kotlinmania.rustlang.core.iter.sources.once.once
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.repeatN
+import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
+import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
@@ -388,6 +391,8 @@ import io.github.kotlinmania.rustlang.core.iter.adapters.copied.fold as copiedFo
 import io.github.kotlinmania.rustlang.core.iter.adapters.copied.next as copiedNext
 import io.github.kotlinmania.rustlang.core.iter.adapters.copied.nextBack as copiedNextBack
 import io.github.kotlinmania.rustlang.core.iter.adapters.copied.sizeHint as copiedSizeHint
+import io.github.kotlinmania.rustlang.core.iter.adapters.peekable.isEmpty as peekableIsEmpty
+import io.github.kotlinmania.rustlang.core.iter.adapters.peekable.len as peekableLen
 import io.github.kotlinmania.rustlang.core.iter.adapters.rev.copied as revCopied
 import io.github.kotlinmania.rustlang.core.iter.adapters.rev.len as revCopiedLen
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.next as stepByNext
@@ -396,6 +401,7 @@ import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.sizeHint as step
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.len as repeatNLen
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.next as repeatNNext
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.sizeHint as repeatNSizeHint
+import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator as RustIterator
 import io.github.kotlinmania.rustlang.core.num.saturating.MAX_ISIZE as SATURATING_MAX_ISIZE
 import io.github.kotlinmania.rustlang.core.num.saturating.MAX_USIZE as SATURATING_MAX_USIZE
 import io.github.kotlinmania.rustlang.core.num.saturating.MIN_ISIZE as SATURATING_MIN_ISIZE
@@ -2276,5 +2282,83 @@ class UsizeIsizeAndCTypesTest {
         val u8Arr = ubyteArrayOf(1u, 2u, 3u)
         u8Arr.iterMut().intoSlice()[2] = 99u
         assertEquals(99u.toUByte(), u8Arr[2])
+    }
+
+    @Test
+    fun exactSizeIteratorFlatMapPeekableAndRChunks() {
+        // 1. Custom ExactSizeIterator using full Usize range without eager draining
+        class DownwardCounter(
+            var remaining: Usize,
+        ) : RustIterator<DownwardCounter, Usize>,
+            ExactSizeIterator<DownwardCounter, Usize> {
+            override fun next(): Usize? {
+                if (remaining == Usize.ZERO) return null
+                val out = remaining
+                remaining -= Usize.ONE
+                return out
+            }
+
+            override fun sizeHint(): Pair<Usize, Usize?> = Pair(remaining, remaining)
+        }
+
+        val maxChunks = Usize.MAX / 8.toUsize()
+        val largeCounter = DownwardCounter(maxChunks)
+        assertEquals(maxChunks, largeCounter.len())
+        assertEquals(maxChunks.checkedMul(8.toUsize()), maxChunks * 8.toUsize())
+        assertNull((maxChunks + Usize.ONE).checkedMul(8.toUsize()))
+
+        // flatMap must be lazy (not advance outer iterator upon construction)
+        val lazyFlat = largeCounter.flatMap { n -> listOf(n, n) }
+        assertEquals(maxChunks, largeCounter.remaining)
+        assertEquals(maxChunks, lazyFlat.next())
+        assertEquals(maxChunks - Usize.ONE, largeCounter.remaining)
+
+        // 2. FlatMap.clone() independence (including mid-chunk)
+        val fm = listOf(1, 2, 3).iter().flatMap { x -> listOf(x * 10, x * 10 + 1) }
+        assertEquals(10, fm.next())
+        val fmClone = fm.clone()
+        assertEquals(11, fmClone.next())
+        assertEquals(20, fmClone.next())
+        assertEquals(11, fm.next())
+        assertEquals(listOf(20, 21, 30, 31), buildList { for (item in fm) add(item) })
+
+        // 3. Peekable.clone(), nextIfEq(), and ExactSizeIterator.len()
+        val pk = listOf(0u.toUByte(), 0u.toUByte(), 7u.toUByte(), 9u.toUByte()).iter().peekable()
+        assertEquals(4.toUsize(), pk.peekableLen())
+        assertFalse(pk.peekableIsEmpty())
+        assertEquals(0u.toUByte(), pk.nextIfEq(0u.toUByte()))
+        val pkClone = pk.clone()
+        assertEquals(0u.toUByte(), pkClone.next())
+        assertEquals(7u.toUByte(), pkClone.next())
+        assertEquals(0u.toUByte(), pk.nextIfEq(0u.toUByte()))
+        assertNull(pk.nextIfEq(0u.toUByte()))
+        assertEquals(2.toUsize(), pk.peekableLen())
+        assertEquals(7u.toUByte(), pk.next())
+
+        // 4. Once.clone() independence
+        val single = once(42)
+        val singleClone = single.clone()
+        assertEquals(42, singleClone.next())
+        assertNull(singleClone.next())
+        assertEquals(42, single.next())
+
+        // 5. RChunks implements ExactSizeIterator + DoubleEndedIterator + Clone and UByteArray.rchunks works
+        val bytes = ubyteArrayOf(1u, 2u, 3u, 4u, 5u)
+        val rc = bytes.rchunks(2.toUsize())
+        val exactIf: ExactSizeIterator<*, List<UByte>> = rc
+        val doubleIf: DoubleEndedIterator<*, List<UByte>> = rc
+        assertEquals(3.toUsize(), exactIf.len())
+        val rcClone = rc.clone()
+        assertEquals(listOf(4u.toUByte(), 5u.toUByte()), rc.next())
+        assertEquals(listOf(1u.toUByte()), doubleIf.nextBack())
+        assertEquals(1.toUsize(), rc.len())
+        assertEquals(3.toUsize(), rcClone.len())
+        assertEquals(listOf(4u.toUByte(), 5u.toUByte()), rcClone.next())
+
+        val rce = bytes.rchunksExact(2.toUsize())
+        assertEquals(2.toUsize(), rce.len())
+        val rceClone = rce.clone()
+        assertEquals(listOf(4u.toUByte(), 5u.toUByte()), rce.next())
+        assertEquals(2.toUsize(), rceClone.len())
     }
 }

@@ -87,7 +87,9 @@ internal fun assertIsDynCompatible(arg0: Iterator<*, Unit>) {}
  * generally, please see the [module-level documentation]. In particular, you
  * may want to know how to [implement `Iterator`][impl].
  */
-public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoIterator<Item, SelfType> {
+public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> :
+    IntoIterator<Item, SelfType>,
+    Iterable<Item> {
     /**
      * Advances the iterator and returns the next value.
      *
@@ -115,6 +117,16 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     public fun next(): Item?
+
+    public override fun iterator(): kotlin.collections.Iterator<Item> =
+        object : AbstractIterator<Item>() {
+            override fun computeNext() {
+                when (val v = this@Iterator.next()) {
+                    null -> done()
+                    else -> setNext(v)
+                }
+            }
+        }
 
     /**
      * Advances the iterator and returns an array containing the next `N` values.
@@ -1269,7 +1281,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun <IntoIter, U> flatMap(f: (Item) -> U): FlatMap<SelfType, U, (Item) -> U, Item, IntoIter> where U : IntoIterator<Item, IntoIter>, IntoIter : Iterator<IntoIter, Item> = FlatMap.new((this as SelfType), f)
+    public fun <ItemU, U : Iterable<ItemU>> flatMap(f: (Item) -> U): FlatMap<SelfType, Item, ItemU> = FlatMap.new((this as SelfType), f)
 
     /**
      * Calls the given function `f` for each contiguous window of size `N` over

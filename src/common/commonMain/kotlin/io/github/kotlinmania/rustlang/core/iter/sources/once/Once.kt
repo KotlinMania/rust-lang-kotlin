@@ -2,6 +2,7 @@
 package io.github.kotlinmania.rustlang.core.iter.sources.once
 
 import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
@@ -69,6 +70,7 @@ public open class Once<T>(
     ExactSizeIterator<Once<T>, T>,
     TrustedLen,
     FusedIterator,
+    Clone<Once<T>>,
     Iterable<T> {
     override fun iterator(): kotlin.collections.Iterator<T> =
         object : AbstractIterator<T>() {
@@ -80,7 +82,7 @@ public open class Once<T>(
             }
         }
 
-    public open fun clone(): Once<T> = Once(inner)
+    public override fun clone(): Once<T> = Once(ArrayDeque(inner))
 
     public override fun next(): T? = this.inner.removeFirstOrNull()
 

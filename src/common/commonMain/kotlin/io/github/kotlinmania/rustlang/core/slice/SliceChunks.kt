@@ -6,9 +6,46 @@ package io.github.kotlinmania.rustlang.core.slice
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
+import io.github.kotlinmania.rustlang.core.clone.Clone
+import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
+import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.toUsize
+import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator as RustIterator
+
+private inline fun <T> arraySliceView(
+    size: Int,
+    crossinline getAt: (Int) -> T,
+    crossinline setAt: (Int, T) -> T,
+): MutableList<T> =
+    object : AbstractMutableList<T>() {
+        override val size: Int
+            get() = size
+
+        override fun get(index: Int): T {
+            check(index in 0 until size) { "index $index out of bounds for length $size" }
+            return getAt(index)
+        }
+
+        override fun set(
+            index: Int,
+            element: T,
+        ): T {
+            check(index in 0 until size) { "index $index out of bounds for length $size" }
+            val prev = getAt(index)
+            setAt(index, element)
+            return prev
+        }
+
+        override fun add(
+            index: Int,
+            element: T,
+        ): Unit = throw UnsupportedOperationException("fixed-size slice view does not support structural resizing")
+
+        override fun removeAt(index: Int): T =
+            throw UnsupportedOperationException("fixed-size slice view does not support structural resizing")
+    }
 
 private fun ubyteArraySliceView(array: UByteArray): MutableList<UByte> =
     object : AbstractMutableList<UByte>() {
@@ -774,17 +811,29 @@ public fun <T> SliceRef<T>.windows(windowSize: Usize): SliceWindows<T> = SliceWi
  */
 public open class RChunks<T> internal constructor(
     private val slice: List<T>,
-    chunkSize: Usize,
-) : Iterable<List<T>> {
+    private val chunkSize: Usize,
+    initialStart: Int = 0,
+    initialEnd: Int = slice.size,
+) : RustIterator<RChunks<T>, List<T>>,
+    DoubleEndedIterator<RChunks<T>, List<T>>,
+    ExactSizeIterator<RChunks<T>, List<T>>,
+    Clone<RChunks<T>> {
     private val chunkCount: Int = chunkSize.toCount()
-    private var start: Int = 0
-    private var end: Int = slice.size
+    private var start: Int = initialStart
+    private var end: Int = initialEnd
 
     init {
         check(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
     }
 
-    public open fun len(): Usize {
+    public override fun clone(): RChunks<T> = RChunks(slice, chunkSize, start, end)
+
+    public override fun sizeHint(): Pair<Usize, Usize?> {
+        val exact = len()
+        return Pair(exact, exact)
+    }
+
+    public override fun len(): Usize {
         val remaining = end - start
         return if (remaining <= 0) {
             Usize.ZERO
@@ -793,9 +842,9 @@ public open class RChunks<T> internal constructor(
         }
     }
 
-    public open fun isEmpty(): Boolean = start >= end
+    public override fun isEmpty(): Boolean = start >= end
 
-    public open fun next(): List<T>? {
+    public override fun next(): List<T>? {
         if (start >= end) return null
         val size = minOf(end - start, chunkCount)
         val chunkStart = end - size
@@ -804,7 +853,7 @@ public open class RChunks<T> internal constructor(
         return chunk
     }
 
-    public open fun nextBack(): List<T>? {
+    public override fun nextBack(): List<T>? {
         if (start >= end) return null
         val remaining = end - start
         val rem = remaining % chunkCount
@@ -815,8 +864,8 @@ public open class RChunks<T> internal constructor(
         return chunk
     }
 
-    public override fun iterator(): Iterator<List<T>> =
-        object : Iterator<List<T>> {
+    public override fun iterator(): kotlin.collections.Iterator<List<T>> =
+        object : kotlin.collections.Iterator<List<T>> {
             override fun hasNext(): Boolean = !this@RChunks.isEmpty()
 
             override fun next(): List<T> =
@@ -831,7 +880,9 @@ public open class RChunks<T> internal constructor(
 public open class RChunksMut<T> internal constructor(
     private val slice: MutableList<T>,
     chunkSize: Usize,
-) : Iterable<MutableList<T>> {
+) : RustIterator<RChunksMut<T>, MutableList<T>>,
+    DoubleEndedIterator<RChunksMut<T>, MutableList<T>>,
+    ExactSizeIterator<RChunksMut<T>, MutableList<T>> {
     private val chunkCount: Int = chunkSize.toCount()
     private var start: Int = 0
     private var end: Int = slice.size
@@ -840,7 +891,12 @@ public open class RChunksMut<T> internal constructor(
         check(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
     }
 
-    public open fun len(): Usize {
+    public override fun sizeHint(): Pair<Usize, Usize?> {
+        val exact = len()
+        return Pair(exact, exact)
+    }
+
+    public override fun len(): Usize {
         val remaining = end - start
         return if (remaining <= 0) {
             Usize.ZERO
@@ -849,9 +905,9 @@ public open class RChunksMut<T> internal constructor(
         }
     }
 
-    public open fun isEmpty(): Boolean = start >= end
+    public override fun isEmpty(): Boolean = start >= end
 
-    public open fun next(): MutableList<T>? {
+    public override fun next(): MutableList<T>? {
         if (start >= end) return null
         val size = minOf(end - start, chunkCount)
         val chunkStart = end - size
@@ -860,7 +916,7 @@ public open class RChunksMut<T> internal constructor(
         return chunk
     }
 
-    public open fun nextBack(): MutableList<T>? {
+    public override fun nextBack(): MutableList<T>? {
         if (start >= end) return null
         val remaining = end - start
         val rem = remaining % chunkCount
@@ -871,8 +927,8 @@ public open class RChunksMut<T> internal constructor(
         return chunk
     }
 
-    public override fun iterator(): Iterator<MutableList<T>> =
-        object : Iterator<MutableList<T>> {
+    public override fun iterator(): kotlin.collections.Iterator<MutableList<T>> =
+        object : kotlin.collections.Iterator<MutableList<T>> {
             override fun hasNext(): Boolean = !this@RChunksMut.isEmpty()
 
             override fun next(): MutableList<T> =
@@ -886,27 +942,39 @@ public open class RChunksMut<T> internal constructor(
  */
 public open class RChunksExact<T> internal constructor(
     private val slice: List<T>,
-    chunkSize: Usize,
-) : Iterable<List<T>> {
+    private val chunkSize: Usize,
+    initialStart: Int? = null,
+    initialEnd: Int = slice.size,
+) : RustIterator<RChunksExact<T>, List<T>>,
+    DoubleEndedIterator<RChunksExact<T>, List<T>>,
+    ExactSizeIterator<RChunksExact<T>, List<T>>,
+    Clone<RChunksExact<T>> {
     private val chunkCount: Int = chunkSize.toCount()
     private val remEnd: Int
     private var start: Int
-    private var end: Int = slice.size
+    private var end: Int = initialEnd
 
     init {
         check(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
         remEnd = slice.size % chunkCount
-        start = remEnd
+        start = initialStart ?: remEnd
     }
 
-    public open fun len(): Usize =
+    public override fun clone(): RChunksExact<T> = RChunksExact(slice, chunkSize, start, end)
+
+    public override fun sizeHint(): Pair<Usize, Usize?> {
+        val exact = len()
+        return Pair(exact, exact)
+    }
+
+    public override fun len(): Usize =
         if (end <= start) Usize.ZERO else ((end - start) / chunkCount).toUsize()
 
-    public open fun isEmpty(): Boolean = start >= end
+    public override fun isEmpty(): Boolean = start >= end
 
     public open fun remainder(): List<T> = slice.subList(0, remEnd)
 
-    public open fun next(): List<T>? {
+    public override fun next(): List<T>? {
         if (start >= end) return null
         val chunkStart = end - chunkCount
         val chunk = slice.subList(chunkStart, end)
@@ -914,7 +982,7 @@ public open class RChunksExact<T> internal constructor(
         return chunk
     }
 
-    public open fun nextBack(): List<T>? {
+    public override fun nextBack(): List<T>? {
         if (start >= end) return null
         val chunkEnd = start + chunkCount
         val chunk = slice.subList(start, chunkEnd)
@@ -922,8 +990,8 @@ public open class RChunksExact<T> internal constructor(
         return chunk
     }
 
-    public override fun iterator(): Iterator<List<T>> =
-        object : Iterator<List<T>> {
+    public override fun iterator(): kotlin.collections.Iterator<List<T>> =
+        object : kotlin.collections.Iterator<List<T>> {
             override fun hasNext(): Boolean = !this@RChunksExact.isEmpty()
 
             override fun next(): List<T> =
@@ -939,7 +1007,9 @@ public open class RChunksExact<T> internal constructor(
 public open class RChunksExactMut<T> internal constructor(
     private val slice: MutableList<T>,
     chunkSize: Usize,
-) : Iterable<MutableList<T>> {
+) : RustIterator<RChunksExactMut<T>, MutableList<T>>,
+    DoubleEndedIterator<RChunksExactMut<T>, MutableList<T>>,
+    ExactSizeIterator<RChunksExactMut<T>, MutableList<T>> {
     private val chunkCount: Int = chunkSize.toCount()
     private val remEnd: Int
     private var start: Int
@@ -951,16 +1021,21 @@ public open class RChunksExactMut<T> internal constructor(
         start = remEnd
     }
 
-    public open fun len(): Usize =
+    public override fun sizeHint(): Pair<Usize, Usize?> {
+        val exact = len()
+        return Pair(exact, exact)
+    }
+
+    public override fun len(): Usize =
         if (end <= start) Usize.ZERO else ((end - start) / chunkCount).toUsize()
 
-    public open fun isEmpty(): Boolean = start >= end
+    public override fun isEmpty(): Boolean = start >= end
 
     public open fun remainder(): List<T> = slice.subList(0, remEnd)
 
     public open fun intoRemainder(): MutableList<T> = slice.subList(0, remEnd)
 
-    public open fun next(): MutableList<T>? {
+    public override fun next(): MutableList<T>? {
         if (start >= end) return null
         val chunkStart = end - chunkCount
         val chunk = slice.subList(chunkStart, end)
@@ -968,7 +1043,7 @@ public open class RChunksExactMut<T> internal constructor(
         return chunk
     }
 
-    public open fun nextBack(): MutableList<T>? {
+    public override fun nextBack(): MutableList<T>? {
         if (start >= end) return null
         val chunkEnd = start + chunkCount
         val chunk = slice.subList(start, chunkEnd)
@@ -976,8 +1051,8 @@ public open class RChunksExactMut<T> internal constructor(
         return chunk
     }
 
-    public override fun iterator(): Iterator<MutableList<T>> =
-        object : Iterator<MutableList<T>> {
+    public override fun iterator(): kotlin.collections.Iterator<MutableList<T>> =
+        object : kotlin.collections.Iterator<MutableList<T>> {
             override fun hasNext(): Boolean = !this@RChunksExactMut.isEmpty()
 
             override fun next(): MutableList<T> =
@@ -992,3 +1067,31 @@ public fun <T> MutableList<T>.rchunksMut(chunkSize: Usize): RChunksMut<T> = RChu
 public fun <T> List<T>.rchunksExact(chunkSize: Usize): RChunksExact<T> = RChunksExact(this, chunkSize)
 
 public fun <T> MutableList<T>.rchunksExactMut(chunkSize: Usize): RChunksExactMut<T> = RChunksExactMut(this, chunkSize)
+
+public fun UByteArray.rchunks(chunkSize: Usize): RChunks<UByte> = RChunks(ubyteArraySliceView(this), chunkSize)
+
+public fun UByteArray.rchunksExact(chunkSize: Usize): RChunksExact<UByte> = RChunksExact(ubyteArraySliceView(this), chunkSize)
+
+public fun ByteArray.rchunks(chunkSize: Usize): RChunks<Byte> = RChunks(byteArraySliceView(this), chunkSize)
+
+public fun ByteArray.rchunksExact(chunkSize: Usize): RChunksExact<Byte> = RChunksExact(byteArraySliceView(this), chunkSize)
+
+public fun UShortArray.rchunks(chunkSize: Usize): RChunks<UShort> = RChunks(arraySliceView(size, ::get, { i, v -> set(i, v).let { this[i] } }), chunkSize)
+
+public fun UShortArray.rchunksExact(chunkSize: Usize): RChunksExact<UShort> = RChunksExact(arraySliceView(size, ::get, { i, v -> set(i, v).let { this[i] } }), chunkSize)
+
+public fun UIntArray.rchunks(chunkSize: Usize): RChunks<UInt> = RChunks(uintArraySliceView(this), chunkSize)
+
+public fun UIntArray.rchunksExact(chunkSize: Usize): RChunksExact<UInt> = RChunksExact(uintArraySliceView(this), chunkSize)
+
+public fun IntArray.rchunks(chunkSize: Usize): RChunks<Int> = RChunks(intArraySliceView(this), chunkSize)
+
+public fun IntArray.rchunksExact(chunkSize: Usize): RChunksExact<Int> = RChunksExact(intArraySliceView(this), chunkSize)
+
+public fun ULongArray.rchunks(chunkSize: Usize): RChunks<ULong> = RChunks(arraySliceView(size, ::get, { i, v -> set(i, v).let { this[i] } }), chunkSize)
+
+public fun ULongArray.rchunksExact(chunkSize: Usize): RChunksExact<ULong> = RChunksExact(arraySliceView(size, ::get, { i, v -> set(i, v).let { this[i] } }), chunkSize)
+
+public fun LongArray.rchunks(chunkSize: Usize): RChunks<Long> = RChunks(arraySliceView(size, ::get, { i, v -> set(i, v).let { this[i] } }), chunkSize)
+
+public fun LongArray.rchunksExact(chunkSize: Usize): RChunksExact<Long> = RChunksExact(arraySliceView(size, ::get, { i, v -> set(i, v).let { this[i] } }), chunkSize)
