@@ -28,7 +28,6 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.*
-import io.github.kotlinmania.rustlang.core.toUsize
 
 private fun <T, A> atomicCellLayout(
     primitiveLayout: TypeLayout<T>,

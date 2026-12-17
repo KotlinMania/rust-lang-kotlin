@@ -9,7 +9,6 @@ import io.github.kotlinmania.rustlang.alloc.vec.new
 import io.github.kotlinmania.rustlang.alloc.vec.tryWithCapacity
 import io.github.kotlinmania.rustlang.alloc.vec.withCapacity
 import io.github.kotlinmania.rustlang.core.Usize
-import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.io.error.Error

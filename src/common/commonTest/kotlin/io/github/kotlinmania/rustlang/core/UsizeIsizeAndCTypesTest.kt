@@ -67,8 +67,6 @@ import io.github.kotlinmania.rustlang.core.ffi.memcpy
 import io.github.kotlinmania.rustlang.core.ffi.memmove
 import io.github.kotlinmania.rustlang.core.ffi.memset
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
-import io.github.kotlinmania.rustlang.core.ffi.primitives.CDouble
-import io.github.kotlinmania.rustlang.core.ffi.primitives.CFloat
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CLong
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CLonglong
@@ -87,12 +85,8 @@ import io.github.kotlinmania.rustlang.core.ffi.primitives.toCDouble
 import io.github.kotlinmania.rustlang.core.ffi.primitives.toCFloat
 import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
 import io.github.kotlinmania.rustlang.core.ffi.primitives.toCLong
-import io.github.kotlinmania.rustlang.core.ffi.primitives.toCSchar
-import io.github.kotlinmania.rustlang.core.ffi.primitives.toCShort
-import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUchar
 import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUint
 import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUlong
-import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUshort
 import io.github.kotlinmania.rustlang.core.ffi.strlen
 import io.github.kotlinmania.rustlang.core.fmt.precision
 import io.github.kotlinmania.rustlang.core.fmt.width
@@ -148,9 +142,7 @@ import io.github.kotlinmania.rustlang.core.num.checkedNextMultipleOf
 import io.github.kotlinmania.rustlang.core.num.checkedNextPowerOfTwo
 import io.github.kotlinmania.rustlang.core.num.checkedPow
 import io.github.kotlinmania.rustlang.core.num.checkedShl
-import io.github.kotlinmania.rustlang.core.num.checkedShr
 import io.github.kotlinmania.rustlang.core.num.checkedSignedDiff
-import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.num.clampMagnitude
 import io.github.kotlinmania.rustlang.core.num.countOnes
 import io.github.kotlinmania.rustlang.core.num.countZeros
@@ -254,13 +246,11 @@ import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.num.wrappingAddSigned
 import io.github.kotlinmania.rustlang.core.num.wrappingDiv
 import io.github.kotlinmania.rustlang.core.num.wrappingMul
-import io.github.kotlinmania.rustlang.core.num.wrappingNeg
 import io.github.kotlinmania.rustlang.core.num.wrappingNextPowerOfTwo
 import io.github.kotlinmania.rustlang.core.num.wrappingPow
 import io.github.kotlinmania.rustlang.core.num.wrappingRem
 import io.github.kotlinmania.rustlang.core.num.wrappingShl
 import io.github.kotlinmania.rustlang.core.num.wrappingShr
-import io.github.kotlinmania.rustlang.core.num.wrappingSub
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
 import io.github.kotlinmania.rustlang.core.ops.indexrange.IndexRange
 import io.github.kotlinmania.rustlang.core.ops.range.Range

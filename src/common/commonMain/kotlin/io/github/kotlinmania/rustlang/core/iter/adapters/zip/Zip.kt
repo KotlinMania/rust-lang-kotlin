@@ -159,12 +159,16 @@ public fun <ItemA, ItemB, A, B> Zip<A, B>.nextBackAB(): Pair<ItemA, ItemB>? wher
     val bSz = this.b.len()
     if (aSz != bSz) {
         if (aSz > bSz) {
-            for (_i in Usize.ZERO until (aSz - bSz)) {
+            var rem = aSz - bSz
+            while (rem > Usize.ZERO) {
                 this.a.nextBack()
+                rem -= Usize.ONE
             }
         } else {
-            for (_i in Usize.ZERO until (bSz - aSz)) {
+            var rem = bSz - aSz
+            while (rem > Usize.ZERO) {
                 this.b.nextBack()
+                rem -= Usize.ONE
             }
         }
     }
@@ -273,13 +277,17 @@ public fun <ItemA, ItemB, A, B> Zip<A, B>.nextBack(mayHaveSideEffectAVal: Boolea
             // after calling `getUnchecked()`.
             if (szA != szB && (oldLen == szA || oldLen == szB)) {
                 if (mayHaveSideEffectAVal && szA > oldLen) {
-                    for (_i in Usize.ZERO until (szA - oldLen)) {
+                    var rem = szA - oldLen
+                    while (rem > Usize.ZERO) {
                         this.a.nextBack()
+                        rem -= Usize.ONE
                     }
                 }
                 if (mayHaveSideEffectBVal && szB > oldLen) {
-                    for (_i in Usize.ZERO until (szB - oldLen)) {
+                    var rem = szB - oldLen
+                    while (rem > Usize.ZERO) {
                         this.b.nextBack()
+                        rem -= Usize.ONE
                     }
                 }
                 if (false) {

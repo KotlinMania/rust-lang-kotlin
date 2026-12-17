@@ -25,7 +25,6 @@ import io.github.kotlinmania.rustlang.core.ptr.constptr.addr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.asRef
 import io.github.kotlinmania.rustlang.core.ptr.constptr.asUninitRef
 import io.github.kotlinmania.rustlang.core.ptr.constptr.asUninitSlice
-import io.github.kotlinmania.rustlang.core.ptr.constptr.byteOffset
 import io.github.kotlinmania.rustlang.core.ptr.constptr.byteOffsetFromUnsigned
 import io.github.kotlinmania.rustlang.core.ptr.constptr.castSlice
 import io.github.kotlinmania.rustlang.core.ptr.constptr.guaranteedEq
