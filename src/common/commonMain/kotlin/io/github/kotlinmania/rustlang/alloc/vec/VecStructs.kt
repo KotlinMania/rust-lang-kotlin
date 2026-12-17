@@ -383,7 +383,7 @@ public open class Vec<T, A : Allocator> internal constructor(
     public open fun spareCapacityMut(): MutableList<MaybeUninit<T>> {
         val spareLen = this.capacity() - this.len
         val spareAddr = if (this.isZst) this.buf.ptr().rawAddress else this.buf.ptr().rawAddress + this.len.toLong() * this.elemStride
-        return linearMutSliceView(MutPtr(spareAddr, spareLen.toLong()), spareLen, MaybeUninit.typeLayout(this.elemLayout))
+        return linearMutSliceView(MutPtr(spareAddr, spareLen.toLong()), spareLen, MaybeUninit.typeLayout(this.elemLayout), ownerPin = this.buf)
     }
 
     public open fun refAt(index: Usize): Ref<T> {
@@ -397,10 +397,10 @@ public open class Vec<T, A : Allocator> internal constructor(
     }
 
     public open fun asSlice(): List<T> =
-        linearSliceView(this.buf.ptr().asConstPtr(), this.len, this.elemLayout)
+        linearSliceView(this.buf.ptr().asConstPtr(), this.len, this.elemLayout, ownerPin = this.buf)
 
     public open fun asMutSlice(): MutableList<T> =
-        linearMutSliceView(this.buf.ptr(), this.len, this.elemLayout)
+        linearMutSliceView(this.buf.ptr(), this.len, this.elemLayout, ownerPin = this.buf)
 
     public open fun iter(): Iter<T> = Iter.new(this.asSlice())
 

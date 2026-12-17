@@ -1447,6 +1447,8 @@ internal class LinearSliceView<T>(
     public val pointer: ConstPtr,
     override val size: Int,
     public val elementLayout: TypeLayout<T>,
+    @Suppress("unused")
+    internal val ownerPin: Any? = null,
 ) : AbstractList<T>() {
     override fun get(index: Int): T {
         if (index < 0 || index >= size) {
@@ -1463,7 +1465,7 @@ internal class LinearSliceView<T>(
             throw IndexOutOfBoundsException("Slice subView($fromIndex, $toIndex) out of bounds for length $size")
         }
         val offsetPtr = ConstPtr(pointer.rawAddress + fromIndex.toLong() * elementLayout.strideBytes, pointer.rawMeta)
-        return LinearSliceView(offsetPtr, toIndex - fromIndex, elementLayout)
+        return LinearSliceView(offsetPtr, toIndex - fromIndex, elementLayout, ownerPin)
     }
 
     override fun subList(
@@ -1476,30 +1478,53 @@ internal interface LinearMutSliceMeta {
     val pointer: MutPtr
     val sliceSize: Int
     val elementLayout: TypeLayout<*>
+    val ownerPin: Any?
 }
 
 public fun <T> linearSliceView(
     ptr: ConstPtr,
     len: Usize,
     layout: TypeLayout<T>,
-): List<T> = LinearSliceView(ptr, len.toIndex(), layout)
+): List<T> = linearSliceView(ptr, len, layout, ownerPin = null)
+
+internal fun <T> linearSliceView(
+    ptr: ConstPtr,
+    len: Usize,
+    layout: TypeLayout<T>,
+    ownerPin: Any?,
+): List<T> = LinearSliceView(ptr, len.toIndex(), layout, ownerPin)
 
 public fun <T> linearSliceView(
     ptr: MutPtr,
     len: Usize,
     layout: TypeLayout<T>,
-): List<T> = LinearSliceView(ConstPtr(ptr.rawAddress, ptr.rawMeta), len.toIndex(), layout)
+): List<T> = linearSliceView(ptr, len, layout, ownerPin = null)
+
+internal fun <T> linearSliceView(
+    ptr: MutPtr,
+    len: Usize,
+    layout: TypeLayout<T>,
+    ownerPin: Any?,
+): List<T> = LinearSliceView(ConstPtr(ptr.rawAddress, ptr.rawMeta), len.toIndex(), layout, ownerPin)
 
 public fun <T> linearMutSliceView(
     ptr: MutPtr,
     len: Usize,
     layout: TypeLayout<T>,
+): MutableList<T> = linearMutSliceView(ptr, len, layout, ownerPin = null)
+
+internal fun <T> linearMutSliceView(
+    ptr: MutPtr,
+    len: Usize,
+    layout: TypeLayout<T>,
+    ownerPin: Any?,
 ): MutableList<T> {
     val boundedLen = len.toIndex()
     return object : AbstractMutableList<T>(), LinearMutSliceMeta {
         override val pointer: MutPtr = ptr
         override val sliceSize: Int = boundedLen
         override val elementLayout: TypeLayout<*> = layout
+        override val ownerPin: Any? = ownerPin
         override val size: Int = boundedLen
 
         override fun get(index: Int): T {
@@ -1538,7 +1563,7 @@ public fun <T> linearMutSliceView(
                 throw IndexOutOfBoundsException("Slice subView($fromIndex, $toIndex) out of bounds for length $size")
             }
             val offsetPtr = MutPtr(ptr.rawAddress + fromIndex.toLong() * layout.strideBytes, ptr.rawMeta)
-            return linearMutSliceView(offsetPtr, (toIndex - fromIndex).toUsize(), layout)
+            return linearMutSliceView(offsetPtr, (toIndex - fromIndex).toUsize(), layout, ownerPin)
         }
     }
 }

@@ -316,4 +316,15 @@ class RustKernelAllocTest {
         assertEquals(8.toUsize(), rv.capacity())
         rv.drop()
     }
+
+    @Test
+    fun vecAsSliceAndSubListRetainBackingBytes() {
+        val slice: List<UByte> =
+            run {
+                val vec = Vec.from(listOf<UByte>(11u, 22u, 33u, 44u, 55u, 66u), PrimitiveLayouts.U8)
+                vec.asSlice()
+            }
+        val sub = slice.subList(1, 5)
+        assertEquals(listOf<UByte>(22u, 33u, 44u, 55u), sub)
+    }
 }

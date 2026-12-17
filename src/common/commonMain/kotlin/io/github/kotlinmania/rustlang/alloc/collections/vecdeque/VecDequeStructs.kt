@@ -146,13 +146,13 @@ public open class VecDeque<T, A : Allocator> internal constructor(
     private fun bufferSliceView(range: Range<Usize>): List<T> {
         if (range.end <= range.start) return emptyList()
         val count = range.end - range.start
-        return linearSliceView(this.ptr().add(range.start, this.elemLayout).asConstPtr(), count, this.elemLayout)
+        return linearSliceView(this.ptr().add(range.start, this.elemLayout).asConstPtr(), count, this.elemLayout, ownerPin = this.buf)
     }
 
     private fun bufferMutSliceView(range: Range<Usize>): MutableList<T> {
         if (range.end <= range.start) return mutableListOf()
         val count = range.end - range.start
-        return linearMutSliceView(this.ptr().add(range.start, this.elemLayout), count, this.elemLayout)
+        return linearMutSliceView(this.ptr().add(range.start, this.elemLayout), count, this.elemLayout, ownerPin = this.buf)
     }
 
     override fun iterator(): Iterator<T> = this.intoIter().iterator()
@@ -2695,7 +2695,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         if (this.isContiguous()) {
             // ignore-tidy-undocumented-unchecked
             run {
-                return linearMutSliceView(this.ptr().add(this.head.asIndex(), typeLayoutT), this.len, typeLayoutT)
+                return linearMutSliceView(this.ptr().add(this.head.asIndex(), typeLayoutT), this.len, typeLayoutT, ownerPin = this.buf)
             }
         }
         val head = this.head
@@ -2807,7 +2807,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
             }
         }
         // ignore-tidy-undocumented-unchecked
-        return linearMutSliceView(ptr.add(this.head.asIndex(), typeLayoutT), this.len, typeLayoutT)
+        return linearMutSliceView(ptr.add(this.head.asIndex(), typeLayoutT), this.len, typeLayoutT, ownerPin = this.buf)
     }
 
     /**
