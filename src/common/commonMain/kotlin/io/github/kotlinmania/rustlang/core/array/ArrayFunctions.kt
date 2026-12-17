@@ -1,5 +1,6 @@
 package io.github.kotlinmania.rustlang.core.array
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.array.drain.Drain
 import io.github.kotlinmania.rustlang.core.array.drain.callMut
 import io.github.kotlinmania.rustlang.core.array.drain.new
@@ -497,7 +498,7 @@ public fun <T : Clone<T>> specArrayCloneCloneT(
     return fromFn({
         run {
             val old = ptr
-            ptr = ptr.add(1, typeLayoutT)
+            ptr = ptr.add(Usize.ONE, typeLayoutT)
             (rustDerefPtr<T>(old)).clone()
         }
     }, n)

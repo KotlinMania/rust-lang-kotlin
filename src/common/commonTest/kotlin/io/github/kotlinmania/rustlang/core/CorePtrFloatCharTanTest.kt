@@ -55,9 +55,9 @@ class CorePtrFloatCharTanTest {
         val addr = kmAllocZeroed(totalBytes, 8L)
         try {
             val base = MutPtr(addr)
-            val u32Ptr = base.byteAdd(1)
-            val u64Ptr = base.byteAdd(7)
-            val u128Ptr = base.byteAdd(15)
+            val u32Ptr = base.byteAdd(1.toUsize())
+            val u64Ptr = base.byteAdd(7.toUsize())
+            val u128Ptr = base.byteAdd(15.toUsize())
 
             val expectedU32 = 0x01020304u
             val expectedU64 = 0x1122334455667788uL

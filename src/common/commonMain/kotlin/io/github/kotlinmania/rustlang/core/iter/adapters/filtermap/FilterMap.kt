@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/filter_map.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.filtermap
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.array.iter.IntoIter
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -30,6 +31,7 @@ import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * An iterator that uses `f` to both filter and map elements from `iter`.
@@ -130,9 +132,9 @@ public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextChu
             guard.initialized = idx + (if (value != null) 1 else 0)
             // SAFETY: Loop conditions ensure the index is in bounds.
             run {
-                val optPayloadAt: ConstPtr = (localStorageL94C12.asConstPtr()).byteAdd(0).cast()
-                val dst = guard.array.asMutPtr().add(idx, UnresolvedTypeLayout<MaybeUninit<B>>())
-                copyNonoverlapping<MaybeUninit<B>>(optPayloadAt, dst, 1, typeLayoutT = UnresolvedTypeLayout<MaybeUninit<B>>())
+                val optPayloadAt: ConstPtr = (localStorageL94C12.asConstPtr()).byteAdd(Usize.ZERO).cast()
+                val dst = guard.array.asMutPtr().add(idx.toUsize(), UnresolvedTypeLayout<MaybeUninit<B>>())
+                copyNonoverlapping<MaybeUninit<B>>(optPayloadAt, dst, Usize.ONE, typeLayoutT = UnresolvedTypeLayout<MaybeUninit<B>>())
                 forget(value)
             }
             if (guard.initialized < n) {

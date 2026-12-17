@@ -3,12 +3,15 @@
 package io.github.kotlinmania.rustlang.core.num.wrapping
 
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.num.countOnes
 import io.github.kotlinmania.rustlang.core.num.countZeros
 import io.github.kotlinmania.rustlang.core.num.isNegative
 import io.github.kotlinmania.rustlang.core.num.isPositive
 import io.github.kotlinmania.rustlang.core.num.isPowerOfTwo
+import io.github.kotlinmania.rustlang.core.num.leadingOnes
 import io.github.kotlinmania.rustlang.core.num.leadingZeros
 import io.github.kotlinmania.rustlang.core.num.reverseBits
 import io.github.kotlinmania.rustlang.core.num.rotateLeft
@@ -17,11 +20,13 @@ import io.github.kotlinmania.rustlang.core.num.signum
 import io.github.kotlinmania.rustlang.core.num.swapBytes
 import io.github.kotlinmania.rustlang.core.num.toBe
 import io.github.kotlinmania.rustlang.core.num.toLe
+import io.github.kotlinmania.rustlang.core.num.trailingOnes
 import io.github.kotlinmania.rustlang.core.num.trailingZeros
 import io.github.kotlinmania.rustlang.core.num.wrappingAbs
 import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.num.wrappingDiv
 import io.github.kotlinmania.rustlang.core.num.wrappingMul
+import io.github.kotlinmania.rustlang.core.num.wrappingNeg
 import io.github.kotlinmania.rustlang.core.num.wrappingNextPowerOfTwo
 import io.github.kotlinmania.rustlang.core.num.wrappingPow
 import io.github.kotlinmania.rustlang.core.num.wrappingRem
@@ -32,6 +37,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import kotlin.experimental.and
 import kotlin.experimental.or
 import kotlin.experimental.xor
+import kotlin.jvm.JvmName
 
 // Definitions of `Wrapping<T>`.
 
@@ -1511,3 +1517,409 @@ public fun Wrapping<Int>.isPowerOfTwo(): Boolean = this.value.isPowerOfTwo()
  * ```
  */
 public fun Wrapping<Int>.nextPowerOfTwo(): Wrapping<Int> = Wrapping(this.value.wrappingNextPowerOfTwo())
+
+// ---- Wrapping<Usize> ----
+public val MIN_USIZE: Wrapping<Usize>
+    get() = Wrapping(Usize.MIN)
+
+public val MAX_USIZE: Wrapping<Usize>
+    get() = Wrapping(Usize.MAX)
+
+public val BITS_USIZE: UInt
+    get() = Usize.BITS
+
+@JvmName("wrappingUsizeUnaryMinus")
+public operator fun Wrapping<Usize>.unaryMinus(): Wrapping<Usize> = Wrapping(this.value.wrappingNeg())
+
+@JvmName("wrappingUsizeNeg")
+public fun Wrapping<Usize>.neg(): Wrapping<Usize> = Wrapping(this.value.wrappingNeg())
+
+@JvmName("wrappingUsizePlus")
+public operator fun Wrapping<Usize>.plus(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value.wrappingAdd(other.value))
+
+@JvmName("wrappingUsizeAdd")
+public fun Wrapping<Usize>.add(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value.wrappingAdd(other.value))
+
+public fun Wrapping<Usize>.addAssign(other: Usize) {
+    this.value = this.value.wrappingAdd(other)
+}
+
+@JvmName("wrappingUsizeAddAssignWrapped")
+public fun Wrapping<Usize>.addAssign(other: Wrapping<Usize>) {
+    this.value = this.value.wrappingAdd(other.value)
+}
+
+@JvmName("wrappingUsizeMinus")
+public operator fun Wrapping<Usize>.minus(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value.wrappingSub(other.value))
+
+@JvmName("wrappingUsizeSub")
+public fun Wrapping<Usize>.sub(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value.wrappingSub(other.value))
+
+public fun Wrapping<Usize>.subAssign(other: Usize) {
+    this.value = this.value.wrappingSub(other)
+}
+
+@JvmName("wrappingUsizeSubAssignWrapped")
+public fun Wrapping<Usize>.subAssign(other: Wrapping<Usize>) {
+    this.value = this.value.wrappingSub(other.value)
+}
+
+@JvmName("wrappingUsizeTimes")
+public operator fun Wrapping<Usize>.times(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value.wrappingMul(other.value))
+
+@JvmName("wrappingUsizeMul")
+public fun Wrapping<Usize>.mul(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value.wrappingMul(other.value))
+
+public fun Wrapping<Usize>.mulAssign(other: Usize) {
+    this.value = this.value.wrappingMul(other)
+}
+
+@JvmName("wrappingUsizeMulAssignWrapped")
+public fun Wrapping<Usize>.mulAssign(other: Wrapping<Usize>) {
+    this.value = this.value.wrappingMul(other.value)
+}
+
+@JvmName("wrappingUsizeDiv")
+public operator fun Wrapping<Usize>.div(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value.wrappingDiv(other.value))
+
+public fun Wrapping<Usize>.divAssign(other: Usize) {
+    this.value = this.value.wrappingDiv(other)
+}
+
+@JvmName("wrappingUsizeDivAssignWrapped")
+public fun Wrapping<Usize>.divAssign(other: Wrapping<Usize>) {
+    this.value = this.value.wrappingDiv(other.value)
+}
+
+@JvmName("wrappingUsizeRem")
+public operator fun Wrapping<Usize>.rem(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value.wrappingRem(other.value))
+
+public fun Wrapping<Usize>.remAssign(other: Usize) {
+    this.value = this.value.wrappingRem(other)
+}
+
+@JvmName("wrappingUsizeRemAssignWrapped")
+public fun Wrapping<Usize>.remAssign(other: Wrapping<Usize>) {
+    this.value = this.value.wrappingRem(other.value)
+}
+
+@JvmName("wrappingUsizeNot")
+public operator fun Wrapping<Usize>.not(): Wrapping<Usize> = Wrapping(this.value.inv())
+
+@JvmName("wrappingUsizeBitand")
+public infix fun Wrapping<Usize>.and(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value and other.value)
+
+@JvmName("wrappingUsizeBitandNamed")
+public fun Wrapping<Usize>.bitand(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value and other.value)
+
+public fun Wrapping<Usize>.bitandAssign(other: Usize) {
+    this.value = this.value and other
+}
+
+@JvmName("wrappingUsizeBitandAssignWrapped")
+public fun Wrapping<Usize>.bitandAssign(other: Wrapping<Usize>) {
+    this.value = this.value and other.value
+}
+
+@JvmName("wrappingUsizeBitor")
+public infix fun Wrapping<Usize>.or(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value or other.value)
+
+@JvmName("wrappingUsizeBitorNamed")
+public fun Wrapping<Usize>.bitor(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value or other.value)
+
+public fun Wrapping<Usize>.bitorAssign(other: Usize) {
+    this.value = this.value or other
+}
+
+@JvmName("wrappingUsizeBitorAssignWrapped")
+public fun Wrapping<Usize>.bitorAssign(other: Wrapping<Usize>) {
+    this.value = this.value or other.value
+}
+
+@JvmName("wrappingUsizeBitxor")
+public infix fun Wrapping<Usize>.xor(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value xor other.value)
+
+@JvmName("wrappingUsizeBitxorNamed")
+public fun Wrapping<Usize>.bitxor(other: Wrapping<Usize>): Wrapping<Usize> = Wrapping(this.value xor other.value)
+
+public fun Wrapping<Usize>.bitxorAssign(other: Usize) {
+    this.value = this.value xor other
+}
+
+@JvmName("wrappingUsizeBitxorAssignWrapped")
+public fun Wrapping<Usize>.bitxorAssign(other: Wrapping<Usize>) {
+    this.value = this.value xor other.value
+}
+
+@JvmName("wrappingUsizeShl")
+public infix fun Wrapping<Usize>.shl(other: UInt): Wrapping<Usize> = Wrapping(this.value.wrappingShl(other))
+
+@JvmName("wrappingUsizeShlInt")
+public infix fun Wrapping<Usize>.shl(other: Int): Wrapping<Usize> = Wrapping(this.value.wrappingShl(other.toUInt()))
+
+@JvmName("wrappingUsizeShlAssign")
+public fun Wrapping<Usize>.shlAssign(other: UInt) {
+    this.value = this.value.wrappingShl(other)
+}
+
+@JvmName("wrappingUsizeShr")
+public infix fun Wrapping<Usize>.shr(other: UInt): Wrapping<Usize> = Wrapping(this.value.wrappingShr(other))
+
+@JvmName("wrappingUsizeShrInt")
+public infix fun Wrapping<Usize>.shr(other: Int): Wrapping<Usize> = Wrapping(this.value.wrappingShr(other.toUInt()))
+
+@JvmName("wrappingUsizeShrAssign")
+public fun Wrapping<Usize>.shrAssign(other: UInt) {
+    this.value = this.value.wrappingShr(other)
+}
+
+@JvmName("wrappingUsizeCountOnes")
+public fun Wrapping<Usize>.countOnes(): UInt = this.value.countOnes()
+
+@JvmName("wrappingUsizeCountZeros")
+public fun Wrapping<Usize>.countZeros(): UInt = this.value.countZeros()
+
+@JvmName("wrappingUsizeLeadingZeros")
+public fun Wrapping<Usize>.leadingZeros(): UInt = this.value.leadingZeros()
+
+@JvmName("wrappingUsizeTrailingZeros")
+public fun Wrapping<Usize>.trailingZeros(): UInt = this.value.trailingZeros()
+
+@JvmName("wrappingUsizeLeadingOnes")
+public fun Wrapping<Usize>.leadingOnes(): UInt = this.value.leadingOnes()
+
+@JvmName("wrappingUsizeTrailingOnes")
+public fun Wrapping<Usize>.trailingOnes(): UInt = this.value.trailingOnes()
+
+@JvmName("wrappingUsizeRotateLeft")
+public fun Wrapping<Usize>.rotateLeft(n: UInt): Wrapping<Usize> = Wrapping(this.value.rotateLeft(n))
+
+@JvmName("wrappingUsizeRotateRight")
+public fun Wrapping<Usize>.rotateRight(n: UInt): Wrapping<Usize> = Wrapping(this.value.rotateRight(n))
+
+@JvmName("wrappingUsizeSwapBytes")
+public fun Wrapping<Usize>.swapBytes(): Wrapping<Usize> = Wrapping(this.value.swapBytes())
+
+@JvmName("wrappingUsizeReverseBits")
+public fun Wrapping<Usize>.reverseBits(): Wrapping<Usize> = Wrapping(this.value.reverseBits())
+
+@JvmName("wrappingUsizeToBe")
+public fun Wrapping<Usize>.toBe(): Wrapping<Usize> = Wrapping(this.value.toBe())
+
+@JvmName("wrappingUsizeToLe")
+public fun Wrapping<Usize>.toLe(): Wrapping<Usize> = Wrapping(this.value.toLe())
+
+@JvmName("wrappingUsizePow")
+public fun Wrapping<Usize>.pow(exp: UInt): Wrapping<Usize> = Wrapping(this.value.wrappingPow(exp))
+
+@JvmName("wrappingUsizeIsPowerOfTwo")
+public fun Wrapping<Usize>.isPowerOfTwo(): Boolean = this.value.isPowerOfTwo()
+
+@JvmName("wrappingUsizeNextPowerOfTwo")
+public fun Wrapping<Usize>.nextPowerOfTwo(): Wrapping<Usize> = Wrapping(this.value.wrappingNextPowerOfTwo())
+
+// ---- Wrapping<Isize> ----
+public val MIN_ISIZE: Wrapping<Isize>
+    get() = Wrapping(Isize.MIN)
+
+public val MAX_ISIZE: Wrapping<Isize>
+    get() = Wrapping(Isize.MAX)
+
+public val BITS_ISIZE: UInt
+    get() = Isize.BITS
+
+@JvmName("wrappingIsizeUnaryMinus")
+public operator fun Wrapping<Isize>.unaryMinus(): Wrapping<Isize> = Wrapping(this.value.wrappingNeg())
+
+@JvmName("wrappingIsizeNeg")
+public fun Wrapping<Isize>.neg(): Wrapping<Isize> = Wrapping(this.value.wrappingNeg())
+
+@JvmName("wrappingIsizePlus")
+public operator fun Wrapping<Isize>.plus(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value.wrappingAdd(other.value))
+
+@JvmName("wrappingIsizeAdd")
+public fun Wrapping<Isize>.add(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value.wrappingAdd(other.value))
+
+public fun Wrapping<Isize>.addAssign(other: Isize) {
+    this.value = this.value.wrappingAdd(other)
+}
+
+@JvmName("wrappingIsizeAddAssignWrapped")
+public fun Wrapping<Isize>.addAssign(other: Wrapping<Isize>) {
+    this.value = this.value.wrappingAdd(other.value)
+}
+
+@JvmName("wrappingIsizeMinus")
+public operator fun Wrapping<Isize>.minus(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value.wrappingSub(other.value))
+
+@JvmName("wrappingIsizeSub")
+public fun Wrapping<Isize>.sub(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value.wrappingSub(other.value))
+
+public fun Wrapping<Isize>.subAssign(other: Isize) {
+    this.value = this.value.wrappingSub(other)
+}
+
+@JvmName("wrappingIsizeSubAssignWrapped")
+public fun Wrapping<Isize>.subAssign(other: Wrapping<Isize>) {
+    this.value = this.value.wrappingSub(other.value)
+}
+
+@JvmName("wrappingIsizeTimes")
+public operator fun Wrapping<Isize>.times(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value.wrappingMul(other.value))
+
+@JvmName("wrappingIsizeMul")
+public fun Wrapping<Isize>.mul(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value.wrappingMul(other.value))
+
+public fun Wrapping<Isize>.mulAssign(other: Isize) {
+    this.value = this.value.wrappingMul(other)
+}
+
+@JvmName("wrappingIsizeMulAssignWrapped")
+public fun Wrapping<Isize>.mulAssign(other: Wrapping<Isize>) {
+    this.value = this.value.wrappingMul(other.value)
+}
+
+@JvmName("wrappingIsizeDiv")
+public operator fun Wrapping<Isize>.div(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value.wrappingDiv(other.value))
+
+public fun Wrapping<Isize>.divAssign(other: Isize) {
+    this.value = this.value.wrappingDiv(other)
+}
+
+@JvmName("wrappingIsizeDivAssignWrapped")
+public fun Wrapping<Isize>.divAssign(other: Wrapping<Isize>) {
+    this.value = this.value.wrappingDiv(other.value)
+}
+
+@JvmName("wrappingIsizeRem")
+public operator fun Wrapping<Isize>.rem(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value.wrappingRem(other.value))
+
+public fun Wrapping<Isize>.remAssign(other: Isize) {
+    this.value = this.value.wrappingRem(other)
+}
+
+@JvmName("wrappingIsizeRemAssignWrapped")
+public fun Wrapping<Isize>.remAssign(other: Wrapping<Isize>) {
+    this.value = this.value.wrappingRem(other.value)
+}
+
+@JvmName("wrappingIsizeNot")
+public operator fun Wrapping<Isize>.not(): Wrapping<Isize> = Wrapping(this.value.inv())
+
+@JvmName("wrappingIsizeBitand")
+public infix fun Wrapping<Isize>.and(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value and other.value)
+
+@JvmName("wrappingIsizeBitandNamed")
+public fun Wrapping<Isize>.bitand(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value and other.value)
+
+public fun Wrapping<Isize>.bitandAssign(other: Isize) {
+    this.value = this.value and other
+}
+
+@JvmName("wrappingIsizeBitandAssignWrapped")
+public fun Wrapping<Isize>.bitandAssign(other: Wrapping<Isize>) {
+    this.value = this.value and other.value
+}
+
+@JvmName("wrappingIsizeBitor")
+public infix fun Wrapping<Isize>.or(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value or other.value)
+
+@JvmName("wrappingIsizeBitorNamed")
+public fun Wrapping<Isize>.bitor(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value or other.value)
+
+public fun Wrapping<Isize>.bitorAssign(other: Isize) {
+    this.value = this.value or other
+}
+
+@JvmName("wrappingIsizeBitorAssignWrapped")
+public fun Wrapping<Isize>.bitorAssign(other: Wrapping<Isize>) {
+    this.value = this.value or other.value
+}
+
+@JvmName("wrappingIsizeBitxor")
+public infix fun Wrapping<Isize>.xor(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value xor other.value)
+
+@JvmName("wrappingIsizeBitxorNamed")
+public fun Wrapping<Isize>.bitxor(other: Wrapping<Isize>): Wrapping<Isize> = Wrapping(this.value xor other.value)
+
+public fun Wrapping<Isize>.bitxorAssign(other: Isize) {
+    this.value = this.value xor other
+}
+
+@JvmName("wrappingIsizeBitxorAssignWrapped")
+public fun Wrapping<Isize>.bitxorAssign(other: Wrapping<Isize>) {
+    this.value = this.value xor other.value
+}
+
+@JvmName("wrappingIsizeShl")
+public infix fun Wrapping<Isize>.shl(other: UInt): Wrapping<Isize> = Wrapping(this.value.wrappingShl(other))
+
+@JvmName("wrappingIsizeShlInt")
+public infix fun Wrapping<Isize>.shl(other: Int): Wrapping<Isize> = Wrapping(this.value.wrappingShl(other.toUInt()))
+
+@JvmName("wrappingIsizeShlAssign")
+public fun Wrapping<Isize>.shlAssign(other: UInt) {
+    this.value = this.value.wrappingShl(other)
+}
+
+@JvmName("wrappingIsizeShr")
+public infix fun Wrapping<Isize>.shr(other: UInt): Wrapping<Isize> = Wrapping(this.value.wrappingShr(other))
+
+@JvmName("wrappingIsizeShrInt")
+public infix fun Wrapping<Isize>.shr(other: Int): Wrapping<Isize> = Wrapping(this.value.wrappingShr(other.toUInt()))
+
+@JvmName("wrappingIsizeShrAssign")
+public fun Wrapping<Isize>.shrAssign(other: UInt) {
+    this.value = this.value.wrappingShr(other)
+}
+
+@JvmName("wrappingIsizeCountOnes")
+public fun Wrapping<Isize>.countOnes(): UInt = this.value.countOnes()
+
+@JvmName("wrappingIsizeCountZeros")
+public fun Wrapping<Isize>.countZeros(): UInt = this.value.countZeros()
+
+@JvmName("wrappingIsizeLeadingZeros")
+public fun Wrapping<Isize>.leadingZeros(): UInt = this.value.leadingZeros()
+
+@JvmName("wrappingIsizeTrailingZeros")
+public fun Wrapping<Isize>.trailingZeros(): UInt = this.value.trailingZeros()
+
+@JvmName("wrappingIsizeLeadingOnes")
+public fun Wrapping<Isize>.leadingOnes(): UInt = this.value.leadingOnes()
+
+@JvmName("wrappingIsizeTrailingOnes")
+public fun Wrapping<Isize>.trailingOnes(): UInt = this.value.trailingOnes()
+
+@JvmName("wrappingIsizeRotateLeft")
+public fun Wrapping<Isize>.rotateLeft(n: UInt): Wrapping<Isize> = Wrapping(this.value.rotateLeft(n))
+
+@JvmName("wrappingIsizeRotateRight")
+public fun Wrapping<Isize>.rotateRight(n: UInt): Wrapping<Isize> = Wrapping(this.value.rotateRight(n))
+
+@JvmName("wrappingIsizeSwapBytes")
+public fun Wrapping<Isize>.swapBytes(): Wrapping<Isize> = Wrapping(this.value.swapBytes())
+
+@JvmName("wrappingIsizeReverseBits")
+public fun Wrapping<Isize>.reverseBits(): Wrapping<Isize> = Wrapping(this.value.reverseBits())
+
+@JvmName("wrappingIsizeToBe")
+public fun Wrapping<Isize>.toBe(): Wrapping<Isize> = Wrapping(this.value.toBe())
+
+@JvmName("wrappingIsizeToLe")
+public fun Wrapping<Isize>.toLe(): Wrapping<Isize> = Wrapping(this.value.toLe())
+
+@JvmName("wrappingIsizePow")
+public fun Wrapping<Isize>.pow(exp: UInt): Wrapping<Isize> = Wrapping(this.value.wrappingPow(exp))
+
+@JvmName("wrappingIsizeAbs")
+public fun Wrapping<Isize>.abs(): Wrapping<Isize> = Wrapping(this.value.wrappingAbs())
+
+@JvmName("wrappingIsizeSignum")
+public fun Wrapping<Isize>.signum(): Wrapping<Isize> = Wrapping(this.value.signum())
+
+@JvmName("wrappingIsizeIsPositive")
+public fun Wrapping<Isize>.isPositive(): Boolean = this.value.isPositive()
+
+@JvmName("wrappingIsizeIsNegative")
+public fun Wrapping<Isize>.isNegative(): Boolean = this.value.isNegative()

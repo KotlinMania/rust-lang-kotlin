@@ -7,7 +7,9 @@ package io.github.kotlinmania.rustlang.core.cmp
 import io.github.kotlinmania.rustlang.core.F128
 import io.github.kotlinmania.rustlang.core.F16
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.*
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
@@ -2615,6 +2617,57 @@ public fun ULong.min(other: ULong): ULong = integerMin(this, other)
 
 public fun ULong.max(other: ULong): ULong = integerMax(this, other)
 
+public fun Usize.partialCmp(other: Usize): Ordering? =
+    when {
+        this < other -> Ordering.Less
+        this > other -> Ordering.Greater
+        else -> Ordering.Equal
+    }
+
+public fun Usize.lt(other: Usize): Boolean = this < other
+
+public fun Usize.le(other: Usize): Boolean = this <= other
+
+public fun Usize.gt(other: Usize): Boolean = this > other
+
+public fun Usize.ge(other: Usize): Boolean = this >= other
+
+public fun Usize.chainingLess(other: Usize): ControlFlow<Boolean, Unit> =
+    if (this == other) {
+        Continue(Unit)
+    } else {
+        Break(this < other)
+    }
+
+public fun Usize.chainingGreater(other: Usize): ControlFlow<Boolean, Unit> =
+    if (this == other) {
+        Continue(Unit)
+    } else {
+        Break(this > other)
+    }
+
+public fun Usize.cmp(other: Usize): Ordering =
+    when {
+        this < other -> Ordering.Less
+        this > other -> Ordering.Greater
+        else -> Ordering.Equal
+    }
+
+public fun Usize.clamp(min: Usize, max: Usize): Usize {
+    check(min <= max) { "min > max" }
+    return if (this < min) {
+        min
+    } else if (this > max) {
+        max
+    } else {
+        this
+    }
+}
+
+public fun Usize.min(other: Usize): Usize = if (this <= other) this else other
+
+public fun Usize.max(other: Usize): Usize = if (this >= other) this else other
+
 public fun U128.partialCmp(other: U128): Ordering? =
     run {
         val lhs = this
@@ -2866,6 +2919,57 @@ public fun Long.clamp(min: Long, max: Long): Long {
 public fun Long.min(other: Long): Long = integerMin(this, other)
 
 public fun Long.max(other: Long): Long = integerMax(this, other)
+
+public fun Isize.partialCmp(other: Isize): Ordering? =
+    when {
+        this < other -> Ordering.Less
+        this > other -> Ordering.Greater
+        else -> Ordering.Equal
+    }
+
+public fun Isize.lt(other: Isize): Boolean = this < other
+
+public fun Isize.le(other: Isize): Boolean = this <= other
+
+public fun Isize.gt(other: Isize): Boolean = this > other
+
+public fun Isize.ge(other: Isize): Boolean = this >= other
+
+public fun Isize.chainingLess(other: Isize): ControlFlow<Boolean, Unit> =
+    if (this == other) {
+        Continue(Unit)
+    } else {
+        Break(this < other)
+    }
+
+public fun Isize.chainingGreater(other: Isize): ControlFlow<Boolean, Unit> =
+    if (this == other) {
+        Continue(Unit)
+    } else {
+        Break(this > other)
+    }
+
+public fun Isize.cmp(other: Isize): Ordering =
+    when {
+        this < other -> Ordering.Less
+        this > other -> Ordering.Greater
+        else -> Ordering.Equal
+    }
+
+public fun Isize.clamp(min: Isize, max: Isize): Isize {
+    check(min <= max) { "min > max" }
+    return if (this < min) {
+        min
+    } else if (this > max) {
+        max
+    } else {
+        this
+    }
+}
+
+public fun Isize.min(other: Isize): Isize = if (this <= other) this else other
+
+public fun Isize.max(other: Isize): Isize = if (this >= other) this else other
 
 public fun I128.partialCmp(other: I128): Ordering? =
     run {

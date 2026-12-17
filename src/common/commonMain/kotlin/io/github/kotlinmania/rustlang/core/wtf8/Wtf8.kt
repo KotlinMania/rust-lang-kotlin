@@ -46,6 +46,7 @@ import io.github.kotlinmania.rustlang.core.str.fromUtf8Unchecked
 import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.rustlang.core.str.rustChars
 import io.github.kotlinmania.rustlang.core.str.validations.nextCodePoint
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Implementation of [the WTF-8 encoding](https://wtf-8.codeberg.page/).
 //
@@ -622,7 +623,7 @@ public fun sliceUnchecked(s: Wtf8, begin: Int, end: Int): Wtf8 {
     // SAFETY: memory layout of a &[u8] and &Wtf8 are the same
     return run {
         val len = end - begin
-        val start = s.asBytes().asPtr().add(begin, PrimitiveLayouts.U8)
+        val start = s.asBytes().asPtr().add(begin.toUsize(), PrimitiveLayouts.U8)
         Wtf8.fromBytesUnchecked(linearSliceView(start, len, PrimitiveLayouts.U8))
     }
 }

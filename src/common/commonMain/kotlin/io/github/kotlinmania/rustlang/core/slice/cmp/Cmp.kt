@@ -28,6 +28,7 @@ import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.chunksExact
 import io.github.kotlinmania.rustlang.core.slice.memchr.memchr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Comparison traits for `[T]`.
 
@@ -97,8 +98,8 @@ public fun <A, B> slicePartialEqEqualSameLengthA(
         "slicePartialEqEqualSameLengthA requires concrete TypeLayout instances"
     }
     for (idx in 0 until len) {
-        val left = typeLayoutA.readNative(lhs.add(idx, typeLayoutA).rawAddress)
-        val right = typeLayoutB.readNative(rhs.add(idx, typeLayoutB).rawAddress)
+        val left = typeLayoutA.readNative(lhs.add(idx.toUsize(), typeLayoutA).rawAddress)
+        val right = typeLayoutB.readNative(rhs.add(idx.toUsize(), typeLayoutB).rawAddress)
         if (!left.eq(right)) {
             return false
         }
@@ -313,7 +314,7 @@ public interface SliceContains<T> {
 public fun <T> T.sliceContains(x: List<T>): Boolean where T : PartialEq<T> = x.any({ y -> y == this })
 
 public fun <T : PartialEq<T>> T.sliceContains(x: List<T>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Boolean =
-    if (typeLayoutT !is UnresolvedTypeLayout<*> && sizeOf<T>(typeLayoutT = typeLayoutT) == 1) {
+    if (typeLayoutT !is UnresolvedTypeLayout<*> && sizeOf<T>(typeLayoutT = typeLayoutT).toInt() == 1) {
         val byte = transmuteCopy<T, UByte>(this, typeLayoutSrc = typeLayoutT, typeLayoutDst = PrimitiveLayouts.U8)
         val bytes = linearSliceView(x.asPtr().cast(), x.size, PrimitiveLayouts.U8)
         memchr(byte, bytes) != null
@@ -322,7 +323,7 @@ public fun <T : PartialEq<T>> T.sliceContains(x: List<T>, typeLayoutT: TypeLayou
     }
 
 public fun UShort.sliceContains(arr: List<UShort>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16) * 8))
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16).toInt() * 8))
     val chunks = arr.chunksExact(LANE_COUNT)
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
@@ -333,7 +334,7 @@ public fun UShort.sliceContains(arr: List<UShort>): Boolean {
 }
 
 public fun UInt.sliceContains(arr: List<UInt>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32) * 8))
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32).toInt() * 8))
     val chunks = arr.chunksExact(LANE_COUNT)
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
@@ -344,7 +345,7 @@ public fun UInt.sliceContains(arr: List<UInt>): Boolean {
 }
 
 public fun ULong.sliceContains(arr: List<ULong>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64) * 8))
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64).toInt() * 8))
     val chunks = arr.chunksExact(LANE_COUNT)
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
@@ -355,7 +356,7 @@ public fun ULong.sliceContains(arr: List<ULong>): Boolean {
 }
 
 public fun Short.sliceContains(arr: List<Short>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Short>(typeLayoutT = PrimitiveLayouts.I16) * 8))
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Short>(typeLayoutT = PrimitiveLayouts.I16).toInt() * 8))
     val chunks = arr.chunksExact(LANE_COUNT)
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
@@ -366,7 +367,7 @@ public fun Short.sliceContains(arr: List<Short>): Boolean {
 }
 
 public fun Int.sliceContains(arr: List<Int>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Int>(typeLayoutT = PrimitiveLayouts.I32) * 8))
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Int>(typeLayoutT = PrimitiveLayouts.I32).toInt() * 8))
     val chunks = arr.chunksExact(LANE_COUNT)
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
@@ -377,7 +378,7 @@ public fun Int.sliceContains(arr: List<Int>): Boolean {
 }
 
 public fun Long.sliceContains(arr: List<Long>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Long>(typeLayoutT = PrimitiveLayouts.I64) * 8))
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Long>(typeLayoutT = PrimitiveLayouts.I64).toInt() * 8))
     val chunks = arr.chunksExact(LANE_COUNT)
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
@@ -388,7 +389,7 @@ public fun Long.sliceContains(arr: List<Long>): Boolean {
 }
 
 public fun kotlin.Float.sliceContains(arr: List<kotlin.Float>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<kotlin.Float>(typeLayoutT = PrimitiveLayouts.F32) * 8))
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<kotlin.Float>(typeLayoutT = PrimitiveLayouts.F32).toInt() * 8))
     val chunks = arr.chunksExact(LANE_COUNT)
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
@@ -399,7 +400,7 @@ public fun kotlin.Float.sliceContains(arr: List<kotlin.Float>): Boolean {
 }
 
 public fun Double.sliceContains(arr: List<Double>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Double>(typeLayoutT = PrimitiveLayouts.F64) * 8))
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Double>(typeLayoutT = PrimitiveLayouts.F64).toInt() * 8))
     val chunks = arr.chunksExact(LANE_COUNT)
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
@@ -410,7 +411,7 @@ public fun Double.sliceContains(arr: List<Double>): Boolean {
 }
 
 public fun Char.sliceContainsChar(arr: List<Char>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Char>(typeLayoutT = PrimitiveLayouts.CHAR) * 8))
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Char>(typeLayoutT = PrimitiveLayouts.CHAR).toInt() * 8))
     val chunks = arr.chunksExact(LANE_COUNT)
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {

@@ -152,8 +152,8 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(i
     // - The elements in `left` and `right` are forgotten after these calls.
     val layout = this.elemLayout
     run {
-        prependReversed(this, linearSliceView(left.asConstPtr(), left.len(), layout))
-        prependReversed(this, linearSliceView(right.asConstPtr(), right.len(), layout))
+        prependReversed(this, linearSliceView(left.asConstPtr(), left.len().toIndex(), layout))
+        prependReversed(this, linearSliceView(right.asConstPtr(), right.len().toIndex(), layout))
     }
     iter.idx += iter.remaining
     iter.remaining = 0
@@ -172,8 +172,8 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFrontTR
     // - The elements in `left` and `right` are forgotten after these calls.
     val layout = this.elemLayout
     run {
-        prepend(this, linearSliceView(right.asConstPtr(), right.len(), layout))
-        prepend(this, linearSliceView(left.asConstPtr(), left.len(), layout))
+        prepend(this, linearSliceView(right.asConstPtr(), right.len().toIndex(), layout))
+        prepend(this, linearSliceView(left.asConstPtr(), left.len().toIndex(), layout))
     }
     iter1.idx += iter1.remaining
     iter1.remaining = 0

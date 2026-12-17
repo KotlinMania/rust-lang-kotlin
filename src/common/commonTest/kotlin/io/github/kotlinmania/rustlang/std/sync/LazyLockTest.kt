@@ -1,6 +1,7 @@
 // port-lint: tests std/tests/sync/lazy_lock.rs
 package io.github.kotlinmania.rustlang.std.sync
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cell.lazy.LazyCell
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicUsize
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering
@@ -24,19 +25,19 @@ private class LazyDefaultFoo(
 class LazyLockTest {
     @Test
     fun lazyDefault() {
-        val called = AtomicUsize.new(0)
+        val called = AtomicUsize.new(Usize.ZERO)
         val lazy =
             LazyCell.new {
-                called.fetchAdd(1, Ordering.SeqCst)
+                called.fetchAdd(Usize.ONE, Ordering.SeqCst)
                 Mutex.new(LazyDefaultFoo(42u))
             }
 
-        assertEquals(0, called.load(Ordering.SeqCst))
+        assertEquals(Usize.ZERO, called.load(Ordering.SeqCst))
 
         LazyCell.force(lazy).lock().unwrap().use { guard ->
             assertEquals(42u.toUByte(), guard.deref().value)
         }
-        assertEquals(1, called.load(Ordering.SeqCst))
+        assertEquals(Usize.ONE, called.load(Ordering.SeqCst))
 
         LazyCell.force(lazy).lock().unwrap().use { guard ->
             guard.deref().value = 21u
@@ -45,7 +46,7 @@ class LazyLockTest {
         LazyCell.force(lazy).lock().unwrap().use { guard ->
             assertEquals(21u.toUByte(), guard.deref().value)
         }
-        assertEquals(1, called.load(Ordering.SeqCst))
+        assertEquals(Usize.ONE, called.load(Ordering.SeqCst))
     }
 
     @Test
@@ -59,40 +60,40 @@ class LazyLockTest {
 
     @Test
     fun syncLazyNew() {
-        val called = AtomicUsize.new(0)
+        val called = AtomicUsize.new(Usize.ZERO)
         val syncLazy =
             LazyLock.new {
-                called.fetchAdd(1, Ordering.SeqCst)
+                called.fetchAdd(Usize.ONE, Ordering.SeqCst)
                 92
             }
 
-        assertEquals(0, called.load(Ordering.SeqCst))
+        assertEquals(Usize.ZERO, called.load(Ordering.SeqCst))
 
         val first = syncLazy.deref() - 30
         assertEquals(62, first)
-        assertEquals(1, called.load(Ordering.SeqCst))
+        assertEquals(Usize.ONE, called.load(Ordering.SeqCst))
 
         val second = syncLazy.deref() - 30
         assertEquals(62, second)
-        assertEquals(1, called.load(Ordering.SeqCst))
+        assertEquals(Usize.ONE, called.load(Ordering.SeqCst))
         syncLazy.drop()
     }
 
     @Test
     fun syncLazyDefault() {
-        val called = AtomicUsize.new(0)
+        val called = AtomicUsize.new(Usize.ZERO)
         val lazy =
             defaultLazyLockT {
-                called.fetchAdd(1, Ordering.SeqCst)
+                called.fetchAdd(Usize.ONE, Ordering.SeqCst)
                 Mutex.new(LazyDefaultFoo(42u))
             }
 
-        assertEquals(0, called.load(Ordering.SeqCst))
+        assertEquals(Usize.ZERO, called.load(Ordering.SeqCst))
 
         lazy.deref().lock().unwrap().use { guard ->
             assertEquals(42u.toUByte(), guard.deref().value)
         }
-        assertEquals(1, called.load(Ordering.SeqCst))
+        assertEquals(Usize.ONE, called.load(Ordering.SeqCst))
 
         lazy.deref().lock().unwrap().use { guard ->
             guard.deref().value = 21u
@@ -101,7 +102,7 @@ class LazyLockTest {
         lazy.deref().lock().unwrap().use { guard ->
             assertEquals(21u.toUByte(), guard.deref().value)
         }
-        assertEquals(1, called.load(Ordering.SeqCst))
+        assertEquals(Usize.ONE, called.load(Ordering.SeqCst))
         lazy.drop()
     }
 

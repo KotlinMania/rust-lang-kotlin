@@ -589,7 +589,7 @@ public fun <H : Hasher> UByte.hash(state: H) {
 }
 
 public fun <H : Hasher> hashHashSliceUByte(data: List<UByte>, state: H) {
-    val newlen = sizeOfVal(data)
+    val newlen = sizeOfVal(data).toInt()
     val ptr = data.asPtr()
     state.write(linearSliceView(ptr, newlen, PrimitiveLayouts.U8))
 }
@@ -599,7 +599,7 @@ public fun <H : Hasher> UShort.hash(state: H) {
 }
 
 public fun <H : Hasher> hashHashSliceUShort(data: List<UShort>, state: H) {
-    val newlen = sizeOfVal(data)
+    val newlen = sizeOfVal(data).toInt()
     val ptr = (data.asPtr()).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
     state.write(linearSliceView(ptr, newlen, PrimitiveLayouts.U8))
 }
@@ -609,7 +609,7 @@ public fun <H : Hasher> UInt.hash(state: H) {
 }
 
 public fun <H : Hasher> hashHashSliceUInt(data: List<UInt>, state: H) {
-    val newlen = sizeOfVal(data)
+    val newlen = sizeOfVal(data).toInt()
     val ptr = (data.asPtr()).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
     state.write(linearSliceView(ptr, newlen, PrimitiveLayouts.U8))
 }
@@ -619,7 +619,7 @@ public fun <H : Hasher> ULong.hash(state: H) {
 }
 
 public fun <H : Hasher> hashHashSliceULong(data: List<ULong>, state: H) {
-    val newlen = sizeOfVal(data)
+    val newlen = sizeOfVal(data).toInt()
     val ptr = (data.asPtr()).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
     state.write(linearSliceView(ptr, newlen, PrimitiveLayouts.U8))
 }
@@ -629,7 +629,7 @@ public fun <H : Hasher> Int.hash(state: H) {
 }
 
 public fun <H : Hasher> hashHashSliceInt(data: List<Int>, state: H) {
-    val newlen = sizeOfVal(data)
+    val newlen = sizeOfVal(data).toInt()
     val ptr = (data.asPtr()).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
     state.write(linearSliceView(ptr, newlen, PrimitiveLayouts.U8))
 }
@@ -639,7 +639,7 @@ public fun <H : Hasher> Byte.hash(state: H) {
 }
 
 public fun <H : Hasher> hashHashSliceByte(data: List<Byte>, state: H) {
-    val newlen = sizeOfVal(data)
+    val newlen = sizeOfVal(data).toInt()
     val ptr = (data.asPtr()).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
     state.write(linearSliceView(ptr, newlen, PrimitiveLayouts.U8))
 }
@@ -649,7 +649,7 @@ public fun <H : Hasher> Short.hash(state: H) {
 }
 
 public fun <H : Hasher> hashHashSliceShort(data: List<Short>, state: H) {
-    val newlen = sizeOfVal(data)
+    val newlen = sizeOfVal(data).toInt()
     val ptr = (data.asPtr()).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
     state.write(linearSliceView(ptr, newlen, PrimitiveLayouts.U8))
 }
@@ -659,7 +659,7 @@ public fun <H : Hasher> Long.hash(state: H) {
 }
 
 public fun <H : Hasher> hashHashSliceLong(data: List<Long>, state: H) {
-    val newlen = sizeOfVal(data)
+    val newlen = sizeOfVal(data).toInt()
     val ptr = (data.asPtr()).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
     state.write(linearSliceView(ptr, newlen, PrimitiveLayouts.U8))
 }
@@ -669,7 +669,7 @@ public fun <H : Hasher> U128.hash(state: H) {
 }
 
 public fun <H : Hasher> hashHashSliceU128(data: List<U128>, state: H) {
-    val newlen = sizeOfVal(data)
+    val newlen = sizeOfVal(data).toInt()
     val ptr = (data.asPtr()).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
     state.write(linearSliceView(ptr, newlen, PrimitiveLayouts.U8))
 }
@@ -679,7 +679,7 @@ public fun <H : Hasher> I128.hash(state: H) {
 }
 
 public fun <H : Hasher> hashHashSliceI128(data: List<I128>, state: H) {
-    val newlen = sizeOfVal(data)
+    val newlen = sizeOfVal(data).toInt()
     val ptr = (data.asPtr()).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }
     state.write(linearSliceView(ptr, newlen, PrimitiveLayouts.U8))
 }
@@ -891,12 +891,12 @@ public fun <T : Hash<*>, H : Hasher> List<T>.hashFromTSlice(state: H) {
 
 public fun <H : Hasher> ConstPtr.hash(state: H) {
     val (address, metadata) = this.toRawParts()
-    state.writeUsize(address.addr())
+    state.writeUsize(address.addr().toInt())
     (metadata).hashCode()
 }
 
 public fun <H : Hasher> MutPtr.hash(state: H) {
     val (address, metadata) = this.toRawParts()
-    state.writeUsize(address.addr())
+    state.writeUsize(address.addr().toInt())
     (metadata).hashCode()
 }

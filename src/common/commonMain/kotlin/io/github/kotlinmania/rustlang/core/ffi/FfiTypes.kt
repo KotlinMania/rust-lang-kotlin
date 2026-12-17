@@ -4,6 +4,8 @@
 package io.github.kotlinmania.rustlang.core.ffi
 
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CSizeT
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.intrinsics.kmCompareBytes
 import io.github.kotlinmania.rustlang.core.intrinsics.kmCopy
@@ -13,6 +15,7 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmWriteBytes
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public sealed class CVoid {
     public data object Variant1 : CVoid()
@@ -47,31 +50,31 @@ public sealed class CVoid {
         }
 }
 
-public fun memcpy(dest: MutPtr, src: ConstPtr, n: ULong): MutPtr {
+public fun memcpy(dest: MutPtr, src: ConstPtr, n: CSizeT): MutPtr {
     kmCopyNonoverlapping(dest.rawAddress, src.rawAddress, n.toLong())
     return dest
 }
 
-public fun memmove(dest: MutPtr, src: ConstPtr, n: ULong): MutPtr {
+public fun memmove(dest: MutPtr, src: ConstPtr, n: CSizeT): MutPtr {
     kmCopy(dest.rawAddress, src.rawAddress, n.toLong())
     return dest
 }
 
-public fun memset(s: MutPtr, c: CInt, n: ULong): MutPtr {
-    kmWriteBytes(s.rawAddress, (c and 0xFF).toUByte(), n.toLong())
+public fun memset(s: MutPtr, c: CInt, n: CSizeT): MutPtr {
+    kmWriteBytes(s.rawAddress, (c.toInt() and 0xFF).toUByte(), n.toLong())
     return s
 }
 
-public fun memcmp(s1: ConstPtr, s2: ConstPtr, n: ULong): CInt =
-    kmCompareBytes(s1.rawAddress, s2.rawAddress, n.toLong())
+public fun memcmp(s1: ConstPtr, s2: ConstPtr, n: CSizeT): CInt =
+    kmCompareBytes(s1.rawAddress, s2.rawAddress, n.toLong()).toCInt()
 
-public fun bcmp(s1: ConstPtr, s2: ConstPtr, n: ULong): CInt =
-    kmCompareBytes(s1.rawAddress, s2.rawAddress, n.toLong())
+public fun bcmp(s1: ConstPtr, s2: ConstPtr, n: CSizeT): CInt =
+    kmCompareBytes(s1.rawAddress, s2.rawAddress, n.toLong()).toCInt()
 
-public fun strlen(s: ConstPtr): ULong {
+public fun strlen(s: ConstPtr): CSizeT {
     var offset = 0L
     while (kmLoadU8(s.rawAddress + offset) != 0u.toUByte()) {
         offset++
     }
-    return offset.toULong()
+    return offset.toUsize()
 }

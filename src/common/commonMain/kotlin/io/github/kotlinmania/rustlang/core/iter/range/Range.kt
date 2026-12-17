@@ -1128,7 +1128,7 @@ public fun stepForwardCheckedNonZeroUByte(start: NonZero<UByte, NonZeroU8Inner>,
         when (matchVal) {
             is Result.Ok<*, *> -> {
                 val n1 = matchVal.okValue()
-                start.checkedAdd(n1)
+                start.get().checkedAdd(n1)?.let { NonZero.newUnchecked<NonZeroU8Inner, UByte>(it) }
             }
             is Result.Err<*, *> -> {
                 null
@@ -1211,7 +1211,7 @@ public fun stepForwardCheckedNonZeroUShort(start: NonZero<UShort, NonZeroU16Inne
         when (matchVal) {
             is Result.Ok<*, *> -> {
                 val n1 = matchVal.okValue()
-                start.checkedAdd(n1)
+                start.get().checkedAdd(n1)?.let { NonZero.newUnchecked<NonZeroU16Inner, UShort>(it) }
             }
             is Result.Err<*, *> -> {
                 null
@@ -1294,7 +1294,7 @@ public fun stepForwardCheckedNonZeroUInt(start: NonZero<UInt, NonZeroU32Inner>, 
         when (matchVal) {
             is Result.Ok<*, *> -> {
                 val n1 = matchVal.okValue()
-                start.checkedAdd(n1)
+                start.get().checkedAdd(n1)?.let { NonZero.newUnchecked<NonZeroU32Inner, UInt>(it) }
             }
             is Result.Err<*, *> -> {
                 null
@@ -1377,7 +1377,7 @@ public fun stepForwardCheckedNonZeroULong(start: NonZero<ULong, NonZeroU64Inner>
         when (matchVal) {
             is Result.Ok<*, *> -> {
                 val n1 = matchVal.okValue()
-                start.checkedAdd(n1)
+                start.get().checkedAdd(n1)?.let { NonZero.newUnchecked<NonZeroU64Inner, ULong>(it) }
             }
             is Result.Err<*, *> -> {
                 null
@@ -1407,7 +1407,7 @@ public fun stepForwardNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int)
     if (stepForwardCheckedNonZeroInt(start, n) == null) {
         Int.MAX_VALUE + 1
     }
-    return start.saturatingAdd(n)
+    return NonZero.newUnchecked<NonZeroUsizeInner, Int>(start.get().saturatingAdd(n))
 }
 
 public fun stepBackwardNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, n: Int): NonZero<Int, NonZeroUsizeInner> {
@@ -1460,7 +1460,7 @@ public fun stepForwardCheckedNonZeroInt(start: NonZero<Int, NonZeroUsizeInner>, 
         when (matchVal) {
             is Result.Ok<*, *> -> {
                 val n1 = matchVal.okValue()
-                start.checkedAdd(n1)
+                start.get().checkedAdd(n1)?.let { NonZero.newUnchecked<NonZeroUsizeInner, Int>(it) }
             }
             is Result.Err<*, *> -> {
                 null

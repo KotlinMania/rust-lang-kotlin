@@ -31,6 +31,7 @@ import io.github.kotlinmania.rustlang.core.ptr.read
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.copyWithin
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Note(#74481): Hard-links required to link from `alloc` to `std`
 
@@ -453,8 +454,8 @@ public open class BufWriter<W : Write<W>> internal constructor(
         val src = buf.asPtr()
         // ignore-tidy-undocumented-unchecked
         run {
-            val dst = this.buf.asMutPtr().add(oldLen, PrimitiveLayouts.U8)
-            copyNonoverlapping<UByte>(src, dst, bufLen, typeLayoutT = PrimitiveLayouts.U8)
+            val dst = this.buf.asMutPtr().add(oldLen.toUsize(), PrimitiveLayouts.U8)
+            copyNonoverlapping<UByte>(src, dst, bufLen.toUsize(), typeLayoutT = PrimitiveLayouts.U8)
             this.buf.setLen(oldLen + bufLen)
         }
     }

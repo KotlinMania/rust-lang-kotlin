@@ -15,6 +15,7 @@ import io.github.kotlinmania.rustlang.core.ptr.constptr.add
 import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.getUnchecked
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // An implementation of SipHash.
 //
@@ -201,11 +202,11 @@ public open class Hasher<S : Sip>(
             val mi =
                 run {
                     if (false) {
-                        check(i + sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64) <= msg.size)
+                        check(i + sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64).toInt() <= msg.size)
                     }
                     val localStorageL1C0 = AddressableLocal(0.toULong(), PrimitiveLayouts.U64)
                     val data by localStorageL1C0
-                    copyNonoverlapping<UByte>(msg.asPtr().add(i, PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64), typeLayoutT = PrimitiveLayouts.U8)
+                    copyNonoverlapping<UByte>(msg.asPtr().add(i.toUsize(), PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64), typeLayoutT = PrimitiveLayouts.U8)
                     data.toLe()
                 }
             this.state.v3 = this.state.v3 xor mi
@@ -374,11 +375,11 @@ public fun u8to64Le(buf: List<UByte>, start: Int, len: Int): ULong {
             (
                 run {
                     if (false) {
-                        check(start + i + sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32) <= buf.size)
+                        check(start + i + sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32).toInt() <= buf.size)
                     }
                     val localStorageL1C0 = AddressableLocal(0.toUInt(), PrimitiveLayouts.U32)
                     val data by localStorageL1C0
-                    copyNonoverlapping<UByte>(buf.asPtr().add(start + i, PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32), typeLayoutT = PrimitiveLayouts.U8)
+                    copyNonoverlapping<UByte>(buf.asPtr().add((start + i).toUsize(), PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32), typeLayoutT = PrimitiveLayouts.U8)
                     data.toLe()
                 }
             ).toULong()
@@ -391,11 +392,11 @@ public fun u8to64Le(buf: List<UByte>, start: Int, len: Int): ULong {
                 (
                     run {
                         if (false) {
-                            check(start + i + sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16) <= buf.size)
+                            check(start + i + sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16).toInt() <= buf.size)
                         }
                         val localStorageL1C0 = AddressableLocal(0.toUShort(), PrimitiveLayouts.U16)
                         val data1 by localStorageL1C0
-                        copyNonoverlapping<UByte>(buf.asPtr().add(start + i, PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16), typeLayoutT = PrimitiveLayouts.U8)
+                        copyNonoverlapping<UByte>(buf.asPtr().add((start + i).toUsize(), PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16), typeLayoutT = PrimitiveLayouts.U8)
                         data1.toLe()
                     }
                 ).toULong()

@@ -22,6 +22,7 @@ import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.memchr.memchr
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
@@ -462,8 +463,8 @@ internal fun <R : BufRead<R>> defaultReadUntil(r: R, delim: UByte, buf: Vec<UByt
                 run {
                     val len = buf.len()
                     val src = available1.asPtr()
-                    val dst = buf.asMutPtr().add(len, PrimitiveLayouts.U8)
-                    copyNonoverlapping<UByte>(src, dst, count, typeLayoutT = PrimitiveLayouts.U8)
+                    val dst = buf.asMutPtr().add(len.toUsize(), PrimitiveLayouts.U8)
+                    copyNonoverlapping<UByte>(src, dst, count.toUsize(), typeLayoutT = PrimitiveLayouts.U8)
                     buf.setLen(len + count)
                 }
                 Pair(done, available1.size)

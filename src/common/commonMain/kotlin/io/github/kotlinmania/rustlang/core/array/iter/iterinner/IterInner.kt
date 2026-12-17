@@ -29,6 +29,7 @@ import io.github.kotlinmania.rustlang.core.slice.getUnchecked
 import io.github.kotlinmania.rustlang.core.slice.getUncheckedMut
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Defines the `IntoIter` owned iterator for arrays.
 
@@ -146,9 +147,9 @@ public fun <T : TrivialClone<T>> specPolymorphicIterCloneSpecCloneTN(
     run {
         val elemLayout = NativeHandleTypeLayout<MaybeUninit<T>>("MaybeUninit")
         copyNonoverlapping<MaybeUninit<T>>(
-            thisRef.data.asPtr().add(thisRef.alive.start(), elemLayout),
+            thisRef.data.asPtr().add(thisRef.alive.start().toUsize(), elemLayout),
             new.data.asMutPtr(),
-            len,
+            len.toUsize(),
             elemLayout,
         )
         new.alive = IndexRange.zeroTo(len)

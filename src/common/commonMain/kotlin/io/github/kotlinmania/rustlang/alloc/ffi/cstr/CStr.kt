@@ -413,7 +413,7 @@ public open class CString private constructor(
             // we know there is a NUL byte (and only one) at the end and that the
             // information about the size of the allocation is correct on Rust's
             // side.
-            val cLen = strlen(ConstPtr(ptr.rawAddress)).value
+            val cLen = strlen(ConstPtr(ptr.rawAddress)).value.toInt()
             val snapshot = List(cLen + 1) { idx -> kmLoadU8(ptr.rawAddress + idx.toLong()) }
             return CString(bytes = snapshot, nativeAddr = ptr.rawAddress, owned = true)
         }

@@ -19,7 +19,7 @@ public val LO_USIZE: Int = repeatU8Int(0x01u.toUByte())
 
 public val HI_USIZE: Int = repeatU8Int(0x80u.toUByte())
 
-public val USIZE_BYTES: Int = sizeOf<Int>(typeLayoutT = PrimitiveLayouts.I32)
+public val USIZE_BYTES: Int = sizeOf<Int>(typeLayoutT = PrimitiveLayouts.I32).toInt()
 
 private const val LO_U64: ULong = 0x0101010101010101uL
 private const val HI_U64: ULong = 0x8080808080808080uL

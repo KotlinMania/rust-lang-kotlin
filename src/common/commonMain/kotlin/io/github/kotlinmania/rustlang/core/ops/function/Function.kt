@@ -2,6 +2,7 @@
 // port-lint: source ops/function.rs
 package io.github.kotlinmania.rustlang.core.ops.function
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 
 // so that regex can rely that `String: !FnMut`
@@ -205,7 +206,7 @@ public interface FnAddr {
     /**
      * Returns the address of the function pointer.
      */
-    public fun addr(): Int = this.asPtr().addr().get()
+    public fun addr(): Usize = this.asPtr().addr().get()
 
     /**
      * Returns the function pointer as a [NonNull.Code].

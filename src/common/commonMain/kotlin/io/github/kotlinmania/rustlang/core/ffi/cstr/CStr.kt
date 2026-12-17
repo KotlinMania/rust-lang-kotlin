@@ -2,11 +2,13 @@
 // port-lint: source ffi/c_str.rs
 package io.github.kotlinmania.rustlang.core.ffi.cstr
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.cmp
 import io.github.kotlinmania.rustlang.core.cmp.partialCmp
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCChar
 import io.github.kotlinmania.rustlang.core.hint.assertUnchecked
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
 import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
@@ -25,6 +27,7 @@ import io.github.kotlinmania.rustlang.core.slice.memchr.memchr
 import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.fromUtf8Lossy
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // [CStr] and its related types.
 
@@ -65,6 +68,7 @@ import io.github.kotlinmania.rustlang.core.str.fromUtf8Lossy
  * ```kotlin
  * import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
  * import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCChar
  * import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
  *
  * fun myString(): ConstPtr = ConstPtr(0L)
@@ -79,6 +83,7 @@ import io.github.kotlinmania.rustlang.core.str.fromUtf8Lossy
  * ```kotlin
  * import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
  * import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCChar
  * import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
  *
  * fun work(data: CStr) {
@@ -94,6 +99,7 @@ import io.github.kotlinmania.rustlang.core.str.fromUtf8Lossy
  * ```kotlin
  * import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
  * import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCChar
  * import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
  *
  * fun myString(): ConstPtr = ConstPtr(0L)
@@ -216,7 +222,7 @@ public open class CStr internal constructor(
     public open fun isEmpty(): Boolean {
         // SAFETY: We know there is at least one byte; for empty strings it
         // is the NUL terminator.
-        return this.inner[0] == 0u.toUByte()
+        return this.inner[0] == CChar.ZERO
     }
 
     /**
@@ -260,7 +266,7 @@ public open class CStr internal constructor(
         val bytes = this.inner
         // SAFETY: A valid `CStr` always contains at least its trailing nul byte.
         assertUnchecked(!bytes.isEmpty())
-        return bytes
+        return bytes.map { it.toUByte() }
     }
 
     /**
@@ -419,6 +425,7 @@ public open class CStr internal constructor(
          * ```kotlin
          * import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
          * import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCChar
          * import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
          *
          * fun myString(): ConstPtr {
@@ -433,6 +440,7 @@ public open class CStr internal constructor(
          * ```kotlin
          * import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
          * import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCChar
          * import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
          *
          * val HELLO_PTR: ConstPtr = run {
@@ -446,8 +454,8 @@ public open class CStr internal constructor(
         public fun fromPtr(ptr: ConstPtr): CStr {
             // SAFETY: The caller has provided a pointer that points to a valid C
             // string with a NUL terminator less than `Long.MAX` from `ptr`.
-            val len = strlen(ptr).asInner()
-            val bytes = MutableList(len + 1) { idx -> kmLoadU8(ptr.rawAddress + idx.toLong()) }
+            val len = strlen(ptr).asInner().toInt()
+            val bytes = MutableList(len + 1) { idx -> kmLoadU8(ptr.rawAddress + idx.toLong()).toCChar() }
             return CStr(inner = bytes, nativePtr = ptr)
         }
 
@@ -585,7 +593,7 @@ public open class CStr internal constructor(
             run {
                 val normalized = kmNormalizeUByteList(bytes)
                 check(!normalized.isEmpty() && normalized[normalized.size - 1] == 0u.toUByte())
-                CStr(inner = normalized.toList(), nativePtr = null)
+                CStr(inner = normalized.map { it.toCChar() }, nativePtr = null)
             }
     }
 }
@@ -686,7 +694,7 @@ public fun strlen(ptr: ConstPtr): UsizeNoHighBitMinusOne {
             len += 1uL
         }
     }
-    return UsizeNoHighBitMinusOne.newUnchecked(len.toInt())
+    return UsizeNoHighBitMinusOne.newUnchecked(len.toUsize())
 }
 
 /**
@@ -735,7 +743,7 @@ public open class Bytes internal constructor(
             if (ret == 0u.toUByte()) {
                 null
             } else {
-                this.ptr = this.ptr.add(1, PrimitiveLayouts.U8)
+                this.ptr = this.ptr.add(Usize.ONE, PrimitiveLayouts.U8)
                 ret
             }
         }
@@ -750,7 +758,7 @@ public open class Bytes internal constructor(
 
     public open fun count(): Int {
         // SAFETY: We always hold a valid pointer to a C string
-        return strlen(ConstPtr(this.ptr.asPtr().rawAddress, this.ptr.asPtr().rawMeta)).asInner()
+        return strlen(ConstPtr(this.ptr.asPtr().rawAddress, this.ptr.asPtr().rawMeta)).asInner().toInt()
     }
 
     public companion object {

@@ -2,6 +2,7 @@
 // port-lint: source alloc/global.rs
 package io.github.kotlinmania.rustlang.core.alloc.global
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.GlobalAllocator
 import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
 import io.github.kotlinmania.rustlang.core.hint.assertUnchecked
@@ -12,6 +13,7 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.isNull
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.ptr.writeBytes
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A memory allocator that can be registered as the standard library’s default
@@ -262,13 +264,13 @@ public interface GlobalAlloc {
      * [handleAllocError]: ../../alloc/alloc/fn.handleAllocError.html
      */
     public fun allocZeroed(layout: Layout): MutPtr {
-        val size = layout.size()
+        val size = layout.size().toInt()
         // SAFETY: the safety contract for `alloc` must be upheld by the caller.
         val ptr = this.alloc(layout)
         if (!ptr.isNull()) {
             // SAFETY: as allocation succeeded, the region from `ptr`
             // of size `size` is guaranteed to be valid for writes.
-            writeBytes<UByte>(ptr, 0u.toUByte(), size, typeLayoutT = PrimitiveLayouts.U8)
+            writeBytes<UByte>(ptr, 0u.toUByte(), size.toUsize(), typeLayoutT = PrimitiveLayouts.U8)
         }
         return ptr
     }
@@ -336,14 +338,14 @@ public interface GlobalAlloc {
         val alignment = layout.alignment()
         // SAFETY: the caller must ensure that the `newSize` does not overflow
         // when rounded up to the next multiple of `alignment`.
-        val newLayout = Layout.fromSizeAlignmentUnchecked(newSize, alignment)
+        val newLayout = Layout.fromSizeAlignmentUnchecked(newSize.toUsize(), alignment)
         // SAFETY: the caller must ensure that `newLayout` is greater than zero.
         val newPtr = this.alloc(newLayout)
         if (!newPtr.isNull()) {
             // SAFETY: the previously allocated block cannot overlap the newly allocated block.
             // The safety contract for `dealloc` must be upheld by the caller.
             run {
-                copyNonoverlapping((ptr).asConstPtr(), newPtr, minOf(layout.size(), newSize), typeLayoutT = PrimitiveLayouts.U8)
+                copyNonoverlapping((ptr).asConstPtr(), newPtr, minOf(layout.size(), newSize.toUsize()), typeLayoutT = PrimitiveLayouts.U8)
                 this.dealloc(ptr, layout)
             }
         }
@@ -358,7 +360,7 @@ public fun <A> A.alloc(layout: Layout): MutPtr where A : GlobalAllocator {
     // SAFETY: guaranteed by the caller.
     // This might lead to the removal of zero-size checks inside the
     // `Allocator` implementation.
-    assertUnchecked(layout.size() != 0)
+    assertUnchecked(layout.size() != Usize.ZERO)
     return run {
         val matchVal = this.allocate(layout)
         when {
@@ -373,7 +375,7 @@ public fun <A> A.alloc(layout: Layout): MutPtr where A : GlobalAllocator {
 
 public fun <A> A.dealloc(ptr: MutPtr, layout: Layout) where A : GlobalAllocator {
     // SAFETY: guaranteed by the caller.
-    assertUnchecked(layout.size() != 0)
+    assertUnchecked(layout.size() != Usize.ZERO)
     // SAFETY: only non-null pointers can be currently allocated.
     val ptr1 = NonNull.newUnchecked(ptr)
     // SAFETY: guaranteed by caller.
@@ -382,7 +384,7 @@ public fun <A> A.dealloc(ptr: MutPtr, layout: Layout) where A : GlobalAllocator 
 
 public fun <A> A.allocZeroed(layout: Layout): MutPtr where A : GlobalAllocator {
     // SAFETY: guaranteed by the caller.
-    assertUnchecked(layout.size() != 0)
+    assertUnchecked(layout.size() != Usize.ZERO)
     return run {
         val matchVal = this.allocateZeroed(layout)
         when {
@@ -397,7 +399,7 @@ public fun <A> A.allocZeroed(layout: Layout): MutPtr where A : GlobalAllocator {
 
 public fun <A> A.realloc(ptr: MutPtr, layout: Layout, newSize: Int): MutPtr where A : GlobalAllocator {
     // SAFETY: guaranteed by the caller.
-    assertUnchecked(layout.size() != 0)
+    assertUnchecked(layout.size() != Usize.ZERO)
     // SAFETY: guaranteed by the caller.
     assertUnchecked(newSize != 0)
     // SAFETY: only non-null pointers can be currently allocated.
@@ -405,7 +407,7 @@ public fun <A> A.realloc(ptr: MutPtr, layout: Layout, newSize: Int): MutPtr wher
     val alignment = layout.alignment()
     // SAFETY: the caller must ensure that the `newSize` does not overflow
     // when rounded up to the next multiple of `alignment`.
-    val newLayout = Layout.fromSizeAlignmentUnchecked(newSize, alignment)
+    val newLayout = Layout.fromSizeAlignmentUnchecked(newSize.toUsize(), alignment)
     // SAFETY:
     // Two preconditions are guaranteed by the caller:
     // * `ptr` is currently allocated with this allocator.
@@ -413,7 +415,7 @@ public fun <A> A.realloc(ptr: MutPtr, layout: Layout, newSize: Int): MutPtr wher
     // The size precondition is upheld by selecting between `grow` and `shrink`
     // based on the size.
     val ptr2 =
-        if (newSize >= layout.size()) {
+        if (newSize.toUsize() >= layout.size()) {
             this.grow(ptr1, layout, newLayout)
         } else {
             this.shrink(ptr1, layout, newLayout)

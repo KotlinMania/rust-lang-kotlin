@@ -214,8 +214,8 @@ public open class Drain<T, A : Allocator> internal constructor(
             // SAFETY: We just checked that `self.remaining != 0`.
             val (front, back) = guard.value.asSlices()
             // since idx is a logical index, we don't need to worry about wrapping.
-            guard.value.idx += front.len()
-            guard.value.remaining -= front.len()
+            guard.value.idx += front.len().toIndex()
+            guard.value.remaining -= front.len().toIndex()
             // SAFETY: This can't have been dropped before since
             // `idx` & `remaining` track what's been dropped.
             dropInPlace<MutableList<T>>(front)

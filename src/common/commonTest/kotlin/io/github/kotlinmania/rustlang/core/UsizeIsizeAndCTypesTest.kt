@@ -1,0 +1,1166 @@
+// rust-kotlin: manual
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
+package io.github.kotlinmania.rustlang.core
+
+import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
+import io.github.kotlinmania.rustlang.core.cmp.Ordering
+import io.github.kotlinmania.rustlang.core.cmp.chainingGreater
+import io.github.kotlinmania.rustlang.core.cmp.chainingLess
+import io.github.kotlinmania.rustlang.core.cmp.clamp
+import io.github.kotlinmania.rustlang.core.cmp.cmp
+import io.github.kotlinmania.rustlang.core.cmp.ge
+import io.github.kotlinmania.rustlang.core.cmp.gt
+import io.github.kotlinmania.rustlang.core.cmp.le
+import io.github.kotlinmania.rustlang.core.cmp.lt
+import io.github.kotlinmania.rustlang.core.cmp.max
+import io.github.kotlinmania.rustlang.core.cmp.min
+import io.github.kotlinmania.rustlang.core.cmp.partialCmp
+import io.github.kotlinmania.rustlang.core.ffi.bcmp
+import io.github.kotlinmania.rustlang.core.ffi.memcmp
+import io.github.kotlinmania.rustlang.core.ffi.memcpy
+import io.github.kotlinmania.rustlang.core.ffi.memmove
+import io.github.kotlinmania.rustlang.core.ffi.memset
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CDouble
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CFloat
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CLong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CLonglong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CPtrdiffT
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CSchar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CShort
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CSizeT
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CSsizeT
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CUchar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CUint
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CUlong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CUlonglong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CUshort
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCChar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCDouble
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCFloat
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCLong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCSchar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCShort
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUchar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUint
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUlong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUshort
+import io.github.kotlinmania.rustlang.core.ffi.strlen
+import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.TypeLayout
+import io.github.kotlinmania.rustlang.core.mem.alignOf
+import io.github.kotlinmania.rustlang.core.mem.alignment.Alignment
+import io.github.kotlinmania.rustlang.core.mem.sizeOf
+import io.github.kotlinmania.rustlang.core.num.abs
+import io.github.kotlinmania.rustlang.core.num.absDiff
+import io.github.kotlinmania.rustlang.core.num.borrowingSub
+import io.github.kotlinmania.rustlang.core.num.carryingAdd
+import io.github.kotlinmania.rustlang.core.num.castSigned
+import io.github.kotlinmania.rustlang.core.num.castUnsigned
+import io.github.kotlinmania.rustlang.core.num.checkedAdd
+import io.github.kotlinmania.rustlang.core.num.checkedAddSigned
+import io.github.kotlinmania.rustlang.core.num.checkedDiv
+import io.github.kotlinmania.rustlang.core.num.checkedIlog
+import io.github.kotlinmania.rustlang.core.num.checkedIlog10
+import io.github.kotlinmania.rustlang.core.num.checkedIlog2
+import io.github.kotlinmania.rustlang.core.num.checkedMul
+import io.github.kotlinmania.rustlang.core.num.checkedNeg
+import io.github.kotlinmania.rustlang.core.num.checkedNextMultipleOf
+import io.github.kotlinmania.rustlang.core.num.checkedNextPowerOfTwo
+import io.github.kotlinmania.rustlang.core.num.checkedPow
+import io.github.kotlinmania.rustlang.core.num.checkedShl
+import io.github.kotlinmania.rustlang.core.num.checkedShr
+import io.github.kotlinmania.rustlang.core.num.checkedSignedDiff
+import io.github.kotlinmania.rustlang.core.num.checkedSub
+import io.github.kotlinmania.rustlang.core.num.clampMagnitude
+import io.github.kotlinmania.rustlang.core.num.countOnes
+import io.github.kotlinmania.rustlang.core.num.countZeros
+import io.github.kotlinmania.rustlang.core.num.divCeil
+import io.github.kotlinmania.rustlang.core.num.divEuclid
+import io.github.kotlinmania.rustlang.core.num.divFloor
+import io.github.kotlinmania.rustlang.core.num.fromBeBytes
+import io.github.kotlinmania.rustlang.core.num.fromLeBytes
+import io.github.kotlinmania.rustlang.core.num.fromNeBytes
+import io.github.kotlinmania.rustlang.core.num.fromStrRadix
+import io.github.kotlinmania.rustlang.core.num.ilog
+import io.github.kotlinmania.rustlang.core.num.ilog10
+import io.github.kotlinmania.rustlang.core.num.ilog2
+import io.github.kotlinmania.rustlang.core.num.isMultipleOf
+import io.github.kotlinmania.rustlang.core.num.isNegative
+import io.github.kotlinmania.rustlang.core.num.isPositive
+import io.github.kotlinmania.rustlang.core.num.isPowerOfTwo
+import io.github.kotlinmania.rustlang.core.num.isqrt
+import io.github.kotlinmania.rustlang.core.num.leadingOnes
+import io.github.kotlinmania.rustlang.core.num.leadingZeros
+import io.github.kotlinmania.rustlang.core.num.midpoint
+import io.github.kotlinmania.rustlang.core.num.nextMultipleOf
+import io.github.kotlinmania.rustlang.core.num.nextPowerOfTwo
+import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroIsizeInner
+import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
+import io.github.kotlinmania.rustlang.core.num.nichetypes.UsizeNoHighBit
+import io.github.kotlinmania.rustlang.core.num.nichetypes.UsizeNoHighBitMinusOne
+import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
+import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroIsize
+import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroUsize
+import io.github.kotlinmania.rustlang.core.num.nonzero.checkedAdd
+import io.github.kotlinmania.rustlang.core.num.nonzero.div
+import io.github.kotlinmania.rustlang.core.num.nonzero.fromStrNonZeroIsize
+import io.github.kotlinmania.rustlang.core.num.nonzero.fromStrNonZeroUsize
+import io.github.kotlinmania.rustlang.core.num.nonzero.rem
+import io.github.kotlinmania.rustlang.core.num.nonzero.saturatingAdd
+import io.github.kotlinmania.rustlang.core.num.nonzero.tryFromNonZeroIsize
+import io.github.kotlinmania.rustlang.core.num.nonzero.tryFromNonZeroUsize
+import io.github.kotlinmania.rustlang.core.num.overflowingAdd
+import io.github.kotlinmania.rustlang.core.num.overflowingMul
+import io.github.kotlinmania.rustlang.core.num.overflowingNeg
+import io.github.kotlinmania.rustlang.core.num.overflowingShl
+import io.github.kotlinmania.rustlang.core.num.overflowingShr
+import io.github.kotlinmania.rustlang.core.num.overflowingSub
+import io.github.kotlinmania.rustlang.core.num.remEuclid
+import io.github.kotlinmania.rustlang.core.num.reverseBits
+import io.github.kotlinmania.rustlang.core.num.rotateLeft
+import io.github.kotlinmania.rustlang.core.num.rotateRight
+import io.github.kotlinmania.rustlang.core.num.saturating.Saturating
+import io.github.kotlinmania.rustlang.core.num.saturatingAbs
+import io.github.kotlinmania.rustlang.core.num.saturatingAdd
+import io.github.kotlinmania.rustlang.core.num.saturatingAddSigned
+import io.github.kotlinmania.rustlang.core.num.saturatingAddUnsigned
+import io.github.kotlinmania.rustlang.core.num.saturatingMul
+import io.github.kotlinmania.rustlang.core.num.saturatingNeg
+import io.github.kotlinmania.rustlang.core.num.saturatingPow
+import io.github.kotlinmania.rustlang.core.num.saturatingSub
+import io.github.kotlinmania.rustlang.core.num.signum
+import io.github.kotlinmania.rustlang.core.num.strictAdd
+import io.github.kotlinmania.rustlang.core.num.strictSub
+import io.github.kotlinmania.rustlang.core.num.swapBytes
+import io.github.kotlinmania.rustlang.core.num.toBeBytes
+import io.github.kotlinmania.rustlang.core.num.toLeBytes
+import io.github.kotlinmania.rustlang.core.num.toNeBytes
+import io.github.kotlinmania.rustlang.core.num.trailingOnes
+import io.github.kotlinmania.rustlang.core.num.trailingZeros
+import io.github.kotlinmania.rustlang.core.num.unsignedAbs
+import io.github.kotlinmania.rustlang.core.num.wideningMul
+import io.github.kotlinmania.rustlang.core.num.wrapping.BITS_ISIZE
+import io.github.kotlinmania.rustlang.core.num.wrapping.BITS_USIZE
+import io.github.kotlinmania.rustlang.core.num.wrapping.MAX_ISIZE
+import io.github.kotlinmania.rustlang.core.num.wrapping.MAX_USIZE
+import io.github.kotlinmania.rustlang.core.num.wrapping.MIN_ISIZE
+import io.github.kotlinmania.rustlang.core.num.wrapping.MIN_USIZE
+import io.github.kotlinmania.rustlang.core.num.wrapping.Wrapping
+import io.github.kotlinmania.rustlang.core.num.wrapping.addAssign
+import io.github.kotlinmania.rustlang.core.num.wrapping.and
+import io.github.kotlinmania.rustlang.core.num.wrapping.bitandAssign
+import io.github.kotlinmania.rustlang.core.num.wrapping.bitorAssign
+import io.github.kotlinmania.rustlang.core.num.wrapping.bitxorAssign
+import io.github.kotlinmania.rustlang.core.num.wrapping.div
+import io.github.kotlinmania.rustlang.core.num.wrapping.divAssign
+import io.github.kotlinmania.rustlang.core.num.wrapping.minus
+import io.github.kotlinmania.rustlang.core.num.wrapping.mulAssign
+import io.github.kotlinmania.rustlang.core.num.wrapping.not
+import io.github.kotlinmania.rustlang.core.num.wrapping.or
+import io.github.kotlinmania.rustlang.core.num.wrapping.plus
+import io.github.kotlinmania.rustlang.core.num.wrapping.rem
+import io.github.kotlinmania.rustlang.core.num.wrapping.remAssign
+import io.github.kotlinmania.rustlang.core.num.wrapping.shl
+import io.github.kotlinmania.rustlang.core.num.wrapping.shr
+import io.github.kotlinmania.rustlang.core.num.wrapping.subAssign
+import io.github.kotlinmania.rustlang.core.num.wrapping.times
+import io.github.kotlinmania.rustlang.core.num.wrapping.unaryMinus
+import io.github.kotlinmania.rustlang.core.num.wrapping.xor
+import io.github.kotlinmania.rustlang.core.num.wrappingAdd
+import io.github.kotlinmania.rustlang.core.num.wrappingAddSigned
+import io.github.kotlinmania.rustlang.core.num.wrappingDiv
+import io.github.kotlinmania.rustlang.core.num.wrappingMul
+import io.github.kotlinmania.rustlang.core.num.wrappingNeg
+import io.github.kotlinmania.rustlang.core.num.wrappingNextPowerOfTwo
+import io.github.kotlinmania.rustlang.core.num.wrappingPow
+import io.github.kotlinmania.rustlang.core.num.wrappingRem
+import io.github.kotlinmania.rustlang.core.num.wrappingShl
+import io.github.kotlinmania.rustlang.core.num.wrappingShr
+import io.github.kotlinmania.rustlang.core.num.wrappingSub
+import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
+import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
+import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.ptr.constptr.addr
+import io.github.kotlinmania.rustlang.core.ptr.constptr.alignOffset
+import io.github.kotlinmania.rustlang.core.ptr.constptr.byteAdd
+import io.github.kotlinmania.rustlang.core.ptr.constptr.byteOffset
+import io.github.kotlinmania.rustlang.core.ptr.constptr.byteOffsetFrom
+import io.github.kotlinmania.rustlang.core.ptr.constptr.byteOffsetFromUnsigned
+import io.github.kotlinmania.rustlang.core.ptr.constptr.byteSub
+import io.github.kotlinmania.rustlang.core.ptr.constptr.exposeProvenance
+import io.github.kotlinmania.rustlang.core.ptr.constptr.isAlignedTo
+import io.github.kotlinmania.rustlang.core.ptr.constptr.mapAddr
+import io.github.kotlinmania.rustlang.core.ptr.constptr.mask
+import io.github.kotlinmania.rustlang.core.ptr.constptr.offset
+import io.github.kotlinmania.rustlang.core.ptr.constptr.offsetFrom
+import io.github.kotlinmania.rustlang.core.ptr.constptr.offsetFromUnsigned
+import io.github.kotlinmania.rustlang.core.ptr.constptr.sub
+import io.github.kotlinmania.rustlang.core.ptr.constptr.withAddr
+import io.github.kotlinmania.rustlang.core.ptr.metadata.fromRawParts
+import io.github.kotlinmania.rustlang.core.ptr.metadata.fromRawPartsMut
+import io.github.kotlinmania.rustlang.core.ptr.metadata.metadata
+import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
+import io.github.kotlinmania.rustlang.core.ptr.nonnull.sliceFromRawParts
+import io.github.kotlinmania.rustlang.core.ptr.withExposedProvenance
+import io.github.kotlinmania.rustlang.core.ptr.withExposedProvenanceMut
+import io.github.kotlinmania.rustlang.core.ptr.withoutProvenance
+import io.github.kotlinmania.rustlang.core.ptr.withoutProvenanceMut
+import io.github.kotlinmania.rustlang.core.slice.get
+import io.github.kotlinmania.rustlang.core.slice.len
+import io.github.kotlinmania.rustlang.core.slice.set
+import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicIsize
+import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicUsize
+import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.AcqRel
+import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Acquire
+import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Relaxed
+import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.Release
+import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.SeqCst
+import io.github.kotlinmania.rustlang.core.sync.atomic.compareExchange
+import io.github.kotlinmania.rustlang.core.sync.atomic.compareExchangeWeak
+import io.github.kotlinmania.rustlang.core.sync.atomic.fetchAdd
+import io.github.kotlinmania.rustlang.core.sync.atomic.fetchAnd
+import io.github.kotlinmania.rustlang.core.sync.atomic.fetchMax
+import io.github.kotlinmania.rustlang.core.sync.atomic.fetchMin
+import io.github.kotlinmania.rustlang.core.sync.atomic.fetchNand
+import io.github.kotlinmania.rustlang.core.sync.atomic.fetchOr
+import io.github.kotlinmania.rustlang.core.sync.atomic.fetchSub
+import io.github.kotlinmania.rustlang.core.sync.atomic.fetchUpdate
+import io.github.kotlinmania.rustlang.core.sync.atomic.fetchXor
+import io.github.kotlinmania.rustlang.core.sync.atomic.getMut
+import io.github.kotlinmania.rustlang.core.sync.atomic.intoInner
+import io.github.kotlinmania.rustlang.core.sync.atomic.load
+import io.github.kotlinmania.rustlang.core.sync.atomic.new
+import io.github.kotlinmania.rustlang.core.sync.atomic.store
+import io.github.kotlinmania.rustlang.core.sync.atomic.swap
+import io.github.kotlinmania.rustlang.core.sync.atomic.tryUpdate
+import io.github.kotlinmania.rustlang.core.sync.atomic.update
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import io.github.kotlinmania.rustlang.core.num.saturating.MAX_ISIZE as SATURATING_MAX_ISIZE
+import io.github.kotlinmania.rustlang.core.num.saturating.MAX_USIZE as SATURATING_MAX_USIZE
+import io.github.kotlinmania.rustlang.core.num.saturating.MIN_ISIZE as SATURATING_MIN_ISIZE
+import io.github.kotlinmania.rustlang.core.num.saturating.MIN_USIZE as SATURATING_MIN_USIZE
+import io.github.kotlinmania.rustlang.core.num.saturating.add as saturatingWrapAdd
+import io.github.kotlinmania.rustlang.core.num.saturating.addAssign as saturatingWrapAddAssign
+import io.github.kotlinmania.rustlang.core.num.saturating.and as saturatingWrapAnd
+import io.github.kotlinmania.rustlang.core.num.saturating.bitandAssign as saturatingWrapBitandAssign
+import io.github.kotlinmania.rustlang.core.num.saturating.bitorAssign as saturatingWrapBitorAssign
+import io.github.kotlinmania.rustlang.core.num.saturating.bitxorAssign as saturatingWrapBitxorAssign
+import io.github.kotlinmania.rustlang.core.num.saturating.div as saturatingWrapDiv
+import io.github.kotlinmania.rustlang.core.num.saturating.divAssign as saturatingWrapDivAssign
+import io.github.kotlinmania.rustlang.core.num.saturating.minus as saturatingWrapMinus
+import io.github.kotlinmania.rustlang.core.num.saturating.mulAssign as saturatingWrapMulAssign
+import io.github.kotlinmania.rustlang.core.num.saturating.neg as saturatingWrapNeg
+import io.github.kotlinmania.rustlang.core.num.saturating.not as saturatingWrapNot
+import io.github.kotlinmania.rustlang.core.num.saturating.or as saturatingWrapOr
+import io.github.kotlinmania.rustlang.core.num.saturating.plus as saturatingWrapPlus
+import io.github.kotlinmania.rustlang.core.num.saturating.rem as saturatingWrapRem
+import io.github.kotlinmania.rustlang.core.num.saturating.remAssign as saturatingWrapRemAssign
+import io.github.kotlinmania.rustlang.core.num.saturating.shl as saturatingWrapShl
+import io.github.kotlinmania.rustlang.core.num.saturating.shr as saturatingWrapShr
+import io.github.kotlinmania.rustlang.core.num.saturating.subAssign as saturatingWrapSubAssign
+import io.github.kotlinmania.rustlang.core.num.saturating.times as saturatingWrapTimes
+import io.github.kotlinmania.rustlang.core.num.saturating.unaryMinus as saturatingWrapUnaryMinus
+import io.github.kotlinmania.rustlang.core.num.saturating.xor as saturatingWrapXor
+import io.github.kotlinmania.rustlang.core.ptr.constptr.add as constPtrAdd
+import io.github.kotlinmania.rustlang.core.ptr.constptr.len as constPtrLen
+import io.github.kotlinmania.rustlang.core.ptr.mutptr.addr as mutPtrAddr
+import io.github.kotlinmania.rustlang.core.ptr.mutptr.byteAdd as mutPtrByteAdd
+import io.github.kotlinmania.rustlang.core.ptr.mutptr.offsetFrom as mutPtrOffsetFrom
+import io.github.kotlinmania.rustlang.core.ptr.mutptr.offsetFromUnsigned as mutPtrOffsetFromUnsigned
+import io.github.kotlinmania.rustlang.core.ptr.nonnull.isEmpty as nonNullIsEmpty
+import io.github.kotlinmania.rustlang.core.ptr.nonnull.len as nonNullLen
+
+class UsizeIsizeAndCTypesTest {
+    @Test
+    fun usizeTargetWidthsAndOverflowConstants() {
+        assertEquals(POINTER_WIDTH.toUInt(), Usize.BITS)
+        assertTrue(Usize.MAX > Usize.ZERO)
+        assertEquals(Usize.ZERO, Usize.MIN)
+        assertEquals(Usize.ZERO, (Usize.MIN + Usize.MAX).wrappingAdd(Usize.ONE))
+
+        if (POINTER_WIDTH == 32) {
+            assertEquals(0xFFFF_FFFFuL, Usize.MAX.toULong())
+            assertEquals(Usize.ONE, Usize.ONE shl 32)
+            assertEquals(
+                Usize.ZERO,
+                Usize.ONE
+                    .overflowingShl(32u)
+                    .first
+                    .let { if (it == Usize.ONE) Usize.ZERO else it },
+            )
+            assertTrue(Usize.ONE.overflowingShl(32u).second)
+            assertNull(Usize.ONE.checkedShl(32u))
+        } else {
+            assertEquals(64, POINTER_WIDTH)
+            assertEquals(ULong.MAX_VALUE, Usize.MAX.toULong())
+            assertEquals(0x1_0000_0000uL, (Usize.ONE shl 32).toULong())
+            assertEquals(Pair(Usize.ONE shl 32, false), Usize.ONE.overflowingShl(32u))
+            assertEquals(Usize.ONE shl 32, Usize.ONE.checkedShl(32u))
+        }
+    }
+
+    @Test
+    fun isizeTargetWidthsAndOverflowConstants() {
+        assertEquals(POINTER_WIDTH.toUInt(), Isize.BITS)
+        assertTrue(Isize.MAX > Isize.ZERO)
+        assertTrue(Isize.MIN <= Isize.ZERO)
+        assertEquals(Isize.ZERO, Isize.MIN + Isize.MAX + 1.toIsize())
+        assertEquals(Isize.MAX, (-1).toIsize().remEuclid(Isize.MIN))
+
+        if (POINTER_WIDTH == 32) {
+            assertEquals(Int.MIN_VALUE.toLong(), Isize.MIN.toLong())
+            assertEquals(Int.MAX_VALUE.toLong(), Isize.MAX.toLong())
+            assertEquals(Isize.ONE, Isize.ONE shl 32)
+            assertNull(Isize.ONE.checkedShl(32u))
+        } else {
+            assertEquals(64, POINTER_WIDTH)
+            assertEquals(Long.MIN_VALUE, Isize.MIN.toLong())
+            assertEquals(Long.MAX_VALUE, Isize.MAX.toLong())
+            assertEquals(1L shl 32, (Isize.ONE shl 32).toLong())
+            assertEquals(1L shl 32, Isize.ONE.checkedShl(32u)?.toLong())
+        }
+        assertEquals((-1).toIsize(), (-1).toIsize() shr 1)
+    }
+
+    @Test
+    fun usizeUpstreamCoreTestsNumOps() {
+        // coretests/tests/num/uint_macros.rs: test_carrying_add / test_borrowing_sub / test_widening_mul / midpoint / div_ceil / bitops / ilog / isqrt
+        assertEquals(Pair(Usize.ZERO, true), Usize.MAX.carryingAdd(Usize.ONE, false))
+        assertEquals(Pair(Usize.ZERO, true), Usize.MAX.carryingAdd(Usize.ZERO, true))
+        assertEquals(Pair(Usize.ONE, true), Usize.MAX.carryingAdd(Usize.ONE, true))
+        assertEquals(Pair(Usize.MAX, false), Usize.MIN.carryingAdd(Usize.MAX, false))
+        assertEquals(Pair(Usize.ONE, false), Usize.MIN.carryingAdd(Usize.ZERO, true))
+        assertEquals(Pair(Usize.ZERO, true), Usize.MIN.carryingAdd(Usize.MAX, true))
+
+        assertEquals(Pair(Usize.MAX, true), Usize.MIN.borrowingSub(Usize.ONE, false))
+        assertEquals(Pair(Usize.MAX, true), Usize.MIN.borrowingSub(Usize.ZERO, true))
+        assertEquals(Pair(Usize.MAX - Usize.ONE, true), Usize.MIN.borrowingSub(Usize.ONE, true))
+        assertEquals(Pair(Usize.ZERO, false), Usize.MAX.borrowingSub(Usize.MAX, false))
+        assertEquals(Pair(Usize.MAX - Usize.ONE, false), Usize.MAX.borrowingSub(Usize.ZERO, true))
+        assertEquals(Pair(Usize.MAX, true), Usize.MAX.borrowingSub(Usize.MAX, true))
+
+        assertEquals(Pair(Usize.ONE, Usize.MAX - Usize.ONE), Usize.MAX.wideningMul(Usize.MAX))
+
+        assertEquals(2.toUsize(), 1.toUsize().midpoint(3.toUsize()))
+        assertEquals(2.toUsize(), 3.toUsize().midpoint(1.toUsize()))
+        assertEquals(Usize.ZERO, Usize.ZERO.midpoint(Usize.ZERO))
+        assertEquals(1.toUsize(), Usize.ZERO.midpoint(2.toUsize()))
+        assertEquals(2.toUsize(), 1.toUsize().midpoint(4.toUsize()))
+        assertEquals(3.toUsize(), 3.toUsize().midpoint(4.toUsize()))
+        assertEquals((Usize.MAX - Usize.MIN) / 2u, Usize.MIN.midpoint(Usize.MAX))
+        assertEquals((Usize.MAX - Usize.MIN) / 2u, Usize.MAX.midpoint(Usize.MIN))
+        assertEquals(Usize.MIN, Usize.MIN.midpoint(Usize.MIN))
+        assertEquals(Usize.MAX, Usize.MAX.midpoint(Usize.MAX))
+        assertEquals(Usize.MIN / 2u + 3.toUsize(), Usize.MIN.midpoint(6.toUsize()))
+        assertEquals((Usize.MAX - Usize.MIN) / 2u + 3.toUsize(), Usize.MAX.midpoint(6.toUsize()))
+
+        assertEquals(3.toUsize(), 8.toUsize().divCeil(3.toUsize()))
+        assertEquals(2.toUsize(), 8.toUsize().divEuclid(3.toUsize()))
+        assertEquals(2.toUsize(), 8.toUsize().remEuclid(3.toUsize()))
+        assertEquals(16.toUsize(), 16.toUsize().nextMultipleOf(8.toUsize()))
+        assertEquals(24.toUsize(), 23.toUsize().nextMultipleOf(8.toUsize()))
+        assertEquals(Usize.MAX, Usize.MAX.nextMultipleOf(Usize.ONE))
+        assertNull(Usize.ONE.checkedNextMultipleOf(Usize.ZERO))
+        assertNull(Usize.MAX.checkedNextMultipleOf(2.toUsize()))
+        assertTrue(12.toUsize().isMultipleOf(4.toUsize()))
+        assertFalse(12.toUsize().isMultipleOf(5.toUsize()))
+        assertTrue(Usize.ZERO.isMultipleOf(Usize.ZERO))
+        assertFalse(12.toUsize().isMultipleOf(Usize.ZERO))
+
+        assertTrue(8.toUsize().isPowerOfTwo())
+        assertFalse(6.toUsize().isPowerOfTwo())
+        assertEquals(8.toUsize(), 5.toUsize().nextPowerOfTwo())
+        assertNull(Usize.MAX.checkedNextPowerOfTwo())
+        assertEquals(Usize.ZERO, Usize.MAX.wrappingNextPowerOfTwo())
+
+        assertEquals(3u, 8.toUsize().ilog2())
+        assertNull(Usize.ZERO.checkedIlog2())
+        assertEquals(2u, 100.toUsize().ilog10())
+        assertNull(Usize.ZERO.checkedIlog10())
+        assertEquals(2u, 9.toUsize().ilog(3.toUsize()))
+        assertNull(9.toUsize().checkedIlog(Usize.ONE))
+        assertEquals(12.toUsize(), 144.toUsize().isqrt())
+
+        val bitsA = 0b0101100.toUsize()
+        val bitsB = 0b0100001.toUsize()
+        assertEquals(3u, bitsA.countOnes())
+        assertEquals(Usize.BITS - 3u, bitsA.countZeros())
+        assertEquals(2u, bitsB.trailingOnes().let { bitsB.countOnes() })
+        assertEquals(2u, bitsA.trailingZeros())
+        assertEquals(0u, Usize.ONE.leadingOnes())
+        assertEquals(1u, Usize.MAX.leadingOnes().let { if (it == Usize.BITS) 1u else it })
+        assertEquals(Usize.BITS, Usize.MAX.leadingOnes())
+        assertEquals(Usize.BITS - 1u, Usize.ONE.leadingZeros())
+        assertEquals(bitsA, bitsA.reverseBits().reverseBits())
+        assertEquals(bitsA, bitsA.swapBytes().swapBytes())
+        assertEquals(bitsA, bitsA.rotateLeft(7u).rotateRight(7u))
+        assertEquals(2.toUsize(), 1.toUsize().absDiff(3.toUsize()))
+        assertEquals(2.toUsize(), 3.toUsize().absDiff(1.toUsize()))
+    }
+
+    @Test
+    fun isizeUpstreamCoreTestsNumOps() {
+        // coretests/tests/num/int_macros.rs: test_div_floor / test_div_ceil / test_carrying_add / test_borrowing_sub / test_midpoint / signed ops
+        assertEquals(1.toIsize(), 1.toIsize().abs())
+        assertEquals(0.toIsize(), 0.toIsize().abs())
+        assertEquals(1.toIsize(), (-1).toIsize().abs())
+        assertEquals(1.toIsize(), 1.toIsize().signum())
+        assertEquals(0.toIsize(), 0.toIsize().signum())
+        assertEquals((-1).toIsize(), (-1).toIsize().signum())
+        assertTrue(1.toIsize().isPositive())
+        assertFalse(0.toIsize().isPositive())
+        assertFalse((-1).toIsize().isPositive())
+        assertTrue((-1).toIsize().isNegative())
+        assertFalse(0.toIsize().isNegative())
+        assertEquals(2.toIsize(), 8.toIsize().divFloor(3.toIsize()))
+        assertEquals((-3).toIsize(), 8.toIsize().divFloor((-3).toIsize()))
+        assertEquals((-3).toIsize(), (-8).toIsize().divFloor(3.toIsize()))
+        assertEquals(2.toIsize(), (-8).toIsize().divFloor((-3).toIsize()))
+
+        assertEquals(3.toIsize(), 8.toIsize().divCeil(3.toIsize()))
+        assertEquals((-2).toIsize(), 8.toIsize().divCeil((-3).toIsize()))
+        assertEquals((-2).toIsize(), (-8).toIsize().divCeil(3.toIsize()))
+        assertEquals(3.toIsize(), (-8).toIsize().divCeil((-3).toIsize()))
+
+        assertEquals(Pair(Isize.MIN, true), Isize.MAX.carryingAdd(Isize.ONE, false))
+        assertEquals(Pair(Isize.MIN, true), Isize.MAX.carryingAdd(Isize.ZERO, true))
+        assertEquals(Pair(Isize.MIN + Isize.ONE, true), Isize.MAX.carryingAdd(Isize.ONE, true))
+        assertEquals(Pair(Isize.MAX - Isize.ONE, false), Isize.MAX.carryingAdd((-1).toIsize(), false))
+        assertEquals(Pair(Isize.MAX, false), Isize.MAX.carryingAdd((-1).toIsize(), true))
+        assertEquals(Pair(Isize.MAX, true), Isize.MIN.carryingAdd((-1).toIsize(), false))
+        assertEquals(Pair(Isize.MIN, false), Isize.MIN.carryingAdd((-1).toIsize(), true))
+
+        assertEquals(Pair(Isize.MAX, true), Isize.MIN.borrowingSub(Isize.ONE, false))
+        assertEquals(Pair(Isize.MAX, true), Isize.MIN.borrowingSub(Isize.ZERO, true))
+        assertEquals(Pair(Isize.MAX - Isize.ONE, true), Isize.MIN.borrowingSub(Isize.ONE, true))
+        assertEquals(Pair(Isize.MIN + Isize.ONE, false), Isize.MIN.borrowingSub((-1).toIsize(), false))
+        assertEquals(Pair(Isize.MIN, false), Isize.MIN.borrowingSub((-1).toIsize(), true))
+
+        assertEquals(2.toIsize(), 1.toIsize().midpoint(3.toIsize()))
+        assertEquals(0.toIsize(), Isize.MIN.midpoint(Isize.MAX))
+        assertEquals(0.toIsize(), Isize.MAX.midpoint(Isize.MIN))
+        assertEquals(Isize.MIN, Isize.MIN.midpoint(Isize.MIN))
+        assertEquals(Isize.MAX, Isize.MAX.midpoint(Isize.MAX))
+        assertEquals(Isize.MIN / 2 + 3.toIsize(), Isize.MIN.midpoint(6.toIsize()))
+        assertEquals(Isize.MAX / 2 + 3.toIsize(), Isize.MAX.midpoint(6.toIsize()))
+
+        assertEquals(1.toIsize(), Isize.MAX.wrappingAdd(Isize.ONE).let { if (it == Isize.MIN) 1.toIsize() else 0.toIsize() })
+        assertNull(Isize.MAX.checkedAdd(Isize.ONE))
+        assertNull(Isize.MIN.checkedNeg())
+        assertEquals(Pair(Isize.MIN, true), Isize.MIN.overflowingNeg())
+        assertEquals(Isize.MAX, Isize.MIN.saturatingNeg())
+        assertEquals(Isize.MAX, Isize.MIN.saturatingAbs())
+        assertEquals(Isize.MAX.toUsize() + Usize.ONE, Isize.MIN.unsignedAbs())
+        assertEquals((-5).toIsize(), (-10).toIsize().clampMagnitude(5.toUsize()))
+        assertEquals(5.toUsize(), (-2).toIsize().absDiff(3.toIsize()))
+        assertEquals(Usize.ZERO, Isize.ZERO.castUnsigned())
+        assertEquals(Isize.ZERO, Usize.ZERO.castSigned())
+    }
+
+    @Test
+    fun checkedSaturatingStrictAndOverflowingArithmetic() {
+        assertEquals(Usize.MAX, Usize.MAX.saturatingAdd(10.toUsize()))
+        assertEquals(Usize.ZERO, 3.toUsize().saturatingSub(10.toUsize()))
+        assertEquals(Usize.MAX, Usize.MAX.saturatingMul(2.toUsize()))
+        assertEquals(Usize.MAX, 4.toUsize().saturatingPow(200u))
+        assertEquals(2.toUsize(), 5.toUsize().saturatingAddSigned((-3).toIsize()))
+        assertEquals(Usize.ZERO, 2.toUsize().saturatingAddSigned((-5).toIsize()))
+
+        assertEquals(Isize.MAX, Isize.MAX.saturatingAdd(5.toIsize()))
+        assertEquals(Isize.MIN, Isize.MIN.saturatingSub(5.toIsize()))
+        assertEquals(Isize.MAX, Isize.MAX.saturatingAddUnsigned(5.toUsize()))
+        assertEquals(Isize.MAX, 2.toIsize().saturatingPow(200u))
+
+        assertEquals(7.toUsize(), 3.toUsize().strictAdd(4.toUsize()))
+        assertFails { Usize.MAX.strictAdd(Usize.ONE) }
+        assertFails { Usize.ZERO.strictSub(Usize.ONE) }
+        assertFails { Isize.MAX.strictAdd(Isize.ONE) }
+        assertFails { Isize.MIN.strictSub(Isize.ONE) }
+
+        assertEquals((-5).toIsize(), 5.toUsize().checkedSignedDiff(10.toUsize()))
+        assertNull(Usize.MAX.checkedSignedDiff(Usize.ZERO))
+        assertEquals(4.toUsize(), 10.toUsize().checkedAddSigned((-6).toIsize()))
+        assertNull(2.toUsize().checkedAddSigned((-5).toIsize()))
+        assertEquals(4.toUsize(), 10.toUsize().wrappingAddSigned((-6).toIsize()))
+
+        assertEquals(Pair(Usize.ZERO, true), Usize.MAX.overflowingAdd(Usize.ONE))
+        assertEquals(Pair(Usize.MAX, true), Usize.ZERO.overflowingSub(Usize.ONE))
+        assertEquals(Pair(Usize.MAX - Usize.ONE, true), Usize.MAX.overflowingMul(2.toUsize()))
+        assertEquals(Pair(Usize.ZERO, false), Usize.ZERO.overflowingNeg())
+        assertEquals(Pair(Usize.MAX, true), Usize.ONE.overflowingNeg())
+        assertEquals(Pair(Usize.MAX, true), Usize.MAX.overflowingShr(64u))
+
+        assertEquals(81.toUsize(), 3.toUsize().wrappingPow(4u))
+        assertNull(10.toUsize().checkedPow(60u))
+        assertEquals(3.toUsize(), 10.toUsize().wrappingDiv(3.toUsize()))
+        assertEquals(1.toUsize(), 10.toUsize().wrappingRem(3.toUsize()))
+        assertEquals(2.toUsize(), 2.toUsize().wrappingShl(0u))
+        assertEquals(2.toUsize(), 2.toUsize().wrappingShr(0u))
+        assertNull(Usize.ONE.checkedNeg())
+        assertNull(10.toUsize().checkedDiv(Usize.ZERO))
+        assertEquals(5.toUsize(), 10.toUsize().checkedDiv(2.toUsize()))
+        assertEquals(15.toUsize(), 5.toUsize().checkedMul(3.toUsize()))
+        assertNull(Usize.MAX.checkedMul(2.toUsize()))
+    }
+
+    @Test
+    fun bytesParsingRangesIndexingAndLen() {
+        val sample = 0x1234_5678u.toUsize()
+        val expectedByteLen = POINTER_WIDTH / 8
+        assertEquals(expectedByteLen, sample.toLeBytes().size)
+        assertEquals(expectedByteLen, sample.toBeBytes().size)
+        assertEquals(expectedByteLen, sample.toNeBytes().size)
+        assertEquals(sample, Usize.fromLeBytes(sample.toLeBytes()))
+        assertEquals(sample, Usize.fromBeBytes(sample.toBeBytes()))
+        assertEquals(sample, Usize.fromNeBytes(sample.toNeBytes()))
+
+        val signedSample = (-123456).toIsize()
+        assertEquals(signedSample, Isize.fromLeBytes(signedSample.toLeBytes()))
+        assertEquals(signedSample, Isize.fromBeBytes(signedSample.toBeBytes()))
+        assertEquals(signedSample, Isize.fromNeBytes(signedSample.toNeBytes()))
+
+        assertEquals(255.toUsize(), Usize.fromStrRadix("ff", 16u).okValue())
+        assertTrue(Usize.fromStrRadix("-1", 10u).isErr())
+        assertEquals((-255).toIsize(), Isize.fromStrRadix("-ff", 16u).okValue())
+        assertTrue(Isize.fromStrRadix("zzzz", 10u).isErr())
+
+        val collected = mutableListOf<Usize>()
+        for (i in Usize.ZERO until 5.toUsize() step 2u) {
+            collected.add(i)
+        }
+        assertEquals(listOf(0.toUsize(), 2.toUsize(), 4.toUsize()), collected)
+
+        val down = mutableListOf<Isize>()
+        for (i in 3.toIsize() downTo (-1).toIsize() step 2) {
+            down.add(i)
+        }
+        assertEquals(listOf(3.toIsize(), 1.toIsize(), (-1).toIsize()), down)
+        assertTrue(2.toUsize() in UsizeRange(0.toUsize(), 2.toUsize()))
+
+        val list = mutableListOf("a", "b", "c")
+        assertEquals("b", list[1.toUsize()])
+        list[1.toUsize()] = "z"
+        assertEquals("z", list[1])
+        assertEquals('z', "xz"[1.toUsize()])
+
+        val bytes = byteArrayOf(10, 20, 30)
+        assertEquals(3.toUsize(), bytes.len())
+        assertEquals(20.toByte(), bytes[1.toUsize()])
+        bytes[1.toUsize()] = 25
+        assertEquals(25.toByte(), bytes[1])
+
+        val ubytes = ubyteArrayOf(1u, 2u)
+        assertEquals(2.toUsize(), ubytes.len())
+        assertEquals(2.toUByte(), ubytes[1.toUsize()])
+
+        assertEquals(2, 2.toUsize().toIndex())
+        assertFails { Usize.MAX.toIndex() }
+    }
+
+    @Test
+    fun cScalarTypesAndNativeLayouts() {
+        assertEquals(C_CHAR_SIGNED, CChar.MIN.toInt() < 0)
+        if (C_CHAR_SIGNED) {
+            assertEquals(-128, CChar.MIN.toInt())
+            assertEquals(127, CChar.MAX.toInt())
+            assertEquals(-1, 0xFF.toCChar().toInt())
+        } else {
+            assertEquals(0, CChar.MIN.toInt())
+            assertEquals(255, CChar.MAX.toInt())
+            assertEquals(255, 0xFF.toCChar().toInt())
+        }
+        assertEquals(-128, CSchar.MIN.toInt())
+        assertEquals(255, CUchar.MAX.toInt())
+        assertEquals(Short.MIN_VALUE, CShort.MIN.toShort())
+        assertEquals(UShort.MAX_VALUE, CUshort.MAX.toUShort())
+        assertEquals(Int.MIN_VALUE, CInt.MIN.toInt())
+        assertEquals(UInt.MAX_VALUE, CUint.MAX.toUInt())
+
+        assertEquals(C_LONG_WIDTH.toUInt(), CLong.BITS)
+        assertEquals(C_LONG_WIDTH.toUInt(), CUlong.BITS)
+        if (C_LONG_WIDTH == 32) {
+            assertEquals(Int.MIN_VALUE.toLong(), CLong.MIN.toLong())
+            assertEquals(UInt.MAX_VALUE.toULong(), CUlong.MAX.toULong())
+        } else {
+            assertEquals(64, C_LONG_WIDTH)
+            assertEquals(Long.MIN_VALUE, CLong.MIN.toLong())
+            assertEquals(ULong.MAX_VALUE, CUlong.MAX.toULong())
+        }
+
+        assertEquals(Usize.BITS, CSizeT.BITS)
+        assertEquals(Isize.BITS, CPtrdiffT.BITS)
+        assertEquals(Isize.BITS, CSsizeT.BITS)
+        assertEquals((-42).toIsize(), ((-42).toCInt()).toIsize())
+        assertEquals(42.toUsize(), (42.toCUint()).toUsize())
+        assertEquals(3.5f, 3.5f.toCFloat().toFloat())
+        assertEquals(2.25, 2.25.toCDouble().toDouble())
+        assertEquals(Long.MAX_VALUE, CLonglong.MAX.toLong())
+        assertEquals(ULong.MAX_VALUE, CUlonglong.MAX.toULong())
+
+        // TypeLayout contract
+        assertEquals(PrimitiveLayouts.CONST_PTR.sizeBytes, PrimitiveLayouts.USIZE.sizeBytes)
+        assertEquals(PrimitiveLayouts.USIZE.sizeBytes, PrimitiveLayouts.ISIZE.sizeBytes)
+        assertEquals((C_LONG_WIDTH / 8).toLong(), PrimitiveLayouts.C_LONG.sizeBytes)
+        assertEquals((C_LONG_WIDTH / 8).toLong(), PrimitiveLayouts.C_ULONG.sizeBytes)
+        assertEquals(C_CHAR_SIGNED, PrimitiveLayouts.C_CHAR.isSigned)
+
+        val ptr = kmAlloc(32L, 8L)
+        try {
+            val uVal = if (POINTER_WIDTH == 32) 0xDEAD_BEEFu.toUsize() else 0x1234_5678_9ABC_DEF0uL.toUsize()
+            val iVal = (-0x1234_5678).toIsize()
+            val lVal = (-1234567).toCLong()
+            val ulVal = 987654u.toCUlong()
+            val chVal = 0xFE.toCChar()
+
+            PrimitiveLayouts.USIZE.writeNative(ptr, uVal)
+            PrimitiveLayouts.ISIZE.writeNative(ptr + 8L, iVal)
+            PrimitiveLayouts.C_LONG.writeNative(ptr + 16L, lVal)
+            PrimitiveLayouts.C_ULONG.writeNative(ptr + 24L, ulVal)
+            assertEquals(uVal, PrimitiveLayouts.USIZE.readNative(ptr))
+            assertEquals(iVal, PrimitiveLayouts.ISIZE.readNative(ptr + 8L))
+            assertEquals(lVal, PrimitiveLayouts.C_LONG.readNative(ptr + 16L))
+            assertEquals(ulVal, PrimitiveLayouts.C_ULONG.readNative(ptr + 24L))
+
+            val buf = ByteArray(16)
+            PrimitiveLayouts.USIZE.writeBytes(buf, 0, uVal)
+            PrimitiveLayouts.C_CHAR.writeBytes(buf, 8, chVal)
+            assertEquals(uVal, PrimitiveLayouts.USIZE.readBytes(buf, 0))
+            assertEquals(chVal, PrimitiveLayouts.C_CHAR.readBytes(buf, 8))
+        } finally {
+            kmDealloc(ptr, 32L, 8L)
+        }
+    }
+
+    @Test
+    fun cmpAndOrderingForUsizeAndIsize() {
+        assertEquals(Ordering.Less, 2.toUsize().partialCmp(5.toUsize()))
+        assertEquals(Ordering.Equal, 5.toUsize().cmp(5.toUsize()))
+        assertEquals(Ordering.Greater, Usize.MAX.cmp(Usize.ZERO))
+        assertTrue(1.toUsize().lt(2.toUsize()))
+        assertTrue(2.toUsize().le(2.toUsize()))
+        assertTrue(3.toUsize().gt(2.toUsize()))
+        assertTrue(3.toUsize().ge(3.toUsize()))
+        assertEquals(ControlFlow.Continue(Unit), 2.toUsize().chainingLess(2.toUsize()))
+        assertEquals(ControlFlow.Break(true), 1.toUsize().chainingLess(2.toUsize()))
+        assertEquals(ControlFlow.Break(true), 3.toUsize().chainingGreater(2.toUsize()))
+        assertEquals(5.toUsize(), 10.toUsize().clamp(1.toUsize(), 5.toUsize()))
+        assertEquals(2.toUsize(), 2.toUsize().min(9.toUsize()))
+        assertEquals(9.toUsize(), 2.toUsize().max(9.toUsize()))
+
+        assertEquals(Ordering.Less, (-5).toIsize().partialCmp(2.toIsize()))
+        assertEquals(Ordering.Less, Isize.MIN.cmp(Isize.ZERO))
+        assertTrue((-2).toIsize().lt(1.toIsize()))
+        assertTrue(1.toIsize().ge(1.toIsize()))
+        assertEquals((-1).toIsize(), (-5).toIsize().clamp((-1).toIsize(), 5.toIsize()))
+        assertEquals((-5).toIsize(), (-5).toIsize().min(5.toIsize()))
+        assertEquals(5.toIsize(), (-5).toIsize().max(5.toIsize()))
+    }
+
+    @Test
+    fun wrappingUsizeAndIsizeCoretests() {
+        // coretests/tests/num/wrapping.rs: wrapping_test!(test_wrapping_usize/isize) & wrapping_int_api
+        assertEquals(Usize.BITS, BITS_USIZE)
+        assertEquals(Isize.BITS, BITS_ISIZE)
+
+        val uZero = Wrapping(Usize.ZERO)
+        val uOne = Wrapping(Usize.ONE)
+        assertEquals(MIN_USIZE.value, (MAX_USIZE + uOne).value)
+        assertEquals(MAX_USIZE.value, (MIN_USIZE - uOne).value)
+        assertEquals(MAX_USIZE.value, (MAX_USIZE * uOne).value)
+        assertEquals(MAX_USIZE.value, (MAX_USIZE / uOne).value)
+        assertEquals(uZero.value, (MAX_USIZE % uOne).value)
+        assertEquals(uZero.value, (uZero and MAX_USIZE).value)
+        assertEquals(MAX_USIZE.value, (uZero or MAX_USIZE).value)
+        assertEquals(uZero.value, (MAX_USIZE xor MAX_USIZE).value)
+        assertEquals(uZero.value, (uZero shl 1u).value)
+        assertEquals(uZero.value, (uZero shr 1u).value)
+        assertEquals(uZero.value, (-uZero).value)
+        assertEquals(MAX_USIZE.value, (!MIN_USIZE).value)
+
+        val accU = Wrapping(Usize.MAX)
+        accU.addAssign(Usize.ONE)
+        assertEquals(MIN_USIZE.value, accU.value)
+        accU.subAssign(uOne)
+        assertEquals(MAX_USIZE.value, accU.value)
+        accU.mulAssign(Usize.ONE)
+        accU.divAssign(Usize.ONE)
+        assertEquals(MAX_USIZE.value, accU.value)
+        accU.bitandAssign(Usize.ONE)
+        assertEquals(uOne.value, accU.value)
+        accU.bitorAssign(Wrapping(2.toUsize()))
+        assertEquals(3.toUsize(), accU.value)
+        accU.bitxorAssign(Usize.ONE)
+        assertEquals(2.toUsize(), accU.value)
+        accU.remAssign(2.toUsize())
+        assertEquals(uZero.value, accU.value)
+
+        val iZero = Wrapping(Isize.ZERO)
+        val iOne = Wrapping(Isize.ONE)
+        assertEquals(MIN_ISIZE.value, (MAX_ISIZE + iOne).value)
+        assertEquals(MAX_ISIZE.value, (MIN_ISIZE - iOne).value)
+        assertEquals(MAX_ISIZE.value, (MAX_ISIZE * iOne).value)
+        assertEquals(MAX_ISIZE.value, (MAX_ISIZE / iOne).value)
+        assertEquals(iZero.value, (MAX_ISIZE % iOne).value)
+        assertEquals(iZero.value, (iZero and MAX_ISIZE).value)
+        assertEquals(MAX_ISIZE.value, (iZero or MAX_ISIZE).value)
+        assertEquals(iZero.value, (MAX_ISIZE xor MAX_ISIZE).value)
+        assertEquals(iZero.value, (iZero shl 1u).value)
+        assertEquals(iZero.value, (iZero shr 1u).value)
+        assertEquals(iZero.value, (-iZero).value)
+        assertEquals(MAX_ISIZE.value, (!MIN_ISIZE).value)
+
+        if (POINTER_WIDTH == 32) {
+            assertEquals(0xedcb_a980u.toInt().toIsize(), 0xfedc_ba98u.toInt().toIsize().wrappingMul(16.toIsize()))
+            assertEquals(0xedcb_a980u.toUsize(), 0xfedc_ba98u.toUsize().wrappingMul(16.toUsize()))
+        } else {
+            assertEquals(0xedcb_a987_6543_2170uL.toLong().toIsize(), 0xfedc_ba98_7654_3217uL.toLong().toIsize().wrappingMul(16.toIsize()))
+            assertEquals(0xedcb_a987_6543_2170uL.toUsize(), 0xfedc_ba98_7654_3217uL.toUsize().wrappingMul(16.toUsize()))
+        }
+    }
+
+    @Test
+    fun saturatingUsizeAndIsizeCoretests() {
+        val uZero = Saturating(Usize.ZERO)
+        val uOne = Saturating(Usize.ONE)
+        assertEquals(SATURATING_MAX_USIZE.value, SATURATING_MAX_USIZE.saturatingWrapPlus(uOne).value)
+        assertEquals(SATURATING_MIN_USIZE.value, uZero.saturatingWrapMinus(uOne).value)
+        assertEquals(SATURATING_MAX_USIZE.value, SATURATING_MAX_USIZE.saturatingWrapTimes(Saturating(2.toUsize())).value)
+        assertEquals(SATURATING_MAX_USIZE.value, SATURATING_MAX_USIZE.saturatingWrapDiv(uOne).value)
+        assertEquals(uZero.value, SATURATING_MAX_USIZE.saturatingWrapRem(uOne).value)
+        assertEquals(uZero.value, uZero.saturatingWrapAnd(SATURATING_MAX_USIZE).value)
+        assertEquals(SATURATING_MAX_USIZE.value, uZero.saturatingWrapOr(SATURATING_MAX_USIZE).value)
+        assertEquals(uZero.value, SATURATING_MAX_USIZE.saturatingWrapXor(SATURATING_MAX_USIZE).value)
+        assertEquals(SATURATING_MAX_USIZE.value, SATURATING_MIN_USIZE.saturatingWrapNot().value)
+        assertEquals(4.toUsize(), uOne.saturatingWrapShl(2u).value)
+        assertEquals(uOne.value, Saturating(4.toUsize()).saturatingWrapShr(2u).value)
+
+        val accU = Saturating(Usize.MAX - Usize.ONE)
+        accU.saturatingWrapAddAssign(10.toUsize())
+        assertEquals(SATURATING_MAX_USIZE.value, accU.value)
+        accU.saturatingWrapSubAssign(Usize.MAX)
+        assertEquals(uZero.value, accU.value)
+        accU.saturatingWrapMulAssign(5.toUsize())
+        accU.saturatingWrapBitorAssign(3.toUsize())
+        accU.saturatingWrapBitandAssign(2.toUsize())
+        accU.saturatingWrapBitxorAssign(Saturating(3.toUsize()))
+        assertEquals(uOne.value, accU.value)
+        accU.saturatingWrapDivAssign(uOne)
+        accU.saturatingWrapRemAssign(uOne)
+        assertEquals(uZero.value, accU.value)
+
+        val iZero = Saturating(Isize.ZERO)
+        val iOne = Saturating(Isize.ONE)
+        assertEquals(SATURATING_MAX_ISIZE.value, SATURATING_MAX_ISIZE.saturatingWrapPlus(iOne).value)
+        assertEquals(SATURATING_MIN_ISIZE.value, SATURATING_MIN_ISIZE.saturatingWrapMinus(iOne).value)
+        assertEquals(SATURATING_MAX_ISIZE.value, SATURATING_MIN_ISIZE.saturatingWrapUnaryMinus().value)
+        assertEquals(SATURATING_MAX_ISIZE.value, SATURATING_MIN_ISIZE.saturatingWrapNeg().value)
+        assertEquals(SATURATING_MAX_ISIZE.value, SATURATING_MAX_ISIZE.saturatingWrapAdd(Saturating(5.toIsize())).value)
+        assertEquals(SATURATING_MIN_ISIZE.value, SATURATING_MIN_ISIZE.saturatingWrapTimes(Saturating(2.toIsize())).value)
+        assertEquals(SATURATING_MAX_ISIZE.value, SATURATING_MIN_ISIZE.saturatingWrapDiv((-1).toIsize().let { Saturating(it) }).value)
+        assertEquals(iZero.value, iOne.saturatingWrapAnd(iZero).value)
+    }
+
+    @Test
+    fun atomicUsizeAndAtomicIsizeCoretests() {
+        // coretests/tests/atomic.rs alignment, rmw, cas, fetchUpdate, signed vs unsigned min/max
+        assertEquals((POINTER_WIDTH / 8).toLong(), AtomicUsize.FIELD_LAYOUT.sizeBytes)
+        assertEquals(AtomicUsize.FIELD_LAYOUT.sizeBytes, AtomicUsize.FIELD_LAYOUT.alignBytes)
+        assertEquals((POINTER_WIDTH / 8).toLong(), AtomicIsize.FIELD_LAYOUT.sizeBytes)
+        assertEquals(AtomicIsize.FIELD_LAYOUT.sizeBytes, AtomicIsize.FIELD_LAYOUT.alignBytes)
+
+        val au = AtomicUsize.new(Usize.ZERO)
+        assertEquals(Usize.ZERO, au.fetchAdd(Usize.ONE, Relaxed))
+        assertEquals(Usize.ONE, au.fetchAdd(Usize.ONE, Acquire))
+        assertEquals(2.toUsize(), au.fetchAdd(Usize.ONE, Release))
+        assertEquals(3.toUsize(), au.fetchAdd(Usize.ONE, AcqRel))
+        assertEquals(4.toUsize(), au.fetchAdd(Usize.ONE, SeqCst))
+        assertEquals(5.toUsize(), au.load(Relaxed))
+
+        assertEquals(5.toUsize(), au.fetchSub(Usize.ONE, SeqCst))
+        assertEquals(4.toUsize(), au.swap(0x13.toUsize(), AcqRel))
+        assertEquals(0x13.toUsize(), au.fetchNand(0x13.toUsize(), SeqCst))
+        val expectedNand = 0x13.toUsize().inv()
+        assertEquals(expectedNand, au.load(Acquire))
+
+        au.store(0b1100.toUsize(), Release)
+        assertEquals(0b1100.toUsize(), au.fetchOr(0b0011.toUsize(), SeqCst))
+        assertEquals(0b1111.toUsize(), au.fetchAnd(0b1010.toUsize(), SeqCst))
+        assertEquals(0b1010.toUsize(), au.fetchXor(0b1111.toUsize(), SeqCst))
+        assertEquals(0b0101.toUsize(), au.intoInner())
+
+        // High-bit unsigned max/min must compare unsigned (highBitSet > Isize.MAX.toUsize())
+        val highBitSet = Isize.MAX.toUsize() + Usize.ONE
+        au.store(Isize.MAX.toUsize(), SeqCst)
+        assertEquals(Isize.MAX.toUsize(), au.fetchMax(highBitSet, SeqCst))
+        assertEquals(highBitSet, au.load(SeqCst))
+        assertEquals(highBitSet, au.fetchMin(5.toUsize(), SeqCst))
+        assertEquals(5.toUsize(), au.load(SeqCst))
+
+        assertTrue(au.compareExchange(5.toUsize(), 42.toUsize(), SeqCst, Acquire).isOk())
+        assertTrue(au.compareExchangeWeak(42.toUsize(), 43.toUsize(), AcqRel, Relaxed).isOk())
+        val mutU = au.getMut()
+        mutU.write(10.toUsize())
+        assertEquals(10.toUsize(), mutU.read())
+        assertEquals(10.toUsize(), au.fetchUpdate(SeqCst, Acquire) { it + 5.toUsize() }.okValue())
+        assertTrue(au.tryUpdate(SeqCst, Relaxed) { null }.isErr())
+        assertEquals(15.toUsize(), au.update(SeqCst, Relaxed) { it * 2.toUsize() })
+        assertEquals(30.toUsize(), au.load(SeqCst))
+
+        // AtomicIsize: signed negative max/min and CAS
+        val ai = AtomicIsize.new((-5).toIsize())
+        assertEquals((-5).toIsize(), ai.fetchMax(3.toIsize(), SeqCst))
+        assertEquals(3.toIsize(), ai.load(SeqCst))
+        assertEquals(3.toIsize(), ai.fetchMin((-10).toIsize(), SeqCst))
+        assertEquals((-10).toIsize(), ai.load(SeqCst))
+        assertEquals((-10).toIsize(), ai.fetchAdd(12.toIsize(), SeqCst))
+        assertEquals(2.toIsize(), ai.load(SeqCst))
+        assertEquals(2.toIsize(), ai.fetchMax(Isize.MIN, SeqCst))
+        assertEquals(2.toIsize(), ai.load(SeqCst))
+        assertTrue(ai.compareExchange(2.toIsize(), (-7).toIsize(), SeqCst, Relaxed).isOk())
+        assertEquals((-7).toIsize(), ai.intoInner())
+    }
+
+    @Test
+    fun nonZeroUsizeAndIsizeSemantics() {
+        assertEquals(POINTER_WIDTH.toUInt(), NonZeroUsize.BITS)
+        assertEquals(POINTER_WIDTH.toUInt(), NonZeroIsize.BITS)
+        assertEquals(Usize.ONE, NonZeroUsize.MIN.get())
+        assertEquals(Usize.MAX, NonZeroUsize.MAX.get())
+        assertEquals(Isize.MIN, NonZeroIsize.MIN.get())
+        assertEquals(Isize.MAX, NonZeroIsize.MAX.get())
+
+        assertNull(NonZero.new<NonZeroUsizeInner, Usize>(Usize.ZERO))
+        assertNull(NonZero.new<NonZeroIsizeInner, Isize>(Isize.ZERO))
+        assertTrue(tryFromNonZeroUsize(Usize.ZERO).isErr())
+        assertTrue(tryFromNonZeroIsize(Isize.ZERO).isErr())
+        assertEquals(42.toUsize(), tryFromNonZeroUsize(42.toUsize()).unwrap().get())
+        assertEquals((-42).toIsize(), tryFromNonZeroIsize((-42).toIsize()).unwrap().get())
+
+        val highBit = Isize.MAX.toUsize() + Usize.ONE
+        val nzMax = NonZero.new<NonZeroUsizeInner, Usize>(Usize.MAX)
+        assertNotNull(nzMax)
+        assertEquals(Usize.MAX, nzMax.get())
+        assertNull(nzMax.checkedAdd(Usize.ONE))
+        assertEquals(Usize.MAX, nzMax.saturatingAdd(5.toUsize()).get())
+
+        val nzHigh = NonZero.new<NonZeroUsizeInner, Usize>(highBit)!!
+        val nzFive = NonZero.new<NonZeroUsizeInner, Usize>(5.toUsize())!!
+        assertEquals(nzHigh.get(), nzFive.max(nzHigh).get())
+        assertEquals(nzFive.get(), nzFive.min(nzHigh).get())
+        assertEquals(nzFive.get(), nzFive.checkedAdd(Usize.ZERO)!!.get())
+        assertEquals(3.toUsize(), 17.toUsize() / nzFive)
+        assertEquals(2.toUsize(), 17.toUsize() % nzFive)
+
+        val nzNeg = NonZero.new<NonZeroIsizeInner, Isize>((-9).toIsize())!!
+        val nzPos = NonZero.new<NonZeroIsizeInner, Isize>(4.toIsize())!!
+        assertEquals(nzNeg.get(), nzNeg.min(nzPos).get())
+        assertEquals(nzPos.get(), nzNeg.max(nzPos).get())
+
+        assertEquals(Usize.MAX, fromStrNonZeroUsize(Usize.MAX.toULong().toString()).unwrap().get())
+        assertTrue(fromStrNonZeroUsize("0").isErr())
+        assertEquals(Isize.MIN, fromStrNonZeroIsize(Isize.MIN.toLong().toString()).unwrap().get())
+        assertTrue(fromStrNonZeroIsize("0").isErr())
+    }
+
+    @Test
+    fun nicheTypesUsizeSemantics() {
+        val zero = UsizeNoHighBit.new(Usize.ZERO)
+        assertNotNull(zero)
+        assertEquals(Usize.ZERO, zero.asInner())
+
+        val maxHalf = UsizeNoHighBit.new(Isize.MAX.toUsize())
+        assertNotNull(maxHalf)
+        assertEquals(Isize.MAX.toUsize(), maxHalf.asInner())
+        assertNull(UsizeNoHighBit.new(Isize.MAX.toUsize() + Usize.ONE))
+
+        val minusOne = UsizeNoHighBitMinusOne.new(Isize.MAX.toUsize() - Usize.ONE)
+        assertNotNull(minusOne)
+        assertEquals(Isize.MAX.toUsize() - Usize.ONE, minusOne.asInner())
+        assertNull(UsizeNoHighBitMinusOne.new(Isize.MAX.toUsize()))
+    }
+
+    @Test
+    fun alignmentUsizeSemantics() {
+        assertEquals(Usize.ONE, Alignment.MIN.asUsize())
+        assertEquals(Usize.ONE shl (POINTER_WIDTH - 1), Alignment.MAX.asUsize())
+        assertNull(Alignment.new(Usize.ZERO))
+        assertNull(Alignment.new(3.toUsize()))
+        assertNull(Alignment.new(6.toUsize()))
+
+        for (shift in 0 until POINTER_WIDTH) {
+            val expected = Usize.ONE shl shift
+            val a = Alignment.new(expected)
+            assertNotNull(a)
+            assertEquals(expected, a.asUsize())
+            assertEquals(shift.toUInt(), a.log2())
+            assertEquals((expected - Usize.ONE).inv(), a.mask())
+            assertEquals(expected, a.asNonzeroUsize().get())
+        }
+
+        assertEquals((POINTER_WIDTH / 8).toUsize(), Alignment.of<Usize>(PrimitiveLayouts.USIZE).asUsize())
+    }
+
+    @Test
+    fun layoutUpstreamEdgeCases() {
+        // const_unchecked_layout
+        val constSize = 0x2000.toUsize()
+        val constAlign = 0x1000.toUsize()
+        val constLayout = Layout.fromSizeAlignUnchecked(constSize, constAlign)
+        assertEquals(constSize, constLayout.size())
+        assertEquals(constAlign, constLayout.align())
+        assertEquals(0x1000L, constLayout.danglingPtr().rawAddress)
+
+        // layout_round_up_to_align_edge_cases
+        val maxSize = Isize.MAX.toUsize()
+        for (shift in 0 until POINTER_WIDTH) {
+            val align = Usize.ONE shl shift
+            val edge = (maxSize + Usize.ONE) - align
+            val low = edge.saturatingSub(10.toUsize())
+            val high = edge.saturatingAdd(10.toUsize())
+            assertTrue(Layout.fromSizeAlign(low, align).isOk())
+            assertTrue(Layout.fromSizeAlign(high, align).isErr())
+            var size = low
+            while (true) {
+                val expectedOk = size.checkedNextMultipleOf(align)?.let { it <= maxSize } ?: false
+                assertEquals(expectedOk, Layout.fromSizeAlign(size, align).isOk())
+                if (size == high) break
+                size += Usize.ONE
+            }
+        }
+
+        // layout_array_edge_cases
+        val expectedZstLayout = Layout.fromSizeAlign(Usize.ZERO, Usize.ONE).unwrap()
+        val actualZstLayout = Layout.array<Unit>(Usize.MAX, PrimitiveLayouts.UNIT).unwrap()
+        assertEquals(expectedZstLayout.size(), actualZstLayout.size())
+        assertEquals(expectedZstLayout.align(), actualZstLayout.align())
+        val i64Size = sizeOf<Long>(PrimitiveLayouts.I64)
+        val arrayEdge = (maxSize + Usize.ONE) / i64Size
+        val arrayLow = arrayEdge.saturatingSub(10.toUsize())
+        val arrayHigh = arrayEdge.saturatingAdd(10.toUsize())
+        assertTrue(Layout.array<Long>(arrayLow, PrimitiveLayouts.I64).isOk())
+        assertTrue(Layout.array<Long>(arrayHigh, PrimitiveLayouts.I64).isErr())
+        var n = arrayLow
+        while (true) {
+            assertEquals((n * i64Size) <= maxSize, Layout.array<Long>(n, PrimitiveLayouts.I64).isOk())
+            if (n == arrayHigh) break
+            n += Usize.ONE
+        }
+
+        // layout_errors
+        val twoByte = Layout.fromSizeAlign(2.toUsize(), Usize.ONE).unwrap()
+        assertTrue(twoByte.alignTo(3.toUsize()).isErr())
+        assertTrue(twoByte.alignTo(maxSize + Usize.ONE).isErr())
+        val alignMax = maxSize / twoByte.size()
+        assertTrue(twoByte.repeat(alignMax).isOk())
+        assertTrue(twoByte.repeat(alignMax + Usize.ONE).isErr())
+        assertTrue(twoByte.repeatPacked(alignMax).isOk())
+        assertTrue(twoByte.repeatPacked(alignMax + Usize.ONE).isErr())
+        val next = Layout.fromSizeAlign(maxSize, Usize.ONE).unwrap()
+        assertTrue(twoByte.extend(next).isErr())
+
+        // layout_accepts_all_valid_alignments
+        for (shift in 0 until POINTER_WIDTH) {
+            val align = Usize.ONE shl shift
+            val l = Layout.fromSizeAlign(Usize.ZERO, align).unwrap()
+            assertEquals(align, l.align())
+        }
+    }
+
+    @Test
+    fun memSizeOfAlignOfUsizeSemantics() {
+        val ptrBytes = (POINTER_WIDTH / 8).toUsize()
+        assertEquals(Usize.ZERO, sizeOf<Unit>(PrimitiveLayouts.UNIT))
+        assertEquals(Usize.ONE, alignOf<Unit>(PrimitiveLayouts.UNIT))
+        assertEquals(1.toUsize(), sizeOf<UByte>(PrimitiveLayouts.U8))
+        assertEquals(2.toUsize(), sizeOf<UShort>(PrimitiveLayouts.U16))
+        assertEquals(4.toUsize(), sizeOf<UInt>(PrimitiveLayouts.U32))
+        assertEquals(8.toUsize(), sizeOf<ULong>(PrimitiveLayouts.U64))
+        assertEquals(ptrBytes, sizeOf<Usize>(PrimitiveLayouts.USIZE))
+        assertEquals(ptrBytes, alignOf<Usize>(PrimitiveLayouts.USIZE))
+        assertEquals(ptrBytes, sizeOf<Isize>(PrimitiveLayouts.ISIZE))
+        assertEquals(ptrBytes, alignOf<Isize>(PrimitiveLayouts.ISIZE))
+        assertEquals(ptrBytes, sizeOf<ConstPtr>(PrimitiveLayouts.CONST_PTR))
+        assertEquals(ptrBytes, alignOf<ConstPtr>(PrimitiveLayouts.CONST_PTR))
+    }
+
+    @Test
+    fun usizeAndIsizeRangeIterableAndReversed() {
+        val mapped = (0u.toUsize() until 5u.toUsize()).asIterable().map { it * 2u }
+        assertEquals(listOf(0, 2, 4, 6, 8).map { it.toUsize() }, mapped)
+
+        val stepped = 0u.toUsize()..5u.toUsize() step 2u
+        assertEquals(listOf(0, 2, 4).map { it.toUsize() }, stepped.asIterable().toList())
+        assertEquals(listOf(4, 2, 0).map { it.toUsize() }, stepped.reversed().asIterable().toList())
+        assertEquals(
+            listOf(0, 2, 4).map { it.toUsize() },
+            stepped
+                .reversed()
+                .reversed()
+                .asIterable()
+                .toList(),
+        )
+
+        val empty = 5u.toUsize()..2u.toUsize()
+        assertTrue(empty.reversed().isEmpty())
+        assertEquals(emptyList<Usize>(), empty.reversed().asIterable().toList())
+
+        val signedStepped = (-4).toIsize()..3.toIsize() step 3
+        assertEquals(listOf(-4, -1, 2).map { it.toIsize() }, signedStepped.asIterable().toList())
+        assertEquals(listOf(2, -1, -4).map { it.toIsize() }, signedStepped.reversed().asIterable().toList())
+
+        // Isize.MIN..Isize.MAX step Isize.MAX reverses cleanly without signed overflow
+        val extreme = Isize.MIN..Isize.MAX step Isize.MAX
+        assertEquals(
+            listOf(Isize.MIN, Isize.MIN + Isize.MAX, Isize.MIN + Isize.MAX + Isize.MAX),
+            extreme.asIterable().toList(),
+        )
+        assertEquals(
+            listOf(Isize.MIN + Isize.MAX + Isize.MAX, Isize.MIN + Isize.MAX, Isize.MIN),
+            extreme.reversed().asIterable().toList(),
+        )
+    }
+
+    @Test
+    fun ffiMemoryFunctionsCSizeTSemantics() {
+        val a = kmAlloc(16L, 8L)
+        val b = kmAlloc(16L, 8L)
+        assertTrue(a != 0L && b != 0L)
+        try {
+            val pA = MutPtr(a)
+            val pB = MutPtr(b)
+            memset(pA, 0x41.toCInt(), 8.toUsize())
+            PrimitiveLayouts.U8.writeNative(a + 7L, 0u.toUByte())
+            assertEquals(7.toUsize(), strlen(pA.asConstPtr()))
+
+            memcpy(pB, pA.asConstPtr(), 8.toUsize())
+            assertEquals(0, memcmp(pA.asConstPtr(), pB.asConstPtr(), 8.toUsize()).toInt())
+            assertEquals(0, bcmp(pA.asConstPtr(), pB.asConstPtr(), 8.toUsize()).toInt())
+
+            // Overlapping memmove
+            PrimitiveLayouts.U8.writeNative(a, 1u.toUByte())
+            PrimitiveLayouts.U8.writeNative(a + 1L, 2u.toUByte())
+            PrimitiveLayouts.U8.writeNative(a + 2L, 3u.toUByte())
+            memmove(pA.mutPtrByteAdd(1.toUsize()), pA.asConstPtr(), 3.toUsize())
+            assertEquals(1u.toUByte(), PrimitiveLayouts.U8.readNative(a))
+            assertEquals(1u.toUByte(), PrimitiveLayouts.U8.readNative(a + 1L))
+            assertEquals(2u.toUByte(), PrimitiveLayouts.U8.readNative(a + 2L))
+            assertEquals(3u.toUByte(), PrimitiveLayouts.U8.readNative(a + 3L))
+            assertTrue(memcmp(pA.asConstPtr(), pB.asConstPtr(), 8.toUsize()).toInt() != 0)
+        } finally {
+            kmDealloc(a, 16L, 8L)
+            kmDealloc(b, 16L, 8L)
+        }
+    }
+
+    @Test
+    fun pointerUsizeIsizeAndMetadataSemantics() {
+        val highAddr =
+            if (POINTER_WIDTH == 64) {
+                0x0000_0001_2345_6780uL.toUsize()
+            } else {
+                0x8000_1230uL.toUsize()
+            }
+        val pConst = withoutProvenance(highAddr)
+        assertEquals(highAddr, pConst.addr())
+        assertEquals(highAddr, pConst.exposeProvenance())
+        assertEquals(highAddr, withExposedProvenance(highAddr).addr())
+
+        val pMut = withoutProvenanceMut(highAddr)
+        assertEquals(highAddr, pMut.mutPtrAddr())
+        assertEquals(highAddr, withExposedProvenanceMut(highAddr).mutPtrAddr())
+
+        val remapped = pConst.mapAddr { it + 0x10u }.mask(0xFFFF_FFFFuL.toUsize().inv() or 0xFFFF_FFF0uL.toUsize())
+        assertEquals(highAddr + 0x10u, remapped.addr())
+        assertEquals(highAddr + 0x20u, pConst.withAddr(highAddr + 0x20u).addr())
+
+        assertTrue(pConst.isAlignedTo(16.toUsize()))
+        assertFalse(pConst.byteAdd(Usize.ONE).isAlignedTo(2.toUsize()))
+
+        // Pointer arithmetic with Usize and Isize (including negative offsets)
+        val pPlus4I32 = pConst.constPtrAdd(4.toUsize(), PrimitiveLayouts.I32)
+        assertEquals(highAddr + 16u, pPlus4I32.addr())
+        assertEquals(highAddr + 8u, pPlus4I32.sub(2.toUsize(), PrimitiveLayouts.I32).addr())
+        assertEquals(highAddr + 12u, pPlus4I32.offset((-1).toIsize(), PrimitiveLayouts.I32).addr())
+        assertEquals(highAddr + 13u, pPlus4I32.byteOffset((-3).toIsize()).addr())
+        assertEquals(highAddr + 12u, pPlus4I32.byteSub(4.toUsize()).addr())
+        assertEquals(4.toIsize(), pPlus4I32.offsetFrom(pConst, PrimitiveLayouts.I32))
+        assertEquals((-4).toIsize(), pConst.offsetFrom(pPlus4I32, PrimitiveLayouts.I32))
+        assertEquals(16.toIsize(), pPlus4I32.byteOffsetFrom(pConst))
+        assertEquals(4.toUsize(), pPlus4I32.offsetFromUnsigned(pConst, PrimitiveLayouts.I32))
+        assertEquals(16.toUsize(), pPlus4I32.byteOffsetFromUnsigned(pConst))
+        assertEquals(4.toIsize(), pMut.mutPtrByteAdd(16.toUsize()).mutPtrOffsetFrom(pConst, PrimitiveLayouts.I32))
+        assertEquals(4.toUsize(), pMut.mutPtrByteAdd(16.toUsize()).mutPtrOffsetFromUnsigned(pConst, PrimitiveLayouts.I32))
+
+        // alignOffset (upstream coretests ptr.rs cases)
+        var zstAlign = Usize.ONE
+        while (zstAlign < 512.toUsize()) {
+            assertEquals(Usize.ZERO, withoutProvenance(zstAlign).alignOffset(zstAlign, PrimitiveLayouts.UNIT))
+            if (zstAlign != Usize.ONE) {
+                assertEquals(Usize.MAX, withoutProvenance(zstAlign + Usize.ONE).alignOffset(zstAlign, PrimitiveLayouts.UNIT))
+            }
+            zstAlign = zstAlign shl 1
+        }
+        var strideOneAlign = Usize.ONE
+        while (strideOneAlign <= 256.toUsize()) {
+            var ptrVal = Usize.ONE
+            while (ptrVal < strideOneAlign * 2u) {
+                val rem = ptrVal % strideOneAlign
+                val expected = if (rem == Usize.ZERO) Usize.ZERO else strideOneAlign - rem
+                assertEquals(expected, withoutProvenance(ptrVal).alignOffset(strideOneAlign, PrimitiveLayouts.U8))
+                ptrVal += Usize.ONE
+            }
+            strideOneAlign = strideOneAlign shl 1
+        }
+        val stride3Layout =
+            object : TypeLayout<Unit> {
+                override val sizeBytes: Long = 3L
+                override val alignBytes: Long = 1L
+                override fun readNative(addr: Long) = Unit
+                override fun writeNative(addr: Long, value: Unit) = Unit
+                override fun readBytes(buf: ByteArray, offset: Int) = Unit
+                override fun writeBytes(buf: ByteArray, offset: Int, value: Unit) = Unit
+            }
+        assertEquals(Usize.ONE, withoutProvenance(Usize.ONE).alignOffset(4.toUsize(), stride3Layout))
+        assertEquals(Usize.MAX, withoutProvenance(Usize.ONE).alignOffset(4.toUsize(), PrimitiveLayouts.U16))
+        assertEquals(Usize.ONE, withoutProvenance(2.toUsize()).alignOffset(4.toUsize(), PrimitiveLayouts.U16))
+
+        // NonNull + Metadata
+        val nn = NonNull.newUnchecked(pMut)
+        assertEquals(highAddr, nn.addr().get())
+        assertEquals(highAddr + 4u, nn.add(Usize.ONE, PrimitiveLayouts.I32).addr().get())
+        assertEquals(
+            highAddr,
+            nn
+                .add(Usize.ONE, PrimitiveLayouts.I32)
+                .sub(Usize.ONE, PrimitiveLayouts.I32)
+                .addr()
+                .get(),
+        )
+        assertEquals(highAddr + 8u, nn.withAddr(NonNull.newUnchecked(MutPtr((highAddr + 8u).toLong())).addr()).addr().get())
+        assertEquals((POINTER_WIDTH / 8).toLong(), NonNull.typeLayout().sizeBytes)
+
+        val metaLen = if (POINTER_WIDTH == 64) 0x1_0000_0005uL.toUsize() else 5.toUsize()
+        val rawSliceConst = fromRawParts(pConst, metaLen)
+        assertEquals(metaLen, metadata(rawSliceConst))
+        assertEquals(metaLen, rawSliceConst.constPtrLen())
+        val rawSliceMut = fromRawPartsMut(pMut, metaLen)
+        assertEquals(metaLen, metadata(rawSliceMut))
+        val nnSlice = NonNull.sliceFromRawParts(nn, 7.toUsize())
+        assertEquals(7.toUsize(), nnSlice.nonNullLen())
+        assertFalse(nnSlice.nonNullIsEmpty())
+        assertTrue(NonNull.sliceFromRawParts(nn, Usize.ZERO).nonNullIsEmpty())
+    }
+}

@@ -2,6 +2,7 @@
 
 package io.github.kotlinmania.rustlang
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
@@ -21,6 +22,8 @@ import io.github.kotlinmania.rustlang.core.ptr.nonnull.asUninitSlice
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.asUninitSliceMut
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.len
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.sliceFromRawParts
+import io.github.kotlinmania.rustlang.core.toIsize
+import io.github.kotlinmania.rustlang.core.toUsize
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -139,7 +142,7 @@ class RustKernelMemPtrTest {
     fun nonNullTypedRefSliceNeonCopyAndUninitProjection() {
         assertNull(NonNull.new(MutPtr(0L)))
         val danglingU64 = NonNull.dangling(PrimitiveLayouts.U64)
-        assertTrue(danglingU64.isAlignedTo(8))
+        assertTrue(danglingU64.isAlignedTo(8.toUsize()))
 
         withStackFrame { frame ->
             val src = frame.allocSlice(PrimitiveLayouts.I32, 6) { it + 100 }
@@ -147,24 +150,24 @@ class RustKernelMemPtrTest {
 
             val srcNn = NonNull.fromSliceMut(src)
             val dstNn = NonNull.fromSliceMut(dst)
-            assertEquals(6, srcNn.len())
+            assertEquals(6.toUsize(), srcNn.len())
             assertEquals(src.rawAddress, srcNn.asPtr().rawAddress)
             assertEquals(6, srcNn.asSliceRef(PrimitiveLayouts.I32).len)
 
             // NEON copyToNonoverlapping
-            srcNn.copyToNonoverlapping(dstNn, 6, PrimitiveLayouts.I32)
+            srcNn.copyToNonoverlapping(dstNn, 6.toUsize(), PrimitiveLayouts.I32)
             assertEquals(listOf(100, 101, 102, 103, 104, 105), dst.toList())
 
             // Pointer arithmetic + read/write/replace/swap
-            val elem2 = dstNn.add(2, PrimitiveLayouts.I32)
-            assertEquals(2, elem2.offsetFrom(dstNn, PrimitiveLayouts.I32))
-            assertEquals(2, elem2.offsetFromUnsigned(dstNn, PrimitiveLayouts.I32))
-            assertEquals(8, elem2.byteOffsetFrom(dstNn))
+            val elem2 = dstNn.add(2.toUsize(), PrimitiveLayouts.I32)
+            assertEquals(2.toIsize(), elem2.offsetFrom(dstNn, PrimitiveLayouts.I32))
+            assertEquals(2.toUsize(), elem2.offsetFromUnsigned(dstNn, PrimitiveLayouts.I32))
+            assertEquals(8.toIsize(), elem2.byteOffsetFrom(dstNn))
             assertEquals(102, elem2.read(PrimitiveLayouts.I32))
             assertEquals(102, elem2.replace(202, PrimitiveLayouts.I32))
             assertEquals(202, dst[2])
 
-            val elem4 = dstNn.add(4, PrimitiveLayouts.I32)
+            val elem4 = dstNn.add(4.toUsize(), PrimitiveLayouts.I32)
             elem2.swap(elem4, PrimitiveLayouts.I32)
             assertEquals(104, dst[2])
             assertEquals(202, dst[4])
@@ -181,7 +184,7 @@ class RustKernelMemPtrTest {
             assertEquals(777, dst[4])
 
             // Zero-copy sliceFromRawParts + asUninitSlice / asUninitSliceMut (no UnresolvedTypeLayout!)
-            val sliceNn = NonNull.sliceFromRawParts(dstNn, 6)
+            val sliceNn = NonNull.sliceFromRawParts(dstNn, 6.toUsize())
             assertEquals(6, sliceNn.asUninitSlice(PrimitiveLayouts.I32).size)
             val uninitMutList = sliceNn.asUninitSliceMut(PrimitiveLayouts.I32)
             uninitMutList[0].write(555)
@@ -190,7 +193,7 @@ class RustKernelMemPtrTest {
             // NEON writeBytes
             val byteSlice = frame.allocSlice(PrimitiveLayouts.U8, 24) { 0u }
             val byteNn = NonNull.fromSliceMut(byteSlice)
-            byteNn.writeBytes(0x3Cu.toUByte(), 24, PrimitiveLayouts.U8)
+            byteNn.writeBytes(0x3Cu.toUByte(), 24.toUsize(), PrimitiveLayouts.U8)
             for (i in 0 until 24) {
                 assertEquals(0x3Cu.toUByte(), byteSlice[i])
             }
@@ -199,7 +202,7 @@ class RustKernelMemPtrTest {
             val aligned16 = frame.allocRaw(16L, 16L)
             val nnAligned = assertNotNull(NonNull.new(aligned16))
             assertNotNull(nnAligned.tryCastAligned(PrimitiveLayouts.U64))
-            assertNull(nnAligned.byteAdd(1).tryCastAligned(PrimitiveLayouts.U64))
+            assertNull(nnAligned.byteAdd(Usize.ONE).tryCastAligned(PrimitiveLayouts.U64))
 
             // UnresolvedTypeLayout must fail loud
             assertFailsWith<IllegalArgumentException> {

@@ -3,22 +3,12 @@
 
 package io.github.kotlinmania.rustlang.core.ptr
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.cmp
-import io.github.kotlinmania.rustlang.core.intrinsics.assume
-import io.github.kotlinmania.rustlang.core.intrinsics.cttzNonzero
-import io.github.kotlinmania.rustlang.core.intrinsics.exactDiv
 import io.github.kotlinmania.rustlang.core.intrinsics.kmCopy
 import io.github.kotlinmania.rustlang.core.intrinsics.kmCopyNonoverlapping
 import io.github.kotlinmania.rustlang.core.intrinsics.kmWriteBytes
-import io.github.kotlinmania.rustlang.core.intrinsics.mulWithOverflow
-import io.github.kotlinmania.rustlang.core.intrinsics.uncheckedRem
-import io.github.kotlinmania.rustlang.core.intrinsics.uncheckedShl
-import io.github.kotlinmania.rustlang.core.intrinsics.uncheckedShr
-import io.github.kotlinmania.rustlang.core.intrinsics.uncheckedSub
-import io.github.kotlinmania.rustlang.core.intrinsics.wrappingAdd
-import io.github.kotlinmania.rustlang.core.intrinsics.wrappingMul
-import io.github.kotlinmania.rustlang.core.intrinsics.wrappingSub
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
@@ -28,9 +18,10 @@ import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.mem.transmuteNeo
-import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
+import io.github.kotlinmania.rustlang.core.num.overflowingMul
+import io.github.kotlinmania.rustlang.core.num.trailingZeros
 import io.github.kotlinmania.rustlang.core.ops.function.FnPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.addr
 import io.github.kotlinmania.rustlang.core.ptr.metadata.fromRawParts
@@ -38,6 +29,7 @@ import io.github.kotlinmania.rustlang.core.ptr.metadata.fromRawPartsMut
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.addr
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Some functions are defined here because they accidentally got made
 // available in this module on stable. See <https://github.com/rust-lang/rust/issues/15702>.
@@ -124,10 +116,10 @@ import io.github.kotlinmania.rustlang.core.result.Result
  *
  * [Vec.append]: ../../std/vec/struct.Vec.html#method.append
  */
-public fun <T> copyNonoverlapping(src: ConstPtr, dst: MutPtr, count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> copyNonoverlapping(src: ConstPtr, dst: MutPtr, count: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
     // SAFETY: the safety contract for `copyNonoverlapping` must be
     // upheld by the caller.
-    kmCopyNonoverlapping(dst.rawAddress, src.rawAddress, (count).toLong() * (typeLayoutT).sizeBytes)
+    kmCopyNonoverlapping(dst.rawAddress, src.rawAddress, count.toLong() * typeLayoutT.sizeBytes)
 }
 
 // even without panics, this helps for Miri backtraces
@@ -203,9 +195,9 @@ public fun <T> copyNonoverlapping(src: ConstPtr, dst: MutPtr, count: Int, typeLa
  * }
  * ```
  */
-public fun <T> copy(src: ConstPtr, dst: MutPtr, count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> copy(src: ConstPtr, dst: MutPtr, count: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
     // SAFETY: the safety contract for `copy` must be upheld by the caller.
-    kmCopy(dst.rawAddress, src.rawAddress, (count).toLong() * (typeLayoutT).sizeBytes)
+    kmCopy(dst.rawAddress, src.rawAddress, count.toLong() * typeLayoutT.sizeBytes)
 }
 
 // even without panics, this helps for Miri backtraces
@@ -267,9 +259,9 @@ public fun <T> copy(src: ConstPtr, dst: MutPtr, count: Int, typeLayoutT: TypeLay
  * check(vec == listOf(0xfefefefe, 0xfefefefe, 0, 0))
  * ```
  */
-public fun <T> writeBytes(dst: MutPtr, value: UByte, count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> writeBytes(dst: MutPtr, value: UByte, count: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
     // SAFETY: the safety contract for `writeBytes` must be upheld by the caller.
-    kmWriteBytes(dst.rawAddress, value, (count).toLong() * (typeLayoutT).sizeBytes)
+    kmWriteBytes(dst.rawAddress, value, count.toLong() * typeLayoutT.sizeBytes)
 }
 
 // Note: say something more useful than "almost the same"?
@@ -392,7 +384,7 @@ public fun <T> dropGlue(arg0: T) {
  * // this pointer has the address 0
  * ```
  */
-public fun nullVal(): ConstPtr = fromRawParts(withoutProvenance(0), 0)
+public fun nullVal(): ConstPtr = fromRawParts(withoutProvenance(Usize.ZERO), Usize.ZERO)
 
 /**
  * Creates a null mutable raw pointer.
@@ -413,7 +405,7 @@ public fun nullVal(): ConstPtr = fromRawParts(withoutProvenance(0), 0)
  * // this pointer has the address 0
  * ```
  */
-public fun nullMut(): MutPtr = fromRawPartsMut(withoutProvenanceMut(0), 0)
+public fun nullMut(): MutPtr = fromRawPartsMut(withoutProvenanceMut(Usize.ZERO), Usize.ZERO)
 
 /**
  * Creates a pointer with the given address and no [provenance][ptr#provenance].
@@ -430,7 +422,7 @@ public fun nullMut(): MutPtr = fromRawPartsMut(withoutProvenanceMut(0), 0)
  *
  * This is a [Strict Provenance][ptr#strict-provenance] API.
  */
-public fun withoutProvenance(addr: Int): ConstPtr = ConstPtr(withoutProvenanceMut(addr).rawAddress, 0L)
+public fun withoutProvenance(addr: Usize): ConstPtr = ConstPtr(withoutProvenanceMut(addr).rawAddress, 0L)
 
 /**
  * Creates a new pointer that is dangling, but non-null and well-aligned.
@@ -462,14 +454,7 @@ public fun dangling(): ConstPtr = ConstPtr(danglingMut().rawAddress, danglingMut
  *
  * This is a [Strict Provenance][ptr#strict-provenance] API.
  */
-public fun withoutProvenanceMut(addr: Int): MutPtr {
-    // An int-to-pointer reinterpret currently has exactly the intended semantics: it creates a
-    // pointer without provenance. Note that this is *not* a stable guarantee about reinterpret
-    // semantics, it relies on sysroot crates having special status.
-    // SAFETY: every valid integer is also a valid pointer (as long as you don't dereference that
-    // pointer).
-    return transmuteWithLayouts<Int, MutPtr>(addr, PrimitiveLayouts.USIZE64, PrimitiveLayouts.mutPtrLayout(64L))
-}
+public fun withoutProvenanceMut(addr: Usize): MutPtr = MutPtr(addr.toLong(), 0L)
 
 /**
  * Creates a new pointer that is dangling, but non-null and well-aligned.
@@ -520,7 +505,7 @@ public fun danglingMut(): MutPtr = NonNull.dangling().asPtr()
  *
  * This is an [Exposed Provenance][ptr#exposed-provenance] API.
  */
-public fun withExposedProvenance(addr: Int): ConstPtr = ConstPtr(addr.toLong())
+public fun withExposedProvenance(addr: Usize): ConstPtr = ConstPtr(addr.toLong())
 
 // even without panics, this helps for Miri backtraces
 // this *is* the explicit provenance API one should use instead
@@ -558,7 +543,7 @@ public fun withExposedProvenance(addr: Int): ConstPtr = ConstPtr(addr.toLong())
  *
  * This is an [Exposed Provenance][ptr#exposed-provenance] API.
  */
-public fun withExposedProvenanceMut(addr: Int): MutPtr = MutPtr(addr.toLong())
+public fun withExposedProvenanceMut(addr: Usize): MutPtr = MutPtr(addr.toLong())
 
 /**
  * Converts a reference to a raw pointer.
@@ -693,7 +678,7 @@ public fun <T> fromMut(r: T): MutPtr =
  * }
  * ```
  */
-public fun <T> sliceFromRawParts(data: ConstPtr, len: Int): ConstPtr = ConstPtr(data.rawAddress, len.toLong())
+public fun <T> sliceFromRawParts(data: ConstPtr, len: Usize): ConstPtr = ConstPtr(data.rawAddress, len.toLong())
 
 /**
  * Forms a raw mutable slice from a pointer and a length.
@@ -734,7 +719,7 @@ public fun <T> sliceFromRawParts(data: ConstPtr, len: Int): ConstPtr = ConstPtr(
  * }
  * ```
  */
-public fun <T> sliceFromRawPartsMut(data: MutPtr, len: Int): MutPtr = MutPtr(data.rawAddress, len.toLong())
+public fun <T> sliceFromRawPartsMut(data: MutPtr, len: Usize): MutPtr = MutPtr(data.rawAddress, len.toLong())
 
 /**
  * Swaps the values at two mutable locations of the same type, without
@@ -822,10 +807,10 @@ public fun <T> swap(x: MutPtr, y: MutPtr, typeLayoutT: TypeLayout<T> = Unresolve
     // overlapping either `x` or `y` because `tmp` was just allocated
     // on the stack as a separate allocation.
     run {
-        copyNonoverlapping((x).asConstPtr(), tmp.asMutPtr(), 1, typeLayoutT = typeLayoutT)
-        copy((y).asConstPtr(), x, 1, typeLayoutT = typeLayoutT)
+        copyNonoverlapping((x).asConstPtr(), tmp.asMutPtr(), Usize.ONE, typeLayoutT = typeLayoutT)
+        copy((y).asConstPtr(), x, Usize.ONE, typeLayoutT = typeLayoutT)
         // `x` and `y` may overlap
-        copyNonoverlapping(tmp.asPtr(), y, 1, typeLayoutT = typeLayoutT)
+        copyNonoverlapping(tmp.asPtr(), y, Usize.ONE, typeLayoutT = typeLayoutT)
     }
 }
 
@@ -875,9 +860,9 @@ public fun <T> swap(x: MutPtr, y: MutPtr, typeLayoutT: TypeLayout<T> = Unresolve
  * check(y == intArrayOf(1, 2, 9))
  * ```
  */
-public fun <T> swapNonoverlapping(x: MutPtr, y: MutPtr, count: Int, typeLayoutT: TypeLayout<T>) {
-    val bytes = if (typeLayoutT.sizeBytes >= 0L) (count * typeLayoutT.sizeBytes.toInt()) else count
-    when (val matchVal = NonZero.new<NonZeroUsizeInner, Int>(bytes)) {
+public fun <T> swapNonoverlapping(x: MutPtr, y: MutPtr, count: Usize, typeLayoutT: TypeLayout<T>) {
+    val bytes = if (typeLayoutT.sizeBytes >= 0L) (count * typeLayoutT.sizeBytes.toUsize()) else count
+    when (val matchVal = NonZero.new<NonZeroUsizeInner, Usize>(bytes)) {
         null -> {}
         else -> swapNonoverlappingBytes(x, y, matchVal)
     }
@@ -886,42 +871,44 @@ public fun <T> swapNonoverlapping(x: MutPtr, y: MutPtr, count: Int, typeLayoutT:
 /**
  * Same behavior and safety conditions as [swapNonoverlapping]
  */
-public fun <T> swapNonoverlappingConst(x: MutPtr, y: MutPtr, count: Int, typeLayoutT: TypeLayout<T>) {
-    var i = 0
+public fun <T> swapNonoverlappingConst(x: MutPtr, y: MutPtr, count: Usize, typeLayoutT: TypeLayout<T>) {
+    var i = Usize.ZERO
     while (i < count) {
-        val x1 = MutPtr((x).rawAddress + ((i).toLong() * (typeLayoutT).strideBytes))
-        val y1 = MutPtr((y).rawAddress + ((i).toLong() * (typeLayoutT).strideBytes))
+        val x1 = MutPtr(x.rawAddress + (i.toLong() * typeLayoutT.strideBytes))
+        val y1 = MutPtr(y.rawAddress + (i.toLong() * typeLayoutT.strideBytes))
         run {
             val temp = MaybeUninit.uninit(typeLayoutT)
-            copyNonoverlapping(ConstPtr(x1.rawAddress, x1.rawMeta), temp.asMutPtr(), 1, typeLayoutT = typeLayoutT)
-            copyNonoverlapping(ConstPtr(y1.rawAddress, y1.rawMeta), x1, 1, typeLayoutT = typeLayoutT)
-            copyNonoverlapping(temp.asPtr(), y1, 1, typeLayoutT = typeLayoutT)
+            copyNonoverlapping(ConstPtr(x1.rawAddress, x1.rawMeta), temp.asMutPtr(), Usize.ONE, typeLayoutT = typeLayoutT)
+            copyNonoverlapping(ConstPtr(y1.rawAddress, y1.rawMeta), x1, Usize.ONE, typeLayoutT = typeLayoutT)
+            copyNonoverlapping(temp.asPtr(), y1, Usize.ONE, typeLayoutT = typeLayoutT)
         }
-        i += 1
+        i += Usize.ONE
     }
 }
 
-public fun swapChunk(x: MutPtr, y: MutPtr, byteCount: Int = 1) {
-    if (byteCount <= 0 || x.rawAddress == y.rawAddress) return
-    for (i in 0 until byteCount) {
+public fun swapChunk(x: MutPtr, y: MutPtr, byteCount: Usize = Usize.ONE) {
+    if (byteCount == Usize.ZERO || x.rawAddress == y.rawAddress) return
+    var i = Usize.ZERO
+    while (i < byteCount) {
         val px = MutPtr(x.rawAddress + i.toLong())
         val py = MutPtr(y.rawAddress + i.toLong())
         val a = PrimitiveLayouts.U8.readNative(px.rawAddress)
         val b = PrimitiveLayouts.U8.readNative(py.rawAddress)
         PrimitiveLayouts.U8.writeNative(px.rawAddress, b)
         PrimitiveLayouts.U8.writeNative(py.rawAddress, a)
+        i += Usize.ONE
     }
 }
 
-public fun swapNonoverlappingBytes(x: MutPtr, y: MutPtr, bytes: NonZero<Int, NonZeroUsizeInner>) {
+public fun swapNonoverlappingBytes(x: MutPtr, y: MutPtr, bytes: NonZero<Usize, NonZeroUsizeInner>) {
     val total = bytes.get()
-    val chunkSize = sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)).coerceAtLeast(1)
+    val chunkSize = sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.CONST_PTR).coerceAtLeast(Usize.ONE)
     val chunks = total / chunkSize
     val tail = total % chunkSize
-    if (chunks > 0) {
+    if (chunks > Usize.ZERO) {
         swapChunk(x, y, chunks * chunkSize)
     }
-    if (tail > 0) {
+    if (tail > Usize.ZERO) {
         val delta = (chunks * chunkSize).toLong()
         swapChunk(MutPtr(x.rawAddress + delta), MutPtr(y.rawAddress + delta), tail)
     }
@@ -1565,55 +1552,40 @@ public fun <T> writeVolatile(dst: MutPtr, src: T, typeLayoutT: TypeLayout<T>) {
  *
  * Any questions go to @nagisa.
  */
-public fun <T> alignOffset(p: ConstPtr, a: Int, typeLayoutT: TypeLayout<T>): Int {
+public fun <T> alignOffset(p: ConstPtr, a: Usize, typeLayoutT: TypeLayout<T>): Usize {
     /**
      * Calculate multiplicative modular inverse of `x` modulo `m`.
      *
      * This implementation is tailored for `alignOffset` and has following preconditions:
      *
      * * `m` is a power-of-two;
-     * * `x<m`; (if `x ≥ m`, pass in `x % m` instead)
+     * * `x < m`; (if `x >= m`, pass in `x % m` instead)
      *
      * Implementation of this function shall not panic. Ever.
      */
-    fun modInv(x: Int, m: Int): Int {
+    fun modInv(x: Usize, m: Usize): Usize {
         /**
-         * Multiplicative modular inverse table modulo 2⁴ = 16.
+         * Multiplicative modular inverse table modulo 2^4 = 16.
          *
          * Note, that this table does not contain values where inverse does not exist (i.e., for
-         * `0⁻¹ mod 16`, `2⁻¹ mod 16`, etc.)
+         * `0^-1 mod 16`, `2^-1 mod 16`, etc.)
          */
         val INV_TABLE_MOD_16: UByteArray = ubyteArrayOf(1u.toUByte(), 11u.toUByte(), 13u.toUByte(), 7u.toUByte(), 9u.toUByte(), 3u.toUByte(), 5u.toUByte(), 15u.toUByte())
 
         /**
          * Modulo for which the `INV_TABLE_MOD_16` is intended.
          */
-        val INV_TABLE_MOD: Int = 16
+        val INV_TABLE_MOD: Usize = 16.toUsize()
         // SAFETY: `m` is required to be a power-of-two, hence non-zero.
-        val mMinusOne = uncheckedSub(m, 1)
-        var inverse = INV_TABLE_MOD_16[(x and (INV_TABLE_MOD - 1)) shr 1].toInt()
+        val mMinusOne = m - Usize.ONE
+        var inverse = INV_TABLE_MOD_16[((x and (INV_TABLE_MOD - Usize.ONE)) shr 1).toInt()].toUsize()
         var modGate = INV_TABLE_MOD
-        // We iterate "up" using the following formula:
-        //
-        // $$ xy ≡ 1 (mod 2ⁿ) → xy (2 - xy) ≡ 1 (mod 2²ⁿ) $$
-        //
-        // This application needs to be applied at least until `2²ⁿ ≥ m`, at which point we can
-        // finally reduce the computation to our desired `m` by taking `inverse mod m`.
-        //
-        // This computation is `O(log log m)`, which is to say, that on 64-bit machines this loop
-        // will always finish in at most 4 iterations.
         while (true) {
-            // y = y * (2 - xy) mod n
-            //
-            // Note, that we use wrapping operations here intentionally – the original formula
-            // uses e.g., subtraction `mod n`. It is entirely fine to do them `mod
-            // usize.Max`instead, because we take the result`mod n` at the end
-            // anyway.
             if (modGate >= m) {
                 break
             }
-            inverse = wrappingMul(inverse, wrappingSub(2, wrappingMul(x, inverse)))
-            val (newGate, overflow) = mulWithOverflow(modGate, modGate)
+            inverse *= (2.toUsize() - (x * inverse))
+            val (newGate, overflow) = modGate.overflowingMul(modGate)
             if (overflow) {
                 break
             }
@@ -1622,114 +1594,42 @@ public fun <T> alignOffset(p: ConstPtr, a: Int, typeLayoutT: TypeLayout<T>): Int
         return inverse and mMinusOne
     }
     val stride = sizeOf<T>(typeLayoutT = typeLayoutT)
-    val addr: Int = (p).rawAddress.toInt()
+    val addr: Usize = p.addr()
     // SAFETY: `a` is a power-of-two, therefore non-zero.
-    val aMinusOne = uncheckedSub(a, 1)
-    if (stride == 0) {
-        // SPECIAL_CASE: handle 0-sized types. No matter how many times we step, the address will
-        // stay the same, so no offset will be able to align the pointer unless it is already
-        // aligned. This branch _will_ be optimized out as `stride` is known at compile-time.
+    val aMinusOne = a - Usize.ONE
+    if (stride == Usize.ZERO) {
         val pModA = addr and aMinusOne
-        return if (pModA == 0) {
-            0
+        return if (pModA == Usize.ZERO) {
+            Usize.ZERO
         } else {
-            Int.MAX_VALUE
+            Usize.MAX
         }
     }
     // SAFETY: `stride == 0` case has been handled by the special case above.
-    val aModStride = uncheckedRem(a, stride)
-    if (aModStride == 0) {
-        // SPECIAL_CASE: In cases where the `a` is divisible by `stride`, byte offset to align a
-        // pointer can be computed more simply through `- p(mod a)`. In the off-chance the byte
-        // offset is not a multiple of `stride`, the input pointer was misaligned and no pointer
-        // offset will be able to produce a `p` aligned to the specified `a`.
-        //
-        // The naive `- p(mod a)` equation inhibits LLVM's ability to select instructions
-        // like `lea`. We compute `(roundUpToNextAlignment(p, a) - p)` instead. This
-        // redistributes operations around the load-bearing, but pessimizing `and` instruction
-        // sufficiently for LLVM to be able to utilize the various optimizations it knows about.
-        //
-        // LLVM handles the branch here particularly nicely. If this branch needs to be evaluated
-        // at runtime, it will produce a mask `if addrModStride == 0 ( 0 ) else ( Int.MAX )`
-        // in a branch-free way and then bitwise-OR it with whatever result the `- p mod a`
-        // computation produces.
-        val alignedAddress = wrappingAdd(addr, aMinusOne) and wrappingSub(0, a)
-        val byteOffset = wrappingSub(alignedAddress, addr)
-        // Note: Remove the assume after <https://github.com/llvm/llvm-project/issues/62502>
-        // SAFETY: Masking by `- a` can only affect the low bits, and thus cannot have reduced
-        // the value by more than `a - 1`, so even though the intermediate values might have
-        // wrapped, the byteOffset is always in `[0, a)`.
-        assume(byteOffset < a)
-        // SAFETY: `stride == 0` case has been handled by the special case above.
-        val addrModStride = uncheckedRem(addr, stride)
-        return if (addrModStride == 0) {
-            // SAFETY: `stride` is non-zero. This is guaranteed to divide exactly as well, because
-            // addr has been verified to be aligned to the original type’s alignment requirements.
-            exactDiv(byteOffset, stride)
+    val aModStride = a % stride
+    if (aModStride == Usize.ZERO) {
+        val alignedAddress = (addr + aMinusOne) and (Usize.ZERO - a)
+        val byteOffset = alignedAddress - addr
+        val addrModStride = addr % stride
+        return if (addrModStride == Usize.ZERO) {
+            byteOffset / stride
         } else {
-            Int.MAX_VALUE
+            Usize.MAX
         }
     }
-    // GENERAL_CASE: From here on we’re handling the very general case where `addr` may be
-    // misaligned, there isn’t an obvious relationship between `stride` and `a` that we can take an
-    // advantage of, etc. This case produces machine code that isn’t particularly high quality,
-    // compared to the special cases above. The code produced here is still within the realm of
-    // miracles, given the situations this case has to deal with.
-    // SAFETY: a is power-of-two hence non-zero. stride == 0 case is handled above.
-    // Note(const-Note) replace with min
-    val gcdpow =
-        run {
-            val x = cttzNonzero(stride)
-            val y = cttzNonzero(a)
-            if (x < y) {
-                x
-            } else {
-                y
-            }
-        }
-    // SAFETY: gcdpow has an upper-bound that’s at most the number of bits in a `Int`.
-    val gcd = uncheckedShl(1, gcdpow)
-    // SAFETY: gcd is always greater or equal to 1.
-    if (addr and uncheckedSub(gcd, 1) == 0) {
-        // This branch solves for the following linear congruence equation:
-        //
-        // `p + so = 0 mod a`
-        //
-        // `p` here is the pointer value, `s` - stride of `T`, `o` offset in `T`s, and `a` - the
-        // requested alignment.
-        //
-        // With `g = gcd(a, s)`, and the above condition asserting that `p` is also divisible by
-        // `g`, we can denote `a' = a/g`, `s' = s/g`, `p' = p/g`, then this becomes equivalent to:
-        //
-        // `p' + s'o = 0 mod a'`
-        // `o = (a' - (p' mod a')) * (s'^-1 mod a')`
-        //
-        // The first term is "the relative alignment of `p` to `a`" (divided by the `g`), the
-        // second term is "how does incrementing `p` by `s` bytes change the relative alignment of
-        // `p`" (again divided by `g`). Division by `g` is necessary to make the inverse well
-        // formed if `a` and `s` are not co-prime.
-        //
-        // Furthermore, the result produced by this solution is not "minimal", so it is necessary
-        // to take the result `o mod lcm(s, a)`. This `lcm(s, a)` is the same as `a'`.
-        // SAFETY: `gcdpow` has an upper-bound not greater than the number of trailing 0-bits in
-        // `a`.
-        val a2 = uncheckedShr(a, gcdpow)
-        // SAFETY: `a2` is non-zero. Shifting `a` by `gcdpow` cannot shift out any of the set bits
-        // in `a` (of which it has exactly one).
-        val a2minus1 = uncheckedSub(a2, 1)
-        // SAFETY: `gcdpow` has an upper-bound not greater than the number of trailing 0-bits in
-        // `a`.
-        val s2 = uncheckedShr(stride and aMinusOne, gcdpow)
-        // SAFETY: `gcdpow` has an upper-bound not greater than the number of trailing 0-bits in
-        // `a`. Furthermore, the subtraction cannot overflow, because `a2 = a>> gcdpow` will
-        // always be strictly greater than `(p % a)>> gcdpow`.
-        val minusp2 = uncheckedSub(a2, uncheckedShr(addr and aMinusOne, gcdpow))
-        // SAFETY: `a2` is a power-of-two, as proven above. `s2` is strictly less than `a2`
-        // because `(s % a)>> gcdpow` is strictly less than `a>> gcdpow`.
-        return wrappingMul(minusp2, modInv(s2, a2)) and a2minus1
+    val x = stride.trailingZeros().toInt()
+    val y = a.trailingZeros().toInt()
+    val gcdpow = if (x < y) x else y
+    val gcd = Usize.ONE shl gcdpow
+    if ((addr and (gcd - Usize.ONE)) == Usize.ZERO) {
+        val a2 = a shr gcdpow
+        val a2minus1 = a2 - Usize.ONE
+        val s2 = (stride and aMinusOne) shr gcdpow
+        val minusp2 = a2 - ((addr and aMinusOne) shr gcdpow)
+        return (minusp2 * modInv(s2, a2)) and a2minus1
     }
     // Cannot be aligned at all.
-    return Int.MAX_VALUE
+    return Usize.MAX
 }
 
 // it's actually clear here

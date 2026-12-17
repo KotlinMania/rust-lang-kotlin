@@ -220,7 +220,7 @@ public fun <T> sliceFromPtrRange(
     typeLayoutT: TypeLayout<T>,
 ): SliceRef<T> {
     require(typeLayoutT !is UnresolvedTypeLayout<*>) { "sliceFromPtrRange requires a concrete TypeLayout" }
-    val len = range.end.offsetFromUnsigned(range.start, typeLayoutT)
+    val len = range.end.offsetFromUnsigned(range.start, typeLayoutT).toIndex()
     return SliceRef(range.start.rawAddress, len, typeLayoutT)
 }
 
@@ -232,7 +232,11 @@ public fun <T> sliceFromMutPtrRange(
     typeLayoutT: TypeLayout<T>,
 ): SliceMut<T> {
     require(typeLayoutT !is UnresolvedTypeLayout<*>) { "sliceFromMutPtrRange requires a concrete TypeLayout" }
-    val len = range.end.castConst().offsetFromUnsigned(range.start.castConst(), typeLayoutT)
+    val len =
+        range.end
+            .castConst()
+            .offsetFromUnsigned(range.start.castConst(), typeLayoutT)
+            .toIndex()
     return SliceMut(range.start.rawAddress, len, typeLayoutT)
 }
 
@@ -309,7 +313,7 @@ public fun <T> fromMut(s: T): List<T> = mutableListOf(s)
  */
 public fun <T> fromPtrRange(range: Range<ConstPtr>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): List<T> {
     // SAFETY: the caller must uphold the safety contract for `fromPtrRange`.
-    return linearSliceView(range.start, range.end.offsetFromUnsigned(range.start, typeLayoutT), typeLayoutT)
+    return linearSliceView(range.start, range.end.offsetFromUnsigned(range.start, typeLayoutT).toIndex(), typeLayoutT)
 }
 
 /**
@@ -379,5 +383,12 @@ public fun <T> fromPtrRange(range: Range<ConstPtr>, typeLayoutT: TypeLayout<T> =
  */
 public fun <T> fromMutPtrRange(range: Range<MutPtr>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutableList<T> {
     // SAFETY: the caller must uphold the safety contract for `fromMutPtrRange`.
-    return linearMutSliceView(range.start, range.end.castConst().offsetFromUnsigned(range.start.castConst(), typeLayoutT), typeLayoutT)
+    return linearMutSliceView(
+        range.start,
+        range.end
+            .castConst()
+            .offsetFromUnsigned(range.start.castConst(), typeLayoutT)
+            .toIndex(),
+        typeLayoutT,
+    )
 }

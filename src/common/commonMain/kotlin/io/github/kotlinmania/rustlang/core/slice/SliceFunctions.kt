@@ -40,6 +40,7 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.splitAtMut
 import io.github.kotlinmania.rustlang.core.ptr.swap
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 private enum class Direction {
     Front,
@@ -3098,9 +3099,9 @@ public fun <T, U> List<T>.alignToOffsets(typeLayoutT: TypeLayout<T> = Unresolved
         }
     // Explicitly wrap the function call in a const block so it gets
     // constant-evaluated even in debug mode.
-    val gcd: Int = gcd(sizeOf<T>(typeLayoutT = typeLayoutT), sizeOf<U>(typeLayoutT = typeLayoutU))
-    val ts: Int = sizeOf<U>(typeLayoutT = typeLayoutU) / gcd
-    val us: Int = sizeOf<T>(typeLayoutT = typeLayoutT) / gcd
+    val gcd: Int = gcd(sizeOf<T>(typeLayoutT = typeLayoutT).toInt(), sizeOf<U>(typeLayoutT = typeLayoutU).toInt())
+    val ts: Int = sizeOf<U>(typeLayoutT = typeLayoutU).toInt() / gcd
+    val us: Int = sizeOf<T>(typeLayoutT = typeLayoutT).toInt() / gcd
     // Armed with this knowledge, we can find how many `U`s we can fit!
     val usLen = this.size / ts * us
     // And how many `T`s will be in the trailing slice!
@@ -3150,13 +3151,13 @@ public fun <T, U> List<T>.alignTo(typeLayoutU: TypeLayout<U> = UnresolvedTypeLay
         return Triple(this, listOf(), listOf())
     }
     val ptr = this.asPtr()
-    val offset = alignOffset(ptr, alignOf<U>(typeLayoutT = typeLayoutU), typeLayoutT = typeLayoutT)
+    val offset = alignOffset(ptr, alignOf<U>(typeLayoutT = typeLayoutU), typeLayoutT = typeLayoutT).toIndex()
     return if (offset > this.size) {
         Triple(this, listOf(), listOf())
     } else {
         val (left, rest) = this.splitAt(offset)
         val (usLen, tsLen) = rest.alignToOffsets<T, U>(typeLayoutT = typeLayoutT, typeLayoutU = typeLayoutU)
-        Triple(left, linearSliceView(constPtrFromRustCast(rest.asPtr()), usLen, typeLayoutU), linearSliceView(rest.asPtr().add(rest.len() - tsLen, typeLayoutT), tsLen, typeLayoutT))
+        Triple(left, linearSliceView(constPtrFromRustCast(rest.asPtr()), usLen, typeLayoutU), linearSliceView(rest.asPtr().add((rest.len() - tsLen).toUsize(), typeLayoutT), tsLen, typeLayoutT))
     }
 }
 
@@ -3203,7 +3204,7 @@ public fun <T, U> List<T>.alignToMut(typeLayoutU: TypeLayout<U> = UnresolvedType
         return Triple(selfMut, mutableListOf(), mutableListOf())
     }
     val ptr = selfMut.asPtr()
-    val offset = alignOffset(ptr, alignOf<U>(typeLayoutT = typeLayoutU), typeLayoutT = typeLayoutT)
+    val offset = alignOffset(ptr, alignOf<U>(typeLayoutT = typeLayoutU), typeLayoutT = typeLayoutT).toIndex()
     return if (offset > selfMut.size) {
         Triple(selfMut, mutableListOf(), mutableListOf())
     } else {
@@ -3211,7 +3212,7 @@ public fun <T, U> List<T>.alignToMut(typeLayoutU: TypeLayout<U> = UnresolvedType
         val (usLen, tsLen) = rest.alignToOffsets<T, U>(typeLayoutT = typeLayoutT, typeLayoutU = typeLayoutU)
         val restLen = rest.len()
         val mutPtr = rest.asMutPtr()
-        Triple(left, linearMutSliceView(mutPtrFromRustCast(mutPtr), usLen, typeLayoutU), linearMutSliceView(mutPtr.add(restLen - tsLen, typeLayoutT), tsLen, typeLayoutT))
+        Triple(left, linearMutSliceView(mutPtrFromRustCast(mutPtr), usLen, typeLayoutU), linearMutSliceView(mutPtr.add((restLen - tsLen).toUsize(), typeLayoutT), tsLen, typeLayoutT))
     }
 }
 

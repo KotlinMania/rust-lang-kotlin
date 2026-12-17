@@ -38,6 +38,7 @@ import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public fun Cursor<List<UByte>>.read(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     val n =
@@ -230,7 +231,7 @@ internal fun <A : Allocator> reserveAndPad(posMut: RustMutableReference<ULong>, 
 internal fun <A> vecWriteAllUnchecked(pos: Int, vec: Vec<UByte, A>, buf: List<UByte>): Int where A : Allocator {
     check(vec.capacity() >= pos + buf.size)
     // SAFETY: Upheld by caller.
-    vec.asMutPtr().add(pos, PrimitiveLayouts.U8).copyFrom(buf.asPtr(), buf.size, PrimitiveLayouts.U8)
+    vec.asMutPtr().add(pos.toUsize(), PrimitiveLayouts.U8).copyFrom(buf.asPtr(), buf.size.toUsize(), PrimitiveLayouts.U8)
     return pos + buf.size
 }
 

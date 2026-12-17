@@ -30,6 +30,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * An iterator that copies the elements of an underlying iterator.
@@ -158,7 +159,7 @@ public fun <T> ArrayDeque<T>.specNextChunk(n: Int = 0, typeLayoutT: TypeLayout<T
         // SAFETY: `len` indicates that this many elements are available and we just checked that
         // it fits into the array.
         run {
-            copyNonoverlapping<T>(this.toList().asPtr(), (localStorageL213C8.elementMutPtr(0)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, len)
+            copyNonoverlapping<T>(this.toList().asPtr(), (localStorageL213C8.elementMutPtr(0)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, len.toUsize())
             repeat(minOf(len, this.size)) { this.removeFirst() }
             return Result.Err<List<T>, IntoIter<T>>(IntoIter.newUnchecked(rawArray.toMutableList(), Range(start = 0, end = len), n))
         }
@@ -166,7 +167,7 @@ public fun <T> ArrayDeque<T>.specNextChunk(n: Int = 0, typeLayoutT: TypeLayout<T
     // SAFETY: `len` is larger than the array size. Copy a fixed amount here to fully initialize
     // the array.
     return run {
-        copyNonoverlapping<T>(this.toList().asPtr(), (localStorageL213C8.elementMutPtr(0)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, n)
+        copyNonoverlapping<T>(this.toList().asPtr(), (localStorageL213C8.elementMutPtr(0)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, n.toUsize())
         repeat(minOf(n, this.size)) { this.removeFirst() }
         Result.Ok<List<T>, IntoIter<T>>(MaybeUninit.arrayAssumeInit(rawArray.toMutableList(), n))
     }

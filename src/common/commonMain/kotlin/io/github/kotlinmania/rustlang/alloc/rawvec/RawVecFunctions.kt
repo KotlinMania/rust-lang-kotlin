@@ -9,6 +9,7 @@ import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.num.nichetypes.UsizeNoHighBit
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // One central function responsible for reporting capacity overflows. This'll
 // ensure that the code generation related to these panics is minimal as there's
@@ -26,7 +27,7 @@ internal fun <T> requireResolvedElemLayout(typeLayoutT: TypeLayout<T>): TypeLayo
 
 internal fun <T> runtimeLayoutFor(typeLayoutT: TypeLayout<T>): Layout {
     val resolved = requireResolvedElemLayout(typeLayoutT)
-    return Layout.fromSizeAlignUnchecked(resolved.strideBytes.toInt(), resolved.alignBytes.toInt())
+    return Layout.fromSizeAlignUnchecked(resolved.strideBytes.toUsize(), resolved.alignBytes.toUsize())
 }
 
 /**
@@ -40,7 +41,7 @@ public fun <T> newCap(cap: Int, typeLayoutT: TypeLayout<T>): Cap {
     return if (resolved.sizeBytes == 0L) {
         ZERO_CAP
     } else {
-        UsizeNoHighBit.newUnchecked(cap)
+        UsizeNoHighBit.newUnchecked(cap.toUsize())
     }
 }
 
@@ -72,5 +73,5 @@ public fun layoutArray(cap: Int, elemLayout: Layout): Result<Layout, TryReserveE
     // This is only used with `elemLayout`s which are those of real rust types,
     // which lets us use the much-simpler `repeatPacked`.
     check(elemLayout.size() == elemLayout.padToAlign().size())
-    return elemLayout.repeatPacked(cap).mapErr { TryReserveError.from(TryReserveErrorKind.CapacityOverflow) }
+    return elemLayout.repeatPacked(cap.toUsize()).mapErr { TryReserveError.from(TryReserveErrorKind.CapacityOverflow) }
 }

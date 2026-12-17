@@ -14,6 +14,7 @@ import io.github.kotlinmania.rustlang.alloc.vec.new
 import io.github.kotlinmania.rustlang.core.F16
 import io.github.kotlinmania.rustlang.core.I128
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
 import io.github.kotlinmania.rustlang.core.cell.Cell
 import io.github.kotlinmania.rustlang.core.cell.RefCell
@@ -91,6 +92,7 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.load
 import io.github.kotlinmania.rustlang.core.sync.atomic.new
 import io.github.kotlinmania.rustlang.core.sync.atomic.store
 import io.github.kotlinmania.rustlang.core.sync.atomic.swap
+import io.github.kotlinmania.rustlang.core.toUsize
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -129,12 +131,12 @@ class KernelMemoryAndCoreTest {
         try {
             val base = MutPtr(addr)
             base.write(11, typeLayoutT = PrimitiveLayouts.I32)
-            base.add(1, typeLayoutT = PrimitiveLayouts.I32).write(22, typeLayoutT = PrimitiveLayouts.I32)
-            base.byteAdd(elemBytes.toInt() * 2).write(33, typeLayoutT = PrimitiveLayouts.I32)
-            base.add(3, typeLayoutT = PrimitiveLayouts.I32).write(44, typeLayoutT = PrimitiveLayouts.I32)
+            base.add(Usize.ONE, typeLayoutT = PrimitiveLayouts.I32).write(22, typeLayoutT = PrimitiveLayouts.I32)
+            base.byteAdd((elemBytes * 2L).toUsize()).write(33, typeLayoutT = PrimitiveLayouts.I32)
+            base.add(3.toUsize(), typeLayoutT = PrimitiveLayouts.I32).write(44, typeLayoutT = PrimitiveLayouts.I32)
 
             assertEquals(11, base.read(typeLayoutT = PrimitiveLayouts.I32))
-            assertEquals(33, base.add(2, typeLayoutT = PrimitiveLayouts.I32).read(typeLayoutT = PrimitiveLayouts.I32))
+            assertEquals(33, base.add(2.toUsize(), typeLayoutT = PrimitiveLayouts.I32).read(typeLayoutT = PrimitiveLayouts.I32))
             assertEquals(44, PrimitiveLayouts.I32.readNative(addr + elemBytes * 3L))
 
             val view = linearSliceView(ConstPtr(addr), 4, PrimitiveLayouts.I32)
@@ -146,27 +148,27 @@ class KernelMemoryAndCoreTest {
 
     @Test
     fun layoutAndAlignmentSemantics() {
-        val okResult = Layout.fromSizeAlign(16, 8)
+        val okResult = Layout.fromSizeAlign(16.toUsize(), 8.toUsize())
         assertTrue(okResult.isOk())
         val layout = okResult.unwrap()
-        assertEquals(16, layout.size())
-        assertEquals(8, layout.align())
-        assertEquals(8, layout.alignment().asUsize())
+        assertEquals(16.toUsize(), layout.size())
+        assertEquals(8.toUsize(), layout.align())
+        assertEquals(8.toUsize(), layout.alignment().asUsize())
 
-        val unchecked = Layout.fromSizeAlignUnchecked(12, 4)
-        assertEquals(12, unchecked.size())
-        assertEquals(4, unchecked.align())
+        val unchecked = Layout.fromSizeAlignUnchecked(12.toUsize(), 4.toUsize())
+        assertEquals(12.toUsize(), unchecked.size())
+        assertEquals(4.toUsize(), unchecked.align())
 
-        val badAlign = Layout.fromSizeAlign(8, 3)
+        val badAlign = Layout.fromSizeAlign(8.toUsize(), 3.toUsize())
         assertTrue(badAlign.isErr())
 
-        val align16 = Alignment.new(16)
+        val align16 = Alignment.new(16.toUsize())
         assertNotNull(align16)
-        assertEquals(16, align16.asUsize())
+        assertEquals(16.toUsize(), align16.asUsize())
         assertEquals(4u, align16.log2())
-        assertEquals(1, Alignment.MIN.asUsize())
-        assertNull(Alignment.new(3))
-        assertNull(Alignment.new(0))
+        assertEquals(Usize.ONE, Alignment.MIN.asUsize())
+        assertNull(Alignment.new(3.toUsize()))
+        assertNull(Alignment.new(Usize.ZERO))
     }
 
     @Test
@@ -175,12 +177,12 @@ class KernelMemoryAndCoreTest {
         val dangling = NonNull.dangling()
         assertTrue(dangling.rawAddress != 0L)
 
-        val nz64 = NonZero.new<NonZeroUsizeInner, Int>(64)
+        val nz64 = NonZero.new<NonZeroUsizeInner, Usize>(64.toUsize())
         assertNotNull(nz64)
         val withoutProv = NonNull.withoutProvenance(nz64)
         assertEquals(64L, withoutProv.rawAddress)
-        assertEquals(72L, withoutProv.byteAdd(8).rawAddress)
-        assertEquals(60L, withoutProv.byteAdd(8).byteSub(12).rawAddress)
+        assertEquals(72L, withoutProv.byteAdd(8.toUsize()).rawAddress)
+        assertEquals(60L, withoutProv.byteAdd(8.toUsize()).byteSub(12.toUsize()).rawAddress)
 
         val addr = kmAlloc(8L, 8L)
         try {
@@ -331,9 +333,9 @@ class KernelMemoryAndCoreTest {
         assertNotNull(nzB)
         assertEquals(4u, NonZeroU32(nzA.get()).min(NonZeroU32(nzB.get())).get())
 
-        val nzUsize = NonZero.new<NonZeroUsizeInner, Int>(12)
+        val nzUsize = NonZero.new<NonZeroUsizeInner, Usize>(12.toUsize())
         assertNotNull(nzUsize)
-        assertEquals(12, NonZeroUsize(nzUsize.get()).get())
+        assertEquals(12.toUsize(), NonZeroUsize(nzUsize.get()).get())
 
         forget("dropped-value")
     }

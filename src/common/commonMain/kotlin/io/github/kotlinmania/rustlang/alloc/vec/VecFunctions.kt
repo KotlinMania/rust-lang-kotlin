@@ -15,7 +15,7 @@ import io.github.kotlinmania.rustlang.core.slice.getUnchecked
 public fun <T> dedupSimdChunkSize(typeLayoutT: TypeLayout<T>): Int? {
     // The minimal SIMD width on supported platforms
     val SIMD_WIDTH: Int = 16
-    val size = sizeOf<T>(typeLayoutT = typeLayoutT)
+    val size = sizeOf<T>(typeLayoutT = typeLayoutT).toInt()
     // We only have SIMD implementations for these element sizes.
     if (!when (size) {
             1, 2, 4, 8 -> true

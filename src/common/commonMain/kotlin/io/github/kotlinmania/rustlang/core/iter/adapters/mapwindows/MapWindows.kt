@@ -29,6 +29,7 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.castSlice
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * An iterator over the mapped windows of another iterator.
@@ -177,7 +178,7 @@ public open class Buffer<T>(
             check(this.start + n <= 2 * n)
         }
         // SAFETY: our invariant guarantees these elements are initialized.
-        return rustDerefPtr<List<T>>(this.bufferPtr().add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>()).cast())
+        return rustDerefPtr<List<T>>(this.bufferPtr().add(this.start.toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>()).cast())
     }
 
     public open fun asUninitArrayMut(): MaybeUninit<List<T>> {
@@ -185,7 +186,7 @@ public open class Buffer<T>(
             check(this.start + n <= 2 * n)
         }
         // SAFETY: our invariant guarantees these elements are in bounds.
-        return rustDerefPtr<MaybeUninit<List<T>>>(this.bufferMutPtr().add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>()).cast())
+        return rustDerefPtr<MaybeUninit<List<T>>>(this.bufferMutPtr().add(this.start.toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>()).cast())
     }
 
     /**
@@ -219,9 +220,9 @@ public open class Buffer<T>(
                 // as initialized.
                 val toDrop =
                     run {
-                        copyNonoverlapping<MaybeUninit<T>>((bufferMutPtr.add(this.start + 1, UnresolvedTypeLayout<MaybeUninit<T>>())).asConstPtr(), bufferMutPtr, n - 1, typeLayoutT = UnresolvedTypeLayout<MaybeUninit<T>>())
-                        rustDerefPtr<MaybeUninit<T>>(bufferMutPtr.add(n - 1, UnresolvedTypeLayout<MaybeUninit<T>>())).write(next)
-                        bufferMutPtr.add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>())
+                        copyNonoverlapping<MaybeUninit<T>>((bufferMutPtr.add((this.start + 1).toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())).asConstPtr(), bufferMutPtr, (n - 1).toUsize(), typeLayoutT = UnresolvedTypeLayout<MaybeUninit<T>>())
+                        rustDerefPtr<MaybeUninit<T>>(bufferMutPtr.add((n - 1).toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())).write(next)
+                        bufferMutPtr.add(this.start.toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())
                     }
                 this.start = 0
                 toDrop
@@ -241,8 +242,8 @@ public open class Buffer<T>(
                 //
                 val toDrop1 =
                     run {
-                        rustDerefPtr<MaybeUninit<T>>(bufferMutPtr.add(this.start + n, UnresolvedTypeLayout<MaybeUninit<T>>())).write(next)
-                        bufferMutPtr.add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>())
+                        rustDerefPtr<MaybeUninit<T>>(bufferMutPtr.add((this.start + n).toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())).write(next)
+                        bufferMutPtr.add(this.start.toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())
                     }
                 this.start += 1
                 toDrop1
@@ -259,9 +260,9 @@ public open class Buffer<T>(
             val initializedPart: MutPtr =
                 this
                     .bufferMutPtr()
-                    .add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>())
+                    .add(this.start.toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())
                     .cast()
-                    .castSlice(n)
+                    .castSlice(n.toUsize())
             dropInPlace<List<T>>(initializedPart)
         }
     }

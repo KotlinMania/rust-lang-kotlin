@@ -2,6 +2,7 @@
 // port-lint: source panic/location.rs
 package io.github.kotlinmania.rustlang.core.panic.location
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.cmp
 import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
@@ -158,9 +159,9 @@ public open class Location internal constructor(
         val filename = this.filename.asPtr()
         // SAFETY: The filename is valid for `filenameLen + 1` bytes, so this addition can't
         // overflow.
-        val cstrLen = sizeOfValRaw<Unit>(filename.castConst()).uncheckedAdd(1)
+        val cstrLen = sizeOfValRaw<Unit>(filename.castConst()).uncheckedAdd(Usize.ONE)
         // SAFETY: The filename is valid for `filenameLen + 1` bytes.
-        val slice = linearSliceView(filename.castConst().cast(), cstrLen, PrimitiveLayouts.U8)
+        val slice = linearSliceView(filename.castConst().cast(), cstrLen.toInt(), PrimitiveLayouts.U8)
         // SAFETY: The filename is guaranteed to have a trailing nul byte and no interior nul bytes.
         return CStr.fromBytesWithNulUnchecked(slice)
     }

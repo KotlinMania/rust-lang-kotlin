@@ -11,6 +11,7 @@ import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public open class Iovec internal constructor(
     iovBaseCtorArg: MutPtr,
@@ -70,7 +71,7 @@ public open class IoSlice(
         // * The allocation pointed to by `iovBase` is valid up to `iovBase + iovLen`.
         run {
             this.vec.iovLen -= n
-            this.vec.iovBase = this.vec.iovBase.add(n, UnresolvedTypeLayout<CVoid>())
+            this.vec.iovBase = this.vec.iovBase.add(n.toUsize(), UnresolvedTypeLayout<CVoid>())
         }
     }
 
@@ -120,7 +121,7 @@ public open class IoSliceMut(
         // * The allocation pointed to by `iovBase` is valid up to `iovBase + iovLen`.
         run {
             this.vec.iovLen -= n
-            this.vec.iovBase = this.vec.iovBase.add(n, UnresolvedTypeLayout<CVoid>())
+            this.vec.iovBase = this.vec.iovBase.add(n.toUsize(), UnresolvedTypeLayout<CVoid>())
         }
     }
 

@@ -2,9 +2,8 @@
 // port-lint: source alloc/layout.rs
 package io.github.kotlinmania.rustlang.core.alloc.layout
 
-import io.github.kotlinmania.rustlang.core.intrinsics.uncheckedAdd
-import io.github.kotlinmania.rustlang.core.intrinsics.uncheckedMul
-import io.github.kotlinmania.rustlang.core.intrinsics.uncheckedSub
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignment.Alignment
@@ -12,9 +11,13 @@ import io.github.kotlinmania.rustlang.core.mem.sizeOfVal
 import io.github.kotlinmania.rustlang.core.mem.sizeOfValRaw
 import io.github.kotlinmania.rustlang.core.num.checkedMul
 import io.github.kotlinmania.rustlang.core.num.checkedSub
+import io.github.kotlinmania.rustlang.core.num.uncheckedAdd
+import io.github.kotlinmania.rustlang.core.num.uncheckedMul
+import io.github.kotlinmania.rustlang.core.num.uncheckedSub
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Layout of a block of memory.
@@ -34,7 +37,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
  */
 public open class Layout(
     // size of the requested block of memory, measured in bytes.
-    size: Int,
+    size: Usize,
     // alignment of the requested block of memory, measured in bytes.
     // we ensure that this is always a power-of-two, because API's
     // like `posixMemalign` require it and it is a reasonable
@@ -44,7 +47,7 @@ public open class Layout(
     // even though that is *also* a requirement of `posixMemalign`.)
     align: Alignment,
 ) {
-    internal var size: Int = size
+    internal var size: Usize = size
     internal var align: Alignment = align
 
     public open fun clone(): Layout = Layout(size, align)
@@ -52,14 +55,14 @@ public open class Layout(
     /**
      * The minimum size in bytes for a memory block of this layout.
      */
-    public open fun size(): Int = this.size
+    public open fun size(): Usize = this.size
 
     /**
      * The minimum byte alignment for a memory block of this layout.
      *
      * The returned alignment is guaranteed to be a power of two.
      */
-    public open fun align(): Int = this.align.asUsize()
+    public open fun align(): Usize = this.align.asUsize()
 
     /**
      * The minimum byte alignment for a memory block of this layout.
@@ -94,7 +97,7 @@ public open class Layout(
      * Returns an error if the combination of `self.size()` and the given
      * `align` violates the conditions listed in [Layout.fromSizeAlign].
      */
-    public open fun alignTo(align: Int): Result<Layout, LayoutError> =
+    public open fun alignTo(align: Usize): Result<Layout, LayoutError> =
         when (val matchVal = Alignment.new(align)) {
             null -> {
                 Result.Err<Layout, LayoutError>(LayoutError())
@@ -138,19 +141,19 @@ public open class Layout(
      * address for the whole allocated block of memory. One way to
      * satisfy this constraint is to ensure `alignment.asUsize() <= self.align()`.
      */
-    public open fun paddingNeededFor(alignment: Alignment): Int {
+    public open fun paddingNeededFor(alignment: Alignment): Usize {
         val lenRoundedUp = this.sizeRoundedUpToCustomAlignment(alignment)
         // SAFETY: Cannot overflow because the rounded-up value is never less
-        return uncheckedSub(lenRoundedUp, this.size)
+        return lenRoundedUp.uncheckedSub(this.size)
     }
 
     /**
      * Returns the smallest multiple of `align` greater than or equal to `self.size()`.
      *
-     * This can return at most `Alignment.MAX` (aka `Long.MAX + 1`)
-     * because the original size is at most `Long.MAX`.
+     * This can return at most `Alignment.MAX` (aka `Isize.MAX + 1`)
+     * because the original size is at most `Isize.MAX`.
      */
-    public open fun sizeRoundedUpToCustomAlignment(alignment: Alignment): Int {
+    public open fun sizeRoundedUpToCustomAlignment(alignment: Alignment): Usize {
         // SAFETY:
         // Rounded up value is:
         // sizeRoundedUp = (size + align - 1) & !(align - 1);
@@ -160,18 +163,18 @@ public open class Layout(
         // 1. align is guaranteed to be > 0, so align - 1 is always
         // valid.
         //
-        // 2. size is at most `Long.MAX`, so adding `align - 1` (which is at
-        // most `Long.MAX`) can never overflow a `Int`.
+        // 2. size is at most `isize.MAX`, so adding `align - 1` (which is at
+        // most `isize.MAX`) can never overflow a `Usize`.
         //
         // 3. masking by the alignment can remove at most `align - 1`,
         // which is what we just added, thus the value we return is never
         // less than the original `size`.
         //
         // (Size 0 Align MAX is already aligned, so stays the same, but things like
-        // Size 1 Align MAX or Size isize.Max Align 2 round up to `Long.MAX + 1`.)
+        // Size 1 Align MAX or Size isize.Max Align 2 round up to `isize.MAX + 1`.)
         return run {
-            val alignM1 = uncheckedSub(alignment.asUsize(), 1)
-            uncheckedAdd(this.size, alignM1) and alignM1.inv()
+            val alignM1 = alignment.asUsize().uncheckedSub(Usize.ONE)
+            this.size.uncheckedAdd(alignM1) and alignM1.inv()
         }
     }
 
@@ -226,25 +229,25 @@ public open class Layout(
      * check(repeated3 == Pair(Layout.fromSizeAlign(0, 4).unwrap(), 8))
      * ```
      */
-    public open fun repeat(n: Int): Result<Pair<Layout, Int>, LayoutError> {
+    public open fun repeat(n: Usize): Result<Pair<Layout, Usize>, LayoutError> {
         // Note(const-Note): the following could be way shorter with `?`
         val padded = this.padToAlign()
         val result =
             when (
                 val tryResult1 = (
-                    when (val matchVal = n.checkedSub(1)) {
+                    when (val matchVal = n.checkedSub(Usize.ONE)) {
                         null -> {
                             if (false) {
-                                check(n == 0)
+                                check(n == Usize.ZERO)
                             }
-                            this.repeatPacked(0)
+                            this.repeatPacked(Usize.ZERO)
                         }
                         else -> {
                             val k = matchVal
                             val repeated =
                                 when (val tryResult = padded.repeatPacked(k)) {
                                     is Result.Ok<*, *> -> tryResult.okValue()
-                                    is Result.Err<*, *> -> return Result.Err<Pair<Layout, Int>, LayoutError>(LayoutError())
+                                    is Result.Err<*, *> -> return Result.Err<Pair<Layout, Usize>, LayoutError>(LayoutError())
                                 }
                             repeated.extendPacked(this)
                         }
@@ -252,9 +255,9 @@ public open class Layout(
                 )
             ) {
                 is Result.Ok<*, *> -> tryResult1.okValue()
-                is Result.Err<*, *> -> return Result.Err<Pair<Layout, Int>, LayoutError>(LayoutError())
+                is Result.Err<*, *> -> return Result.Err<Pair<Layout, Usize>, LayoutError>(LayoutError())
             }
-        return Result.Ok<Pair<Layout, Int>, LayoutError>(Pair(result, padded.size()))
+        return Result.Ok<Pair<Layout, Usize>, LayoutError>(Pair(result, padded.size()))
     }
 
     /**
@@ -296,21 +299,21 @@ public open class Layout(
      * }
      * ```
      */
-    public open fun extend(next: Layout): Result<Pair<Layout, Int>, LayoutError> {
+    public open fun extend(next: Layout): Result<Pair<Layout, Usize>, LayoutError> {
         val newAlignment = Alignment.max(this.align, next.align)
         val offset = this.sizeRoundedUpToCustomAlignment(next.align)
-        // SAFETY: `offset` is at most `Long.MAX + 1` (such as from aligning
-        // to `Alignment.MAX`) and `next.size` is at most `Long.MAX` (from the
-        // `Layout` type invariant).  Thus the largest possible `newSize` is
-        // `Long.MAX + 1 + Long.MAX`, which is `Int.MAX`, and cannot overflow.
-        val newSize = uncheckedAdd(offset, next.size)
+        // SAFETY: `offset` is at most `isize.MAX + 1` (such as from aligning
+        // to `Alignment.MAX`) and `next.size` is at most `isize.MAX` (from the
+        // `Layout` type invariant). Thus the largest possible `newSize` is
+        // `isize.MAX + 1 + isize.MAX`, which is `Usize.MAX`, and cannot overflow.
+        val newSize = offset.uncheckedAdd(next.size)
         return when (val matchVal = Layout.fromSizeAlignment(newSize, newAlignment)) {
             is Result.Ok<*, *> -> {
                 val layout = matchVal.okValue()
-                Result.Ok<Pair<Layout, Int>, LayoutError>(Pair(layout, offset))
+                Result.Ok<Pair<Layout, Usize>, LayoutError>(Pair(layout, offset))
             }
             else -> {
-                Result.Err<Pair<Layout, Int>, LayoutError>(LayoutError())
+                Result.Err<Pair<Layout, Usize>, LayoutError>(LayoutError())
             }
         }
     }
@@ -329,7 +332,7 @@ public open class Layout(
      *
      * On arithmetic overflow, returns `LayoutError`.
      */
-    public open fun repeatPacked(n: Int): Result<Layout, LayoutError> =
+    public open fun repeatPacked(n: Usize): Result<Layout, LayoutError> =
         when (val matchVal = this.size.checkedMul(n)) {
             null -> {
                 Result.Err<Layout, LayoutError>(LayoutError())
@@ -350,9 +353,9 @@ public open class Layout(
      * On arithmetic overflow, returns `LayoutError`.
      */
     public open fun extendPacked(next: Layout): Result<Layout, LayoutError> {
-        // SAFETY: each `size` is at most `Long.MAX == Int.MAX / 2`, so the
-        // sum is at most `Int.MAX / 2 * 2 == Int.MAX - 1`, and cannot overflow.
-        val newSize = uncheckedAdd(this.size, next.size)
+        // SAFETY: each `size` is at most `isize.MAX == Usize.MAX / 2`, so the
+        // sum is at most `Usize.MAX / 2 * 2 == Usize.MAX - 1`, and cannot overflow.
+        val newSize = this.size.uncheckedAdd(next.size)
         // The safe constructor enforces that the new size isn't too big for the alignment
         return Layout.fromSizeAlignment(newSize, this.align)
     }
@@ -368,10 +371,10 @@ public open class Layout(
          * * `align` must be a power of two,
          *
          * * `size`, when rounded up to the nearest multiple of `align`,
-         *   must not overflow `Long` (i.e., the rounded value must be
-         *   less than or equal to `Long.MAX`).
+         *   must not overflow `Isize` (i.e., the rounded value must be
+         *   less than or equal to `Isize.MAX`).
          */
-        public fun fromSizeAlign(size: Int, align: Int): Result<Layout, LayoutError> =
+        public fun fromSizeAlign(size: Usize, align: Usize): Result<Layout, LayoutError> =
             if (Layout.isSizeAlignValid(size, align)) {
                 // SAFETY: Layout.isSizeAlignValid checks the preconditions for this call.
                 Result.Ok<Layout, LayoutError>(Layout(size = size, align = Alignment.newUnchecked(align)))
@@ -379,14 +382,14 @@ public open class Layout(
                 Result.Err<Layout, LayoutError>(LayoutError())
             }
 
-        public fun isSizeAlignValid(size: Int, align: Int): Boolean {
+        public fun isSizeAlignValid(size: Usize, align: Usize): Boolean {
             val alignment = Alignment.new(align) ?: return false
             return Layout.isSizeAlignmentValid(size, alignment)
         }
 
-        public fun isSizeAlignmentValid(size: Int, alignment: Alignment): Boolean = size <= Layout.maxSizeForAlignment(alignment)
+        public fun isSizeAlignmentValid(size: Usize, alignment: Alignment): Boolean = size <= Layout.maxSizeForAlignment(alignment)
 
-        public fun maxSizeForAlignment(alignment: Alignment): Int {
+        public fun maxSizeForAlignment(alignment: Alignment): Usize {
             // (power-of-two implies align != 0.)
             // Rounded up size is:
             // sizeRoundedUp = (size + align - 1) & !(align - 1);
@@ -400,9 +403,9 @@ public open class Layout(
             //
             // Above implies that checking for summation overflow is both
             // necessary and sufficient.
-            // SAFETY: the maximum possible alignment is `Long.MAX + 1`,
+            // SAFETY: the maximum possible alignment is `isize.MAX + 1`,
             // so the subtraction cannot overflow.
-            return uncheckedSub(Int.MAX_VALUE + 1, alignment.asUsize())
+            return (Isize.MAX.toUsize() + Usize.ONE).uncheckedSub(alignment.asUsize())
         }
 
         /**
@@ -411,10 +414,10 @@ public open class Layout(
          * are not met:
          *
          * * `size`, when rounded up to the nearest multiple of `alignment`,
-         *   must not overflow `Long` (i.e., the rounded value must be
-         *   less than or equal to `Long.MAX`).
+         *   must not overflow `Isize` (i.e., the rounded value must be
+         *   less than or equal to `Isize.MAX`).
          */
-        public fun fromSizeAlignment(size: Int, alignment: Alignment): Result<Layout, LayoutError> =
+        public fun fromSizeAlignment(size: Usize, alignment: Alignment): Result<Layout, LayoutError> =
             if (Layout.isSizeAlignmentValid(size, alignment)) {
                 // SAFETY: Layout.size invariants checked above.
                 Result.Ok<Layout, LayoutError>(Layout(size = size, align = alignment))
@@ -430,7 +433,7 @@ public open class Layout(
          * The arguments passed must meet the preconditions from
          * [Layout.fromSizeAlign].
          */
-        public fun fromSizeAlignUnchecked(size: Int, align: Int): Layout {
+        public fun fromSizeAlignUnchecked(size: Usize, align: Usize): Layout {
             // SAFETY: the caller is required to uphold the preconditions.
             return Layout(size = size, align = Alignment.newUnchecked(align))
         }
@@ -443,7 +446,7 @@ public open class Layout(
          * This function is unchecked as it does not verify the preconditions from
          * [Layout.fromSizeAlignment].
          */
-        public fun fromSizeAlignmentUnchecked(size: Int, alignment: Alignment): Layout {
+        public fun fromSizeAlignmentUnchecked(size: Usize, alignment: Alignment): Layout {
             // SAFETY: the caller is required to uphold the preconditions.
             return Layout(size = size, align = alignment)
         }
@@ -451,7 +454,7 @@ public open class Layout(
         /**
          * Constructs a `Layout` suitable for holding a value of type `T`.
          */
-        public fun <T> new(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Layout = Layout.fromSizeAlignUnchecked((typeLayoutT).sizeBytes.toInt(), (typeLayoutT).alignBytes.toInt())
+        public fun <T> new(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Layout = Layout.fromSizeAlignUnchecked((typeLayoutT).sizeBytes.toUsize(), (typeLayoutT).alignBytes.toUsize())
 
         /**
          * Produces layout describing a record that could be used to
@@ -512,31 +515,31 @@ public open class Layout(
          * On arithmetic overflow or when the total size would exceed
          * `Long.MAX`, returns `LayoutError`.
          */
-        public fun <T> array(n: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Layout, LayoutError> {
-            fun inner(elementLayout: Layout, n1: Int): Result<Layout, LayoutError> {
+        public fun <T> array(n: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Layout, LayoutError> {
+            fun inner(elementLayout: Layout, n1: Usize): Result<Layout, LayoutError> {
                 val elementSize = elementLayout.size
                 val alignment = elementLayout.align
                 // We need to check two things about the size:
-                // - That the total size won't overflow a `Int`, and
-                // - That the total size still fits in an `Long`.
+                // - That the total size won't overflow a `Usize`, and
+                // - That the total size still fits in an `Isize`.
                 // By using division we can check them both with a single threshold.
                 // That'd usually be a bad idea, but thankfully here the element size
                 // and alignment are constants, so the compiler will fold all of it.
-                if (elementSize != 0 && n1 > Layout.maxSizeForAlignment(alignment) / elementSize) {
+                if (elementSize != Usize.ZERO && n1 > Layout.maxSizeForAlignment(alignment) / elementSize) {
                     return Result.Err<Layout, LayoutError>(LayoutError())
                 }
-                // SAFETY: We just checked that we won't overflow `Int` when we multiply.
+                // SAFETY: We just checked that we won't overflow `Usize` when we multiply.
                 // This is a useless hint inside this function, but after inlining this helps
                 // deduplicate checks for whether the overall capacity is zero (e.g., in RawVec's
                 // allocation path) before/after this multiplication.
-                val arraySize = uncheckedMul(elementSize, n1)
+                val arraySize = elementSize.uncheckedMul(n1)
                 // SAFETY: We just checked above that the `arraySize` will not
-                // exceed `Long.MAX` even when rounded up to the alignment.
+                // exceed `isize.MAX` even when rounded up to the alignment.
                 // And `Alignment` guarantees it's a power of two.
                 return Result.Ok<Layout, LayoutError>(Layout.fromSizeAlignmentUnchecked(arraySize, alignment))
             }
             // Reduce the amount of code we need to monomorphize per `T`.
-            return inner(Layout.fromSizeAlignUnchecked((typeLayoutT).sizeBytes.toInt(), (typeLayoutT).alignBytes.toInt()), n)
+            return inner(Layout.fromSizeAlignUnchecked((typeLayoutT).sizeBytes.toUsize(), (typeLayoutT).alignBytes.toUsize()), n)
         }
     }
 }

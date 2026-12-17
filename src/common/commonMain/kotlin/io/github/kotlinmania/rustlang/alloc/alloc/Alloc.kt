@@ -2,6 +2,7 @@
 // port-lint: source alloc.rs
 package io.github.kotlinmania.rustlang.alloc.alloc
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.*
 import io.github.kotlinmania.rustlang.core.alloc.AllocError
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
@@ -90,7 +91,7 @@ public open class Global :
         return run {
             val matchVal = oldLayout.size()
             when {
-                matchVal == 0 -> this.allocImpl(newLayout, zeroed)
+                matchVal == Usize.ZERO -> this.allocImpl(newLayout, zeroed)
                 // SAFETY: `newSize` is non-zero as `oldSize` is greater than or equal to `newSize`
                 // as required by safety conditions. Other conditions must be upheld by the caller
                 oldLayout.align() == newLayout.align() -> {
@@ -99,7 +100,7 @@ public open class Global :
                         val newSize = newLayout.size()
                         // `realloc` probably checks for `newSize >= oldLayout.size()` or something similar.
                         assertUnchecked(newSize >= oldLayout.size())
-                        val rawPtr = reallocNonnull(ptr, oldLayout, newSize)
+                        val rawPtr = reallocNonnull(ptr, oldLayout, newSize.toInt())
                         val ptr1 =
                             when (val tryResult = (NonNull.new(rawPtr)?.let { Result.Ok<NonNull, AllocError>(it) } ?: Result.Err<NonNull, AllocError>(AllocError()))) {
                                 is Result.Ok<*, *> -> tryResult.okValue()
@@ -141,10 +142,10 @@ public open class Global :
             val matchVal = newLayout.size()
             when {
                 // SAFETY: conditions must be upheld by the caller
-                matchVal == 0 ->
+                matchVal == Usize.ZERO ->
                     run {
                         this.deallocate(ptr, oldLayout)
-                        Result.Ok<NonNull, AllocError>(newLayout.danglingPtr().castSlice(0))
+                        Result.Ok<NonNull, AllocError>(newLayout.danglingPtr().castSlice(Usize.ZERO))
                     }
                 // SAFETY: `newSize` is non-zero. Other conditions must be upheld by the caller
                 oldLayout.align() == newLayout.align() -> {
@@ -152,7 +153,7 @@ public open class Global :
                     run {
                         // `realloc` probably checks for `newSize <= oldLayout.size()` or something similar.
                         assertUnchecked(newSize <= oldLayout.size())
-                        val rawPtr = reallocNonnull(ptr, oldLayout, newSize)
+                        val rawPtr = reallocNonnull(ptr, oldLayout, newSize.toInt())
                         val ptr1 =
                             when (val tryResult = (NonNull.new(rawPtr)?.let { Result.Ok<NonNull, AllocError>(it) } ?: Result.Err<NonNull, AllocError>(AllocError()))) {
                                 is Result.Ok<*, *> -> tryResult.okValue()
@@ -269,7 +270,7 @@ public open class Global :
         // even without panics, this helps for Miri backtraces
         public fun allocImplRuntime(layout: Layout, zeroed: Boolean): Result<NonNull, AllocError> {
             return when (val matchVal = layout.size()) {
-                0 -> Result.Ok<NonNull, AllocError>(layout.danglingPtr().castSlice(0))
+                Usize.ZERO -> Result.Ok<NonNull, AllocError>(layout.danglingPtr().castSlice(Usize.ZERO))
                 // SAFETY: `layout` is non-zero in size,
                 else -> {
                     val size = matchVal
@@ -293,7 +294,7 @@ public open class Global :
 
         // even without panics, this helps for Miri backtraces
         public fun deallocateImplRuntime(ptr: NonNull, layout: Layout) {
-            if (layout.size() != 0) {
+            if (layout.size() != Usize.ZERO) {
                 // SAFETY:
                 // * We have checked that `layout` is non-zero in size.
                 // * The caller is obligated to provide a layout that "fits", and in this case,

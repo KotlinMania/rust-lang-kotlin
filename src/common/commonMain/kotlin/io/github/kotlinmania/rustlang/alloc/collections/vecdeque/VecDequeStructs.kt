@@ -73,6 +73,7 @@ import io.github.kotlinmania.rustlang.core.slice.rotateLeft
 import io.github.kotlinmania.rustlang.core.slice.rotateRight
 import io.github.kotlinmania.rustlang.core.slice.splitAt
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A double-ended queue implemented with a growable ring buffer.
@@ -148,13 +149,13 @@ public open class VecDeque<T, A : Allocator> internal constructor(
     private fun bufferSliceView(range: Range<Int>): List<T> {
         val count = range.end - range.start
         if (count <= 0) return emptyList()
-        return linearSliceView(this.ptr().add(range.start, this.elemLayout).asConstPtr(), count, this.elemLayout)
+        return linearSliceView(this.ptr().add(range.start.toUsize(), this.elemLayout).asConstPtr(), count, this.elemLayout)
     }
 
     private fun bufferMutSliceView(range: Range<Int>): MutableList<T> {
         val count = range.end - range.start
         if (count <= 0) return mutableListOf()
-        return linearMutSliceView(this.ptr().add(range.start, this.elemLayout), count, this.elemLayout)
+        return linearMutSliceView(this.ptr().add(range.start.toUsize(), this.elemLayout), count, this.elemLayout)
     }
 
     override fun iterator(): Iterator<T> = this.intoIter().iterator()
@@ -236,7 +237,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * Moves an element out of the buffer
      */
     public open fun bufferRead(off: WrappedIndex): T {
-        val addr = this.ptr().add(off.asIndex(), this.elemLayout).rawAddress
+        val addr = this.ptr().add(off.asIndex().toUsize(), this.elemLayout).rawAddress
         return this.elemLayout.readNative(addr)
     }
 
@@ -247,7 +248,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * May only be called if `off<self.capacity()`.
      */
     public open fun bufferWrite(off: WrappedIndex, value: T): T {
-        val addr = this.ptr().add(off.asIndex(), this.elemLayout).rawAddress
+        val addr = this.ptr().add(off.asIndex().toUsize(), this.elemLayout).rawAddress
         this.elemLayout.writeNative(addr, value)
         return value
     }
@@ -257,7 +258,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * `range` must lie inside `0 .. self.capacity()`.
      */
     public open fun bufferRange(range: Range<Int>): MutPtr =
-        this.ptr().add(range.start, this.elemLayout).castSlice(range.end - range.start)
+        this.ptr().add(range.start.toUsize(), this.elemLayout).castSlice((range.end - range.start).toUsize())
 
     /**
      * Returns `true` if the buffer is at full capacity.
@@ -308,12 +309,12 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         return run {
             val ptr = this.ptr()
             val layout = this.elemLayout
-            val srcPtr = ptr.add(wrappedSrc.asIndex(), layout)
-            val dstPtr = ptr.add(wrappedDst.asIndex(), layout)
+            val srcPtr = ptr.add(wrappedSrc.asIndex().toUsize(), layout)
+            val dstPtr = ptr.add(wrappedDst.asIndex().toUsize(), layout)
             if (srcWraps) {
-                listOf(Triple(srcPtr.asConstPtr(), dstPtr, roomAfterSrc), Triple(ptr.asConstPtr(), dstPtr.add(roomAfterSrc, layout), count - roomAfterSrc))
+                listOf(Triple(srcPtr.asConstPtr(), dstPtr, roomAfterSrc), Triple(ptr.asConstPtr(), dstPtr.add(roomAfterSrc.toUsize(), layout), count - roomAfterSrc))
             } else if (dstWraps) {
-                listOf(Triple(srcPtr.asConstPtr(), dstPtr, roomAfterDst), Triple(srcPtr.add(roomAfterDst, layout).asConstPtr(), ptr, count - roomAfterDst))
+                listOf(Triple(srcPtr.asConstPtr(), dstPtr, roomAfterDst), Triple(srcPtr.add(roomAfterDst.toUsize(), layout).asConstPtr(), ptr, count - roomAfterDst))
             } else {
                 listOf(Triple(srcPtr.asConstPtr(), dstPtr, count), Triple(ConstPtr(0L), MutPtr(0L), 0))
             }
@@ -1475,8 +1476,8 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         val aLen = aRange.end - aRange.start
         val bLen = bRange.end - bRange.start
         return Pair(
-            SliceRef(this.ptr().add(aRange.start, this.elemLayout).rawAddress, aLen, this.elemLayout),
-            SliceRef(this.ptr().add(bRange.start, this.elemLayout).rawAddress, bLen, this.elemLayout),
+            SliceRef(this.ptr().add(aRange.start.toUsize(), this.elemLayout).rawAddress, aLen, this.elemLayout),
+            SliceRef(this.ptr().add(bRange.start.toUsize(), this.elemLayout).rawAddress, bLen, this.elemLayout),
         )
     }
 
@@ -1492,8 +1493,8 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         val aLen = aRange.end - aRange.start
         val bLen = bRange.end - bRange.start
         return Pair(
-            SliceMut(this.ptr().add(aRange.start, this.elemLayout).rawAddress, aLen, this.elemLayout),
-            SliceMut(this.ptr().add(bRange.start, this.elemLayout).rawAddress, bLen, this.elemLayout),
+            SliceMut(this.ptr().add(aRange.start.toUsize(), this.elemLayout).rawAddress, aLen, this.elemLayout),
+            SliceMut(this.ptr().add(bRange.start.toUsize(), this.elemLayout).rawAddress, bLen, this.elemLayout),
         )
     }
 
@@ -2697,7 +2698,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         if (this.isContiguous()) {
             // ignore-tidy-undocumented-unchecked
             run {
-                return linearMutSliceView(this.ptr().add(this.head.asIndex(), typeLayoutT), this.len, typeLayoutT)
+                return linearMutSliceView(this.ptr().add(this.head.asIndex().toUsize(), typeLayoutT), this.len, typeLayoutT)
             }
         }
         val head = this.head
@@ -2809,7 +2810,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
             }
         }
         // ignore-tidy-undocumented-unchecked
-        return linearMutSliceView(ptr.add(this.head.asIndex(), typeLayoutT), this.len, typeLayoutT)
+        return linearMutSliceView(ptr.add(this.head.asIndex().toUsize(), typeLayoutT), this.len, typeLayoutT)
     }
 
     /**
@@ -3307,7 +3308,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
                 // SAFETY: The allocations of `dst` and `src` go up to `count` elems,
                 // and `nonoverlappingRanges` ensures `dst` and `src` are valid
                 // for writes and reads respectively.
-                dst1.add(offset).write(src2.add(offset).clone())
+                dst1.add(offset.toUsize()).write(src2.add(offset.toUsize()).clone())
                 this.len += 1
             }
         }
@@ -3331,8 +3332,8 @@ public open class VecDeque<T, A : Allocator> internal constructor(
         val (src2, dst1, count1) = ranges[1]
         val layout = this.elemLayout
         for (offset in ArrayDeque((0 until count1).reversed().toList())) {
-            val cloned = layout.readNative(src2.add(offset, layout).rawAddress).clone()
-            layout.writeNative(dst1.add(offset, layout).rawAddress, cloned)
+            val cloned = layout.readNative(src2.add(offset.toUsize(), layout).rawAddress).clone()
+            layout.writeNative(dst1.add(offset.toUsize(), layout).rawAddress, cloned)
             this.head = this.head.sub(1)
             this.len += 1
         }
@@ -3343,16 +3344,16 @@ public open class VecDeque<T, A : Allocator> internal constructor(
             null -> {}
             else -> {
                 val offset1 = matchVal
-                val cloned1 = layout.readNative(src3.add(offset1, layout).rawAddress).clone()
-                layout.writeNative(dst2.add(offset1, layout).rawAddress, cloned1)
+                val cloned1 = layout.readNative(src3.add(offset1.toUsize(), layout).rawAddress).clone()
+                layout.writeNative(dst2.add(offset1.toUsize(), layout).rawAddress, cloned1)
                 if (this.head.isZero()) {
                     this.head = WrappedIndex.fromArbitraryNumber(cap)
                 }
                 this.head = this.head.sub(1)
                 this.len += 1
                 for (offset2 in iter) {
-                    val cloned2 = layout.readNative(src3.add(offset2, layout).rawAddress).clone()
-                    layout.writeNative(dst2.add(offset2, layout).rawAddress, cloned2)
+                    val cloned2 = layout.readNative(src3.add(offset2.toUsize(), layout).rawAddress).clone()
+                    layout.writeNative(dst2.add(offset2.toUsize(), layout).rawAddress, cloned2)
                     this.head = this.head.sub(1)
                     this.len += 1
                 }
@@ -3591,7 +3592,7 @@ public fun <T : TrivialClone<T>, A : Allocator> VecDeque<T, A>.specExtendFromWit
     val ranges = this.nonoverlappingRanges(src1, dst, count, this.head)
     val layout = this.elemLayout
     for ((src2, dst1, count1) in ranges) {
-        copyNonoverlapping<T>(src2, dst1, count1, typeLayoutT = layout)
+        copyNonoverlapping<T>(src2, dst1, count1.toUsize(), typeLayoutT = layout)
     }
     this.len += count
 }
@@ -3604,7 +3605,7 @@ public fun <T : TrivialClone<T>, A : Allocator> VecDeque<T, A>.specPrependFromWi
     val ranges = this.nonoverlappingRanges(src1, dst, count, newHead)
     val layout = this.elemLayout
     for ((src2, dst1, count1) in ranges) {
-        copyNonoverlapping<T>(src2, dst1, count1, typeLayoutT = layout)
+        copyNonoverlapping<T>(src2, dst1, count1.toUsize(), typeLayoutT = layout)
     }
     this.head = newHead
     this.len += count

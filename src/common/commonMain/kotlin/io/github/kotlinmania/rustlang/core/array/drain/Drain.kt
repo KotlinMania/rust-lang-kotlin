@@ -1,22 +1,23 @@
 // port-lint: source array/drain.rs
 package io.github.kotlinmania.rustlang.core.array.drain
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
 import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.conjureZst
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.manuallydrop.ManuallyDrop
-import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
 import io.github.kotlinmania.rustlang.core.num.uncheckedSub
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.dropInPlace
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
+import io.github.kotlinmania.rustlang.core.ptr.mutptr.addr
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.offsetFromUnsigned
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.ptr.withoutProvenanceMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * This function returns a function that lets you index the given array in const.
@@ -45,9 +46,9 @@ public fun <T, U> Drain.Companion.new(
     return run {
         val endOrLen =
             if (((typeLayoutT).sizeBytes == 0L)) {
-                withoutProvenanceMut(n)
+                withoutProvenanceMut(n.toUsize())
             } else {
-                ptr.asPtr().add(n, typeLayoutT)
+                ptr.asPtr().add(n.toUsize(), typeLayoutT)
             }
         Drain<T, (T) -> U>(ptr = ptr, endOrLen = endOrLen, f = f, l = PhantomData(), elemLayout = typeLayoutT)
     }
@@ -88,18 +89,14 @@ public open class Drain<T, F> internal constructor(
             if ((this.elemLayout.sizeBytes == 0L)) {
                 linearMutSliceView(
                     this.ptr.asPtr(),
-                    transmuteWithLayouts<MutPtr, Int>(
-                        this.endOrLen,
-                        PrimitiveLayouts.mutPtrLayout(64L),
-                        PrimitiveLayouts.USIZE32,
-                    ),
+                    this.endOrLen.addr().toIndex(),
                     this.elemLayout,
                 )
             } else {
                 // SAFETY: we cant read more than N elements
                 linearMutSliceView(
                     this.ptr.asPtr(),
-                    this.endOrLen.offsetFromUnsigned((this.ptr.asPtr()).asConstPtr(), this.elemLayout),
+                    this.endOrLen.offsetFromUnsigned((this.ptr.asPtr()).asConstPtr(), this.elemLayout).toIndex(),
                     this.elemLayout,
                 )
             }
@@ -136,11 +133,11 @@ public fun <T, U> (Drain<T, (T) -> U>).callMut(
     typeLayoutT: TypeLayout<T> = this.elemLayout,
 ): U =
     if (((typeLayoutT).sizeBytes == 0L)) {
-        val len = transmuteWithLayouts<MutPtr, Int>(this.endOrLen, PrimitiveLayouts.mutPtrLayout(64L), PrimitiveLayouts.USIZE32)
+        val len = this.endOrLen.addr().toIndex()
         // SAFETY:
         // The caller guarantees that this is never called more than N times
         // (see `Drain.new`), hence this cannot underflow.
-        this.endOrLen = withoutProvenanceMut(len.uncheckedSub(1))
+        this.endOrLen = withoutProvenanceMut(len.uncheckedSub(1).toUsize())
         // its UB to call this more than N times, so returning more ZSTs is valid.
         // SAFETY: its a ZST? we conjur.
         (this.f)(conjureZst<T>(typeLayoutT))
@@ -148,7 +145,7 @@ public fun <T, U> (Drain<T, (T) -> U>).callMut(
         // increment before moving; if `f` panics, we drop the rest.
         val p = this.ptr
         // SAFETY: caller guarantees never called more than N times (see `Drain.new`)
-        this.ptr = this.ptr.add(1, typeLayoutT)
+        this.ptr = this.ptr.add(Usize.ONE, typeLayoutT)
         // SAFETY: we are allowed to move this.
         (this.f)(p.read(typeLayoutT))
     }
