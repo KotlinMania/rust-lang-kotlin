@@ -12,7 +12,6 @@ import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIt
 import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.copied
-import io.github.kotlinmania.rustlang.core.marker.Copy
 import io.github.kotlinmania.rustlang.core.mem.AddressableArrayLocal
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
@@ -73,29 +72,29 @@ public open class Copied<I>(
     }
 }
 
-internal fun <T : Copy, Acc> copyFold(f: (Acc, T) -> Acc): (Acc, T) -> Acc = { acc, elt -> f(acc, elt) }
+internal fun <T, Acc> copyFold(f: (Acc, T) -> Acc): (Acc, T) -> Acc = { acc, elt -> f(acc, elt) }
 
-internal fun <T : Copy, Acc, R> copyTryFold(f: (Acc, T) -> R): (Acc, T) -> R = { acc, elt -> f(acc, elt) }
+internal fun <T, Acc, R> copyTryFold(f: (Acc, T) -> R): (Acc, T) -> R = { acc, elt -> f(acc, elt) }
 
-public fun <I, T> Copied<I>.next(): T? where I : Iterator<I, T>, T : Copy = this.it.next()
+public fun <I, T> Copied<I>.next(): T? where I : Iterator<I, T> = this.it.next()
 
-public fun <I, T> Copied<I>.nextChunk(n: Usize = Usize.ZERO, specNextChunkIFn: (I) -> Result<List<T>, IntoIter<T>>): Result<List<T>, IntoIter<T>> where I : Iterator<I, T>, T : Copy = this.it.specNextChunk()
+public fun <I, T> Copied<I>.nextChunk(n: Usize = Usize.ZERO, specNextChunkIFn: (I) -> Result<List<T>, IntoIter<T>>): Result<List<T>, IntoIter<T>> where I : Iterator<I, T> = this.it.specNextChunk()
 
-public fun <I, T> Copied<I>.sizeHint(): Pair<Usize, Usize?> where I : Iterator<I, T>, T : Copy = this.it.sizeHint()
+public fun <I, T> Copied<I>.sizeHint(): Pair<Usize, Usize?> where I : Iterator<I, T> = this.it.sizeHint()
 
-public fun <Residual, I, T, B, R> Copied<I>.tryFold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where I : Iterator<I, T>, T : Copy, R : Try<R, B, Residual> = this.it.tryFold(init, copyTryFold(f), fromOutputRFn, fromResidualRFn)
+public fun <Residual, I, T, B, R> Copied<I>.tryFold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where I : Iterator<I, T>, R : Try<R, B, Residual> = this.it.tryFold(init, copyTryFold(f), fromOutputRFn, fromResidualRFn)
 
-public fun <I, T, Acc> Copied<I>.fold(init: Acc, f: (Acc, T) -> Acc): Acc where I : Iterator<I, T>, T : Copy = this.it.fold(init, copyFold(f))
+public fun <I, T, Acc> Copied<I>.fold(init: Acc, f: (Acc, T) -> Acc): Acc where I : Iterator<I, T> = this.it.fold(init, copyFold(f))
 
-public fun <I, T> Copied<I>.nth(n: Usize): T? where I : Iterator<I, T>, T : Copy = this.it.nth(n)
+public fun <I, T> Copied<I>.nth(n: Usize): T? where I : Iterator<I, T> = this.it.nth(n)
 
-public fun <I, T> Copied<I>.last(): T? where I : Iterator<I, T>, T : Copy = this.it.last()
+public fun <I, T> Copied<I>.last(): T? where I : Iterator<I, T> = this.it.last()
 
-public fun <I, T> Copied<I>.count(): Usize where I : Iterator<I, T>, T : Copy = this.it.count()
+public fun <I, T> Copied<I>.count(): Usize where I : Iterator<I, T> = this.it.count()
 
-public fun <I, T> Copied<I>.advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : Iterator<I, T>, T : Copy = this.it.advanceBy(n)
+public fun <I, T> Copied<I>.advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : Iterator<I, T> = this.it.advanceBy(n)
 
-public fun <I, T> Copied<I>.iteratorGetUnchecked(idx: Usize): T where I : Iterator<I, T>, T : Copy {
+public fun <I, T> Copied<I>.iteratorGetUnchecked(idx: Usize): T where I : Iterator<I, T> {
     // SAFETY: the caller must uphold the contract for
     // `Iterator.__iterator_get_unchecked`.
     return tryGetUnchecked(this.it, idx)
@@ -103,25 +102,25 @@ public fun <I, T> Copied<I>.iteratorGetUnchecked(idx: Usize): T where I : Iterat
 
 public class CopiedIteratorAdapter<I, T>(
     public val value: Copied<I>,
-) : Iterator<CopiedIteratorAdapter<I, T>, T> where I : Iterator<I, T>, T : Copy {
+) : Iterator<CopiedIteratorAdapter<I, T>, T> where I : Iterator<I, T> {
     public override fun next(): T? = this.value.next()
 
     public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
-public fun <I, T> Copied<I>.asIterator(): CopiedIteratorAdapter<I, T> where I : Iterator<I, T>, T : Copy = CopiedIteratorAdapter<I, T>(this)
+public fun <I, T> Copied<I>.asIterator(): CopiedIteratorAdapter<I, T> where I : Iterator<I, T> = CopiedIteratorAdapter<I, T>(this)
 
-public fun <I, T> Copied<I>.nextBack(): T? where I : DoubleEndedIterator<I, T>, T : Copy = this.it.nextBack()
+public fun <I, T> Copied<I>.nextBack(): T? where I : DoubleEndedIterator<I, T> = this.it.nextBack()
 
-public fun <Residual, I, T, B, R> Copied<I>.tryRfold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where I : DoubleEndedIterator<I, T>, T : Copy, R : Try<R, B, Residual> = this.it.tryRfold(init, copyTryFold(f), fromOutputRFn, fromResidualRFn)
+public fun <Residual, I, T, B, R> Copied<I>.tryRfold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where I : DoubleEndedIterator<I, T>, R : Try<R, B, Residual> = this.it.tryRfold(init, copyTryFold(f), fromOutputRFn, fromResidualRFn)
 
-public fun <I, T, Acc> Copied<I>.rfold(init: Acc, f: (Acc, T) -> Acc): Acc where I : DoubleEndedIterator<I, T>, T : Copy = this.it.rfold(init, copyFold(f))
+public fun <I, T, Acc> Copied<I>.rfold(init: Acc, f: (Acc, T) -> Acc): Acc where I : DoubleEndedIterator<I, T> = this.it.rfold(init, copyFold(f))
 
-public fun <I, T> Copied<I>.advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, T>, T : Copy = this.it.advanceBackBy(n)
+public fun <I, T> Copied<I>.advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, T> = this.it.advanceBackBy(n)
 
 public class CopiedDoubleEndedIteratorAdapter<I, T>(
     public val value: Copied<I>,
-) : DoubleEndedIterator<CopiedDoubleEndedIteratorAdapter<I, T>, T> where I : DoubleEndedIterator<I, T>, T : Copy {
+) : DoubleEndedIterator<CopiedDoubleEndedIteratorAdapter<I, T>, T> where I : DoubleEndedIterator<I, T> {
     public override fun next(): T? = this.value.next()
 
     public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
@@ -129,19 +128,19 @@ public class CopiedDoubleEndedIteratorAdapter<I, T>(
     public override fun nextBack(): T? = this.value.nextBack()
 }
 
-public fun <I, T> Copied<I>.asDoubleEndedIterator(): CopiedDoubleEndedIteratorAdapter<I, T> where I : DoubleEndedIterator<I, T>, T : Copy = CopiedDoubleEndedIteratorAdapter<I, T>(this)
+public fun <I, T> Copied<I>.asDoubleEndedIterator(): CopiedDoubleEndedIteratorAdapter<I, T> where I : DoubleEndedIterator<I, T> = CopiedDoubleEndedIteratorAdapter<I, T>(this)
 
-public fun <I, T> Copied<I>.len(): Usize where I : ExactSizeIterator<I, T>, T : Copy = this.it.len()
+public fun <I, T> Copied<I>.len(): Usize where I : ExactSizeIterator<I, T> = this.it.len()
 
-public fun <I, T> Copied<I>.isEmpty(): Boolean where I : ExactSizeIterator<I, T>, T : Copy = this.it.isEmpty()
+public fun <I, T> Copied<I>.isEmpty(): Boolean where I : ExactSizeIterator<I, T> = this.it.isEmpty()
 
-public interface SpecNextChunk<T, SelfType : SpecNextChunk<T, SelfType>> : Iterator<SelfType, T> where T : Copy {
+public interface SpecNextChunk<T, SelfType : SpecNextChunk<T, SelfType>> : Iterator<SelfType, T> {
     public fun specNextChunk(): Result<List<T>, IntoIter<T>>
 }
 
-public fun <I, T> I.specNextChunk(n: Usize = Usize.ZERO): Result<List<T>, IntoIter<T>> where I : Iterator<I, T>, T : Copy = iterNextChunk(this.copied().asIterator(), n)
+public fun <I, T> I.specNextChunk(n: Usize = Usize.ZERO): Result<List<T>, IntoIter<T>> where I : Iterator<I, T> = iterNextChunk(this.copied().asIterator(), n)
 
-public fun <T> ArrayDeque<T>.specNextChunk(n: Usize = Usize.ZERO, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<List<T>, IntoIter<T>> where T : Copy {
+public fun <T> ArrayDeque<T>.specNextChunk(n: Usize = Usize.ZERO, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<List<T>, IntoIter<T>> {
     val nCount = n.toIndex()
     val localStorageL213C8 = AddressableArrayLocal.fromList(MutableList(nCount) { MaybeUninit.uninit(typeLayoutT) }, UnresolvedTypeLayout<MaybeUninit<T>>())
     val rawArray by localStorageL213C8

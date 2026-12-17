@@ -56,7 +56,6 @@ import io.github.kotlinmania.rustlang.core.iter.traits.collect.extend
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.marker.TrustedLen
-import io.github.kotlinmania.rustlang.core.marker.Copy
 import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
@@ -3560,7 +3559,7 @@ public fun <SelfType : Iterator<SelfType, Pair<A, B>>, A, B, FromA, FromB> SelfT
  * check(vMap == listOf(1, 2, 3))
  * ```
  */
-public fun <SelfType : Iterator<SelfType, T>, T> SelfType.copied(): Copied<SelfType> where T : Copy = Copied.new(this)
+public fun <SelfType : Iterator<SelfType, T>, T> SelfType.copied(): Copied<SelfType> = Copied.new(this)
 
 /**
  * Creates an iterator which [clone]s all of its elements.

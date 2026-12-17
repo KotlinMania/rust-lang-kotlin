@@ -8,6 +8,8 @@ import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView
+import io.github.kotlinmania.rustlang.core.slice.iter.Iter
+import io.github.kotlinmania.rustlang.core.slice.iter.IterMut
 
 /**
  * Shared typed reference (`&T`) into native/linear memory.
@@ -113,6 +115,8 @@ public open class SliceRef<T>(
     }
 
     public fun toList(): List<T> = linearSliceView(ConstPtr(rawAddress, len.toLong()), len, elementLayout)
+
+    public fun iter(): Iter<T> = Iter.new(this.toList())
 }
 
 /**
@@ -171,4 +175,6 @@ public open class SliceMut<T>(
     }
 
     public fun toMutableList(): MutableList<T> = linearMutSliceView(MutPtr(rawAddress, len.toLong()), len, elementLayout)
+
+    public fun iterMut(): IterMut<T> = IterMut.new(this.toMutableList())
 }

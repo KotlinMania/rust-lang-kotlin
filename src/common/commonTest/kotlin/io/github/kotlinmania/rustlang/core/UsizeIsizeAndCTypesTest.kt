@@ -309,6 +309,8 @@ import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.chunksMut
 import io.github.kotlinmania.rustlang.core.slice.get
 import io.github.kotlinmania.rustlang.core.slice.getOrNull
+import io.github.kotlinmania.rustlang.core.slice.iter
+import io.github.kotlinmania.rustlang.core.slice.iterMut
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.slice.memchr.HI_USIZE
 import io.github.kotlinmania.rustlang.core.slice.memchr.LO_USIZE
@@ -382,6 +384,12 @@ import io.github.kotlinmania.rustlang.alloc.rcs.rc.new as rcWeakNew
 import io.github.kotlinmania.rustlang.core.array.iter.IntoIter as ArrayIntoIter
 import io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSlice as IovecIoSlice
 import io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSliceMut as IovecIoSliceMut
+import io.github.kotlinmania.rustlang.core.iter.adapters.copied.fold as copiedFold
+import io.github.kotlinmania.rustlang.core.iter.adapters.copied.next as copiedNext
+import io.github.kotlinmania.rustlang.core.iter.adapters.copied.nextBack as copiedNextBack
+import io.github.kotlinmania.rustlang.core.iter.adapters.copied.sizeHint as copiedSizeHint
+import io.github.kotlinmania.rustlang.core.iter.adapters.rev.copied as revCopied
+import io.github.kotlinmania.rustlang.core.iter.adapters.rev.len as revCopiedLen
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.next as stepByNext
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.nextBack as stepByNextBack
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.sizeHint as stepBySizeHint
@@ -2185,5 +2193,88 @@ class UsizeIsizeAndCTypesTest {
         assertEquals(3u, 1000L.checkedIlog10())
         assertEquals(Pair(Long.MIN_VALUE, true), Long.MIN_VALUE.overflowingDivEuclid(-1L))
         assertEquals(0L, Long.MIN_VALUE.wrappingRemEuclid(-1L))
+    }
+
+    @Test
+    fun sliceIterAndIterMutWithRevCopied() {
+        // 1. core::slice::Iter on List<ULong>
+        val limbs = listOf(10uL, 20uL, 30uL, 40uL, 50uL)
+        val it = limbs.iter()
+        assertEquals(5.toUsize(), it.len())
+        assertFalse(it.isEmpty())
+        assertEquals(Pair(5.toUsize(), 5.toUsize()), it.sizeHint())
+        assertEquals(limbs, it.asSlice())
+
+        val cloned = it.clone()
+        assertEquals(10uL, it.next())
+        assertEquals(50uL, it.nextBack())
+        assertEquals(listOf(20uL, 30uL, 40uL), it.asSlice())
+        assertEquals(5.toUsize(), cloned.len())
+        assertEquals(listOf(10uL, 20uL, 30uL, 40uL, 50uL), cloned.asSlice())
+
+        assertTrue(it.advanceBy(Usize.ONE) is Result.Ok<*, *>)
+        assertEquals(40uL, it.nextBack())
+        assertEquals(30uL, it.nth(Usize.ZERO))
+        assertTrue(it.isEmpty())
+        assertNull(it.next())
+
+        val backIt = limbs.iter()
+        assertTrue(backIt.advanceBackBy(Usize.ONE) is Result.Ok<*, *>)
+        assertEquals(30uL, backIt.nthBack(Usize.ONE))
+        assertEquals(10uL, backIt.fold(0uL) { acc, x -> acc + x } - 20uL)
+        assertEquals(listOf(50uL, 40uL, 30uL, 20uL, 10uL), buildList { limbs.iter().rfold(Unit) { _, x -> add(x) } })
+
+        // 2. limbs.iter().rev().copied()
+        val revCopiedIt = limbs.iter().rev().revCopied()
+        assertEquals(5.toUsize(), revCopiedIt.revCopiedLen())
+        assertEquals(Pair(5.toUsize(), 5.toUsize()), revCopiedIt.copiedSizeHint())
+        assertEquals(50uL, revCopiedIt.copiedNext())
+        assertEquals(10uL, revCopiedIt.copiedNextBack())
+        assertEquals(90uL, revCopiedIt.copiedFold(0uL) { acc, x -> acc + x })
+
+        // 3. core::slice::IterMut, zero-copy Vec / SliceRef / SliceMut
+        val mutBytes = mutableListOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte())
+        val mutIt = mutBytes.iterMut()
+        assertEquals(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte()), mutIt.asSlice())
+        assertEquals(1u.toUByte(), mutIt.next())
+        mutIt.intoSlice()[1] = 33u.toUByte()
+        assertEquals(listOf(1u.toUByte(), 2u.toUByte(), 33u.toUByte(), 4u.toUByte()), mutBytes)
+
+        val vec = Vec.withCapacity<ULong>(3.toUsize(), PrimitiveLayouts.U64)
+        vec.push(100uL)
+        vec.push(200uL)
+        vec.push(300uL)
+        val vecRevSum =
+            vec
+                .iter()
+                .rev()
+                .revCopied()
+                .copiedFold(0uL) { acc, x -> acc + x }
+        assertEquals(600uL, vecRevSum)
+        vec.iterMut().intoSlice()[1] = 222uL
+        assertEquals(listOf(100uL, 222uL, 300uL), vec.asSlice())
+        assertEquals(100uL, vec.asSliceRef().iter().next())
+        vec.asSliceMut().iterMut().intoSlice()[2] = 333uL
+        assertEquals(listOf(100uL, 222uL, 333uL), vec.asSlice())
+        vec.drop()
+
+        // 4. Primitive arrays (ULongArray / UByteArray) iter() & iterMut()
+        val u64Arr = ulongArrayOf(7uL, 8uL, 9uL)
+        assertEquals(
+            9uL,
+            u64Arr
+                .iter()
+                .rev()
+                .revCopied()
+                .copiedNext(),
+        )
+        val u64Mut = u64Arr.iterMut()
+        assertEquals(7uL, u64Mut.next())
+        u64Mut.intoSlice()[0] = 88uL
+        assertEquals(88uL, u64Arr[1])
+
+        val u8Arr = ubyteArrayOf(1u, 2u, 3u)
+        u8Arr.iterMut().intoSlice()[2] = 99u
+        assertEquals(99u.toUByte(), u8Arr[2])
     }
 }

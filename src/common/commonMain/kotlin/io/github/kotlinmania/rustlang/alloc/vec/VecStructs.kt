@@ -45,6 +45,8 @@ import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.iter.Iter
+import io.github.kotlinmania.rustlang.core.slice.iter.IterMut
 import io.github.kotlinmania.rustlang.core.toUsize
 
 private fun orderingFromCmpInt(cmp: Int): Ordering =
@@ -399,6 +401,10 @@ public open class Vec<T, A : Allocator> internal constructor(
 
     public open fun asMutSlice(): MutableList<T> =
         linearMutSliceView(this.buf.ptr(), this.len, this.elemLayout)
+
+    public open fun iter(): Iter<T> = Iter.new(this.asSlice())
+
+    public open fun iterMut(): IterMut<T> = IterMut.new(this.asMutSlice())
 
     public open fun derefMut(): MutableList<T> = this.asMutSlice()
 

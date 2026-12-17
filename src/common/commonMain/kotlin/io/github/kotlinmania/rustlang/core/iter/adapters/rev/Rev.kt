@@ -3,6 +3,7 @@ package io.github.kotlinmania.rustlang.core.iter.adapters.rev
 
 import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.default.Default
+import io.github.kotlinmania.rustlang.core.iter.adapters.copied.Copied
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
@@ -102,6 +103,16 @@ public fun <Item, I> Rev<I>.asDoubleEndedIterator(): RevDoubleEndedIteratorAdapt
 public fun <Item, I> Rev<I>.len(): Usize where I : ExactSizeIterator<I, Item>, I : DoubleEndedIterator<I, Item> = this.iter.len()
 
 public fun <Item, I> Rev<I>.isEmpty(): Boolean where I : ExactSizeIterator<I, Item>, I : DoubleEndedIterator<I, Item> = this.iter.isEmpty()
+
+public fun <Item, I : DoubleEndedIterator<I, Item>> Rev<I>.copied(): Copied<RevDoubleEndedIteratorAdapter<Item, I>> = Copied.new(this.asDoubleEndedIterator())
+
+public fun <Item, I> Copied<RevDoubleEndedIteratorAdapter<Item, I>>.len(): Usize where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> =
+    this.it.value.iter
+        .len()
+
+public fun <Item, I> Copied<RevDoubleEndedIteratorAdapter<Item, I>>.isEmpty(): Boolean where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> =
+    this.it.value.iter
+        .isEmpty()
 
 /**
  * Creates a `Rev` iterator from the default value of `I`

@@ -1,4 +1,6 @@
 // rust-kotlin: manual
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.rustlang.core.slice
 
 import io.github.kotlinmania.rustlang.core.Usize
@@ -43,6 +45,8 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.splitAtMut
 import io.github.kotlinmania.rustlang.core.ptr.swap
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.iter.Iter
+import io.github.kotlinmania.rustlang.core.slice.iter.IterMut
 import io.github.kotlinmania.rustlang.core.toUsize
 
 private enum class Direction {
@@ -3831,3 +3835,136 @@ public fun ByteArray.asAscii(): List<AsciiChar>? {
     }
     return out
 }
+
+private fun <T> fixedSizeArraySliceView(
+    arraySize: Int,
+    getter: (Int) -> T,
+    setter: (Int, T) -> T,
+): MutableList<T> =
+    object : AbstractMutableList<T>() {
+        override val size: Int get() = arraySize
+
+        override fun get(index: Int): T {
+            check(index in 0 until size) { "index $index out of bounds for length $size" }
+            return getter(index)
+        }
+
+        override fun set(
+            index: Int,
+            element: T,
+        ): T {
+            check(index in 0 until size) { "index $index out of bounds for length $size" }
+            return setter(index, element)
+        }
+
+        override fun add(
+            index: Int,
+            element: T,
+        ): Unit = throw UnsupportedOperationException("fixed-size slice view does not support structural resizing")
+
+        override fun removeAt(index: Int): T =
+            throw UnsupportedOperationException("fixed-size slice view does not support structural resizing")
+    }
+
+public fun <T> List<T>.iter(): Iter<T> = Iter.new(this)
+
+public fun <T> MutableList<T>.iterMut(): IterMut<T> = IterMut.new(this)
+
+public fun <T> Array<T>.iter(): Iter<T> = Iter.new(this.asList())
+
+public fun <T> Array<T>.iterMut(): IterMut<T> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun ByteArray.iter(): Iter<Byte> = Iter.new(this.asList())
+
+public fun ByteArray.iterMut(): IterMut<Byte> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun UByteArray.iter(): Iter<UByte> = Iter.new(this.asList())
+
+public fun UByteArray.iterMut(): IterMut<UByte> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun ShortArray.iter(): Iter<Short> = Iter.new(this.asList())
+
+public fun ShortArray.iterMut(): IterMut<Short> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun UShortArray.iter(): Iter<UShort> = Iter.new(this.asList())
+
+public fun UShortArray.iterMut(): IterMut<UShort> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun IntArray.iter(): Iter<Int> = Iter.new(this.asList())
+
+public fun IntArray.iterMut(): IterMut<Int> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun UIntArray.iter(): Iter<UInt> = Iter.new(this.asList())
+
+public fun UIntArray.iterMut(): IterMut<UInt> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun LongArray.iter(): Iter<Long> = Iter.new(this.asList())
+
+public fun LongArray.iterMut(): IterMut<Long> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun ULongArray.iter(): Iter<ULong> = Iter.new(this.asList())
+
+public fun ULongArray.iterMut(): IterMut<ULong> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
