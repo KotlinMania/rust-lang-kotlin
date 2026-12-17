@@ -451,7 +451,7 @@ internal fun <R : BufRead<R>> defaultReadUntil(r: R, delim: UByte, buf: Vec<UByt
                         }
                     }
                 val count = available1.size
-                when (val tryResult = buf.tryReserve(count)) {
+                when (val tryResult = buf.tryReserve(count.toUsize())) {
                     is RustResult.Ok -> tryResult.okValue()
                     is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
                 }
@@ -463,9 +463,9 @@ internal fun <R : BufRead<R>> defaultReadUntil(r: R, delim: UByte, buf: Vec<UByt
                 run {
                     val len = buf.len()
                     val src = available1.asPtr()
-                    val dst = buf.asMutPtr().add(len.toUsize(), PrimitiveLayouts.U8)
+                    val dst = buf.asMutPtr().add(len, PrimitiveLayouts.U8)
                     copyNonoverlapping<UByte>(src, dst, count.toUsize(), typeLayoutT = PrimitiveLayouts.U8)
-                    buf.setLen(len + count)
+                    buf.setLen(len + count.toUsize())
                 }
                 Pair(done, available1.size)
             }

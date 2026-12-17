@@ -3015,14 +3015,14 @@ public fun <T, A : AllocatorNightly> fromRcTSliceA(v: Vec<T, A>): Rc<List<T>, A>
     val elemLayout = v.elemLayout
     val parts = v.intoRawPartsWithAllocator()
     val vecPtr = parts[0] as MutPtr
-    val len = parts[1] as Int
-    val cap = parts[2] as Int
+    val len = parts[1] as Usize
+    val cap = parts[2] as Usize
     val alloc = parts[3] as A
-    val rcPtr = Rc.allocateForSliceIn<T, A>(len.toUsize(), alloc)
+    val rcPtr = Rc.allocateForSliceIn<T, A>(len, alloc)
     RcInnerSlotTable.withLock {
         (RcInnerSlotTable.getUnlocked<Any?>(rcPtr.rawAddress) as RcSlotEntry<List<T>>?)?.inner?.value = items
     }
-    Vec.fromRawPartsIn<T, A>(vecPtr, 0, cap, alloc, elemLayout).drop()
+    Vec.fromRawPartsIn<T, A>(vecPtr, Usize.ZERO, cap, alloc, elemLayout).drop()
     return Rc.fromPtrIn(rcPtr, alloc)
 }
 

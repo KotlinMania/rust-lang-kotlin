@@ -22,6 +22,7 @@ import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.fromFn
 import io.github.kotlinmania.rustlang.alloc.vec.new
 import io.github.kotlinmania.rustlang.alloc.vec.withCapacity
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU32
@@ -101,19 +102,19 @@ class RustKernelAllocTest {
             Vec.new(UnresolvedTypeLayout<Int>())
         }
 
-        // ZST Vec<Unit>: zero allocation, infinite capacity (Int.MAX_VALUE)
+        // ZST Vec<Unit>: zero allocation, infinite capacity (Usize.MAX)
         val zstVec = Vec.new(PrimitiveLayouts.UNIT)
-        assertEquals(Int.MAX_VALUE, zstVec.capacity())
+        assertEquals(Usize.MAX, zstVec.capacity())
         zstVec.push(Unit)
         zstVec.push(Unit)
-        assertEquals(2, zstVec.len())
+        assertEquals(2.toUsize(), zstVec.len())
         assertEquals(listOf(Unit, Unit), zstVec.asSlice())
         assertEquals(Unit, zstVec.pop())
         zstVec.drop()
 
         // Native Byte Vec with NEON memset/memcmp/memcpy
-        val bytes = Vec.fromElem(0xABu.toUByte(), 64, PrimitiveLayouts.U8)
-        assertEquals(64, bytes.len())
+        val bytes = Vec.fromElem(0xABu.toUByte(), 64.toUsize(), PrimitiveLayouts.U8)
+        assertEquals(64.toUsize(), bytes.len())
         assertNotEquals(0L, bytes.asPtr().rawAddress)
         val sliceRef = bytes.asSliceRef()
         assertEquals(64L, sliceRef.byteLength)
@@ -129,13 +130,13 @@ class RustKernelAllocTest {
         bytesClone.drop()
 
         // StructTypeLayout Vec (16-byte aligned repr(C) struct)
-        val pts = Vec.withCapacity(4, NativePoint2D.TYPE_LAYOUT)
+        val pts = Vec.withCapacity(4.toUsize(), NativePoint2D.TYPE_LAYOUT)
         assertEquals(16L, NativePoint2D.STRUCT_LAYOUT.sizeBytes)
         assertEquals(8L, NativePoint2D.STRUCT_LAYOUT.alignBytes)
         pts.push(NativePoint2D(1, 100uL))
         pts.push(NativePoint2D(2, 200uL))
         pts.push(NativePoint2D(3, 300uL))
-        pts.insert(1, NativePoint2D(99, 999uL))
+        pts.insert(1.toUsize(), NativePoint2D(99, 999uL))
         assertEquals(
             listOf(
                 NativePoint2D(1, 100uL),
@@ -145,19 +146,19 @@ class RustKernelAllocTest {
             ),
             pts.asSlice(),
         )
-        val removed = pts.remove(1)
+        val removed = pts.remove(1.toUsize())
         assertEquals(NativePoint2D(99, 999uL), removed)
-        val tail = pts.splitOff(1)
+        val tail = pts.splitOff(1.toUsize())
         assertEquals(listOf(NativePoint2D(1, 100uL)), pts.asSlice())
         assertEquals(listOf(NativePoint2D(2, 200uL), NativePoint2D(3, 300uL)), tail.asSlice())
         pts.append(tail)
-        assertEquals(0, tail.len())
-        assertEquals(3, pts.len())
+        assertEquals(0.toUsize(), tail.len())
+        assertEquals(3.toUsize(), pts.len())
         pts.reverse()
-        assertEquals(NativePoint2D(3, 300uL), pts[0])
-        val drained = pts.drain(0 until 2)
-        assertEquals(2, drained.len())
-        assertEquals(1, pts.len())
+        assertEquals(NativePoint2D(3, 300uL), pts[0.toUsize()])
+        val drained = pts.drain(0.toUsize() until 2.toUsize())
+        assertEquals(2.toUsize(), drained.len())
+        assertEquals(1.toUsize(), pts.len())
         pts.drop()
         tail.drop()
         drained.drop()
@@ -165,9 +166,9 @@ class RustKernelAllocTest {
         // NativeHandleTypeLayout Vec + Drop semantics
         val dropLog = mutableListOf<Int>()
         val handleLayout = NativeHandleTypeLayout<AllocDropSpy>("AllocDropSpy")
-        val spies = Vec.fromFn(4, { i -> AllocDropSpy(i, dropLog) }, handleLayout)
-        assertEquals(4, spies.len())
-        spies.truncate(2)
+        val spies = Vec.fromFn(4.toUsize(), { i -> AllocDropSpy(i.toCount(), dropLog) }, handleLayout)
+        assertEquals(4.toUsize(), spies.len())
+        spies.truncate(2.toUsize())
         assertEquals(listOf(3, 2), dropLog)
         spies.drop()
         assertEquals(listOf(3, 2, 0, 1), dropLog)
@@ -178,9 +179,9 @@ class RustKernelAllocTest {
         val nested = Vec.new(vecLayout)
         nested.push(Vec.from(listOf(10, 20), PrimitiveLayouts.I32))
         nested.push(Vec.from(listOf(30, 40, 50), PrimitiveLayouts.I32))
-        assertEquals(2, nested.len())
-        assertEquals(listOf(10, 20), nested[0].asSlice())
-        assertEquals(listOf(30, 40, 50), nested[1].asSlice())
+        assertEquals(2.toUsize(), nested.len())
+        assertEquals(listOf(10, 20), nested[0.toUsize()].asSlice())
+        assertEquals(listOf(30, 40, 50), nested[1.toUsize()].asSlice())
         nested.drop()
     }
 
@@ -210,11 +211,11 @@ class RustKernelAllocTest {
         zeroed.drop()
 
         // Zeroed & Uninit boxed slice backed by real native memory
-        val zeroSlice = Box.newZeroedSlice(5, PrimitiveLayouts.U32).assumeInit()
+        val zeroSlice = Box.newZeroedSlice(5.toUsize(), PrimitiveLayouts.U32).assumeInit()
         assertEquals(listOf(0u, 0u, 0u, 0u, 0u), zeroSlice.deref())
         zeroSlice.drop()
 
-        val uninitSlice = Box.newUninitSlice(3, PrimitiveLayouts.I32)
+        val uninitSlice = Box.newUninitSlice(3.toUsize(), PrimitiveLayouts.I32)
         val elems = uninitSlice.deref()
         elems[0].write(11)
         elems[1].write(22)
@@ -240,27 +241,27 @@ class RustKernelAllocTest {
         assertEquals(24L, RustAllocString.STRUCT_LAYOUT.sizeBytes)
         val s = RustAllocString.from("hello")
         assertTrue(s.isAscii())
-        assertEquals(1, s.findByte('e'.code.toUByte()))
+        assertEquals(1.toUsize(), s.findByte('e'.code.toUByte()))
         assertNull(s.findByte('z'.code.toUByte()))
 
         s.pushStr(" world")
         assertEquals("hello world", s.asStr())
         s.push(RustChar(0x1F600u)) // 😀 (4 UTF-8 bytes)
         assertFalse(s.isAscii())
-        assertEquals(15, s.len())
+        assertEquals(15.toUsize(), s.len())
         assertEquals(RustChar(0x1F600u), s.pop())
         assertTrue(s.isAscii())
 
-        s.insertStr(5, ",")
+        s.insertStr(5.toUsize(), ",")
         assertEquals("hello, world", s.asStr())
-        s.replaceRange(0 until 5, "hi")
+        s.replaceRange(0.toUsize() until 5.toUsize(), "hi")
         assertEquals("hi, world", s.asStr())
 
         // In-place retain with multi-byte UTF-8
         s.push(RustChar(0x1F600u))
         s.retain { ch -> ch.value == 0x1F600u || ch.value == 'h'.code.toUInt() || ch.value == 'i'.code.toUInt() }
-        assertEquals(6, s.len())
-        assertEquals(RustChar(0x1F600u), s.removeChar(2))
+        assertEquals(6.toUsize(), s.len())
+        assertEquals(RustChar(0x1F600u), s.removeChar(2.toUsize()))
         assertEquals("hi", s.asStr())
 
         val copy = s.clone()
@@ -272,14 +273,14 @@ class RustKernelAllocTest {
 
     @Test
     fun vecDequeNativeRingBufferContiguousSplitAndVecRoundTrip() {
-        val dq = VecDeque.withCapacity(4, PrimitiveLayouts.I32)
+        val dq = VecDeque.withCapacity(4.toUsize(), PrimitiveLayouts.I32)
         dq.pushBack(2)
         dq.pushBack(3)
         dq.pushFront(1)
         dq.pushFront(0)
-        assertEquals(4, dq.len())
-        assertEquals(0, dq.get(0))
-        assertEquals(3, dq.get(3))
+        assertEquals(4.toUsize(), dq.len())
+        assertEquals(0, dq.get(0.toUsize()))
+        assertEquals(3, dq.get(3.toUsize()))
 
         val (frontRef, backRef) = dq.asSliceRefs()
         assertEquals(4.toUsize(), frontRef.len + backRef.len)
@@ -288,31 +289,31 @@ class RustKernelAllocTest {
         assertEquals(listOf(0, 1, 2, 3), contig.toList())
         assertTrue(dq.isContiguous())
 
-        val right = dq.splitOff(2)
+        val right = dq.splitOff(2.toUsize())
         assertEquals(listOf(0, 1), dq.asSlices().first.toList())
         assertEquals(listOf(2, 3), right.asSlices().first.toList())
 
         dq.append(right)
-        assertEquals(4, dq.len())
-        assertEquals(0, right.len())
+        assertEquals(4.toUsize(), dq.len())
+        assertEquals(0.toUsize(), right.len())
 
-        dq.swap(0, 3)
-        assertEquals(3, dq.get(0))
-        assertEquals(0, dq.get(3))
+        dq.swap(0.toUsize(), 3.toUsize())
+        assertEquals(3, dq.get(0.toUsize()))
+        assertEquals(0, dq.get(3.toUsize()))
 
         // O(1) VecDeque <-> Vec roundtrip preserving allocation
         val vec = fromVecTA(dq)
         assertEquals(listOf(3, 1, 2, 0), vec.asSlice())
         val dq2 = fromVecDequeTA(vec)
-        assertEquals(4, dq2.len())
+        assertEquals(4.toUsize(), dq2.len())
         assertEquals(3, dq2.popFront())
         assertEquals(0, dq2.popBack())
         dq2.drop()
         right.drop()
 
         // RawVec withCapacity check
-        val rv = RawVec.withCapacity(8, PrimitiveLayouts.U64)
-        assertEquals(8, rv.capacity())
+        val rv = RawVec.withCapacity(8.toUsize(), PrimitiveLayouts.U64)
+        assertEquals(8.toUsize(), rv.capacity())
         rv.drop()
     }
 }

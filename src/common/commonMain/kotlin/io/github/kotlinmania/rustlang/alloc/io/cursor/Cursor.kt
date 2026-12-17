@@ -143,7 +143,7 @@ public fun Cursor<List<UByte>>.readBufExact(cursor: BorrowedCursor<UByte>): io.g
 public fun Cursor<List<UByte>>.readToEnd(buf: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     val content = this.split().second
     val len = content.size
-    when (val tryResult = buf.tryReserve(len)) {
+    when (val tryResult = buf.tryReserve(len.toUsize())) {
         is Result.Ok -> tryResult.okValue()
         is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
     }
@@ -162,7 +162,7 @@ public fun Cursor<List<UByte>>.readToString(buf: RustAllocString): io.github.kot
             is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
     val len = content.len().toCount()
-    when (val tryResult = buf.tryReserve(len)) {
+    when (val tryResult = buf.tryReserve(len.toUsize())) {
         is Result.Ok -> tryResult.okValue()
         is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
     }
@@ -197,15 +197,15 @@ internal fun <A : Allocator> reserveAndPad(posMut: RustMutableReference<ULong>, 
     // For safety reasons, we don't want these numbers to overflow
     // otherwise our allocation won't be enough
     val desiredCap = pos.saturatingAdd(bufLen)
-    if (desiredCap > vec.capacity()) {
-        when (val tryResult = vec.tryReserve(desiredCap - vec.len())) {
+    if (desiredCap.toUsize() > vec.capacity()) {
+        when (val tryResult = vec.tryReserve(desiredCap.toUsize() - vec.len())) {
             is Result.Ok -> tryResult.okValue()
             is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
         }
     }
     // Pad if pos is above the current len.
-    if (pos > vec.len()) {
-        val diff = pos - vec.len()
+    if (pos.toUsize() > vec.len()) {
+        val diff = (pos.toUsize() - vec.len()).toCount()
         // Unfortunately, `resize()` would suffice but the optimiser does not
         // realise the `reserve` it does can be eliminated. So we do it manually
         // to eliminate that extra branch
@@ -215,7 +215,7 @@ internal fun <A : Allocator> reserveAndPad(posMut: RustMutableReference<ULong>, 
         // And we are only writing, not reading
         run {
             spare.subList(0, diff).fill(MaybeUninit.new(0u.toUByte(), PrimitiveLayouts.U8))
-            vec.setLen(pos)
+            vec.setLen(pos.toUsize())
         }
     }
     return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(pos)
@@ -229,7 +229,7 @@ internal fun <A : Allocator> reserveAndPad(posMut: RustMutableReference<ULong>, 
  * `vec` must have `buf.len()` spare capacity.
  */
 internal fun <A> vecWriteAllUnchecked(pos: Int, vec: Vec<UByte, A>, buf: List<UByte>): Int where A : Allocator {
-    check(vec.capacity() >= pos + buf.size)
+    check(vec.capacity() >= (pos + buf.size).toUsize())
     // SAFETY: Upheld by caller.
     vec.asMutPtr().add(pos.toUsize(), PrimitiveLayouts.U8).copyFrom(buf.asPtr(), buf.size.toUsize(), PrimitiveLayouts.U8)
     return pos + buf.size
@@ -259,8 +259,8 @@ internal fun <A> vecWriteAll(posMut: RustMutableReference<ULong>, vec: Vec<UByte
     // and that all bytes get written up to pos
     run {
         pos = vecWriteAllUnchecked(pos, vec, buf)
-        if (pos > vec.len()) {
-            vec.setLen(pos)
+        if (pos.toUsize() > vec.len()) {
+            vec.setLen(pos.toUsize())
         }
     }
     // Bump us forward
@@ -300,8 +300,8 @@ internal fun <A> vecWriteAllVectored(posMut: RustMutableReference<ULong>, vec: V
         for (buf in bufs) {
             pos = vecWriteAllUnchecked(pos, vec, buf.deref())
         }
-        if (pos > vec.len()) {
-            vec.setLen(pos)
+        if (pos.toUsize() > vec.len()) {
+            vec.setLen(pos.toUsize())
         }
     }
     // Bump us forward

@@ -56,26 +56,26 @@ class RuntimeParity035Test {
     @Test
     fun vecHandleAndPrimitiveConstructorsSplitOffIndexingFillSwapReverseAndDrain() {
         val strLayout = NativeHandleTypeLayout<String>("String")
-        val v = Vec.withCapacity<String>(8, strLayout)
-        assertEquals(0, v.len())
-        assertEquals(8, v.capacity())
+        val v = Vec.withCapacity<String>(8.toUsize(), strLayout)
+        assertEquals(0.toUsize(), v.len())
+        assertEquals(8.toUsize(), v.capacity())
         v.push("a")
         v.push("b")
         v.push("c")
         v.push("d")
-        assertEquals("b", v[1])
-        v[1] = "B"
-        assertEquals("B", v[1])
-        assertEquals("c", v.getMut(2))
-        assertNull(v.getMut(9))
+        assertEquals("b", v[1.toUsize()])
+        v[1.toUsize()] = "B"
+        assertEquals("B", v[1.toUsize()])
+        assertEquals("c", v.getMut(2.toUsize()))
+        assertNull(v.getMut(9.toUsize()))
 
-        val tail = v.splitOff(2)
+        val tail = v.splitOff(2.toUsize())
         assertEquals(listOf("a", "B"), v.asSlice())
         assertEquals(listOf("c", "d"), tail.asSlice())
 
-        val tryCap = Vec.tryWithCapacity<Int>(4, PrimitiveLayouts.I32)
+        val tryCap = Vec.tryWithCapacity<Int>(4.toUsize(), PrimitiveLayouts.I32)
         assertTrue(tryCap is Result.Ok)
-        assertEquals(4, tryCap.unwrap().capacity())
+        assertEquals(4.toUsize(), tryCap.unwrap().capacity())
 
         val emptyNew = Vec.new<Int>(PrimitiveLayouts.I32)
         assertTrue(emptyNew.isEmpty())
@@ -84,25 +84,25 @@ class RuntimeParity035Test {
         assertTrue(def.isEmpty())
 
         val fromList = Vec.from(listOf(1, 2, 3, 4, 5), PrimitiveLayouts.I32)
-        fromList.swap(0, 4)
+        fromList.swap(0.toUsize(), 4.toUsize())
         assertEquals(listOf(5, 2, 3, 4, 1), fromList.asSlice())
         fromList.reverse()
         assertEquals(listOf(1, 4, 3, 2, 5), fromList.asSlice())
 
-        val drainedMid = fromList.drain(1 until 4)
+        val drainedMid = fromList.drain(1.toUsize() until 4.toUsize())
         assertEquals(listOf(4, 3, 2), drainedMid.asSlice())
         assertEquals(listOf(1, 5), fromList.asSlice())
 
-        val drainedEmpty = fromList.drain(IntRange.EMPTY)
+        val drainedEmpty = fromList.drain(0.toUsize() until 0.toUsize())
         assertTrue(drainedEmpty.isEmpty())
-        assertTrue(fromList.drain(Range(0, 0)).isEmpty())
+        assertTrue(fromList.drain(Range(0.toUsize(), 0.toUsize())).isEmpty())
         assertEquals(listOf(1, 5), fromList.asSlice())
 
         val drainedAll = fromList.drain(RangeFull())
         assertEquals(listOf(1, 5), drainedAll.asSlice())
         assertTrue(fromList.isEmpty())
 
-        val floats = Vec.fromElem(1.5f, 4, PrimitiveLayouts.F32)
+        val floats = Vec.fromElem(1.5f, 4.toUsize(), PrimitiveLayouts.F32)
         assertEquals(listOf(1.5f, 1.5f, 1.5f, 1.5f), floats.asSlice())
         floats.fill(0.0f)
         assertEquals(listOf(0.0f, 0.0f, 0.0f, 0.0f), floats.asSlice())
@@ -113,15 +113,15 @@ class RuntimeParity035Test {
         }
         assertEquals(listOf(1.0f, 2.0f, 3.0f, 4.0f), floats.asSlice())
 
-        val drainedByRange = floats.drain(Range(1, 3))
+        val drainedByRange = floats.drain(Range(1.toUsize(), 3.toUsize()))
         assertEquals(listOf(2.0f, 3.0f), drainedByRange.asSlice())
         assertEquals(listOf(1.0f, 4.0f), floats.asSlice())
 
-        val drainedByInclusive = floats.drain(RangeInclusive.new(0, 1))
+        val drainedByInclusive = floats.drain(RangeInclusive.new(0.toUsize(), 1.toUsize()))
         assertEquals(listOf(1.0f, 4.0f), drainedByInclusive.asSlice())
         assertTrue(floats.isEmpty())
 
-        val fnVec = Vec.fromFn(3, f = { idx -> idx * 10 }, typeLayoutT = PrimitiveLayouts.I32)
+        val fnVec = Vec.fromFn(3.toUsize(), f = { idx -> idx.toCount() * 10 }, typeLayoutT = PrimitiveLayouts.I32)
         assertEquals(listOf(0, 10, 20), fnVec.asSlice())
         assertEquals(listOf(0, 10, 20), fnVec.drain().asSlice())
         assertTrue(fnVec.isEmpty())
@@ -130,15 +130,15 @@ class RuntimeParity035Test {
     @Test
     fun vecNativeBackedIndexingFillSwapReverseAndDrain() {
         val v = Vec.fromList(listOf(10, 20, 30, 40, 50), PrimitiveLayouts.I32)
-        assertEquals(30, v[2])
-        v[2] = 35
-        assertEquals(35, v[2])
-        v.swap(0, 4)
+        assertEquals(30, v[2.toUsize()])
+        v[2.toUsize()] = 35
+        assertEquals(35, v[2.toUsize()])
+        v.swap(0.toUsize(), 4.toUsize())
         assertEquals(listOf(50, 20, 35, 40, 10), v.asSlice())
         v.reverse()
         assertEquals(listOf(10, 40, 35, 20, 50), v.asSlice())
 
-        val drained = v.drain(1 until 4)
+        val drained = v.drain(1.toUsize() until 4.toUsize())
         assertEquals(listOf(40, 35, 20), drained.asSlice())
         assertEquals(listOf(10, 50), v.asSlice())
 

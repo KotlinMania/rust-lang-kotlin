@@ -2,6 +2,7 @@
 package io.github.kotlinmania.rustlang.alloc.vec
 
 import io.github.kotlinmania.rustlang.alloc.alloc.Global
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
@@ -13,61 +14,63 @@ import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.getUnchecked
 import io.github.kotlinmania.rustlang.core.toUsize
 
-public fun <T> dedupSimdChunkSize(typeLayoutT: TypeLayout<T>): Int? {
+public fun <T> dedupSimdChunkSize(typeLayoutT: TypeLayout<T>): Usize? {
     // The minimal SIMD width on supported platforms
-    val SIMD_WIDTH: Int = 16
-    val size = sizeOf<T>(typeLayoutT = typeLayoutT).toInt()
+    val SIMD_WIDTH: Usize = 16.toUsize()
+    val size = sizeOf<T>(typeLayoutT = typeLayoutT)
     // We only have SIMD implementations for these element sizes.
     if (!when (size) {
-            1, 2, 4, 8 -> true
+            Usize.ONE, 2.toUsize(), 4.toUsize(), 8.toUsize() -> true
             else -> false
         }
     ) {
         return null
     }
-    val simdWidth: Int? = SIMD_WIDTH
+    val simdWidth: Usize? = SIMD_WIDTH
     return if (simdWidth != null) {
         val simdWidth1 = simdWidth
-        simdWidth1 * 2 / size
+        simdWidth1 * 2.toUsize() / size
     } else {
         null
     }
 }
 
-public fun <T> findFirstDuplicate(v: List<T>, chunkSize: Int): Int? {
+public fun <T> findFirstDuplicate(v: List<T>, chunkSize: Usize): Usize? {
     /**
      * # Safety
-     * - `start> 0` and `start + chunkSize <= v.len()`
-     * - `0<chunkSize <= 32`
+     * - `start > 0` and `start + chunkSize <= v.len()`
+     * - `0 < chunkSize <= 32`
      */
-    fun <T> findDuplicate(v1: List<T>, start: Int, chunkSize1: Int): Int? {
+    fun <T> findDuplicate(v1: List<T>, start: Usize, chunkSize1: Usize): Usize? {
         var mask: UInt = 0u
-        check(32u.toInt() >= chunkSize1) { "the bit width of mask must be greater than or equal to chunk_size" }
-        for (j in 0 until chunkSize1) {
+        val chunkCount = chunkSize1.toIndex()
+        check(32 >= chunkCount) { "the bit width of mask must be greater than or equal to chunk_size" }
+        for (j in 0 until chunkCount) {
             // SAFETY: start + j always in range [1..v.len())
-            val eq = v1.getUnchecked((start + j).toUsize()) == v1.getUnchecked((start + j - 1).toUsize())
+            val idx = start + j.toUsize()
+            val eq = v1.getUnchecked(idx) == v1.getUnchecked(idx - Usize.ONE)
             mask = mask or ((if (eq) 1u else 0u) shl j)
         }
         if (mask != 0u) {
-            return start + mask.trailingZeros().toInt()
+            return start + mask.trailingZeros().toUsize()
         }
         return null
     }
-    val len = v.size
-    if (len <= 1) {
+    val len = v.size.toUsize()
+    if (len <= Usize.ONE) {
         return null
     }
-    var i = 1
+    var i = Usize.ONE
     // The scalar fallback path if the length is not long enough
-    if (len < chunkSize + 1) {
+    if (len < chunkSize + Usize.ONE) {
         while (i < len) {
             // It keeps the same comparison order as `dedupTail`
             //
             // SAFETY: i always in range [1..len)
-            if (v.getUnchecked(i.toUsize()) == v.getUnchecked((i - 1).toUsize())) {
+            if (v.getUnchecked(i) == v.getUnchecked(i - Usize.ONE)) {
                 return i
             }
-            i += 1
+            i += Usize.ONE
         }
         return null
     }
@@ -108,11 +111,11 @@ public fun <T> findFirstDuplicate(v: List<T>, chunkSize: Int): Int? {
 // time when we didn't have the ability to gate internal methods used by public macros.
 // NOTE: the real deprecation version is the same as the stabilization version.
 // I.e. it should never have been used even in version 1.0.
-public fun <T> fromElemGlobal(elem: T, n: Int, fromElemTFn: (T, Int, Global) -> Vec<T, Global>): Vec<T, Global> = fromElemTFn(elem, n, Global())
+public fun <T> fromElemGlobal(elem: T, n: Usize, fromElemTFn: (T, Usize, Global) -> Vec<T, Global>): Vec<T, Global> = fromElemTFn(elem, n, Global())
 
-public fun <T> fromElem(elem: T, n: Int, typeLayoutT: TypeLayout<T>): Vec<T, Global> = Vec.fromElem(elem, n, typeLayoutT)
+public fun <T> fromElem(elem: T, n: Usize, typeLayoutT: TypeLayout<T>): Vec<T, Global> = Vec.fromElem(elem, n, typeLayoutT)
 
-public fun <T, A : Allocator> fromElemIn(elem: T, n: Int, alloc: A, fromElemTFn: (T, Int, A) -> Vec<T, A>): Vec<T, A> = fromElemTFn(elem, n, alloc)
+public fun <T, A : Allocator> fromElemIn(elem: T, n: Usize, alloc: A, fromElemTFn: (T, Usize, A) -> Vec<T, A>): Vec<T, A> = fromElemTFn(elem, n, alloc)
 
 // SAFETY: enforced by `TransmuteFrom`
 
@@ -171,17 +174,17 @@ public fun <T, A : Allocator> fromBoxTSliceA(v: Vec<T, A>): List<T> = v.intoBoxe
  * check(b == 100u.toUByte())
  * ```
  */
-public fun <T, A : Allocator> tryFromTArrayn(vec: Vec<T, A>, n: Int = 0, typeLayoutT: TypeLayout<T> = vec.elemLayout): Result<List<T>, Vec<T, A>> {
+public fun <T, A : Allocator> tryFromTArrayn(vec: Vec<T, A>, n: Usize = Usize.ZERO, typeLayoutT: TypeLayout<T> = vec.elemLayout): Result<List<T>, Vec<T, A>> {
     if (vec.len() != n) {
         return Result.Err<List<T>, Vec<T, A>>(vec)
     }
     // SAFETY: `.setLen(0)` is always sound.
-    vec.setLen(0)
+    vec.setLen(Usize.ZERO)
     // SAFETY: A `List`s pointer is always aligned properly, and
     // the alignment the array needs is the same as the items.
     // We checked earlier that we have sufficient items.
     // The items will not double-drop as the `setLen`
     // tells the `List` not to also drop them.
-    val array = read(constPtrFromRustCast(vec.asPtr()), typeLayoutT = fixedListTypeLayout(typeLayoutT, n))
+    val array = read(constPtrFromRustCast(vec.asPtr()), typeLayoutT = fixedListTypeLayout(typeLayoutT, n.toIndex()))
     return Result.Ok<List<T>, Vec<T, A>>(array)
 }

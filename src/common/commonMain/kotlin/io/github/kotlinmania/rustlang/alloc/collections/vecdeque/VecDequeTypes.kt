@@ -1,9 +1,7 @@
 package io.github.kotlinmania.rustlang.alloc.collections.vecdeque
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
-import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
-import io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater
-import io.github.kotlinmania.rustlang.core.cmp.Ordering.Less
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -16,8 +14,6 @@ import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
 
-public typealias Output = Int
-
 /**
  * Associated functions have the following preconditions:
  *
@@ -25,20 +21,20 @@ public typealias Output = Int
  * - The buffer must have enough spare capacity: `self.capacity() - self.len() >= src.len()`.
  */
 public interface SpecExtendFromWithin {
-    public fun specExtendFromWithin(src: Range<Int>)
+    public fun specExtendFromWithin(src: Range<Usize>)
 
-    public fun specPrependFromWithin(src: Range<Int>)
+    public fun specPrependFromWithin(src: Range<Usize>)
 }
 
 /**
  * Returns the index in the underlying buffer for a given logical element index.
  */
-public fun wrapIndex(logicalIndex: Int, capacity: Int): WrappedIndex {
-    check((logicalIndex == 0 && capacity == 0) || logicalIndex < capacity || (logicalIndex - capacity) < capacity)
+public fun wrapIndex(logicalIndex: Usize, capacity: Usize): WrappedIndex {
+    check((logicalIndex == Usize.ZERO && capacity == Usize.ZERO) || logicalIndex < capacity || (logicalIndex - capacity) < capacity)
     return if (logicalIndex >= capacity) {
-        WrappedIndex(logicalIndex - capacity, fieldLayout = PrimitiveLayouts.USIZE32)
+        WrappedIndex(logicalIndex - capacity, fieldLayout = PrimitiveLayouts.USIZE)
     } else {
-        WrappedIndex(logicalIndex, fieldLayout = PrimitiveLayouts.USIZE32)
+        WrappedIndex(logicalIndex, fieldLayout = PrimitiveLayouts.USIZE)
     }
 }
 
@@ -52,21 +48,21 @@ public fun wrapIndex(logicalIndex: Int, capacity: Int): WrappedIndex {
  */
 public open class WrappedIndex internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<Int> = PrimitiveLayouts.I32,
+    public val fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE,
 ) {
-    public var field0: Int
+    public var field0: Usize
         get() = value
         set(v) {
             value = v
         }
 
-    public var value: Int
+    public var value: Usize
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
         set(value) {
             fieldLayout.writeNative(fieldStorage.rawAddress, value)
         }
 
-    internal constructor(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.I32) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
+    internal constructor(value: Usize, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
     public fun pointerLayout(): TypeLayout<WrappedIndex> = TransparentTypeLayout(fieldLayout, { ptr, layout -> WrappedIndex(ptr, layout) }, { it.value })
 
@@ -75,29 +71,29 @@ public open class WrappedIndex internal constructor(
     /**
      * Safety invariant: the newly constructed index must still be in-bounds for the VecDeque
      */
-    public open fun add(offset: Int): WrappedIndex = WrappedIndex(this.value + offset, fieldLayout = PrimitiveLayouts.USIZE32)
+    public open fun add(offset: Usize): WrappedIndex = WrappedIndex(this.value + offset, fieldLayout = PrimitiveLayouts.USIZE)
 
     /**
      * Safety invariant: the newly constructed index must still be in-bounds for the VecDeque
      */
-    public open fun sub(offset: Int): WrappedIndex {
+    public open fun sub(offset: Usize): WrappedIndex {
         check(this.value >= offset)
-        return WrappedIndex(this.value - offset, fieldLayout = PrimitiveLayouts.USIZE32)
+        return WrappedIndex(this.value - offset, fieldLayout = PrimitiveLayouts.USIZE)
     }
 
-    public open fun absDiff(other: WrappedIndex): Int = this.value.absDiff(other.value).toInt()
+    public open fun absDiff(other: WrappedIndex): Usize = this.value.absDiff(other.value)
 
-    public open fun asIndex(): Int = this.value
+    public open fun asIndex(): Usize = this.value
 
-    public open fun isZero(): Boolean = this.value == 0
+    public open fun isZero(): Boolean = this.value == Usize.ZERO
 
-    public open fun addInt(rhs: Int): Int = this.value + rhs
+    public open fun addUsize(rhs: Usize): Usize = this.value + rhs
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> = this.value.fmt(f)
 
-    public open fun eq(other: Int): Boolean = (this.value == other)
+    public open fun eq(other: Usize): Boolean = (this.value == other)
 
-    public open fun partialCmp(other: Int): Ordering? =
+    public open fun partialCmp(other: Usize): Ordering? =
         kmPartialCompareValues(this.value, other)?.let { cmpSign ->
             when {
                 cmpSign < 0 -> Ordering.Less
@@ -106,9 +102,9 @@ public open class WrappedIndex internal constructor(
             }
         }
 
-    public open operator fun plus(rhs: Int): Int = this.addInt(rhs)
+    public open operator fun plus(rhs: Usize): Usize = this.addUsize(rhs)
 
-    public open operator fun compareTo(other: Int): Int =
+    public open operator fun compareTo(other: Usize): Int =
         when (this.partialCmp(other)) {
             Ordering.Less -> -1
             Ordering.Greater -> 1
@@ -116,16 +112,16 @@ public open class WrappedIndex internal constructor(
         }
 
     public companion object {
-        public operator fun invoke(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.I32): WrappedIndex = WrappedIndex(value, fieldLayout)
+        public operator fun invoke(value: Usize, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): WrappedIndex = WrappedIndex(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.I32): WrappedIndex = WrappedIndex(fieldStorage, fieldLayout)
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): WrappedIndex = WrappedIndex(fieldStorage, fieldLayout)
 
         /**
          * The newly constructed index has to be in-bounds for the VecDeque
          * that uses the index.
          */
-        public fun fromArbitraryNumber(index: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.I32): WrappedIndex = WrappedIndex(index, fieldLayout = fieldLayout)
+        public fun fromArbitraryNumber(index: Usize, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): WrappedIndex = WrappedIndex(index, fieldLayout = fieldLayout)
 
-        public fun zero(fieldLayout: TypeLayout<Int> = PrimitiveLayouts.I32): WrappedIndex = WrappedIndex(0, fieldLayout = fieldLayout)
+        public fun zero(fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): WrappedIndex = WrappedIndex(Usize.ZERO, fieldLayout = fieldLayout)
     }
 }

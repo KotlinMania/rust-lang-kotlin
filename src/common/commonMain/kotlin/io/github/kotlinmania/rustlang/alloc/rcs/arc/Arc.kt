@@ -3791,12 +3791,12 @@ public fun <T, A : AllocatorNightly> fromArcTSliceA(v: Vec<T, A>): Arc<List<T>, 
     val elemLayout = v.elemLayout
     val parts = v.intoRawPartsWithAllocator()
     val vecPtr = parts[0] as MutPtr
-    val len = parts[1] as Int
-    val cap = parts[2] as Int
+    val len = parts[1] as Usize
+    val cap = parts[2] as Usize
     val alloc = parts[3] as A
-    val rcPtr = Arc.allocateForSliceIn<T, A>(len.toUsize(), alloc)
+    val rcPtr = Arc.allocateForSliceIn<T, A>(len, alloc)
     ArcInnerSlotTable.replaceData(rcPtr.rawAddress, items, sliceLen = items.size.toUsize())
-    Vec.fromRawPartsIn<T, A>(vecPtr, 0, cap, kmCloneAlloc(alloc), elemLayout).drop()
+    Vec.fromRawPartsIn<T, A>(vecPtr, Usize.ZERO, cap, kmCloneAlloc(alloc), elemLayout).drop()
     return Arc.fromPtrIn(rcPtr, alloc)
 }
 

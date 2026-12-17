@@ -33,6 +33,7 @@ import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Note(#74481): Hard-links required to link from `alloc` to `std`
 
@@ -539,7 +540,7 @@ public fun <R : Read<R>> BufReader<R>.isReadVectored(): Boolean = this.inner.isR
 // delegate to the inner implementation.
 public fun <R : Read<R>> BufReader<R>.readToEnd(buf: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     val innerBuf = this.buffer()
-    when (val tryResult = buf.tryReserve(innerBuf.size)) {
+    when (val tryResult = buf.tryReserve(innerBuf.size.toUsize())) {
         is Result.Ok -> tryResult.okValue()
         is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
     }

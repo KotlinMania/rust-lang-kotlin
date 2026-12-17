@@ -213,7 +213,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
             /**
              * The unwritten part of the buffer
              */
-            public open fun remaining(): List<UByte> = ((this.buffer).asSlice().subList(this.written, (this.buffer).len()))
+            public open fun remaining(): List<UByte> = ((this.buffer).asSlice().subList(this.written, (this.buffer).len().toCount()))
 
             /**
              * Flag some bytes as removed from the front of the buffer
@@ -225,13 +225,13 @@ public open class BufWriter<W : Write<W>> internal constructor(
             /**
              * true if all of the bytes have been written
              */
-            public open fun done(): Boolean = this.written >= this.buffer.len()
+            public open fun done(): Boolean = this.written.toUsize() >= this.buffer.len()
 
             public open fun drop() {
                 if (this.written > 0) {
                     // Like `self.buffer.drain(.. self.written)` but more obviously
                     // preserving the spare capacity; see note above.
-                    val newLen = this.buffer.len() - this.written
+                    val newLen = this.buffer.len() - this.written.toUsize()
                     // SAFETY: Assumes `Vec.asMutSlice` will not
                     // de-initialize any elements of `self.buf`s spare capacity,
                     // and that `<[UByte]>.copyWithin` will not do so either.
@@ -369,7 +369,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
      * val withoutFlush = capacity - bufWriter.buffer().len()
      * ```
      */
-    public open fun capacity(): Int = this.buf.capacity()
+    public open fun capacity(): Int = this.buf.capacity().toCount()
 
     // Ensure this function does not get inlined into `write`, so that it
     // remains inlineable and its common path remains as short as possible.
@@ -385,7 +385,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
         }
         // Why not len > capacity? To avoid a needless trip through the buffer when the input
         // exactly fills it. We'd just need to flush it to the underlying writer anyway.
-        return if (buf.size >= this.buf.capacity()) {
+        return if (buf.size.toUsize() >= this.buf.capacity()) {
             this.panicked = true
             val r = this.getMut().get().write(buf)
             this.panicked = false
@@ -424,7 +424,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
         }
         // Why not len > capacity? To avoid a needless trip through the buffer when the input
         // exactly fills it. We'd just need to flush it to the underlying writer anyway.
-        return if (buf.size >= this.buf.capacity()) {
+        return if (buf.size.toUsize() >= this.buf.capacity()) {
             this.panicked = true
             val r = this.getMut().get().writeAll(buf)
             this.panicked = false
@@ -454,13 +454,13 @@ public open class BufWriter<W : Write<W>> internal constructor(
         val src = buf.asPtr()
         // ignore-tidy-undocumented-unchecked
         run {
-            val dst = this.buf.asMutPtr().add(oldLen.toUsize(), PrimitiveLayouts.U8)
+            val dst = this.buf.asMutPtr().add(oldLen, PrimitiveLayouts.U8)
             copyNonoverlapping<UByte>(src, dst, bufLen.toUsize(), typeLayoutT = PrimitiveLayouts.U8)
-            this.buf.setLen(oldLen + bufLen)
+            this.buf.setLen(oldLen + bufLen.toUsize())
         }
     }
 
-    public open fun spareCapacity(): Int = this.buf.capacity() - this.buf.len()
+    public open fun spareCapacity(): Int = (this.buf.capacity() - this.buf.len()).toCount()
 
     public override fun write(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
         // Use < instead of <= to avoid a needless trip through the buffer in some cases.
@@ -510,7 +510,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
                         is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
                     }
                 }
-                if (saturatedTotalLen >= this.buf.capacity()) {
+                if (saturatedTotalLen.toUsize() >= this.buf.capacity()) {
                     // Forward to our inner writer if the total length of the input is greater than or
                     // equal to our buffer capacity. If we would have overflowed, this condition also
                     // holds, and we punt to the inner writer.
@@ -558,7 +558,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
                                     is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
                                 }
                             }
-                            if (buf1.deref().size >= this.buf.capacity()) {
+                            if (buf1.deref().size.toUsize() >= this.buf.capacity()) {
                                 // The slice is at least as large as the buffering capacity,
                                 // so it's better to write it directly, bypassing the buffer.
                                 this.panicked = true
@@ -654,7 +654,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
             val buf =
                 when (
                     val tryResult =
-                        Vec.tryWithCapacity<UByte>(DEFAULT_BUF_SIZE, PrimitiveLayouts.U8).mapErr({
+                        Vec.tryWithCapacity<UByte>(DEFAULT_BUF_SIZE.toUsize(), PrimitiveLayouts.U8).mapErr({
                             Error.fromStaticMessage(SimpleMessage(kind = ErrorKind.OutOfMemory, message = "failed to allocate write buffer"))
                         })
                 ) {
@@ -684,7 +684,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
          * var buffer = BufWriter.withCapacity(100, stream)
          * ```
          */
-        public fun <W : Write<W>> withCapacity(capacity: Int, inner: W): BufWriter<W> = BufWriter(inner = inner, buf = Vec.withCapacity(capacity, PrimitiveLayouts.U8), panicked = false)
+        public fun <W : Write<W>> withCapacity(capacity: Int, inner: W): BufWriter<W> = BufWriter(inner = inner, buf = Vec.withCapacity(capacity.toUsize(), PrimitiveLayouts.U8), panicked = false)
     }
 }
 

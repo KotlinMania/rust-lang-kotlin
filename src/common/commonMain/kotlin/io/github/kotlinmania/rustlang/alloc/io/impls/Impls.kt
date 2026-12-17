@@ -11,6 +11,7 @@ import io.github.kotlinmania.rustlang.alloc.io.read.appendToString
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.tryExtendFromSliceOfBytes
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.fmt.Arguments
@@ -206,7 +207,7 @@ public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readBufExact(cursor: Bo
 public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readToEnd(buf: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     var selfMut by this
     val len = selfMut.size
-    when (val tryResult = buf.tryReserve(len)) {
+    when (val tryResult = buf.tryReserve(len.toUsize())) {
         is Result.Ok -> tryResult.okValue()
         is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
     }
@@ -226,7 +227,7 @@ public fun kotlin.reflect.KMutableProperty0<List<UByte>>.readToString(buf: RustA
             is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
     val len = selfMut.size
-    when (val tryResult = buf.tryReserve(len)) {
+    when (val tryResult = buf.tryReserve(len.toUsize())) {
         is Result.Ok -> tryResult.okValue()
         is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
     }
@@ -259,7 +260,7 @@ public fun <A : Allocator> Vec<UByte, A>.write(buf: List<UByte>): io.github.kotl
 
 public fun <A : Allocator> Vec<UByte, A>.writeVectored(bufs: List<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     val len = bufs.map({ b -> b.deref().size }).sum()
-    when (val tryResult = this.tryReserve(len)) {
+    when (val tryResult = this.tryReserve(len.toUsize())) {
         is Result.Ok -> tryResult.okValue()
         is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
     }
@@ -323,10 +324,10 @@ public fun <A : Allocator> VecDeque<UByte, A>.read(buf: MutableList<UByte>): io.
         }
     this.drain(
         run {
-            val rEnd: Int = n
-            object : RangeBounds<Int> {
-                override fun startBound(): Bound<Int> = Bound.Unbounded()
-                override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+            val rEnd: Usize = n.toUsize()
+            object : RangeBounds<Usize> {
+                override fun startBound(): Bound<Usize> = Bound.Unbounded()
+                override fun endBound(): Bound<Usize> = Bound.Excluded(rEnd)
             }
         },
     )
@@ -370,10 +371,10 @@ public fun <A : Allocator> VecDeque<UByte, A>.readExact(buf: MutableList<UByte>)
     }
     this.drain(
         run {
-            val rEnd: Int = buf.size
-            object : RangeBounds<Int> {
-                override fun startBound(): Bound<Int> = Bound.Unbounded()
-                override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+            val rEnd: Usize = buf.size.toUsize()
+            object : RangeBounds<Usize> {
+                override fun startBound(): Bound<Usize> = Bound.Unbounded()
+                override fun endBound(): Bound<Usize> = Bound.Excluded(rEnd)
             }
         },
     )
@@ -402,10 +403,10 @@ public fun <A : Allocator> VecDeque<UByte, A>.readBuf(cursor: BorrowedCursor<UBy
     }
     this.drain(
         run {
-            val rEnd: Int = n
-            object : RangeBounds<Int> {
-                override fun startBound(): Bound<Int> = Bound.Unbounded()
-                override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+            val rEnd: Usize = n.toUsize()
+            object : RangeBounds<Usize> {
+                override fun startBound(): Bound<Usize> = Bound.Unbounded()
+                override fun endBound(): Bound<Usize> = Bound.Excluded(rEnd)
             }
         },
     )
@@ -437,10 +438,10 @@ public fun <A : Allocator> VecDeque<UByte, A>.readBufExact(cursor: BorrowedCurso
     }
     this.drain(
         run {
-            val rEnd: Int = len
-            object : RangeBounds<Int> {
-                override fun startBound(): Bound<Int> = Bound.Unbounded()
-                override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+            val rEnd: Usize = len.toUsize()
+            object : RangeBounds<Usize> {
+                override fun startBound(): Bound<Usize> = Bound.Unbounded()
+                override fun endBound(): Bound<Usize> = Bound.Excluded(rEnd)
             }
         },
     )
@@ -458,7 +459,7 @@ public fun <A : Allocator> VecDeque<UByte, A>.readToEnd(buf: Vec<UByte, Global>)
     buf.extendFromSlice(front)
     buf.extendFromSlice(back)
     this.clear()
-    return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(len)
+    return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(len.toCount())
 }
 
 public fun <A : Allocator> VecDeque<UByte, A>.readToString(buf: RustAllocString): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
@@ -483,10 +484,10 @@ public fun <A : Allocator> VecDeque<UByte, A>.fillBuf(): io.github.kotlinmania.r
 public fun <A : Allocator> VecDeque<UByte, A>.consume(amt: Int) {
     this.drain(
         run {
-            val rEnd: Int = amt
-            object : RangeBounds<Int> {
-                override fun startBound(): Bound<Int> = Bound.Unbounded()
-                override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+            val rEnd: Usize = amt.toUsize()
+            object : RangeBounds<Usize> {
+                override fun startBound(): Bound<Usize> = Bound.Unbounded()
+                override fun endBound(): Bound<Usize> = Bound.Excluded(rEnd)
             }
         },
     )
@@ -502,7 +503,7 @@ public fun <A : Allocator> VecDeque<UByte, A>.write(buf: List<UByte>): io.github
 
 public fun <A : Allocator> VecDeque<UByte, A>.writeVectored(bufs: List<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
     val len = bufs.map({ b -> b.deref().size }).sum()
-    this.reserve(len)
+    this.reserve(len.toUsize())
     for (buf in bufs) {
         this.extend(buf.deref())
     }

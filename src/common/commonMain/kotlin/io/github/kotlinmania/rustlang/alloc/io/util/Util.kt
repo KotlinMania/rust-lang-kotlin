@@ -7,6 +7,7 @@ import io.github.kotlinmania.rustlang.alloc.io.read.Read
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.new
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedBuf
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedCursor
@@ -422,7 +423,7 @@ public fun <B : BufRead<B>> Split<B>.next(): Result<Vec<UByte, Global>>? {
         when {
             matchVal is RustResult.Ok && matchVal.okValue() == 0 -> null
             matchVal is RustResult.Ok -> {
-                if (buf.get(buf.len() - 1) == this.delim) {
+                if (buf.get(buf.len() - Usize.ONE) == this.delim) {
                     buf.pop()
                 }
                 RustResult.Ok<Vec<UByte, Global>, io.github.kotlinmania.rustlang.core.io.error.Error>(buf)

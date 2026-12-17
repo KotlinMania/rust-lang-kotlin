@@ -67,7 +67,7 @@ struct RustLangExportTests {
         let rustStr = StringPkg.RustAllocString(vec: [])
         rustStr.pushStr(string: "swift-core")
         rustStr.pushStr(string: "-alloc")
-        #expect(rustStr.len() == 16)
+        #expect(rustStr.len() == CorePkg.toUsize(UInt32(16)))
         #expect(rustStr.asStr() == "swift-core-alloc")
         #expect(rustStr.isEmpty() == false)
     }

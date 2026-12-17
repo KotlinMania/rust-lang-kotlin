@@ -129,11 +129,11 @@ private fun intArraySliceView(array: IntArray): MutableList<Int> =
 private fun <T, A : Allocator> vecSliceView(vec: Vec<T, A>): MutableList<T> =
     object : AbstractMutableList<T>() {
         override val size: Int
-            get() = vec.len()
+            get() = vec.len().toCount()
 
         override fun get(index: Int): T {
             check(index in 0 until size) { "index $index out of bounds for length $size" }
-            return vec[index]
+            return vec[index.toUsize()]
         }
 
         override fun set(
@@ -141,7 +141,7 @@ private fun <T, A : Allocator> vecSliceView(vec: Vec<T, A>): MutableList<T> =
             element: T,
         ): T {
             check(index in 0 until size) { "index $index out of bounds for length $size" }
-            return vec.set(index, element)
+            return vec.set(index.toUsize(), element)
         }
 
         override fun add(

@@ -3,6 +3,7 @@ package io.github.kotlinmania.rustlang.alloc.collections.vecdeque.specextend
 
 import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.VecDeque
 import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.drain.Drain
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.iter.adapters.copied.Copied
 import io.github.kotlinmania.rustlang.core.iter.adapters.rev.Rev
@@ -28,8 +29,8 @@ public fun <T, I, A : Allocator> VecDeque<T, A>.specExtend(iter: I) where I : It
         val matchVal = if (iter.hasNext()) iter.next() else null
         if (matchVal == null) break
         val element = matchVal
-        val (lower, _) = Pair(0, null)
-        this.reserve(lower.saturatingAdd(1))
+        val (lower, _) = Pair(Usize.ZERO, null)
+        this.reserve(lower.saturatingAdd(Usize.ONE))
         // SAFETY: We just reserved space for at least one element.
         this.pushUnchecked(element)
         // Inner loop to avoid repeatedly calling `reserve`.
@@ -43,7 +44,7 @@ public fun <T, I, A : Allocator> VecDeque<T, A>.specExtend(iter: I) where I : It
 
 public fun <T, I, A : Allocator> VecDeque<T, A>.specExtendTI(iter: I) where I : TrustedLen, I : Iterator<T> {
     // This is the case for a TrustedLen iterator.
-    val (low, high) = Pair<Int, Int?>(0, null)
+    val (low, high) = Pair<Usize, Usize?>(Usize.ZERO, null)
     if (high != null) {
         val additional = high
         check(low == additional)
@@ -63,7 +64,7 @@ public fun <T, I, A : Allocator> VecDeque<T, A>.specExtendTI(iter: I) where I : 
 
 public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtend(iterator: ArrayDeque<T>) {
     val slice = iterator.toList()
-    val sliceCount = slice.len().toIndex()
+    val sliceCount = slice.len()
     this.reserve(sliceCount)
     // ignore-tidy-undocumented-unchecked
     run {
@@ -75,7 +76,7 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtend(iterat
 
 public fun <T, A : Allocator> VecDeque<T, A>.specExtendTIterT(iterator: ArrayDeque<T>) {
     val slice = iterator.toList()
-    val sliceCount = slice.len().toIndex()
+    val sliceCount = slice.len()
     this.reserve(sliceCount)
     // ignore-tidy-undocumented-unchecked
     run {
@@ -99,8 +100,8 @@ public fun <T, I, A : Allocator> VecDeque<T, A>.specExtendFront(iter: I) where I
         val matchVal = if (iter.hasNext()) iter.next() else null
         if (matchVal == null) break
         val element = matchVal
-        val (lower, _) = Pair(0, null)
-        this.reserve(lower.saturatingAdd(1))
+        val (lower, _) = Pair(Usize.ZERO, null)
+        this.reserve(lower.saturatingAdd(Usize.ONE))
         // SAFETY: We just reserved space for at least one element.
         this.pushFrontUnchecked(element)
         // Inner loop to avoid repeatedly calling `reserve`.
@@ -114,7 +115,7 @@ public fun <T, I, A : Allocator> VecDeque<T, A>.specExtendFront(iter: I) where I
 
 public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(iterator: ArrayDeque<T>) {
     val slice = iterator.toList()
-    this.reserve(slice.len().toIndex())
+    this.reserve(slice.len())
     // SAFETY: `slice.len()` space was just reserved and elements in the slice are forgotten after this call
     prependReversed(this, slice)
     iterator.clear()
@@ -123,7 +124,7 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(i
 public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(iterator: Rev<ArrayDeque<T>>) {
     val iterator1 = iterator.intoInner()
     val slice = iterator1.toList()
-    this.reserve(slice.len().toIndex())
+    this.reserve(slice.len())
     // SAFETY: `slice.len()` space was just reserved and elements in the slice are forgotten after this call
     prepend(this, slice)
     iterator1.clear()
@@ -131,20 +132,20 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(i
 
 public fun <T, A : Allocator> VecDeque<T, A>.specExtendFront(iter: Copied<ArrayDeque<T>>) {
     val slice = iter.intoInner().toList()
-    this.reserve(slice.len().toIndex())
+    this.reserve(slice.len())
     // SAFETY: `slice.len()` space was just reserved and T is Copy because Copied<slice.Iter<a, T>> is Iterator
     prependReversed(this, slice)
 }
 
 public fun <T, A : Allocator> VecDeque<T, A>.specExtendFrontTRevCopiedIterT(iter: Rev<Copied<ArrayDeque<T>>>) {
     val slice = iter.intoInner().intoInner().toList()
-    this.reserve(slice.len().toIndex())
+    this.reserve(slice.len())
     // SAFETY: `slice.len()` space was just reserved and T is Copy because Rev<Copied<slice.Iter<a, T>>> is Iterator
     prepend(this, slice)
 }
 
 public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(iter: Drain<T, A2>) {
-    if (iter.remaining == 0) {
+    if (iter.remaining == Usize.ZERO) {
         return
     }
     this.reserve(iter.remaining)
@@ -159,12 +160,12 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFront(i
         prependReversed(this, linearSliceView(right.asConstPtr(), right.len(), layout))
     }
     iter.idx += iter.remaining
-    iter.remaining = 0
+    iter.remaining = Usize.ZERO
 }
 
 public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFrontTRevDrainTA2(iter: Rev<Drain<T, A2>>) {
     val iter1 = iter.intoInner()
-    if (iter1.remaining == 0) {
+    if (iter1.remaining == Usize.ZERO) {
         return
     }
     this.reserve(iter1.remaining)
@@ -179,7 +180,7 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFrontTR
         prepend(this, linearSliceView(left.asConstPtr(), left.len(), layout))
     }
     iter1.idx += iter1.remaining
-    iter1.remaining = 0
+    iter1.remaining = Usize.ZERO
 }
 
 /**
@@ -193,9 +194,10 @@ public fun <T, A1 : Allocator, A2 : Allocator> VecDeque<T, A1>.specExtendFrontTR
 internal fun <T, A : Allocator> prepend(deque: VecDeque<T, A>, slice: List<T>) {
     // SAFETY: Upheld by caller.
     run {
-        deque.head = deque.wrapSub(deque.head, slice.size)
+        val count = slice.size.toUsize()
+        deque.head = deque.wrapSub(deque.head, count)
         deque.copySlice(deque.head, slice)
-        deque.len += slice.size
+        deque.len += count
     }
 }
 
@@ -210,8 +212,9 @@ internal fun <T, A : Allocator> prepend(deque: VecDeque<T, A>, slice: List<T>) {
 internal fun <T, A : Allocator> prependReversed(deque: VecDeque<T, A>, slice: List<T>) {
     // SAFETY: Upheld by caller.
     run {
-        deque.head = deque.wrapSub(deque.head, slice.size)
+        val count = slice.size.toUsize()
+        deque.head = deque.wrapSub(deque.head, count)
         deque.copySliceReversed(deque.head, slice)
-        deque.len += slice.size
+        deque.len += count
     }
 }

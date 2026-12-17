@@ -20,6 +20,7 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
@@ -195,7 +196,7 @@ public fun <I : Write<I>, R : Read<R>> BufWriter<I>.copyFrom(reader: R): Result<
                         init = readBuf.isInit()
                         len += bytesRead.toULong()
                         // SAFETY: BorrowedBuf guarantees all of its filled bytes are init
-                        buf.setLen(buf.len() + bytesRead)
+                        buf.setLen(buf.len() + bytesRead.toUsize())
                         // Read again if the buffer still has enough capacity, as BufWriter itself would do
                         // This will occur if the reader returns short reads
                     }
@@ -218,7 +219,7 @@ public fun <I : Write<I>, R : Read<R>> BufWriter<I>.copyFrom(reader: R): Result<
     }
 }
 
-public fun Vec<UByte, Global>.bufferPriority(): BufferPriority = this.capacity() - this.len()
+public fun Vec<UByte, Global>.bufferPriority(): BufferPriority = (this.capacity() - this.len()).toCount()
 
 public fun <R : Read<R>> Vec<UByte, Global>.copyFrom(reader: R): Result<ULong> = reader.readToEnd(this).map({ bytes -> ULong.tryFrom(bytes).expect("usize overflowed u64") })
 

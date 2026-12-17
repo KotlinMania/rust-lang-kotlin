@@ -473,22 +473,22 @@ class KernelMemoryAndCoreTest {
 
         val rawVec = RawVec.newIn(Global(), typeLayoutT = PrimitiveLayouts.I32)
         try {
-            rawVec.reserve(0, 8, typeLayoutT = PrimitiveLayouts.I32)
-            assertTrue(rawVec.capacity(typeLayoutT = PrimitiveLayouts.I32) >= 8)
+            rawVec.reserve(0.toUsize(), 8.toUsize(), typeLayoutT = PrimitiveLayouts.I32)
+            assertTrue(rawVec.capacity(typeLayoutT = PrimitiveLayouts.I32) >= 8.toUsize())
         } finally {
             rawVec.drop(PrimitiveLayouts.I32)
         }
 
         val vec = Vec.new(typeLayoutT = PrimitiveLayouts.I32)
         try {
-            vec.reserve(4)
+            vec.reserve(4.toUsize())
             vec.push(10)
             vec.push(20)
             vec.push(30)
-            vec.extendFromWithin(0..1)
+            vec.extendFromWithin(0.toUsize()..1.toUsize())
             assertEquals(listOf(10, 20, 30, 10, 20), vec.asSlice())
             assertEquals(20, vec.pop())
-            assertEquals(4, vec.len())
+            assertEquals(4.toUsize(), vec.len())
         } finally {
             vec.drop()
         }
@@ -498,12 +498,12 @@ class KernelMemoryAndCoreTest {
             allocStr.pushStr("-rust")
             allocStr.push('!')
             assertEquals("hi-rust!", allocStr.asStr())
-            assertEquals(8, allocStr.len())
+            assertEquals(8.toUsize(), allocStr.len())
             assertFalse(allocStr.isEmpty())
             assertEquals(RustChar('!'.code.toUInt()), allocStr.pop())
             allocStr.retain { ch -> ch.toChar() != '-' }
             assertEquals("hirust", allocStr.asStr())
-            allocStr.truncate(2)
+            allocStr.truncate(2.toUsize())
             assertEquals(listOf(0x68u.toUByte(), 0x69u.toUByte()), allocStr.asBytes())
         } finally {
             allocStr.drop()

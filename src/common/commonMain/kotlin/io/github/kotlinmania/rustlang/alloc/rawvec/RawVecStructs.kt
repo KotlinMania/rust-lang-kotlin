@@ -28,16 +28,16 @@ import io.github.kotlinmania.rustlang.core.toUsize
 
 internal class RawVecAllocState<A : Allocator>(
     var ptr: NonNull,
-    var byteCap: Int,
-    var alignBytes: Int,
+    var byteCap: Usize,
+    var alignBytes: Usize,
     var alloc: A,
     var owned: Boolean,
 ) {
     fun deallocIfOwned() {
         if (owned) {
             owned = false
-            if (byteCap > 0) {
-                alloc.deallocate(ptr, Layout.fromSizeAlignUnchecked(byteCap.toUsize(), alignBytes.toUsize()))
+            if (byteCap > Usize.ZERO) {
+                alloc.deallocate(ptr, Layout.fromSizeAlignUnchecked(byteCap, alignBytes))
             }
         }
     }
@@ -118,12 +118,12 @@ public open class RawVec<T, A : Allocator> internal constructor(
      * Note, that the requested capacity and `self.capacity()` could differ, as
      * an allocator could overallocate and return a greater memory block than requested.
      */
-    public open fun intoBox(len: Int, typeLayoutT: TypeLayout<T> = this.elemLayout): Box<List<MaybeUninit<T>>, A> {
+    public open fun intoBox(len: Usize, typeLayoutT: TypeLayout<T> = this.elemLayout): Box<List<MaybeUninit<T>>, A> {
         val resolved = requireResolvedElemLayout(typeLayoutT)
         val currentCap = this.capacity(resolved)
         check(len <= currentCap) { "`len` must be smaller than or equal to `self.capacity()`" }
         val me = this
-        val slice = me.ptr().castSlice(len.toUsize())
+        val slice = me.ptr().castSlice(len)
         me.disarmCleaner()
         return Box.fromRawUninitSliceIn(slice, len, me.inner.alloc, resolved)
     }
@@ -142,9 +142,9 @@ public open class RawVec<T, A : Allocator> internal constructor(
      *
      * This will always be `Int.MAX` if `T` is zero-sized.
      */
-    public open fun capacity(typeLayoutT: TypeLayout<T> = this.elemLayout): Int {
+    public open fun capacity(typeLayoutT: TypeLayout<T> = this.elemLayout): Usize {
         val resolved = requireResolvedElemLayout(typeLayoutT)
-        return this.inner.capacity(resolved.strideBytes.toInt())
+        return this.inner.capacity(resolved.strideBytes.toUsize())
     }
 
     /**
@@ -173,7 +173,7 @@ public open class RawVec<T, A : Allocator> internal constructor(
      *
      * Aborts on OOM.
      */
-    public open fun reserve(len: Int, additional: Int, typeLayoutT: TypeLayout<T> = this.elemLayout) {
+    public open fun reserve(len: Usize, additional: Usize, typeLayoutT: TypeLayout<T> = this.elemLayout) {
         // SAFETY: All calls on self.inner pass T.Layout as the elemLayout
         this.inner.reserve(len, additional, runtimeLayoutFor(typeLayoutT))
     }
@@ -181,7 +181,7 @@ public open class RawVec<T, A : Allocator> internal constructor(
     /**
      * The same as `reserve`, but returns on errors instead of panicking or aborting.
      */
-    public open fun tryReserve(len: Int, additional: Int, typeLayoutT: TypeLayout<T> = this.elemLayout): Result<Unit, TryReserveError> {
+    public open fun tryReserve(len: Usize, additional: Usize, typeLayoutT: TypeLayout<T> = this.elemLayout): Result<Unit, TryReserveError> {
         // SAFETY: All calls on self.inner pass T.Layout as the elemLayout
         return this.inner.tryReserve(len, additional, runtimeLayoutFor(typeLayoutT))
     }
@@ -205,7 +205,7 @@ public open class RawVec<T, A : Allocator> internal constructor(
      *
      * Aborts on OOM.
      */
-    public open fun reserveExact(len: Int, additional: Int, typeLayoutT: TypeLayout<T> = this.elemLayout) {
+    public open fun reserveExact(len: Usize, additional: Usize, typeLayoutT: TypeLayout<T> = this.elemLayout) {
         // SAFETY: All calls on self.inner pass T.Layout as the elemLayout
         this.inner.reserveExact(len, additional, runtimeLayoutFor(typeLayoutT))
     }
@@ -213,7 +213,7 @@ public open class RawVec<T, A : Allocator> internal constructor(
     /**
      * The same as `reserveExact`, but returns on errors instead of panicking or aborting.
      */
-    public open fun tryReserveExact(len: Int, additional: Int, typeLayoutT: TypeLayout<T> = this.elemLayout): Result<Unit, TryReserveError> {
+    public open fun tryReserveExact(len: Usize, additional: Usize, typeLayoutT: TypeLayout<T> = this.elemLayout): Result<Unit, TryReserveError> {
         // SAFETY: All calls on self.inner pass T.Layout as the elemLayout
         return this.inner.tryReserveExact(len, additional, runtimeLayoutFor(typeLayoutT))
     }
@@ -230,7 +230,7 @@ public open class RawVec<T, A : Allocator> internal constructor(
      *
      * Aborts on OOM.
      */
-    public open fun shrinkToFit(cap: Int, typeLayoutT: TypeLayout<T> = this.elemLayout) {
+    public open fun shrinkToFit(cap: Usize, typeLayoutT: TypeLayout<T> = this.elemLayout) {
         // SAFETY: All calls on self.inner pass T.Layout as the elemLayout
         this.inner.shrinkToFit(cap, runtimeLayoutFor(typeLayoutT))
     }
@@ -247,7 +247,7 @@ public open class RawVec<T, A : Allocator> internal constructor(
      *
      * Panics if the given amount is *larger* than the current capacity.
      */
-    public open fun tryShrinkToFit(cap: Int, typeLayoutT: TypeLayout<T> = this.elemLayout): Result<Unit, TryReserveError> {
+    public open fun tryShrinkToFit(cap: Usize, typeLayoutT: TypeLayout<T> = this.elemLayout): Result<Unit, TryReserveError> {
         // SAFETY: Layout is valid for T.
         return this.inner.tryShrinkToFit(cap, runtimeLayoutFor(typeLayoutT))
     }
@@ -274,7 +274,7 @@ public open class RawVec<T, A : Allocator> internal constructor(
          * Like `withCapacity`, but parameterized over the choice of
          * allocator for the returned `RawVec`.
          */
-        public fun <T, A : Allocator> withCapacityIn(capacity: Int, alloc: A, typeLayoutT: TypeLayout<T>): RawVec<T, A> {
+        public fun <T, A : Allocator> withCapacityIn(capacity: Usize, alloc: A, typeLayoutT: TypeLayout<T>): RawVec<T, A> {
             val resolved = requireResolvedElemLayout(typeLayoutT)
             return RawVec(
                 inner = RawVecInner.withCapacityIn(capacity, alloc, runtimeLayoutFor(resolved)),
@@ -282,9 +282,9 @@ public open class RawVec<T, A : Allocator> internal constructor(
             )
         }
 
-        public fun <T> minNonZeroCapFor(typeLayoutT: TypeLayout<T>): Int {
+        public fun <T> minNonZeroCapFor(typeLayoutT: TypeLayout<T>): Usize {
             val resolved = requireResolvedElemLayout(typeLayoutT)
-            return minNonZeroCap(resolved.strideBytes.toInt())
+            return minNonZeroCap(resolved.strideBytes.toUsize())
         }
 
         /**
@@ -302,7 +302,7 @@ public open class RawVec<T, A : Allocator> internal constructor(
          * Like `tryWithCapacity`, but parameterized over the choice of
          * allocator for the returned `RawVec`.
          */
-        public fun <T, A : Allocator> tryWithCapacityIn(capacity: Int, alloc: A, typeLayoutT: TypeLayout<T>): Result<RawVec<T, A>, TryReserveError> {
+        public fun <T, A : Allocator> tryWithCapacityIn(capacity: Usize, alloc: A, typeLayoutT: TypeLayout<T>): Result<RawVec<T, A>, TryReserveError> {
             val resolved = requireResolvedElemLayout(typeLayoutT)
             val matchVal = RawVecInner.tryWithCapacityIn(capacity, alloc, runtimeLayoutFor(resolved))
             return when (matchVal) {
@@ -321,7 +321,7 @@ public open class RawVec<T, A : Allocator> internal constructor(
          * Like `withCapacityZeroed`, but parameterized over the choice
          * of allocator for the returned `RawVec`.
          */
-        public fun <T, A : Allocator> withCapacityZeroedIn(capacity: Int, alloc: A, typeLayoutT: TypeLayout<T>): RawVec<T, A> {
+        public fun <T, A : Allocator> withCapacityZeroedIn(capacity: Usize, alloc: A, typeLayoutT: TypeLayout<T>): RawVec<T, A> {
             val resolved = requireResolvedElemLayout(typeLayoutT)
             return RawVec(
                 inner = RawVecInner.withCapacityZeroedIn(capacity, alloc, runtimeLayoutFor(resolved)),
@@ -341,13 +341,13 @@ public open class RawVec<T, A : Allocator> internal constructor(
          * If the `ptr` and `capacity` come from a `RawVec` created via `alloc`, then this is
          * guaranteed.
          */
-        public fun <T, A : Allocator> fromRawPartsIn(ptr: MutPtr, capacity: Int, alloc: A, typeLayoutT: TypeLayout<T>): RawVec<T, A> {
+        public fun <T, A : Allocator> fromRawPartsIn(ptr: MutPtr, capacity: Usize, alloc: A, typeLayoutT: TypeLayout<T>): RawVec<T, A> {
             val resolved = requireResolvedElemLayout(typeLayoutT)
             val capacity1 = newCap<T>(capacity, typeLayoutT = resolved)
             val inner = RawVecInner.fromRawPartsIn(ptr, capacity1, alloc)
-            val stride = resolved.strideBytes.toInt()
-            if (capacity1.asInner() > Usize.ZERO && stride > 0) {
-                inner.trackAllocation(inner.nonNull(), capacity1.asInner().toInt() * stride, resolved.alignBytes.toInt(), true)
+            val stride = resolved.strideBytes.toUsize()
+            if (capacity1.asInner() > Usize.ZERO && stride > Usize.ZERO) {
+                inner.trackAllocation(inner.nonNull(), capacity1.asInner() * stride, resolved.alignBytes.toUsize(), true)
             }
             return RawVec(inner = inner, elemLayout = resolved)
         }
@@ -359,13 +359,13 @@ public open class RawVec<T, A : Allocator> internal constructor(
          *
          * See [RawVec.fromRawPartsIn].
          */
-        public fun <T, A : Allocator> fromNonnullIn(ptr: NonNull, capacity: Int, alloc: A, typeLayoutT: TypeLayout<T>): RawVec<T, A> {
+        public fun <T, A : Allocator> fromNonnullIn(ptr: NonNull, capacity: Usize, alloc: A, typeLayoutT: TypeLayout<T>): RawVec<T, A> {
             val resolved = requireResolvedElemLayout(typeLayoutT)
             val capacity1 = newCap<T>(capacity, typeLayoutT = resolved)
             val inner = RawVecInner.fromNonnullIn(ptr.cast(), capacity1, alloc)
-            val stride = resolved.strideBytes.toInt()
-            if (capacity1.asInner() > Usize.ZERO && stride > 0) {
-                inner.trackAllocation(inner.nonNull(), capacity1.asInner().toInt() * stride, resolved.alignBytes.toInt(), true)
+            val stride = resolved.strideBytes.toUsize()
+            if (capacity1.asInner() > Usize.ZERO && stride > Usize.ZERO) {
+                inner.trackAllocation(inner.nonNull(), capacity1.asInner() * stride, resolved.alignBytes.toUsize(), true)
             }
             return RawVec(inner = inner, elemLayout = resolved)
         }
@@ -403,7 +403,7 @@ public fun <T> RawVec.Companion.new(typeLayoutT: TypeLayout<T>): RawVec<T, Globa
  *
  * Aborts on OOM.
  */
-public fun <T> RawVec.Companion.withCapacity(capacity: Int, typeLayoutT: TypeLayout<T>): RawVec<T, Global> =
+public fun <T> RawVec.Companion.withCapacity(capacity: Usize, typeLayoutT: TypeLayout<T>): RawVec<T, Global> =
     RawVec.withCapacityIn(
         capacity,
         io.github.kotlinmania.rustlang.alloc.alloc
@@ -414,7 +414,7 @@ public fun <T> RawVec.Companion.withCapacity(capacity: Int, typeLayoutT: TypeLay
 /**
  * Like `withCapacity`, but guarantees the buffer is zeroed.
  */
-public fun <T> RawVec.Companion.withCapacityZeroed(capacity: Int, typeLayoutT: TypeLayout<T>): RawVec<T, Global> =
+public fun <T> RawVec.Companion.withCapacityZeroed(capacity: Usize, typeLayoutT: TypeLayout<T>): RawVec<T, Global> =
     RawVec.withCapacityZeroedIn(
         capacity,
         io.github.kotlinmania.rustlang.alloc.alloc
@@ -445,7 +445,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
     KmForgettableResource {
     internal var ptr: NonNull = ptrCtorArg
 
-    private val allocState: RawVecAllocState<A> = RawVecAllocState(ptrCtorArg, 0, 1, alloc, false)
+    private val allocState: RawVecAllocState<A> = RawVecAllocState(ptrCtorArg, Usize.ZERO, Usize.ONE, alloc, false)
     private val cleaner: KmResourceCleaner =
         allocState.let { state ->
             kmRegisterResourceCleaner(this) { state.deallocIfOwned() }
@@ -453,8 +453,8 @@ public open class RawVecInner<A : Allocator> internal constructor(
 
     internal fun trackAllocation(
         newPtr: NonNull,
-        byteCap: Int,
-        alignBytes: Int,
+        byteCap: Usize,
+        alignBytes: Usize,
         owned: Boolean,
     ) {
         this.allocState.ptr = newPtr
@@ -487,7 +487,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
      */
     public open fun growOne(elemLayout: Layout) {
         // SAFETY: Precondition passed to caller
-        when (val matchVal = this.growAmortized(this.cap.asInner().toInt(), 1, elemLayout)) {
+        when (val matchVal = this.growAmortized(this.cap.asInner(), Usize.ONE, elemLayout)) {
             is Result.Err<*, *> -> {
                 val err = matchVal.errValue()
                 handleError(err)
@@ -503,11 +503,11 @@ public open class RawVecInner<A : Allocator> internal constructor(
      * - `elemLayout`s size must be a multiple of its alignment
      * - The sum of `len` and `additional` must be greater than the current capacity
      */
-    public open fun growAmortized(len: Int, additional: Int, elemLayout: Layout): Result<Unit, TryReserveError> {
+    public open fun growAmortized(len: Usize, additional: Usize, elemLayout: Layout): Result<Unit, TryReserveError> {
         // This is ensured by the calling contexts.
-        check(additional > 0)
+        check(additional > Usize.ZERO)
         if (elemLayout.size() == Usize.ZERO) {
-            // Since we return a capacity of `Int.MAX` when `elemSize` is
+            // Since we return a capacity of `Usize.MAX` when `elemSize` is
             // 0, getting to here necessarily means the `RawVec` is overfull.
             return Result.Err<Unit, TryReserveError>(TryReserveError.from(TryReserveErrorKind.CapacityOverflow))
         }
@@ -516,9 +516,9 @@ public open class RawVecInner<A : Allocator> internal constructor(
             len.checkedAdd(additional)
                 ?: return Result.Err<Unit, TryReserveError>(TryReserveError.from(TryReserveErrorKind.CapacityOverflow))
         // This guarantees exponential growth. The doubling cannot overflow
-        // because `cap <= Long.MAX` and the type of `cap` is `Int`.
-        val cap = maxOf(this.cap.asInner().toInt() * 2, requiredCap)
-        val cap1 = maxOf(minNonZeroCap(elemLayout.size().toInt()), cap)
+        // because `cap <= isize::MAX` and the type of `cap` is `Usize`.
+        val cap = maxOf(this.cap.asInner() * 2.toUsize(), requiredCap)
+        val cap1 = maxOf(minNonZeroCap(elemLayout.size()), cap)
         // SAFETY:
         // - cap >= len + additional
         // - other preconditions passed to caller
@@ -542,7 +542,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
      * - `elemLayout`s size must be a multiple of its alignment
      * - `cap` must be greater than the current capacity
      */
-    public open fun finishGrow(cap: Int, elemLayout: Layout): Result<NonNull, TryReserveError> {
+    public open fun finishGrow(cap: Usize, elemLayout: Layout): Result<NonNull, TryReserveError> {
         val newLayout =
             when (val tryResult = layoutArray(cap, elemLayout)) {
                 is Result.Ok<*, *> -> tryResult.okValue()
@@ -569,7 +569,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
             }
         val mapped = memory.mapErr { TryReserveError.from(TryReserveErrorKind.AllocError(layout = newLayout)) }
         if (mapped is Result.Ok) {
-            this.trackAllocation(mapped.value.cast(), newLayout.size().toInt(), newLayout.align().toInt(), true)
+            this.trackAllocation(mapped.value.cast(), newLayout.size(), newLayout.align(), true)
         }
         return mapped
     }
@@ -578,11 +578,11 @@ public open class RawVecInner<A : Allocator> internal constructor(
 
     public open fun nonNull(): NonNull = this.ptr.cast()
 
-    public open fun capacity(elemSize: Int): Int =
-        if (elemSize == 0) {
-            Int.MAX_VALUE
+    public open fun capacity(elemSize: Usize): Usize =
+        if (elemSize == Usize.ZERO) {
+            Usize.MAX
         } else {
-            this.cap.asInner().toInt()
+            this.cap.asInner()
         }
 
     public open fun allocator(): A = this.alloc
@@ -615,12 +615,12 @@ public open class RawVecInner<A : Allocator> internal constructor(
      *   initially construct `self`
      * - `elemLayout`s size must be a multiple of its alignment
      */
-    public open fun reserve(len: Int, additional: Int, elemLayout: Layout) {
+    public open fun reserve(len: Usize, additional: Usize, elemLayout: Layout) {
         // Callers expect this function to be very cheap when there is already sufficient capacity.
         // Therefore, we move all the resizing and error-handling logic from growAmortized and
         // handleReserve behind a call, while making sure that this function is likely to be
         // inlined as just a comparison and a call if the comparison fails.
-        fun <A : Allocator> doReserveAndHandle(slf: RawVecInner<A>, len1: Int, additional1: Int, elemLayout1: Layout) {
+        fun <A : Allocator> doReserveAndHandle(slf: RawVecInner<A>, len1: Usize, additional1: Usize, elemLayout1: Layout) {
             // SAFETY: Precondition passed to caller
             when (val matchVal = slf.growAmortized(len1, additional1, elemLayout1)) {
                 is Result.Err<*, *> -> {
@@ -645,7 +645,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
      *   initially construct `self`
      * - `elemLayout`s size must be a multiple of its alignment
      */
-    public open fun tryReserve(len: Int, additional: Int, elemLayout: Layout): Result<Unit, TryReserveError> {
+    public open fun tryReserve(len: Usize, additional: Usize, elemLayout: Layout): Result<Unit, TryReserveError> {
         if (this.needsToGrow(len, additional, elemLayout)) {
             // SAFETY: Precondition passed to caller
             run {
@@ -669,7 +669,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
      *   initially construct `self`
      * - `elemLayout`s size must be a multiple of its alignment
      */
-    public open fun reserveExact(len: Int, additional: Int, elemLayout: Layout) {
+    public open fun reserveExact(len: Usize, additional: Usize, elemLayout: Layout) {
         // SAFETY: Precondition passed to caller
         when (val matchVal = this.tryReserveExact(len, additional, elemLayout)) {
             is Result.Err<*, *> -> {
@@ -686,7 +686,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
      *   initially construct `self`
      * - `elemLayout`s size must be a multiple of its alignment
      */
-    public open fun tryReserveExact(len: Int, additional: Int, elemLayout: Layout): Result<Unit, TryReserveError> {
+    public open fun tryReserveExact(len: Usize, additional: Usize, elemLayout: Layout): Result<Unit, TryReserveError> {
         if (this.needsToGrow(len, additional, elemLayout)) {
             // SAFETY: Precondition passed to caller
             run {
@@ -711,7 +711,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
      * - `elemLayout`s size must be a multiple of its alignment
      * - `cap` must be less than or equal to `self.capacity(elemLayout.size())`
      */
-    public open fun shrinkToFit(cap: Int, elemLayout: Layout) {
+    public open fun shrinkToFit(cap: Usize, elemLayout: Layout) {
         // SAFETY: Upheld by caller.
         when (val matchVal = this.shrink(cap, elemLayout)) {
             is Result.Err<*, *> -> {
@@ -730,20 +730,20 @@ public open class RawVecInner<A : Allocator> internal constructor(
      * - `elemLayout`s size must be a multiple of its alignment
      * - `cap` must be less than or equal to `self.capacity(elemLayout.size())`
      */
-    public open fun tryShrinkToFit(cap: Int, elemLayout: Layout): Result<Unit, TryReserveError> {
+    public open fun tryShrinkToFit(cap: Usize, elemLayout: Layout): Result<Unit, TryReserveError> {
         // SAFETY: Upheld by caller.
         return this.shrink(cap, elemLayout)
     }
 
-    public open fun needsToGrow(len: Int, additional: Int, elemLayout: Layout): Boolean = additional > this.capacity(elemLayout.size().toInt()).wrappingSub(len)
+    public open fun needsToGrow(len: Usize, additional: Usize, elemLayout: Layout): Boolean = additional > this.capacity(elemLayout.size()).wrappingSub(len)
 
-    public open fun setPtrAndCap(ptr: NonNull, cap: Int) {
+    public open fun setPtrAndCap(ptr: NonNull, cap: Usize) {
         // Allocators currently return a `NonNull<[UByte]>` whose length matches
         // the size requested. If that ever changes, the capacity here should
         // change to `ptr.len() / sizeOf<T>()`.
         this.ptr = ptr.cast()
         // SAFETY: Upheld by caller.
-        this.cap = UsizeNoHighBit.newUnchecked(cap.toUsize())
+        this.cap = UsizeNoHighBit.newUnchecked(cap)
     }
 
     /**
@@ -753,7 +753,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
      * - `elemLayout`s size must be a multiple of its alignment
      * - The sum of `len` and `additional` must be greater than the current capacity
      */
-    public open fun growExact(len: Int, additional: Int, elemLayout: Layout): Result<Unit, TryReserveError> {
+    public open fun growExact(len: Usize, additional: Usize, elemLayout: Layout): Result<Unit, TryReserveError> {
         if (elemLayout.size() == Usize.ZERO) {
             // Since we return a capacity of `Int.MAX` when the type size is
             // 0, getting to here necessarily means the `RawVec` is overfull.
@@ -780,8 +780,8 @@ public open class RawVecInner<A : Allocator> internal constructor(
      * - `elemLayout`s size must be a multiple of its alignment
      * - `cap` must be less than or equal to `self.capacity(elemLayout.size())`
      */
-    public open fun shrink(cap: Int, elemLayout: Layout): Result<Unit, TryReserveError> {
-        check(cap <= this.capacity(elemLayout.size().toInt())) { "Tried to shrink to a larger capacity" }
+    public open fun shrink(cap: Usize, elemLayout: Layout): Result<Unit, TryReserveError> {
+        check(cap <= this.capacity(elemLayout.size())) { "Tried to shrink to a larger capacity" }
         // SAFETY: Just checked this isn't trying to grow
         return this.shrinkUnchecked(cap, elemLayout)
     }
@@ -799,13 +799,13 @@ public open class RawVecInner<A : Allocator> internal constructor(
      * - `cap <= self.capacity()`
      * - `elemLayout` must be valid for `self`.
      */
-    public open fun shrinkUnchecked(cap: Int, elemLayout: Layout): Result<Unit, TryReserveError> {
+    public open fun shrinkUnchecked(cap: Usize, elemLayout: Layout): Result<Unit, TryReserveError> {
         // SAFETY: Precondition passed to caller
         val (ptr, layout) = (this.currentMemory(elemLayout)) ?: return Result.Ok<Unit, TryReserveError>(Unit)
         // If shrinking to 0, deallocate the buffer. We don't reach this point
         // for the T.IsZst case since currentMemory() will have returned
         // None.
-        if (cap == 0) {
+        if (cap == Usize.ZERO) {
             this.disarmCleaner()
             // SAFETY: T isn't a ZST if we're here and `ptr` is our pointer that `currentMemory`
             // ensures was allocated with `layout`.
@@ -820,12 +820,12 @@ public open class RawVecInner<A : Allocator> internal constructor(
             // requirement we instate on our callers.
             val ptr1 =
                 run {
-                    val newSize = elemLayout.size().uncheckedMul(cap.toUsize())
+                    val newSize = elemLayout.size().uncheckedMul(cap)
                     val newLayout = Layout.fromSizeAlignUnchecked(newSize, layout.align())
                     when (val tryResult = this.alloc.shrink(ptr, layout, newLayout).mapErr { TryReserveError.from(TryReserveErrorKind.AllocError(layout = newLayout)) }) {
                         is Result.Ok<*, *> -> {
                             val shrunkPtr = tryResult.okValue()
-                            this.trackAllocation(shrunkPtr.cast(), newSize.toInt(), layout.align().toInt(), true)
+                            this.trackAllocation(shrunkPtr.cast(), newSize, layout.align(), true)
                             shrunkPtr
                         }
                         is Result.Err<*, *> -> return Result.Err<Unit, TryReserveError>(tryResult.errValue())
@@ -859,8 +859,8 @@ public open class RawVecInner<A : Allocator> internal constructor(
                 val ptr = matchVal.first
                 val layout = matchVal.second
                 this.allocState.ptr = ptr
-                this.allocState.byteCap = layout.size().toInt()
-                this.allocState.alignBytes = layout.align().toInt()
+                this.allocState.byteCap = layout.size()
+                this.allocState.alignBytes = layout.align()
                 this.cleaner.cleanNow()
             }
         }
@@ -878,7 +878,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
                 alloc = alloc,
             )
 
-        public fun <A : Allocator> withCapacityIn(capacity: Int, alloc: A, elemLayout: Layout): RawVecInner<A> =
+        public fun <A : Allocator> withCapacityIn(capacity: Usize, alloc: A, elemLayout: Layout): RawVecInner<A> =
             run {
                 val matchVal = RawVecInner.tryAllocateIn(capacity, AllocInit.Uninitialized, alloc, elemLayout)
                 when (matchVal) {
@@ -887,7 +887,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
                         // SAFETY: We already allocated at least `capacity`.
                         run {
                             // Make it more obvious that a subsequent Vec.reserve(capacity) will not allocate.
-                            assertUnchecked(!thisRef.needsToGrow(0, capacity, elemLayout))
+                            assertUnchecked(!thisRef.needsToGrow(Usize.ZERO, capacity, elemLayout))
                         }
                         thisRef
                     }
@@ -898,7 +898,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
                 }
             }
 
-        public fun <A : Allocator> tryAllocateIn(capacity: Int, init: AllocInit, alloc: A, elemLayout: Layout): Result<RawVecInner<A>, TryReserveError> {
+        public fun <A : Allocator> tryAllocateIn(capacity: Usize, init: AllocInit, alloc: A, elemLayout: Layout): Result<RawVecInner<A>, TryReserveError> {
             // We avoid `unwrapOrElse` here because it bloats the amount of
             // LLVM IR generated.
             val layout1 =
@@ -936,8 +936,8 @@ public open class RawVecInner<A : Allocator> internal constructor(
             // Allocators currently return a `NonNull<[UByte]>` whose length
             // matches the size requested. If that ever changes, the capacity
             // here should change to `ptr.len() / sizeOf<T>()`.
-            val res = RawVecInner(ptr = ptr1.cast(), cap = UsizeNoHighBit.newUnchecked(capacity.toUsize()), alloc = alloc)
-            res.trackAllocation(ptr1.cast(), layout1.size().toInt(), layout1.align().toInt(), true)
+            val res = RawVecInner(ptr = ptr1.cast(), cap = UsizeNoHighBit.newUnchecked(capacity), alloc = alloc)
+            res.trackAllocation(ptr1.cast(), layout1.size(), layout1.align(), true)
             return Result.Ok<RawVecInner<A>, TryReserveError>(res)
         }
 
@@ -947,9 +947,9 @@ public open class RawVecInner<A : Allocator> internal constructor(
             return RawVecInner(ptr = ptr, cap = ZERO_CAP, alloc = alloc)
         }
 
-        public fun <A : Allocator> tryWithCapacityIn(capacity: Int, alloc: A, elemLayout: Layout): Result<RawVecInner<A>, TryReserveError> = RawVecInner.tryAllocateIn(capacity, AllocInit.Uninitialized, alloc, elemLayout)
+        public fun <A : Allocator> tryWithCapacityIn(capacity: Usize, alloc: A, elemLayout: Layout): Result<RawVecInner<A>, TryReserveError> = RawVecInner.tryAllocateIn(capacity, AllocInit.Uninitialized, alloc, elemLayout)
 
-        public fun <A : Allocator> withCapacityZeroedIn(capacity: Int, alloc: A, elemLayout: Layout): RawVecInner<A> =
+        public fun <A : Allocator> withCapacityZeroedIn(capacity: Usize, alloc: A, elemLayout: Layout): RawVecInner<A> =
             run {
                 val matchVal = RawVecInner.tryAllocateIn(capacity, AllocInit.Zeroed, alloc, elemLayout)
                 when (matchVal) {
@@ -973,7 +973,7 @@ public open class RawVecInner<A : Allocator> internal constructor(
     }
 }
 
-public fun RawVecInner.Companion.withCapacity(capacity: Int, elemLayout: Layout): RawVecInner<Global> =
+public fun RawVecInner.Companion.withCapacity(capacity: Usize, elemLayout: Layout): RawVecInner<Global> =
     run {
         val matchVal =
             RawVecInner.tryAllocateIn(

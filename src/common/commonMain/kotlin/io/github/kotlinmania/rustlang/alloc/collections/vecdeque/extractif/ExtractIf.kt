@@ -2,16 +2,14 @@
 package io.github.kotlinmania.rustlang.alloc.collections.vecdeque.extractif
 
 import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.VecDeque
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.ops.range.Bound
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeBounds
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 /**
  * An iterator which uses a closure to determine if an element should be removed.
@@ -36,19 +34,19 @@ public open class ExtractIf<T, F, A : Allocator> internal constructor(
     /**
      * The index of the item that will be inspected by the next call to `next`.
      */
-    public var idx: Int,
+    public var idx: Usize,
     /**
      * Elements at and beyond this point will be retained. Must be equal or smaller than `oldLen`.
      */
-    public var end: Int,
+    public var end: Usize,
     /**
      * The number of items that have been drained (removed) thus far.
      */
-    public var del: Int,
+    public var del: Usize,
     /**
      * The original length of `vec` prior to draining.
      */
-    public var oldLen: Int,
+    public var oldLen: Usize,
     /**
      * The filter test predicate.
      */
@@ -67,7 +65,7 @@ public open class ExtractIf<T, F, A : Allocator> internal constructor(
     public open fun allocator(): A = this.vec.allocator()
 
     public open fun drop() {
-        if (this.del > 0) {
+        if (this.del > Usize.ZERO) {
             val src = this.vec.toWrappedIndex(this.idx)
             val dst = this.vec.toWrappedIndex(this.idx - this.del)
             val len = this.oldLen - this.idx
@@ -103,10 +101,10 @@ public open class ExtractIf<T, F, A : Allocator> internal constructor(
     public companion object {
         public operator fun <T, F, A : Allocator> invoke(
             vec: VecDeque<T, A>,
-            idx: Int,
-            end: Int,
-            del: Int,
-            oldLen: Int,
+            idx: Usize,
+            end: Usize,
+            del: Usize,
+            oldLen: Usize,
             pred: F,
         ): ExtractIf<T, F, A> =
             ExtractIf<T, F, A>(
@@ -118,7 +116,7 @@ public open class ExtractIf<T, F, A : Allocator> internal constructor(
                 pred = pred,
             )
 
-        public fun <T, F, A : Allocator, R : RangeBounds<Int>> new(vec: VecDeque<T, A>, pred: F, range: R): ExtractIf<T, F, A> {
+        public fun <T, F, A : Allocator, R : RangeBounds<Usize>> new(vec: VecDeque<T, A>, pred: F, range: R): ExtractIf<T, F, A> {
             val oldLen = vec.len()
             val structVal =
                 run {
@@ -126,12 +124,12 @@ public open class ExtractIf<T, F, A : Allocator> internal constructor(
                     val sliceStart =
                         when (val sb = (range).startBound()) {
                             is Bound.Included -> sb.value
-                            is Bound.Excluded -> sb.value + 1
-                            is Bound.Unbounded -> 0
+                            is Bound.Excluded -> sb.value + Usize.ONE
+                            is Bound.Unbounded -> Usize.ZERO
                         }
                     val sliceEnd =
                         when (val eb = (range).endBound()) {
-                            is Bound.Included -> eb.value + 1
+                            is Bound.Included -> eb.value + Usize.ONE
                             is Bound.Excluded -> eb.value
                             is Bound.Unbounded -> sliceBoundEnd
                         }
@@ -141,8 +139,8 @@ public open class ExtractIf<T, F, A : Allocator> internal constructor(
             val start = structVal.start
             val end = structVal.end
             // Guard against the deque getting leaked (leak amplification)
-            vec.len = 0
-            return ExtractIf(vec = vec, idx = start, del = 0, end = end, oldLen = oldLen, pred = pred)
+            vec.len = Usize.ZERO
+            return ExtractIf(vec = vec, idx = start, del = Usize.ZERO, end = end, oldLen = oldLen, pred = pred)
         }
     }
 }
@@ -162,18 +160,18 @@ public fun <T, A : Allocator> (ExtractIf<T, (T) -> Boolean, A>).next(): T? {
         // function is that i < vec.len, but we've set vec's length to zero.
         val cur = this.vec.bufferRead(idx)
         val drained = (this.pred)(cur)
-        this.idx += 1
+        this.idx += Usize.ONE
         if (drained) {
-            this.del += 1
+            this.del += Usize.ONE
             return cur
-        } else if (this.del > 0) {
+        } else if (this.del > Usize.ZERO) {
             val holeSlot = this.vec.toWrappedIndex(i - this.del)
             // SAFETY: `self.del` > 0, so the hole slot must not overlap with current element.
             // We use copy for move, and never touch this element again.
-            this.vec.wrapCopy(idx, holeSlot, 1)
+            this.vec.wrapCopy(idx, holeSlot, Usize.ONE)
         }
     }
     return null
 }
 
-public fun <T, A : Allocator> (ExtractIf<T, (T) -> Boolean, A>).sizeHint(): Pair<Int, Int?> = Pair(0, this.end - this.idx)
+public fun <T, A : Allocator> (ExtractIf<T, (T) -> Boolean, A>).sizeHint(): Pair<Usize, Usize?> = Pair(Usize.ZERO, this.end - this.idx)

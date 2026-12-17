@@ -1,6 +1,7 @@
 // port-lint: source collections/vec_deque/iter_mut.rs
 package io.github.kotlinmania.rustlang.alloc.collections.vecdeque.itermut
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.adapters.zip.TrustedRandomAccess
@@ -15,8 +16,7 @@ import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Break
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Continue
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A mutable iterator over the elements of a `VecDeque`.
@@ -159,33 +159,45 @@ public open class IterMut<T>(
             }
         }
 
-    public open fun advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> =
+    public open fun advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> =
         run {
             val matchVal =
                 run {
                     val advN0 = n
-                    val advAvail1 = this.i1.size
-                    repeat(minOf(advN0, advAvail1)) { this.i1.removeFirst() }
-                    if (advN0 <= advAvail1) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN0 - advAvail1))
+                    val advAvail1 = this.i1.size.toUsize()
+                    repeat(minOf(advN0, advAvail1).toIndex()) { this.i1.removeFirst() }
+                    if (advN0 <= advAvail1) {
+                        Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+                    } else {
+                        Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(
+                            NonZero.newUnchecked<NonZeroUsizeInner, Usize>(advN0 - advAvail1),
+                        )
+                    }
                 }
             when (matchVal) {
                 is Result.Ok -> {
-                    Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+                    Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
                 }
                 is Result.Err -> {
                     val remaining = matchVal.errValue()
                     swap(this.i1, this.i2)
                     run {
                         val advN2 = remaining.get()
-                        val advAvail3 = this.i1.size
-                        repeat(minOf(advN2, advAvail3)) { this.i1.removeFirst() }
-                        if (advN2 <= advAvail3) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN2 - advAvail3))
+                        val advAvail3 = this.i1.size.toUsize()
+                        repeat(minOf(advN2, advAvail3).toIndex()) { this.i1.removeFirst() }
+                        if (advN2 <= advAvail3) {
+                            Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+                        } else {
+                            Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(
+                                NonZero.newUnchecked<NonZeroUsizeInner, Usize>(advN2 - advAvail3),
+                            )
+                        }
                     }
                 }
             }
         }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<Usize, Usize?> {
         val len = this.len()
         return Pair(len, len)
     }
@@ -232,15 +244,16 @@ public open class IterMut<T>(
 
     public open fun last(): T? = this.nextBack()
 
-    public open fun iteratorGetUnchecked(idx: Int): T {
+    public open fun iteratorGetUnchecked(idx: Usize): T {
         // SAFETY: The TrustedRandomAccess contract requires that callers only pass an index
         // that is in bounds.
         return run {
+            val idxInt = idx.toIndex()
             val i1Len = this.i1.size
-            if (idx < i1Len) {
-                this.i1[idx]
+            if (idxInt < i1Len) {
+                this.i1[idxInt]
             } else {
-                this.i2[idx - i1Len]
+                this.i2[idxInt - i1Len]
             }
         }
     }
@@ -262,27 +275,39 @@ public open class IterMut<T>(
             }
         }
 
-    public open fun advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> =
+    public open fun advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> =
         run {
             val matchVal =
                 run {
                     val advN10 = n
-                    val advAvail11 = this.i2.size
-                    repeat(minOf(advN10, advAvail11)) { this.i2.removeLast() }
-                    if (advN10 <= advAvail11) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN10 - advAvail11))
+                    val advAvail11 = this.i2.size.toUsize()
+                    repeat(minOf(advN10, advAvail11).toIndex()) { this.i2.removeLast() }
+                    if (advN10 <= advAvail11) {
+                        Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+                    } else {
+                        Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(
+                            NonZero.newUnchecked<NonZeroUsizeInner, Usize>(advN10 - advAvail11),
+                        )
+                    }
                 }
             when (matchVal) {
                 is Result.Ok -> {
-                    Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+                    Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
                 }
                 is Result.Err -> {
                     val remaining = matchVal.errValue()
                     swap(this.i1, this.i2)
                     run {
                         val advN12 = remaining.get()
-                        val advAvail13 = this.i2.size
-                        repeat(minOf(advN12, advAvail13)) { this.i2.removeLast() }
-                        if (advN12 <= advAvail13) Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit) else Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked(advN12 - advAvail13))
+                        val advAvail13 = this.i2.size.toUsize()
+                        repeat(minOf(advN12, advAvail13).toIndex()) { this.i2.removeLast() }
+                        if (advN12 <= advAvail13) {
+                            Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+                        } else {
+                            Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(
+                                NonZero.newUnchecked<NonZeroUsizeInner, Usize>(advN12 - advAvail13),
+                            )
+                        }
                     }
                 }
             }
@@ -328,7 +353,7 @@ public open class IterMut<T>(
         }
     }
 
-    public open fun len(): Int = this.i1.size + this.i2.size
+    public open fun len(): Usize = this.i1.size.toUsize() + this.i2.size.toUsize()
 
     public open fun isEmpty(): Boolean = this.i1.isEmpty() && this.i2.isEmpty()
 

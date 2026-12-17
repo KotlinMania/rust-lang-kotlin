@@ -181,13 +181,13 @@ public open class Buffer internal constructor(
             )
 
         public fun withCapacity(capacity: Int): Buffer {
-            val buf = Box.newUninitSlice<UByte>(capacity, PrimitiveLayouts.U8).deref().toMutableList()
+            val buf = Box.newUninitSlice<UByte>(capacity.toUsize(), PrimitiveLayouts.U8).deref().toMutableList()
             return Buffer(buf = buf, pos = 0, filled = 0, initialized = false)
         }
 
         public fun tryWithCapacity(capacity: Int): io.github.kotlinmania.rustlang.core.io.error.Result<Buffer> =
             run {
-                val matchVal = Box.tryNewUninitSlice<UByte>(capacity, PrimitiveLayouts.U8).map { boxSlice -> boxSlice.deref().toMutableList() }
+                val matchVal = Box.tryNewUninitSlice<UByte>(capacity.toUsize(), PrimitiveLayouts.U8).map { boxSlice -> boxSlice.deref().toMutableList() }
                 when (matchVal) {
                     is Result.Ok -> {
                         val buf = matchVal.okValue()

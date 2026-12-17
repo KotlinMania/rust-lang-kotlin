@@ -19,11 +19,7 @@ import io.github.kotlinmania.rustlang.core.ops.range.Bound
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeBounds
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
@@ -63,12 +59,12 @@ public open class IntoIter<T, A : Allocator> internal constructor(
 
     public open fun next(): T? = this.inner.popFront()
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<Usize, Usize?> {
         val len = this.inner.len()
         return Pair(len, len)
     }
 
-    public open fun advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
+    public open fun advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> {
         val len = this.inner.len
         val rem =
             if (len < n) {
@@ -77,37 +73,37 @@ public open class IntoIter<T, A : Allocator> internal constructor(
             } else {
                 this.inner.drain(
                     run {
-                        val rEnd: Int = n
-                        object : RangeBounds<Int> {
-                            override fun startBound(): Bound<Int> = Bound.Unbounded()
-                            override fun endBound(): Bound<Int> = Bound.Excluded(rEnd)
+                        val rEnd: Usize = n
+                        object : RangeBounds<Usize> {
+                            override fun startBound(): Bound<Usize> = Bound.Unbounded()
+                            override fun endBound(): Bound<Usize> = Bound.Excluded(rEnd)
                         }
                     },
                 )
-                0
+                Usize.ZERO
             }
         return run {
-            val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(rem)
-            val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-            if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0
+            val optRecv0 = NonZero.new<NonZeroUsizeInner, Usize>(rem)
+            val optDefault0 = Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+            if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(it) }) else optDefault0
         }
     }
 
-    public open fun count(): Int = this.inner.len
+    public open fun count(): Usize = this.inner.len
 
     public open fun <Residual, B, R> tryFold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
         var init1 = init
         open class Guard<T, A : Allocator>(
             public var deque: VecDeque<T, A>,
             // `consumed <= deque.len` always holds.
-            public var consumed: Int,
+            public var consumed: Usize,
         ) {
             public open fun drop() {
                 this.deque.len -= this.consumed
                 this.deque.head = this.deque.toWrappedIndex(this.consumed)
             }
         }
-        val guard = Guard(deque = this.inner, consumed = 0)
+        val guard = Guard(deque = this.inner, consumed = Usize.ZERO)
         val (head, tail) = guard.deque.asSlices()
         init1 =
             run {
@@ -115,7 +111,7 @@ public open class IntoIter<T, A : Allocator> internal constructor(
                     (
                         run<R> {
                             var tryFoldAcc1 = init1
-                            for (tryFoldItem2 in head.onEach { guard.consumed += 1 }) {
+                            for (tryFoldItem2 in head.onEach { guard.consumed += Usize.ONE }) {
                                 tryFoldAcc1 =
                                     when (val tryBranch3 = f(tryFoldAcc1, tryFoldItem2).branch()) {
                                         is ControlFlow.Continue -> tryBranch3.value
@@ -132,7 +128,7 @@ public open class IntoIter<T, A : Allocator> internal constructor(
             }
         return run<R> {
             var tryFoldAcc4 = init1
-            for (tryFoldItem5 in tail.onEach { guard.consumed += 1 }) {
+            for (tryFoldItem5 in tail.onEach { guard.consumed += Usize.ONE }) {
                 tryFoldAcc4 =
                     when (val tryBranch6 = f(tryFoldAcc4, tryFoldItem5).branch()) {
                         is ControlFlow.Continue -> tryBranch6.value
@@ -154,12 +150,13 @@ public open class IntoIter<T, A : Allocator> internal constructor(
 
     public open fun last(): T? = this.inner.popBack()
 
-    public open fun nextChunk(n: Int = 0): Result<List<T>, io.github.kotlinmania.rustlang.core.array.iter.IntoIter<T>> {
+    public open fun nextChunk(n: Usize = Usize.ZERO): Result<List<T>, io.github.kotlinmania.rustlang.core.array.iter.IntoIter<T>> {
         val layout = this.inner.elemLayout
-        val rawArr = MutableList(n) { MaybeUninit.uninit(layout) }
+        val nIdx = n.toIndex()
+        val rawArr = MutableList(nIdx) { MaybeUninit.uninit(layout) }
         val (head, tail) = this.inner.asSlices()
-        if (head.size >= n) {
-            for (i in 0 until n) {
+        if (head.size.toUsize() >= n) {
+            for (i in 0 until nIdx) {
                 rawArr[i].write(head[i])
             }
             this.inner.head = this.inner.toWrappedIndex(n)
@@ -169,9 +166,10 @@ public open class IntoIter<T, A : Allocator> internal constructor(
         for (i in head.indices) {
             rawArr[i].write(head[i])
         }
-        val remaining = n - head.size
-        return if (tail.size >= remaining) {
-            for (i in 0 until remaining) {
+        val remaining = n - head.size.toUsize()
+        val remainingIdx = remaining.toIndex()
+        return if (tail.size.toUsize() >= remaining) {
+            for (i in 0 until remainingIdx) {
                 rawArr[head.size + i].write(tail[i])
             }
             this.inner.head = this.inner.toWrappedIndex(n)
@@ -181,19 +179,19 @@ public open class IntoIter<T, A : Allocator> internal constructor(
             for (i in tail.indices) {
                 rawArr[head.size + i].write(tail[i])
             }
-            val init = head.size + tail.size
+            val init = head.size.toUsize() + tail.size.toUsize()
             this.inner.head = WrappedIndex.zero()
-            this.inner.len = 0
+            this.inner.len = Usize.ZERO
             Result.Err<List<T>, io.github.kotlinmania.rustlang.core.array.iter.IntoIter<T>>(
                 io.github.kotlinmania.rustlang.core.array.iter.IntoIter
-                    .newUnchecked(rawArr, Range(start = Usize.ZERO, end = init.toUsize())),
+                    .newUnchecked(rawArr, Range(start = Usize.ZERO, end = init)),
             )
         }
     }
 
     public open fun nextBack(): T? = this.inner.popBack()
 
-    public open fun advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
+    public open fun advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> {
         val len = this.inner.len
         val rem =
             if (len < n) {
@@ -201,12 +199,12 @@ public open class IntoIter<T, A : Allocator> internal constructor(
                 n - len
             } else {
                 this.inner.truncate(len - n)
-                0
+                Usize.ZERO
             }
         return run {
-            val optRecv7 = NonZero.new<NonZeroUsizeInner, Int>(rem)
-            val optDefault7 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-            if (optRecv7 != null) optRecv7.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault7
+            val optRecv7 = NonZero.new<NonZeroUsizeInner, Usize>(rem)
+            val optDefault7 = Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+            if (optRecv7 != null) optRecv7.let({ Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(it) }) else optDefault7
         }
     }
 
@@ -215,13 +213,13 @@ public open class IntoIter<T, A : Allocator> internal constructor(
         open class Guard<T, A : Allocator>(
             public var deque: VecDeque<T, A>,
             // `consumed <= deque.len` always holds.
-            public var consumed: Int,
+            public var consumed: Usize,
         ) {
             public open fun drop() {
                 this.deque.len -= this.consumed
             }
         }
-        val guard = Guard(deque = this.inner, consumed = 0)
+        val guard = Guard(deque = this.inner, consumed = Usize.ZERO)
         val (head, tail) = guard.deque.asSlices()
         init1 =
             run {
@@ -230,7 +228,7 @@ public open class IntoIter<T, A : Allocator> internal constructor(
                         run<R> {
                             var tryFoldAcc8 = init1
                             for (tryFoldItem9 in tail
-                                .onEach { guard.consumed += 1 }
+                                .onEach { guard.consumed += Usize.ONE }
                                 .asReversed()) {
                                 tryFoldAcc8 =
                                     when (val tryBranch10 = f(tryFoldAcc8, tryFoldItem9).branch()) {
@@ -249,7 +247,7 @@ public open class IntoIter<T, A : Allocator> internal constructor(
         return run<R> {
             var tryFoldAcc11 = init1
             for (tryFoldItem12 in head
-                .onEach { guard.consumed += 1 }
+                .onEach { guard.consumed += Usize.ONE }
                 .asReversed()) {
                 tryFoldAcc11 =
                     when (val tryBranch13 = f(tryFoldAcc11, tryFoldItem12).branch()) {

@@ -6,11 +6,22 @@ package io.github.kotlinmania.rustlang.core
 import io.github.kotlinmania.rustlang.alloc.alloc.alloc
 import io.github.kotlinmania.rustlang.alloc.alloc.dealloc
 import io.github.kotlinmania.rustlang.alloc.alloc.realloc
+import io.github.kotlinmania.rustlang.alloc.boxed.Box
+import io.github.kotlinmania.rustlang.alloc.boxed.assumeInit
+import io.github.kotlinmania.rustlang.alloc.boxed.newUninitSlice
+import io.github.kotlinmania.rustlang.alloc.boxed.newZeroedSlice
+import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.VecDeque
 import io.github.kotlinmania.rustlang.alloc.ffi.cstr.CString
 import io.github.kotlinmania.rustlang.alloc.ffi.cstr.FromBytesWithNulErrorKind
+import io.github.kotlinmania.rustlang.alloc.rawvec.RawVec
+import io.github.kotlinmania.rustlang.alloc.rawvec.new
 import io.github.kotlinmania.rustlang.alloc.rcs.arc.Arc
 import io.github.kotlinmania.rustlang.alloc.rcs.rc.Rc
 import io.github.kotlinmania.rustlang.alloc.rcs.rc.isDangling
+import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
+import io.github.kotlinmania.rustlang.alloc.vec.Vec
+import io.github.kotlinmania.rustlang.alloc.vec.new
+import io.github.kotlinmania.rustlang.alloc.vec.withCapacity
 import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
 import io.github.kotlinmania.rustlang.core.array.fromFn
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
@@ -1621,5 +1632,127 @@ class UsizeIsizeAndCTypesTest {
 
         assertTrue(rcDataOffsetAlignment(Alignment.of(PrimitiveLayouts.U32)) >= 16.toUsize())
         assertTrue(arcDataOffsetAlignment(Alignment.of(PrimitiveLayouts.U32)) >= 16.toUsize())
+    }
+
+    @Test
+    fun allocContainersUsizeAndZstCapacitySemantics() {
+        // ZST capacity() == Usize.MAX on both 64-bit targets and 32-bit wasmWasi
+        val zstRawVec = RawVec.new(PrimitiveLayouts.UNIT)
+        assertEquals(Usize.MAX, zstRawVec.capacity())
+        zstRawVec.drop(PrimitiveLayouts.UNIT)
+
+        val zstVec = Vec.new(PrimitiveLayouts.UNIT)
+        assertEquals(Usize.MAX, zstVec.capacity())
+        zstVec.push(Unit)
+        assertEquals(Usize.ONE, zstVec.len())
+        zstVec.drop()
+
+        val zstDeque = VecDeque.new(PrimitiveLayouts.UNIT)
+        assertEquals(Usize.MAX, zstDeque.capacity())
+        zstDeque.pushBack(Unit)
+        assertEquals(Usize.ONE, zstDeque.len())
+        zstDeque.drop()
+
+        // Vec Usize APIs
+        val vec = Vec.withCapacity<Int>(4.toUsize(), PrimitiveLayouts.I32)
+        assertTrue(vec.capacity() >= 4.toUsize())
+        assertEquals(Usize.ZERO, vec.len())
+        vec.push(10)
+        vec.push(20)
+        vec.push(30)
+        vec.insert(Usize.ONE, 15)
+        assertEquals(15, vec.get(Usize.ONE))
+        assertEquals(15, vec.remove(Usize.ONE))
+        val vecTail = vec.splitOff(2.toUsize())
+        assertEquals(listOf(10, 20), vec.asSlice())
+        assertEquals(listOf(30), vecTail.asSlice())
+        vec.truncate(Usize.ONE)
+        assertEquals(listOf(10), vec.asSlice())
+        val drainedVec =
+            vecTail.drain(
+                object : io.github.kotlinmania.rustlang.core.ops.range.RangeBounds<Usize> {
+                    override fun startBound(): io.github.kotlinmania.rustlang.core.ops.range.Bound<Usize> =
+                        io.github.kotlinmania.rustlang.core.ops.range.Bound
+                            .Included(Usize.ZERO)
+
+                    override fun endBound(): io.github.kotlinmania.rustlang.core.ops.range.Bound<Usize> =
+                        io.github.kotlinmania.rustlang.core.ops.range.Bound
+                            .Excluded(Usize.ONE)
+                },
+            )
+        assertEquals(listOf(30), drainedVec.asSlice())
+        assertTrue(vecTail.isEmpty())
+        drainedVec.drop()
+        vecTail.drop()
+        vec.drop()
+
+        // RustAllocString Usize APIs
+        val str = RustAllocString.withCapacity(16.toUsize())
+        assertTrue(str.capacity() >= 16.toUsize())
+        str.pushStr("ab😀cd")
+        assertEquals(8.toUsize(), str.len())
+        assertTrue(str.isCharBoundary(2.toUsize()))
+        assertFalse(str.isCharBoundary(3.toUsize()))
+        assertEquals(RustChar(0x1F600u), str.removeChar(2.toUsize()))
+        str.insert(2.toUsize(), RustChar('-'.code.toUInt()))
+        assertEquals("ab-cd", str.asStr())
+        val strSplit = str.splitOff(2.toUsize())
+        assertEquals("ab", str.asStr())
+        assertEquals("-cd", strSplit.asStr())
+        strSplit.truncate(Usize.ONE)
+        assertEquals("-", strSplit.asStr())
+        strSplit.drop()
+        str.drop()
+
+        // Box slice Usize APIs
+        val zeroSlice = Box.newZeroedSlice(4.toUsize(), PrimitiveLayouts.I32).assumeInit()
+        assertEquals(listOf(0, 0, 0, 0), zeroSlice.deref())
+        zeroSlice.drop()
+        val uninitSlice = Box.newUninitSlice(2.toUsize(), PrimitiveLayouts.I32)
+        uninitSlice.deref()[0].write(7)
+        uninitSlice.deref()[1].write(9)
+        val initSlice = uninitSlice.assumeInit()
+        assertEquals(listOf(7, 9), initSlice.deref())
+        initSlice.drop()
+
+        // VecDeque Usize APIs
+        val dq = VecDeque.withCapacity(8.toUsize(), PrimitiveLayouts.I32)
+        assertTrue(dq.capacity() >= 8.toUsize())
+        dq.pushBack(20)
+        dq.pushBack(30)
+        dq.pushBack(40)
+        dq.pushFront(10)
+        assertEquals(4.toUsize(), dq.len())
+        assertEquals(10, dq.get(Usize.ZERO))
+        dq.rotateLeft(Usize.ONE)
+        assertEquals(listOf(20, 30, 40, 10), dq.makeContiguous().toList())
+        dq.rotateRight(Usize.ONE)
+        assertEquals(listOf(10, 20, 30, 40), dq.makeContiguous().toList())
+        assertEquals(
+            io.github.kotlinmania.rustlang.core.result.Result
+                .Ok<Usize, Usize>(2.toUsize()),
+            dq.binarySearch(30),
+        )
+        assertEquals(2.toUsize(), dq.partitionPoint { it < 30 })
+        val dqRight = dq.splitOff(2.toUsize())
+        assertEquals(listOf(10, 20), dq.asSlices().first)
+        assertEquals(listOf(30, 40), dqRight.asSlices().first)
+        val dqDrain =
+            dqRight.drain(
+                object : io.github.kotlinmania.rustlang.core.ops.range.RangeBounds<Usize> {
+                    override fun startBound(): io.github.kotlinmania.rustlang.core.ops.range.Bound<Usize> =
+                        io.github.kotlinmania.rustlang.core.ops.range.Bound
+                            .Included(Usize.ZERO)
+
+                    override fun endBound(): io.github.kotlinmania.rustlang.core.ops.range.Bound<Usize> =
+                        io.github.kotlinmania.rustlang.core.ops.range.Bound
+                            .Excluded(Usize.ONE)
+                },
+            )
+        assertEquals(30, dqDrain.next())
+        dqDrain.drop()
+        assertEquals(listOf(40), dqRight.asSlices().first)
+        dqRight.drop()
+        dq.drop()
     }
 }

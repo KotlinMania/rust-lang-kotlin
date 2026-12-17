@@ -1,5 +1,8 @@
 package io.github.kotlinmania.rustlang.alloc.vec
 
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.ops.range.Range
+
 /**
  * Denotes that an allocation of `From` can be recycled into an allocation of `Self`.
  *
@@ -16,5 +19,5 @@ public interface ExtendFromWithinSpec {
      * - `src` needs to be valid index
      * - `self.capacity() - self.len()` must be `>= src.len()`
      */
-    public fun specExtendFromWithin(src: IntRange)
+    public fun specExtendFromWithin(src: Range<Usize>)
 }

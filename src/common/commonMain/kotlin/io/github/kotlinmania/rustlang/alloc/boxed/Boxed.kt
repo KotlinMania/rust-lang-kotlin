@@ -92,11 +92,10 @@ internal class NativeMaybeUninitLayout<T>(
 
 internal class NativeSliceLayout<T>(
     public val elemLayout: TypeLayout<T>,
-    public val len: Int,
+    public val len: Usize,
 ) : TypeLayout<List<T>> {
     init {
         requireBoxLayout(elemLayout)
-        require(len >= 0) { "Slice len must be >= 0, got $len" }
     }
 
     override val sizeBytes: Long
@@ -106,9 +105,9 @@ internal class NativeSliceLayout<T>(
         get() = elemLayout.alignBytes
 
     override fun readNative(addr: Long): List<T> {
-        if (len == 0) return emptyList()
+        if (len == Usize.ZERO) return emptyList()
         val stride = elemLayout.strideBytes
-        return List(len) { idx ->
+        return List(len.toIndex()) { idx ->
             elemLayout.readNative(addr + idx.toLong() * stride)
         }
     }
@@ -118,7 +117,7 @@ internal class NativeSliceLayout<T>(
         value: List<T>,
     ) {
         val stride = elemLayout.strideBytes
-        val count = minOf(len, value.size)
+        val count = minOf(len.toIndex(), value.size)
         for (idx in 0 until count) {
             elemLayout.writeNative(addr + idx.toLong() * stride, value[idx])
         }
@@ -127,11 +126,10 @@ internal class NativeSliceLayout<T>(
 
 internal class NativeUninitSliceLayout<T>(
     public val elemLayout: TypeLayout<T>,
-    public val len: Int,
+    public val len: Usize,
 ) : TypeLayout<List<MaybeUninit<T>>> {
     init {
         requireBoxLayout(elemLayout)
-        require(len >= 0) { "Slice len must be >= 0, got $len" }
     }
 
     override val sizeBytes: Long
@@ -144,9 +142,9 @@ internal class NativeUninitSliceLayout<T>(
         addr: Long,
         ownerPin: Any?,
     ): List<MaybeUninit<T>> {
-        if (len == 0) return emptyList()
+        if (len == Usize.ZERO) return emptyList()
         val stride = elemLayout.strideBytes
-        return List(len) { idx ->
+        return List(len.toIndex()) { idx ->
             MaybeUninit.fromMutPtr(MutPtr(addr + idx.toLong() * stride), elemLayout, ownerPin)
         }
     }
@@ -159,7 +157,7 @@ internal class NativeUninitSliceLayout<T>(
     ) {
         val stride = elemLayout.strideBytes
         val bytes = elemLayout.sizeBytes
-        val count = minOf(len, value.size)
+        val count = minOf(len.toIndex(), value.size)
         if (bytes > 0L) {
             for (idx in 0 until count) {
                 kmNeonMemcpy(addr + idx.toLong() * stride, value[idx].asPtr().rawAddress, bytes)
@@ -355,7 +353,7 @@ public open class Box<T, A : Allocator> internal constructor(
                     val elemLayout = layout.elemLayout
                     if (!isTrivialCopyLayout(elemLayout)) {
                         val stride = elemLayout.strideBytes
-                        for (i in 0 until layout.len) {
+                        for (i in 0 until layout.len.toCount()) {
                             val elemAddr = addr + i.toLong() * stride
                             val elem = elemLayout.readNative(elemAddr)
                             if (elem is Drop) {
@@ -631,7 +629,7 @@ public open class Box<T, A : Allocator> internal constructor(
                 field0 = BoxRaw.newUnchecked(raw),
                 field1 = alloc,
                 valueLayout = layout,
-                typeLayoutArg = NativeSliceLayout(elemLayout, 1),
+                typeLayoutArg = NativeSliceLayout(elemLayout, Usize.ONE),
                 ownedNative = owned,
             )
         }
@@ -798,17 +796,17 @@ public open class Box<T, A : Allocator> internal constructor(
 
         public fun <T, A : Allocator> fromRawUninitSliceIn(
             raw: MutPtr,
-            len: Int,
+            len: Usize,
             alloc: A,
             typeLayoutT: TypeLayout<T>,
         ): Box<List<MaybeUninit<T>>, A> {
             val resolved = requireBoxLayout(typeLayoutT)
             val sliceLayout = NativeUninitSliceLayout(resolved, len)
             val runtimeLayout =
-                if (len == 0 || resolved.strideBytes == 0L) {
+                if (len == Usize.ZERO || resolved.strideBytes == 0L) {
                     Layout.fromSizeAlignUnchecked(Usize.ZERO, resolved.alignBytes.toUsize())
                 } else {
-                    when (val lr = Layout.array<T>(len.toUsize(), resolved)) {
+                    when (val lr = Layout.array<T>(len, resolved)) {
                         is Result.Ok -> lr.value
                         is Result.Err -> handleAllocError(Layout.fromSizeAlignUnchecked(Usize.ZERO, resolved.alignBytes.toUsize()))
                     }
@@ -873,11 +871,20 @@ public fun boxNewUninit(layout: Layout): MutPtr {
 
 public fun <T> boxAssumeInitIntoVecUnsafe(
     b: Box<MaybeUninit<List<T>>, Global>,
-    n: Int = 0,
+    n: Usize = Usize.ZERO,
     typeLayoutT: TypeLayout<T>,
 ): Vec<T, Global> {
     val resolved = requireBoxLayout(typeLayoutT)
-    val len = if (n > 0) n else b.readValue().assumeInit().size
+    val len =
+        if (n > Usize.ZERO) {
+            n
+        } else {
+            b
+                .readValue()
+                .assumeInit()
+                .size
+                .toUsize()
+        }
     val (ptr, alloc) = Box.intoRawWithAllocator(b)
     return Vec.fromRawPartsIn(ptr, len, len, alloc, resolved)
 }
@@ -921,34 +928,34 @@ public fun <T : CloneToUninit> Box.Companion.tryCloneFromRef(
     Box.tryCloneFromRefIn(src, Global(), typeLayoutT) { s, dst -> s.cloneToUninit(dst) }
 
 public fun <T> Box.Companion.newUninitSlice(
-    len: Int,
+    len: Usize,
     typeLayoutT: TypeLayout<T>,
 ): Box<List<MaybeUninit<T>>, Global> = Box.newUninitSliceIn(len, Global(), typeLayoutT)
 
 public fun <T> Box.Companion.newZeroedSlice(
-    len: Int,
+    len: Usize,
     typeLayoutT: TypeLayout<T>,
 ): Box<List<MaybeUninit<T>>, Global> = Box.newZeroedSliceIn(len, Global(), typeLayoutT)
 
 public fun <T> Box.Companion.tryNewUninitSlice(
-    len: Int,
+    len: Usize,
     typeLayoutT: TypeLayout<T>,
 ): Result<Box<List<MaybeUninit<T>>, Global>, AllocError> = Box.tryNewUninitSliceIn(len, Global(), typeLayoutT)
 
 public fun <T> Box.Companion.tryNewZeroedSlice(
-    len: Int,
+    len: Usize,
     typeLayoutT: TypeLayout<T>,
 ): Result<Box<List<MaybeUninit<T>>, Global>, AllocError> = Box.tryNewZeroedSliceIn(len, Global(), typeLayoutT)
 
 public fun <T, A : Allocator> Box.Companion.newUninitSliceIn(
-    len: Int,
+    len: Usize,
     alloc: A,
     typeLayoutT: TypeLayout<T>,
 ): Box<List<MaybeUninit<T>>, A> {
     val resolved = requireBoxLayout(typeLayoutT)
     val layout =
-        if (len > 0 && resolved.strideBytes > 0L) {
-            when (val lr = Layout.array<T>(len.toUsize(), resolved)) {
+        if (len > Usize.ZERO && resolved.strideBytes > 0L) {
+            when (val lr = Layout.array<T>(len, resolved)) {
                 is Result.Ok -> lr.value
                 is Result.Err -> handleAllocError(Layout.fromSizeAlignUnchecked(Usize.ZERO, resolved.alignBytes.toUsize()))
             }
@@ -962,14 +969,14 @@ public fun <T, A : Allocator> Box.Companion.newUninitSliceIn(
 }
 
 public fun <T, A : Allocator> Box.Companion.newZeroedSliceIn(
-    len: Int,
+    len: Usize,
     alloc: A,
     typeLayoutT: TypeLayout<T>,
 ): Box<List<MaybeUninit<T>>, A> {
     val resolved = requireBoxLayout(typeLayoutT)
     val layout =
-        if (len > 0 && resolved.strideBytes > 0L) {
-            when (val lr = Layout.array<T>(len.toUsize(), resolved)) {
+        if (len > Usize.ZERO && resolved.strideBytes > 0L) {
+            when (val lr = Layout.array<T>(len, resolved)) {
                 is Result.Ok -> lr.value
                 is Result.Err -> handleAllocError(Layout.fromSizeAlignUnchecked(Usize.ZERO, resolved.alignBytes.toUsize()))
             }
@@ -983,15 +990,15 @@ public fun <T, A : Allocator> Box.Companion.newZeroedSliceIn(
 }
 
 public fun <T, A : Allocator> Box.Companion.tryNewUninitSliceIn(
-    len: Int,
+    len: Usize,
     alloc: A,
     typeLayoutT: TypeLayout<T>,
 ): Result<Box<List<MaybeUninit<T>>, A>, AllocError> {
     val resolved = requireBoxLayout(typeLayoutT)
     val sliceLayout = NativeUninitSliceLayout(resolved, len)
-    if (resolved.strideBytes == 0L || len == 0) {
+    if (resolved.strideBytes == 0L || len == Usize.ZERO) {
         val runtimeLayout = Layout.fromSizeAlignUnchecked(Usize.ZERO, resolved.alignBytes.toUsize())
-        val ptr = runtimeLayout.danglingPtr().castSlice(len.toUsize()).asPtr()
+        val ptr = runtimeLayout.danglingPtr().castSlice(len).asPtr()
         return Result.Ok(
             Box(
                 field0 = BoxRaw.newUnchecked(ptr),
@@ -1003,7 +1010,7 @@ public fun <T, A : Allocator> Box.Companion.tryNewUninitSliceIn(
         )
     }
     val layout =
-        when (val matchVal = Layout.array<T>(len.toUsize(), resolved)) {
+        when (val matchVal = Layout.array<T>(len, resolved)) {
             is Result.Ok -> matchVal.value
             is Result.Err -> return Result.Err(AllocError())
         }
@@ -1014,7 +1021,7 @@ public fun <T, A : Allocator> Box.Companion.tryNewUninitSliceIn(
         }
     return Result.Ok(
         Box(
-            field0 = BoxRaw.newUnchecked(ptr.castSlice(len.toUsize()).asPtr()),
+            field0 = BoxRaw.newUnchecked(ptr.castSlice(len).asPtr()),
             field1 = alloc,
             valueLayout = layout,
             typeLayoutArg = sliceLayout,
@@ -1024,15 +1031,15 @@ public fun <T, A : Allocator> Box.Companion.tryNewUninitSliceIn(
 }
 
 public fun <T, A : Allocator> Box.Companion.tryNewZeroedSliceIn(
-    len: Int,
+    len: Usize,
     alloc: A,
     typeLayoutT: TypeLayout<T>,
 ): Result<Box<List<MaybeUninit<T>>, A>, AllocError> {
     val resolved = requireBoxLayout(typeLayoutT)
     val sliceLayout = NativeUninitSliceLayout(resolved, len)
-    if (resolved.strideBytes == 0L || len == 0) {
+    if (resolved.strideBytes == 0L || len == Usize.ZERO) {
         val runtimeLayout = Layout.fromSizeAlignUnchecked(Usize.ZERO, resolved.alignBytes.toUsize())
-        val ptr = runtimeLayout.danglingPtr().castSlice(len.toUsize()).asPtr()
+        val ptr = runtimeLayout.danglingPtr().castSlice(len).asPtr()
         return Result.Ok(
             Box(
                 field0 = BoxRaw.newUnchecked(ptr),
@@ -1044,7 +1051,7 @@ public fun <T, A : Allocator> Box.Companion.tryNewZeroedSliceIn(
         )
     }
     val layout =
-        when (val matchVal = Layout.array<T>(len.toUsize(), resolved)) {
+        when (val matchVal = Layout.array<T>(len, resolved)) {
             is Result.Ok -> matchVal.value
             is Result.Err -> return Result.Err(AllocError())
         }
@@ -1055,7 +1062,7 @@ public fun <T, A : Allocator> Box.Companion.tryNewZeroedSliceIn(
         }
     return Result.Ok(
         Box(
-            field0 = BoxRaw.newUnchecked(ptr.castSlice(len.toUsize()).asPtr()),
+            field0 = BoxRaw.newUnchecked(ptr.castSlice(len).asPtr()),
             field1 = alloc,
             valueLayout = layout,
             typeLayoutArg = sliceLayout,
@@ -1064,13 +1071,13 @@ public fun <T, A : Allocator> Box.Companion.tryNewZeroedSliceIn(
     )
 }
 
-public fun <T, A : Allocator> Box<List<T>, A>.intoArray(n: Int = 0): Result<Box<List<T>, A>, Box<List<T>, A>> {
+public fun <T, A : Allocator> Box<List<T>, A>.intoArray(n: Usize = Usize.ZERO): Result<Box<List<T>, A>, Box<List<T>, A>> {
     val currentLayout = this.typeLayout
     val currentLen =
         if (currentLayout is NativeSliceLayout<*>) {
             currentLayout.len
         } else {
-            this.readValue().size
+            this.readValue().size.toUsize()
         }
     return if (currentLen == n) {
         val raw = this.field0.asPtr()
@@ -1196,7 +1203,7 @@ public fun <T> defaultBoxT(
 ): Box<T, Global> = Box.new(defaultTFn(), typeLayoutT = typeLayoutT)
 
 public fun <T> defaultBoxTSlice(typeLayoutT: TypeLayout<T>): Box<List<T>, Global> =
-    Box.newUninitSlice(0, typeLayoutT).assumeInit()
+    Box.newUninitSlice(Usize.ZERO, typeLayoutT).assumeInit()
 
 public fun defaultBoxString(): Box<String, Global> =
     Box.new("", NativeHandleTypeLayout("String"))
