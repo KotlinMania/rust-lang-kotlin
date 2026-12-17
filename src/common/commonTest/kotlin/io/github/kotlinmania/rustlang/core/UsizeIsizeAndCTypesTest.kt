@@ -3,6 +3,14 @@
 
 package io.github.kotlinmania.rustlang.core
 
+import io.github.kotlinmania.rustlang.alloc.alloc.alloc
+import io.github.kotlinmania.rustlang.alloc.alloc.dealloc
+import io.github.kotlinmania.rustlang.alloc.alloc.realloc
+import io.github.kotlinmania.rustlang.alloc.ffi.cstr.CString
+import io.github.kotlinmania.rustlang.alloc.ffi.cstr.FromBytesWithNulErrorKind
+import io.github.kotlinmania.rustlang.alloc.rcs.arc.Arc
+import io.github.kotlinmania.rustlang.alloc.rcs.rc.Rc
+import io.github.kotlinmania.rustlang.alloc.rcs.rc.isDangling
 import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
 import io.github.kotlinmania.rustlang.core.array.fromFn
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
@@ -298,6 +306,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.kotlinmania.rustlang.alloc.rcs.arc.Weak as ArcWeak
+import io.github.kotlinmania.rustlang.alloc.rcs.arc.dataOffsetAlignment as arcDataOffsetAlignment
+import io.github.kotlinmania.rustlang.alloc.rcs.arc.new as arcNew
+import io.github.kotlinmania.rustlang.alloc.rcs.arc.new as arcWeakNew
+import io.github.kotlinmania.rustlang.alloc.rcs.rc.Weak as RcWeak
+import io.github.kotlinmania.rustlang.alloc.rcs.rc.dataOffsetAlignment as rcDataOffsetAlignment
+import io.github.kotlinmania.rustlang.alloc.rcs.rc.new as rcNew
+import io.github.kotlinmania.rustlang.alloc.rcs.rc.new as rcWeakNew
 import io.github.kotlinmania.rustlang.core.array.iter.IntoIter as ArrayIntoIter
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.next as stepByNext
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.nextBack as stepByNextBack
@@ -1552,5 +1568,58 @@ class UsizeIsizeAndCTypesTest {
         assertEquals(4.toUsize(), iter.next())
         assertEquals(9.toUsize(), iter.nextBack())
         assertEquals(Usize.ZERO, iter.count())
+    }
+
+    @Test
+    fun allocGlobalCStrRcAndArcUsizeSemantics() {
+        // Allocator free functions using Usize
+        val layout = Layout.fromSizeAlign(8.toUsize(), 8.toUsize()).unwrap()
+        val raw = alloc(layout)
+        val grown = realloc(raw, layout, 16.toUsize())
+        val grownLayout = Layout.fromSizeAlign(16.toUsize(), 8.toUsize()).unwrap()
+        dealloc(grown, grownLayout)
+
+        // CString NulError / InteriorNul / fromRaw using Usize
+        val nulErr = CString.new("foo\u0000bar").unwrapErr()
+        assertEquals(3.toUsize(), nulErr.nulPosition())
+        val vecErr = CString.fromVecWithNul("ab\u0000cd\u0000".encodeToByteArray().map { it.toUByte() }).unwrapErr()
+        assertEquals(FromBytesWithNulErrorKind.InteriorNul(2.toUsize()), vecErr.errorKind)
+        val cstr = CString.new("hello").unwrap()
+        val rawCStr = cstr.intoRaw()
+        val restored = CString.fromRaw(rawCStr)
+        assertEquals("hello", restored.intoString().unwrap())
+
+        // Rc & Weak dangling Usize.MAX & count Usize
+        val rcWeakEmpty = RcWeak.rcWeakNew<Int>()
+        assertEquals(Usize.ZERO, rcWeakEmpty.strongCount())
+        assertEquals(Usize.ZERO, rcWeakEmpty.weakCount())
+        assertTrue(isDangling(rcWeakEmpty.asPtr()))
+        assertEquals(Usize.MAX.toLong(), rcWeakEmpty.asPtr().rawAddress)
+        val rc = Rc.rcNew(42)
+        val rcWeak = Rc.downgrade(rc)
+        assertEquals(Usize.ONE, Rc.strongCount(rc))
+        assertEquals(Usize.ONE, Rc.weakCount(rc))
+        assertEquals(Usize.ONE, rcWeak.strongCount())
+        assertEquals(Usize.ONE, rcWeak.weakCount())
+        rcWeak.drop()
+        rc.drop()
+
+        // Arc & Weak dangling Usize.MAX & count Usize + dataOffsetAlignment
+        val arcWeakEmpty = ArcWeak.arcWeakNew<Int>()
+        assertEquals(Usize.ZERO, arcWeakEmpty.strongCount())
+        assertEquals(Usize.ZERO, arcWeakEmpty.weakCount())
+        assertTrue(isDangling(arcWeakEmpty.asPtr()))
+        assertEquals(Usize.MAX.toLong(), arcWeakEmpty.asPtr().rawAddress)
+        val arc = Arc.arcNew(99)
+        val arcWeak = Arc.downgrade(arc)
+        assertEquals(Usize.ONE, Arc.strongCount(arc))
+        assertEquals(Usize.ONE, Arc.weakCount(arc))
+        assertEquals(Usize.ONE, arcWeak.strongCount())
+        assertEquals(Usize.ONE, arcWeak.weakCount())
+        arcWeak.drop()
+        arc.drop()
+
+        assertTrue(rcDataOffsetAlignment(Alignment.of(PrimitiveLayouts.U32)) >= 16.toUsize())
+        assertTrue(arcDataOffsetAlignment(Alignment.of(PrimitiveLayouts.U32)) >= 16.toUsize())
     }
 }

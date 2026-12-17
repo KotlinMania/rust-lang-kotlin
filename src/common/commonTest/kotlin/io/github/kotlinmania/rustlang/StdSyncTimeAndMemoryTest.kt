@@ -14,6 +14,7 @@ import io.github.kotlinmania.rustlang.alloc.rcs.rc.assumeInit
 import io.github.kotlinmania.rustlang.alloc.rcs.rc.new
 import io.github.kotlinmania.rustlang.alloc.rcs.rc.newCyclic
 import io.github.kotlinmania.rustlang.alloc.rcs.rc.newUninit
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cell.RefCell
 import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.future.future.Future
@@ -27,6 +28,7 @@ import io.github.kotlinmania.rustlang.core.task.poll.Poll
 import io.github.kotlinmania.rustlang.core.task.wake.Context
 import io.github.kotlinmania.rustlang.core.task.wake.Waker
 import io.github.kotlinmania.rustlang.core.time.Duration
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.std.sync.barrier.Barrier
 import io.github.kotlinmania.rustlang.std.sync.lazylock.LazyLock
 import io.github.kotlinmania.rustlang.std.sync.lazylock.deref
@@ -227,26 +229,26 @@ class StdSyncTimeAndMemoryTest {
     @Test
     fun rcWeakUniqueRcLifecycle() {
         val rc1 = Rc.new(123)
-        assertEquals(1, Rc.strongCount(rc1))
-        assertEquals(0, Rc.weakCount(rc1))
+        assertEquals(Usize.ONE, Rc.strongCount(rc1))
+        assertEquals(Usize.ZERO, Rc.weakCount(rc1))
         assertTrue(Rc.isUnique(rc1))
 
         val weak1 = Rc.downgrade(rc1)
-        assertEquals(1, Rc.weakCount(rc1))
+        assertEquals(Usize.ONE, Rc.weakCount(rc1))
         assertFalse(Rc.isUnique(rc1))
 
         val upgraded = weak1.upgrade()
         assertNotNull(upgraded)
         assertEquals(123, upgraded.deref())
-        assertEquals(2, Rc.strongCount(rc1))
+        assertEquals(2.toUsize(), Rc.strongCount(rc1))
         upgraded.drop()
-        assertEquals(1, Rc.strongCount(rc1))
+        assertEquals(Usize.ONE, Rc.strongCount(rc1))
 
         val rc2 = rc1.clone()
-        assertEquals(2, Rc.strongCount(rc1))
+        assertEquals(2.toUsize(), Rc.strongCount(rc1))
         assertTrue(Rc.tryUnwrap(rc2) is Result.Err)
         rc1.drop()
-        assertEquals(1, Rc.strongCount(rc2))
+        assertEquals(Usize.ONE, Rc.strongCount(rc2))
         val unwrapped = Rc.tryUnwrap(rc2)
         assertTrue(unwrapped is Result.Ok)
         assertEquals(123, unwrapped.unwrap())
@@ -313,19 +315,19 @@ class StdSyncTimeAndMemoryTest {
     @Test
     fun arcWeakUniqueArcLifecycle() {
         val arc1 = Arc.new(256)
-        assertEquals(1, Arc.strongCount(arc1))
-        assertEquals(0, Arc.weakCount(arc1))
+        assertEquals(Usize.ONE, Arc.strongCount(arc1))
+        assertEquals(Usize.ZERO, Arc.weakCount(arc1))
 
         val weak1 = Arc.downgrade(arc1)
-        assertEquals(1, Arc.weakCount(arc1))
+        assertEquals(Usize.ONE, Arc.weakCount(arc1))
         val up = weak1.upgrade()
         assertNotNull(up)
         assertEquals(256, up.deref())
-        assertEquals(2, Arc.strongCount(arc1))
+        assertEquals(2.toUsize(), Arc.strongCount(arc1))
         up.drop()
 
         val arc2 = arc1.clone()
-        assertEquals(2, Arc.strongCount(arc1))
+        assertEquals(2.toUsize(), Arc.strongCount(arc1))
         assertTrue(Arc.tryUnwrap(arc2) is Result.Err)
         arc1.drop()
         assertEquals(256, Arc.tryUnwrap(arc2).unwrap())

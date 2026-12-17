@@ -236,14 +236,14 @@ class RuntimeParity035Test {
         val rc = Rc.new("shared-rc")
         val rc2 = Rc.clone(rc)
         assertEquals("shared-rc", rc2.deref())
-        assertEquals(2, Rc.strongCount(rc))
+        assertEquals(2.toUsize(), Rc.strongCount(rc))
         rc2.drop()
         rc.drop()
 
         val arc = Arc.new("shared-arc")
         val arc2 = Arc.clone(arc)
         assertEquals("shared-arc", arc2.deref())
-        assertEquals(2, Arc.strongCount(arc))
+        assertEquals(2.toUsize(), Arc.strongCount(arc))
         arc2.drop()
         arc.drop()
 

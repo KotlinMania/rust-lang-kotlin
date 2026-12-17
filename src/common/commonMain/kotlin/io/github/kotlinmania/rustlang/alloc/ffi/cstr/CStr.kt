@@ -320,7 +320,7 @@ public open class CString private constructor(
             val normalized = kmNormalizeUByteList(t)
             return when (val nulPos = memchr(0u.toUByte(), normalized)) {
                 null -> Result.Ok(CString.fromVecUnchecked(normalized))
-                else -> Result.Err(NulError(nulPos.toInt(), normalized))
+                else -> Result.Err(NulError(nulPos, normalized))
             }
         }
 
@@ -415,7 +415,7 @@ public open class CString private constructor(
             // we know there is a NUL byte (and only one) at the end and that the
             // information about the size of the allocation is correct on Rust's
             // side.
-            val cLen = strlen(ConstPtr(ptr.rawAddress)).value.toInt()
+            val cLen = strlen(ConstPtr(ptr.rawAddress)).value.toIndex()
             val snapshot = List(cLen + 1) { idx -> kmLoadU8(ptr.rawAddress + idx.toLong()) }
             return CString(bytes = snapshot, nativeAddr = ptr.rawAddress, owned = true)
         }
@@ -489,7 +489,7 @@ public open class CString private constructor(
                 }
                 nulPos != null -> {
                     val nulPos2 = nulPos
-                    Result.Err<CString, FromVecWithNulError>(FromVecWithNulError(errorKind = FromBytesWithNulErrorKind.InteriorNul(nulPos2.toInt()), bytes = normalized))
+                    Result.Err<CString, FromVecWithNulError>(FromVecWithNulError(errorKind = FromBytesWithNulErrorKind.InteriorNul(nulPos2), bytes = normalized))
                 }
                 else -> Result.Err<CString, FromVecWithNulError>(FromVecWithNulError(errorKind = FromBytesWithNulErrorKind.NotNulTerminated, bytes = normalized))
             }
@@ -552,7 +552,7 @@ public open class CString private constructor(
  * ```
  */
 public open class NulError(
-    public var field0: Int,
+    public var field0: Usize,
     public var field1: List<UByte>,
 ) {
     public open fun clone(): NulError = NulError(field0, field1)
@@ -572,7 +572,7 @@ public open class NulError(
      * check(nulError1.nulPosition() == 7)
      * ```
      */
-    public open fun nulPosition(): Int = this.field0
+    public open fun nulPosition(): Usize = this.field0
 
     /**
      * Consumes this error, returning the underlying vector of bytes which
@@ -600,7 +600,7 @@ public open class NulError(
 
 public sealed class FromBytesWithNulErrorKind {
     public data class InteriorNul(
-        public var value: Int,
+        public var value: Usize,
     ) : FromBytesWithNulErrorKind()
     public data object NotNulTerminated : FromBytesWithNulErrorKind()
 

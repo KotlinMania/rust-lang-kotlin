@@ -5,6 +5,7 @@ package io.github.kotlinmania.rustlang
 
 import io.github.kotlinmania.rustlang.alloc.rcs.arc.Arc
 import io.github.kotlinmania.rustlang.alloc.rcs.arc.new
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.time.Duration
 import io.github.kotlinmania.rustlang.std.sync.barrier.Barrier
@@ -82,7 +83,7 @@ class StdSyncMultithreadedNativeTest {
         }
 
         assertEquals(threads * iters, shared.deref().load())
-        assertEquals(1, Arc.strongCount(shared))
+        assertEquals(Usize.ONE, Arc.strongCount(shared))
         shared.drop()
     }
 

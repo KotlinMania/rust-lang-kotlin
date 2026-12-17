@@ -28,13 +28,13 @@ import io.github.kotlinmania.rustlang.core.result.Result
 // (the code expanding that attribute macro generates those functions), or to call
 // the default implementations in std (`__rdl_alloc` etc. in `library / std / src / alloc.rs`)
 // otherwise.
-public fun rustAlloc(size: ULong, align: Alignment): MutPtr = MutPtr(kmAlloc(size.toLong(), align.asUsize().toLong()))
+public fun rustAlloc(size: Usize, align: Alignment): MutPtr = MutPtr(kmAlloc(size.toLong(), align.asUsize().toLong()))
 
-public fun rustDealloc(ptr: NonNull, size: ULong, align: Alignment) = kmDealloc(ptr.rawAddress, size.toLong(), align.asUsize().toLong())
+public fun rustDealloc(ptr: NonNull, size: Usize, align: Alignment) = kmDealloc(ptr.rawAddress, size.toLong(), align.asUsize().toLong())
 
-public fun rustRealloc(ptr: NonNull, oldSize: ULong, align: Alignment, newSize: ULong): MutPtr = MutPtr(kmRealloc(ptr.rawAddress, oldSize.toLong(), align.asUsize().toLong(), newSize.toLong()))
+public fun rustRealloc(ptr: NonNull, oldSize: Usize, align: Alignment, newSize: Usize): MutPtr = MutPtr(kmRealloc(ptr.rawAddress, oldSize.toLong(), align.asUsize().toLong(), newSize.toLong()))
 
-public fun rustAllocZeroed(size: ULong, align: Alignment): MutPtr = MutPtr(kmAllocZeroed(size.toLong(), align.asUsize().toLong()))
+public fun rustAllocZeroed(size: Usize, align: Alignment): MutPtr = MutPtr(kmAllocZeroed(size.toLong(), align.asUsize().toLong()))
 
 public fun rustNoAllocShimIsUnstableV2() = Unit
 
@@ -100,7 +100,7 @@ public open class Global :
                         val newSize = newLayout.size()
                         // `realloc` probably checks for `newSize >= oldLayout.size()` or something similar.
                         assertUnchecked(newSize >= oldLayout.size())
-                        val rawPtr = reallocNonnull(ptr, oldLayout, newSize.toInt())
+                        val rawPtr = reallocNonnull(ptr, oldLayout, newSize)
                         val ptr1 =
                             when (val tryResult = (NonNull.new(rawPtr)?.let { Result.Ok<NonNull, AllocError>(it) } ?: Result.Err<NonNull, AllocError>(AllocError()))) {
                                 is Result.Ok<*, *> -> tryResult.okValue()
@@ -153,7 +153,7 @@ public open class Global :
                     run {
                         // `realloc` probably checks for `newSize <= oldLayout.size()` or something similar.
                         assertUnchecked(newSize <= oldLayout.size())
-                        val rawPtr = reallocNonnull(ptr, oldLayout, newSize.toInt())
+                        val rawPtr = reallocNonnull(ptr, oldLayout, newSize)
                         val ptr1 =
                             when (val tryResult = (NonNull.new(rawPtr)?.let { Result.Ok<NonNull, AllocError>(it) } ?: Result.Err<NonNull, AllocError>(AllocError()))) {
                                 is Result.Ok<*, *> -> tryResult.okValue()
@@ -479,7 +479,7 @@ public fun deallocNonnull(ptr: NonNull, layout: Layout) {
  *
  * See [GlobalAlloc.realloc].
  */
-public fun realloc(ptr: MutPtr, layout: Layout, newSize: Int): MutPtr {
+public fun realloc(ptr: MutPtr, layout: Layout, newSize: Usize): MutPtr {
     // SAFETY: Upheld by caller.
     return reallocNonnull(NonNull.newUnchecked(ptr), layout, newSize)
 }
@@ -489,7 +489,7 @@ public fun realloc(ptr: MutPtr, layout: Layout, newSize: Int): MutPtr {
 /**
  * Same as [realloc] but when you already have a non-null pointer
  */
-public fun reallocNonnull(ptr: NonNull, layout: Layout, newSize: Int): MutPtr {
+public fun reallocNonnull(ptr: NonNull, layout: Layout, newSize: Usize): MutPtr {
     // SAFETY: Upheld by caller.
     return MutPtr(kmRealloc((ptr).rawAddress, (layout.size()).toLong(), (layout.alignment()).asUsize().toLong(), (newSize).toLong()))
 }
@@ -564,8 +564,8 @@ public fun allocZeroed(layout: Layout): MutPtr {
 // This is the magic symbol to call the global alloc error handler. rustc generates
 // it to call `__rg_oom` if there is a `@allocErrorHandler`, or to call the
 // default implementations below (`__rdl_alloc_error_handler`) otherwise.
-public fun rustAllocErrorHandler(size: ULong, align: ULong): Nothing =
-    rdlAllocErrorHandler(size.toInt(), align.toInt())
+public fun rustAllocErrorHandler(size: Usize, align: Usize): Nothing =
+    rdlAllocErrorHandler(size, align)
 
 /**
  * Signals a memory allocation error.
@@ -595,8 +595,8 @@ public fun rustAllocErrorHandler(size: ULong, align: ULong): Nothing =
  * [noStd]: https://doc.rust-lang.org/reference/names/preludes.html#the-noStd-attribute
  */
 public fun handleAllocError(layout: Layout): Nothing =
-    rustAllocErrorHandler(layout.size().toULong(), layout.align().toULong())
+    rustAllocErrorHandler(layout.size(), layout.align())
 
 // called via generated `__rust_alloc_error_handler` if there is no
 // `@allocErrorHandler`.
-public fun rdlAllocErrorHandler(size: Int, align: Int): Nothing = error("memory allocation of $size bytes failed")
+public fun rdlAllocErrorHandler(size: Usize, align: Usize): Nothing = error("memory allocation of $size bytes failed")
