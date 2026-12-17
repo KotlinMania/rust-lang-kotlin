@@ -767,3 +767,228 @@ public fun <T> SliceRef<T>.chunksExact(chunkSize: Usize): SliceChunksExact<T> = 
 public fun <T> SliceMut<T>.chunksExactMut(chunkSize: Usize): SliceChunksExactMut<T> = SliceChunksExactMut(this, chunkSize)
 
 public fun <T> SliceRef<T>.windows(windowSize: Usize): SliceWindows<T> = SliceWindows(this, windowSize)
+
+/**
+ * An iterator over a slice in (non-overlapping) chunks (`chunkSize` elements at a time),
+ * starting at the end of the slice.
+ */
+public open class RChunks<T> internal constructor(
+    private val slice: List<T>,
+    chunkSize: Usize,
+) : Iterable<List<T>> {
+    private val chunkCount: Int = chunkSize.toCount()
+    private var start: Int = 0
+    private var end: Int = slice.size
+
+    init {
+        check(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
+    }
+
+    public open fun len(): Usize {
+        val remaining = end - start
+        return if (remaining <= 0) {
+            Usize.ZERO
+        } else {
+            ((remaining.toLong() + chunkCount.toLong() - 1L) / chunkCount.toLong()).toUsize()
+        }
+    }
+
+    public open fun isEmpty(): Boolean = start >= end
+
+    public open fun next(): List<T>? {
+        if (start >= end) return null
+        val size = minOf(end - start, chunkCount)
+        val chunkStart = end - size
+        val chunk = slice.subList(chunkStart, end)
+        end = chunkStart
+        return chunk
+    }
+
+    public open fun nextBack(): List<T>? {
+        if (start >= end) return null
+        val remaining = end - start
+        val rem = remaining % chunkCount
+        val size = if (rem != 0) rem else chunkCount
+        val chunkEnd = start + size
+        val chunk = slice.subList(start, chunkEnd)
+        start = chunkEnd
+        return chunk
+    }
+
+    public override fun iterator(): Iterator<List<T>> =
+        object : Iterator<List<T>> {
+            override fun hasNext(): Boolean = !this@RChunks.isEmpty()
+
+            override fun next(): List<T> =
+                this@RChunks.next() ?: throw NoSuchElementException("RChunks iterator exhausted")
+        }
+}
+
+/**
+ * An iterator over a mutable slice in (non-overlapping) write-through chunks
+ * (`chunkSize` elements at a time), starting at the end of the slice.
+ */
+public open class RChunksMut<T> internal constructor(
+    private val slice: MutableList<T>,
+    chunkSize: Usize,
+) : Iterable<MutableList<T>> {
+    private val chunkCount: Int = chunkSize.toCount()
+    private var start: Int = 0
+    private var end: Int = slice.size
+
+    init {
+        check(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
+    }
+
+    public open fun len(): Usize {
+        val remaining = end - start
+        return if (remaining <= 0) {
+            Usize.ZERO
+        } else {
+            ((remaining.toLong() + chunkCount.toLong() - 1L) / chunkCount.toLong()).toUsize()
+        }
+    }
+
+    public open fun isEmpty(): Boolean = start >= end
+
+    public open fun next(): MutableList<T>? {
+        if (start >= end) return null
+        val size = minOf(end - start, chunkCount)
+        val chunkStart = end - size
+        val chunk = slice.subList(chunkStart, end)
+        end = chunkStart
+        return chunk
+    }
+
+    public open fun nextBack(): MutableList<T>? {
+        if (start >= end) return null
+        val remaining = end - start
+        val rem = remaining % chunkCount
+        val size = if (rem != 0) rem else chunkCount
+        val chunkEnd = start + size
+        val chunk = slice.subList(start, chunkEnd)
+        start = chunkEnd
+        return chunk
+    }
+
+    public override fun iterator(): Iterator<MutableList<T>> =
+        object : Iterator<MutableList<T>> {
+            override fun hasNext(): Boolean = !this@RChunksMut.isEmpty()
+
+            override fun next(): MutableList<T> =
+                this@RChunksMut.next() ?: throw NoSuchElementException("RChunksMut iterator exhausted")
+        }
+}
+
+/**
+ * An iterator over a slice in (non-overlapping) chunks of exactly `chunkSize` elements,
+ * starting at the end of the slice, with any leading remainder accessible via [remainder].
+ */
+public open class RChunksExact<T> internal constructor(
+    private val slice: List<T>,
+    chunkSize: Usize,
+) : Iterable<List<T>> {
+    private val chunkCount: Int = chunkSize.toCount()
+    private val remEnd: Int
+    private var start: Int
+    private var end: Int = slice.size
+
+    init {
+        check(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
+        remEnd = slice.size % chunkCount
+        start = remEnd
+    }
+
+    public open fun len(): Usize =
+        if (end <= start) Usize.ZERO else ((end - start) / chunkCount).toUsize()
+
+    public open fun isEmpty(): Boolean = start >= end
+
+    public open fun remainder(): List<T> = slice.subList(0, remEnd)
+
+    public open fun next(): List<T>? {
+        if (start >= end) return null
+        val chunkStart = end - chunkCount
+        val chunk = slice.subList(chunkStart, end)
+        end = chunkStart
+        return chunk
+    }
+
+    public open fun nextBack(): List<T>? {
+        if (start >= end) return null
+        val chunkEnd = start + chunkCount
+        val chunk = slice.subList(start, chunkEnd)
+        start = chunkEnd
+        return chunk
+    }
+
+    public override fun iterator(): Iterator<List<T>> =
+        object : Iterator<List<T>> {
+            override fun hasNext(): Boolean = !this@RChunksExact.isEmpty()
+
+            override fun next(): List<T> =
+                this@RChunksExact.next() ?: throw NoSuchElementException("RChunksExact iterator exhausted")
+        }
+}
+
+/**
+ * An iterator over a mutable slice in (non-overlapping) write-through chunks of exactly
+ * `chunkSize` elements, starting at the end of the slice, with any leading remainder
+ * accessible via [remainder] / [intoRemainder].
+ */
+public open class RChunksExactMut<T> internal constructor(
+    private val slice: MutableList<T>,
+    chunkSize: Usize,
+) : Iterable<MutableList<T>> {
+    private val chunkCount: Int = chunkSize.toCount()
+    private val remEnd: Int
+    private var start: Int
+    private var end: Int = slice.size
+
+    init {
+        check(chunkSize > Usize.ZERO) { "chunk size must be non-zero" }
+        remEnd = slice.size % chunkCount
+        start = remEnd
+    }
+
+    public open fun len(): Usize =
+        if (end <= start) Usize.ZERO else ((end - start) / chunkCount).toUsize()
+
+    public open fun isEmpty(): Boolean = start >= end
+
+    public open fun remainder(): List<T> = slice.subList(0, remEnd)
+
+    public open fun intoRemainder(): MutableList<T> = slice.subList(0, remEnd)
+
+    public open fun next(): MutableList<T>? {
+        if (start >= end) return null
+        val chunkStart = end - chunkCount
+        val chunk = slice.subList(chunkStart, end)
+        end = chunkStart
+        return chunk
+    }
+
+    public open fun nextBack(): MutableList<T>? {
+        if (start >= end) return null
+        val chunkEnd = start + chunkCount
+        val chunk = slice.subList(start, chunkEnd)
+        start = chunkEnd
+        return chunk
+    }
+
+    public override fun iterator(): Iterator<MutableList<T>> =
+        object : Iterator<MutableList<T>> {
+            override fun hasNext(): Boolean = !this@RChunksExactMut.isEmpty()
+
+            override fun next(): MutableList<T> =
+                this@RChunksExactMut.next() ?: throw NoSuchElementException("RChunksExactMut exhausted")
+        }
+}
+
+public fun <T> List<T>.rchunks(chunkSize: Usize): RChunks<T> = RChunks(this, chunkSize)
+
+public fun <T> MutableList<T>.rchunksMut(chunkSize: Usize): RChunksMut<T> = RChunksMut(this, chunkSize)
+
+public fun <T> List<T>.rchunksExact(chunkSize: Usize): RChunksExact<T> = RChunksExact(this, chunkSize)
+
+public fun <T> MutableList<T>.rchunksExactMut(chunkSize: Usize): RChunksExactMut<T> = RChunksExactMut(this, chunkSize)

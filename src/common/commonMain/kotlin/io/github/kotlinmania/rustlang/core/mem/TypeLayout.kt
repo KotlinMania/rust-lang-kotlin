@@ -147,6 +147,7 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmMulWithOverflowU16
 import io.github.kotlinmania.rustlang.core.intrinsics.kmMulWithOverflowU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmMulWithOverflowU64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmMulWithOverflowU8
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonMemcpy
 import io.github.kotlinmania.rustlang.core.intrinsics.kmPowf32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmPowf64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmPowif32
@@ -223,6 +224,8 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmVolatileStoreU16
 import io.github.kotlinmania.rustlang.core.intrinsics.kmVolatileStoreU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmVolatileStoreU64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmVolatileStoreU8
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
+import io.github.kotlinmania.rustlang.core.num.wrapping.Wrapping
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
@@ -1472,6 +1475,7 @@ internal class LinearSliceView<T>(
 internal interface LinearMutSliceMeta {
     val pointer: MutPtr
     val sliceSize: Int
+    val elementLayout: TypeLayout<*>
 }
 
 public fun <T> linearSliceView(
@@ -1495,6 +1499,7 @@ public fun <T> linearMutSliceView(
     return object : AbstractMutableList<T>(), LinearMutSliceMeta {
         override val pointer: MutPtr = ptr
         override val sliceSize: Int = boundedLen
+        override val elementLayout: TypeLayout<*> = layout
         override val size: Int = boundedLen
 
         override fun get(index: Int): T {
@@ -2334,11 +2339,68 @@ private fun nativePtrFromList(values: List<*>): MutPtr {
             val layout = PrimitiveLayouts.mutPtrLayout()
             allocNativeArrayFromList(values, layout) { (it as RustMutableReference<*>).pointer }
         }
+        is Wrapping<*> -> allocNativeWrappingList(values)
+        is MaybeUninit<*> -> allocNativeMaybeUninitList(values)
         else -> {
             val elemName = values[0]?.let { it::class.simpleName } ?: "null"
             throw UnsupportedOperationException("Cannot convert List<$elemName> to raw native pointer")
         }
     }
+}
+
+private fun allocNativeWrappingList(values: List<*>): MutPtr =
+    when ((values[0] as Wrapping<*>).value) {
+        is Byte -> allocNativeArrayFromList(values, PrimitiveLayouts.I8) { (it as Wrapping<*>).value as Byte }
+        is UByte -> allocNativeArrayFromList(values, PrimitiveLayouts.U8) { (it as Wrapping<*>).value as UByte }
+        is Short -> allocNativeArrayFromList(values, PrimitiveLayouts.I16) { (it as Wrapping<*>).value as Short }
+        is UShort -> allocNativeArrayFromList(values, PrimitiveLayouts.U16) { (it as Wrapping<*>).value as UShort }
+        is Int -> allocNativeArrayFromList(values, PrimitiveLayouts.I32) { (it as Wrapping<*>).value as Int }
+        is UInt -> allocNativeArrayFromList(values, PrimitiveLayouts.U32) { (it as Wrapping<*>).value as UInt }
+        is Long -> allocNativeArrayFromList(values, PrimitiveLayouts.I64) { (it as Wrapping<*>).value as Long }
+        is ULong -> allocNativeArrayFromList(values, PrimitiveLayouts.U64) { (it as Wrapping<*>).value as ULong }
+        is Usize -> allocNativeArrayFromList(values, PrimitiveLayouts.USIZE) { (it as Wrapping<*>).value as Usize }
+        is Isize -> allocNativeArrayFromList(values, PrimitiveLayouts.ISIZE) { (it as Wrapping<*>).value as Isize }
+        is U128 ->
+            allocNativeArrayFromList(
+                values,
+                PrimitiveLayouts.u128Layout({ hi, lo -> U128(hi, lo) }, { it.high }, { it.low }),
+            ) { (it as Wrapping<*>).value as U128 }
+        is I128 ->
+            allocNativeArrayFromList(
+                values,
+                PrimitiveLayouts.i128Layout({ hi, lo -> I128(hi, lo) }, { it.high }, { it.low }),
+            ) { (it as Wrapping<*>).value as I128 }
+        is CChar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_CHAR) { (it as Wrapping<*>).value as CChar }
+        is CSchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SCHAR) { (it as Wrapping<*>).value as CSchar }
+        is CUchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UCHAR) { (it as Wrapping<*>).value as CUchar }
+        is CShort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SHORT) { (it as Wrapping<*>).value as CShort }
+        is CUshort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_USHORT) { (it as Wrapping<*>).value as CUshort }
+        is CInt -> allocNativeArrayFromList(values, PrimitiveLayouts.C_INT) { (it as Wrapping<*>).value as CInt }
+        is CUint -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UINT) { (it as Wrapping<*>).value as CUint }
+        is CLong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONG) { (it as Wrapping<*>).value as CLong }
+        is CUlong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONG) { (it as Wrapping<*>).value as CUlong }
+        is CLonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONGLONG) { (it as Wrapping<*>).value as CLonglong }
+        is CUlonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONGLONG) { (it as Wrapping<*>).value as CUlonglong }
+        else -> {
+            val innerName = (values[0] as Wrapping<*>).value?.let { it::class.simpleName } ?: "null"
+            throw UnsupportedOperationException("Cannot convert List<Wrapping<$innerName>> to raw native pointer")
+        }
+    }
+
+private fun allocNativeMaybeUninitList(values: List<*>): MutPtr {
+    val first = values[0] as MaybeUninit<*>
+    val layout = first.layout
+    val count = values.size.toLong()
+    val stride = maxOf(1L, layout.strideBytes)
+    val bytes = maxOf(1L, count * stride)
+    val addr = kmAlloc(bytes, maxOf(1L, layout.alignBytes))
+    if (layout.sizeBytes > 0L) {
+        for (index in values.indices) {
+            val elem = values[index] as MaybeUninit<*>
+            kmNeonMemcpy(addr + index.toLong() * stride, elem.fieldStorage.rawAddress, layout.sizeBytes)
+        }
+    }
+    return MutPtr(addr, count)
 }
 
 private var nextObjectPtrAddr: Long = 0x4000_0000_0000_0000L

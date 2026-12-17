@@ -96,6 +96,7 @@ import io.github.kotlinmania.rustlang.core.hash.sip.Sip24Rounds
 import io.github.kotlinmania.rustlang.core.hash.sip.SipHasher
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
+import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU8
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedBuf
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedBufDebug
 import io.github.kotlinmania.rustlang.core.io.cursor.Cursor
@@ -112,13 +113,21 @@ import io.github.kotlinmania.rustlang.core.iter.range.forwardChecked
 import io.github.kotlinmania.rustlang.core.iter.range.stepForwardOverflowingAsciiChar
 import io.github.kotlinmania.rustlang.core.iter.range.stepsBetween
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.repeatN
+import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactLength
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
 import io.github.kotlinmania.rustlang.core.mem.alignment.Alignment
+import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.get
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitMut
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.assumeInitRef
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.sliceAsMaybeUninit
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.sliceAsMaybeUninitMut
 import io.github.kotlinmania.rustlang.core.mem.minAlignOf
 import io.github.kotlinmania.rustlang.core.mem.minAlignOfVal
+import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.mem.variantCount
 import io.github.kotlinmania.rustlang.core.mem.withStackFrame
@@ -133,6 +142,7 @@ import io.github.kotlinmania.rustlang.core.num.castUnsigned
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedAddSigned
 import io.github.kotlinmania.rustlang.core.num.checkedDiv
+import io.github.kotlinmania.rustlang.core.num.checkedDivEuclid
 import io.github.kotlinmania.rustlang.core.num.checkedIlog
 import io.github.kotlinmania.rustlang.core.num.checkedIlog10
 import io.github.kotlinmania.rustlang.core.num.checkedIlog2
@@ -141,6 +151,7 @@ import io.github.kotlinmania.rustlang.core.num.checkedNeg
 import io.github.kotlinmania.rustlang.core.num.checkedNextMultipleOf
 import io.github.kotlinmania.rustlang.core.num.checkedNextPowerOfTwo
 import io.github.kotlinmania.rustlang.core.num.checkedPow
+import io.github.kotlinmania.rustlang.core.num.checkedRemEuclid
 import io.github.kotlinmania.rustlang.core.num.checkedShl
 import io.github.kotlinmania.rustlang.core.num.checkedSignedDiff
 import io.github.kotlinmania.rustlang.core.num.clampMagnitude
@@ -184,11 +195,15 @@ import io.github.kotlinmania.rustlang.core.num.nonzero.tryFromNonZeroIsize
 import io.github.kotlinmania.rustlang.core.num.nonzero.tryFromNonZeroTArrayn
 import io.github.kotlinmania.rustlang.core.num.nonzero.tryFromNonZeroUsize
 import io.github.kotlinmania.rustlang.core.num.overflowingAdd
+import io.github.kotlinmania.rustlang.core.num.overflowingAddSigned
+import io.github.kotlinmania.rustlang.core.num.overflowingDivEuclid
 import io.github.kotlinmania.rustlang.core.num.overflowingMul
 import io.github.kotlinmania.rustlang.core.num.overflowingNeg
+import io.github.kotlinmania.rustlang.core.num.overflowingRemEuclid
 import io.github.kotlinmania.rustlang.core.num.overflowingShl
 import io.github.kotlinmania.rustlang.core.num.overflowingShr
 import io.github.kotlinmania.rustlang.core.num.overflowingSub
+import io.github.kotlinmania.rustlang.core.num.overflowingSubSigned
 import io.github.kotlinmania.rustlang.core.num.pow
 import io.github.kotlinmania.rustlang.core.num.remEuclid
 import io.github.kotlinmania.rustlang.core.num.repeatU8Usize
@@ -204,6 +219,8 @@ import io.github.kotlinmania.rustlang.core.num.saturatingMul
 import io.github.kotlinmania.rustlang.core.num.saturatingNeg
 import io.github.kotlinmania.rustlang.core.num.saturatingPow
 import io.github.kotlinmania.rustlang.core.num.saturatingSub
+import io.github.kotlinmania.rustlang.core.num.saturatingSubSigned
+import io.github.kotlinmania.rustlang.core.num.saturatingSubUnsigned
 import io.github.kotlinmania.rustlang.core.num.signum
 import io.github.kotlinmania.rustlang.core.num.strictAdd
 import io.github.kotlinmania.rustlang.core.num.strictSub
@@ -245,12 +262,15 @@ import io.github.kotlinmania.rustlang.core.num.wrapping.xor
 import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.num.wrappingAddSigned
 import io.github.kotlinmania.rustlang.core.num.wrappingDiv
+import io.github.kotlinmania.rustlang.core.num.wrappingDivEuclid
 import io.github.kotlinmania.rustlang.core.num.wrappingMul
 import io.github.kotlinmania.rustlang.core.num.wrappingNextPowerOfTwo
 import io.github.kotlinmania.rustlang.core.num.wrappingPow
 import io.github.kotlinmania.rustlang.core.num.wrappingRem
+import io.github.kotlinmania.rustlang.core.num.wrappingRemEuclid
 import io.github.kotlinmania.rustlang.core.num.wrappingShl
 import io.github.kotlinmania.rustlang.core.num.wrappingShr
+import io.github.kotlinmania.rustlang.core.num.wrappingSubSigned
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
 import io.github.kotlinmania.rustlang.core.ops.indexrange.IndexRange
 import io.github.kotlinmania.rustlang.core.ops.range.Range
@@ -286,6 +306,8 @@ import io.github.kotlinmania.rustlang.core.ptr.withExposedProvenanceMut
 import io.github.kotlinmania.rustlang.core.ptr.withoutProvenance
 import io.github.kotlinmania.rustlang.core.ptr.withoutProvenanceMut
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.asMutPtr
+import io.github.kotlinmania.rustlang.core.slice.chunksMut
 import io.github.kotlinmania.rustlang.core.slice.get
 import io.github.kotlinmania.rustlang.core.slice.getOrNull
 import io.github.kotlinmania.rustlang.core.slice.len
@@ -295,6 +317,10 @@ import io.github.kotlinmania.rustlang.core.slice.memchr.USIZE_BYTES
 import io.github.kotlinmania.rustlang.core.slice.memchr.containsZeroByte
 import io.github.kotlinmania.rustlang.core.slice.memchr.memchr
 import io.github.kotlinmania.rustlang.core.slice.memchr.memrchr
+import io.github.kotlinmania.rustlang.core.slice.rchunks
+import io.github.kotlinmania.rustlang.core.slice.rchunksExact
+import io.github.kotlinmania.rustlang.core.slice.rchunksExactMut
+import io.github.kotlinmania.rustlang.core.slice.rchunksMut
 import io.github.kotlinmania.rustlang.core.slice.set
 import io.github.kotlinmania.rustlang.core.slice.windows
 import io.github.kotlinmania.rustlang.core.str.StrRef
@@ -363,6 +389,7 @@ import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.sizeHint as step
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.len as repeatNLen
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.next as repeatNNext
 import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.sizeHint as repeatNSizeHint
+import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.len as exactLen
 import io.github.kotlinmania.rustlang.core.num.saturating.MAX_ISIZE as SATURATING_MAX_ISIZE
 import io.github.kotlinmania.rustlang.core.num.saturating.MAX_USIZE as SATURATING_MAX_USIZE
 import io.github.kotlinmania.rustlang.core.num.saturating.MIN_ISIZE as SATURATING_MIN_ISIZE
@@ -1996,5 +2023,182 @@ class UsizeIsizeAndCTypesTest {
         assertEquals(0x2001.toUShort(), v6.segments()[0])
         assertEquals(0x0db8.toUShort(), v6.segments()[1])
         assertEquals(1.toUShort(), v6.segments()[7])
+    }
+
+    @Test
+    fun zeroCopyMaybeUninitExactLengthRChunksAndIntParity() {
+        // 1. Zero-copy Vec.asMutSlice() -> sliceAsMaybeUninitMut -> chunksMut -> asMutPtr -> assumeInitMut / Vec.asSlice
+        val bufVec = Vec.withCapacity<UByte>(6.toUsize(), PrimitiveLayouts.U8)
+        repeat(6) { bufVec.push(0u.toUByte()) }
+        assertEquals(0u.toUByte(), bufVec.derefMut()[0])
+        val mutSlice = bufVec.asMutSlice()
+        val uninitMut = sliceAsMaybeUninitMut(mutSlice, PrimitiveLayouts.U8)
+        var fill = 0x10u
+        for (chunk in uninitMut.chunksMut(2.toUsize())) {
+            val chunkPtr = chunk.asMutPtr()
+            kmStoreU8(chunkPtr.rawAddress, fill.toUByte())
+            kmStoreU8(chunkPtr.rawAddress + 1L, (fill + 1u).toUByte())
+            fill += 2u
+        }
+        val assumedMut = uninitMut.assumeInitMut()
+        val expectedBytes = listOf(0x10u, 0x11u, 0x12u, 0x13u, 0x14u, 0x15u).map { it.toUByte() }
+        assertEquals(expectedBytes, assumedMut)
+        assertEquals(expectedBytes, bufVec.asSlice())
+
+        val uninitRef = sliceAsMaybeUninit(bufVec.asSlice(), PrimitiveLayouts.U8)
+        assertEquals(expectedBytes, uninitRef.assumeInitRef())
+
+        // intoBoxedSlice() snapshots elements before dropping Vec backing buffer
+        val boxed = bufVec.intoBoxedSlice()
+        assertEquals(expectedBytes, boxed)
+
+        // 2. constPtrFromRustCast / mutPtrFromRustCast for List<Wrapping<UInt>> and List<MaybeUninit<UByte>>
+        val wrapList = listOf(Wrapping(0x11223344u), Wrapping(0x55667788u))
+        val wrapMutPtr = mutPtrFromRustCast(wrapList)
+        val wrapConstPtr = constPtrFromRustCast(wrapList)
+        assertTrue(wrapMutPtr.rawAddress != 0L)
+        assertTrue(wrapConstPtr.rawAddress != 0L)
+        assertEquals(0x11223344u, PrimitiveLayouts.U32.readNative(wrapMutPtr.rawAddress))
+        assertEquals(0x55667788u, PrimitiveLayouts.U32.readNative(wrapConstPtr.rawAddress + 4L))
+
+        val uninitBytes =
+            listOf(
+                MaybeUninit.new(0xA1u.toUByte(), PrimitiveLayouts.U8),
+                MaybeUninit.new(0xB2u.toUByte(), PrimitiveLayouts.U8),
+            )
+        val uninitMutPtr = mutPtrFromRustCast(uninitBytes)
+        val uninitConstPtr = constPtrFromRustCast(uninitBytes)
+        assertTrue(uninitMutPtr.rawAddress != 0L)
+        assertTrue(uninitConstPtr.rawAddress != 0L)
+        assertEquals(0xA1u.toUByte(), PrimitiveLayouts.U8.readNative(uninitMutPtr.rawAddress))
+        assertEquals(0xB2u.toUByte(), PrimitiveLayouts.U8.readNative(uninitConstPtr.rawAddress + 1L))
+
+        // 3. ExactLength custom collection Usize len() and List<T>.len()
+        val hugeExactList =
+            object : AbstractList<Int>(), ExactLength {
+                override val size: Int get() = 1
+
+                override fun get(index: Int): Int = 0
+
+                override fun len(): Usize = Usize.MAX
+            }
+        assertEquals(Usize.MAX, (hugeExactList as Collection<*>).exactLen())
+        assertEquals(Usize.MAX, hugeExactList.len())
+        assertEquals(3.toUsize(), (listOf(1, 2, 3) as Collection<*>).exactLen())
+
+        // 4. rchunks / rchunksMut / rchunksExact / rchunksExactMut
+        val rc = listOf(1, 2, 3, 4, 5).rchunks(2.toUsize())
+        assertEquals(listOf(4, 5), rc.next())
+        assertEquals(listOf(1), rc.nextBack())
+        assertEquals(listOf(2, 3), rc.next())
+        assertNull(rc.next())
+
+        val rcMutBacking = mutableListOf(1, 2, 3, 4, 5)
+        val rcm = rcMutBacking.rchunksMut(2.toUsize())
+        rcm.next()!![0] = 40
+        rcm.nextBack()!![0] = 10
+        assertEquals(listOf(10, 2, 3, 40, 5), rcMutBacking)
+
+        val rce = listOf(1, 2, 3, 4, 5).rchunksExact(2.toUsize())
+        assertEquals(listOf(1), rce.remainder())
+        assertEquals(listOf(4, 5), rce.next())
+        assertEquals(listOf(2, 3), rce.nextBack())
+        assertNull(rce.next())
+
+        val rceMutBacking = mutableListOf(1, 2, 3, 4, 5)
+        val rcem = rceMutBacking.rchunksExactMut(2.toUsize())
+        assertEquals(listOf(1), rcem.remainder())
+        rcem.intoRemainder()[0] = 99
+        rcem.next()!![1] = 55
+        assertEquals(listOf(99, 2, 3, 4, 55), rceMutBacking)
+
+        // 5. IntParityNumFunctions: Long.absDiff & unsigned/signed parity helpers
+        assertEquals(ULong.MAX_VALUE, Long.MAX_VALUE.absDiff(Long.MIN_VALUE))
+
+        assertEquals(4u.toUByte(), 250u.toUByte().wrappingAddSigned(10.toByte()))
+        assertEquals(Pair(4u.toUByte(), true), 250u.toUByte().overflowingAddSigned(10.toByte()))
+        assertEquals(UByte.MAX_VALUE, 250u.toUByte().saturatingAddSigned(10.toByte()))
+        assertEquals(253u.toUByte(), 2u.toUByte().wrappingSubSigned(5.toByte()))
+        assertEquals(Pair(253u.toUByte(), true), 2u.toUByte().overflowingSubSigned(5.toByte()))
+        assertEquals(UByte.MIN_VALUE, 2u.toUByte().saturatingSubSigned(5.toByte()))
+        assertEquals(Pair(45u.toUByte(), true), 200u.toUByte().carryingAdd(100u.toUByte(), true))
+        assertEquals(Pair(254u.toUByte(), true), 1u.toUByte().borrowingSub(2u.toUByte(), true))
+        assertEquals(Pair(64u.toUByte(), 156u.toUByte()), 200u.toUByte().wideningMul(200u.toUByte()))
+        assertNull(0u.toUByte().checkedIlog2())
+        assertEquals(3u, 8u.toUByte().checkedIlog2())
+        assertEquals(2u, 100u.toUByte().checkedIlog10())
+        assertEquals(3u, 27u.toUByte().checkedIlog(3u.toUByte()))
+        assertEquals(3u, 27u.toUByte().ilog(3u.toUByte()))
+        assertEquals(2u.toUByte(), 7u.toUByte().divEuclid(3u.toUByte()))
+        assertEquals(1u.toUByte(), 7u.toUByte().remEuclid(3u.toUByte()))
+        assertNull(7u.toUByte().checkedDivEuclid(0u.toUByte()))
+        assertNull(7u.toUByte().checkedRemEuclid(0u.toUByte()))
+        assertEquals(2u.toUByte(), 7u.toUByte().wrappingDivEuclid(3u.toUByte()))
+        assertEquals(1u.toUByte(), 7u.toUByte().wrappingRemEuclid(3u.toUByte()))
+        assertEquals(Pair(2u.toUByte(), false), 7u.toUByte().overflowingDivEuclid(3u.toUByte()))
+        assertEquals(Pair(1u.toUByte(), false), 7u.toUByte().overflowingRemEuclid(3u.toUByte()))
+        assertEquals(12u.toUByte(), 10u.toUByte().checkedNextMultipleOf(4u.toUByte()))
+        assertEquals(12u.toUByte(), 10u.toUByte().nextMultipleOf(4u.toUByte()))
+
+        assertEquals(Pair(5u.toUShort(), true), 65530u.toUShort().overflowingAddSigned(11.toShort()))
+        assertEquals(UShort.MIN_VALUE, 3u.toUShort().saturatingSubSigned(10.toShort()))
+        assertEquals(3u, 1000u.toUShort().checkedIlog10())
+        assertEquals(12u.toUShort(), 10u.toUShort().nextMultipleOf(4u.toUShort()))
+
+        assertEquals(Pair(1u, true), UInt.MAX_VALUE.overflowingAddSigned(2))
+        assertEquals(UInt.MAX_VALUE, UInt.MAX_VALUE.saturatingAddSigned(2))
+        assertEquals(0u, 3u.saturatingSubSigned(5))
+        assertEquals(Pair(0u, true), UInt.MAX_VALUE.carryingAdd(0u, true))
+        assertEquals(Pair(UInt.MAX_VALUE, true), 0u.borrowingSub(0u, true))
+        assertEquals(Pair(1u, UInt.MAX_VALUE - 1u), UInt.MAX_VALUE.wideningMul(UInt.MAX_VALUE))
+        assertEquals(5u, 32u.checkedIlog2())
+        assertEquals(3u, 27u.ilog(3u))
+        assertEquals(12u, 10u.nextMultipleOf(4u))
+        assertNull(10u.checkedNextMultipleOf(0u))
+
+        assertEquals(0uL, 5uL.saturatingSubSigned(10L))
+        assertEquals(20uL, 15uL.saturatingAddSigned(5L))
+        assertEquals(Pair(0uL, true), ULong.MAX_VALUE.carryingAdd(0uL, true))
+        assertEquals(Pair(1uL, ULong.MAX_VALUE - 1uL), ULong.MAX_VALUE.wideningMul(ULong.MAX_VALUE))
+        assertEquals(12uL, 10uL.nextMultipleOf(4uL))
+
+        assertEquals(Byte.MAX_VALUE, 120.toByte().saturatingAddUnsigned(20u.toUByte()))
+        assertEquals(Byte.MIN_VALUE, (-120).toByte().saturatingSubUnsigned(20u.toUByte()))
+        assertEquals(Pair(Byte.MIN_VALUE, true), 127.toByte().carryingAdd(0.toByte(), true))
+        assertEquals(Pair(Byte.MAX_VALUE, true), Byte.MIN_VALUE.borrowingSub(0.toByte(), true))
+        assertNull((-1).toByte().checkedIlog2())
+        assertEquals(1u, 10.toByte().checkedIlog10())
+        assertEquals(3u, 27.toByte().ilog(3.toByte()))
+        assertEquals((-2).toByte(), (-7).toByte().divEuclid(4.toByte()))
+        assertEquals(1.toByte(), (-7).toByte().remEuclid(4.toByte()))
+        assertEquals(Pair(Byte.MIN_VALUE, true), Byte.MIN_VALUE.overflowingDivEuclid((-1).toByte()))
+
+        assertEquals(Short.MAX_VALUE, 32760.toShort().saturatingAddUnsigned(20u.toUShort()))
+        assertEquals(Short.MIN_VALUE, (-32760).toShort().saturatingSubUnsigned(20u.toUShort()))
+        assertEquals(2u, 100.toShort().checkedIlog10())
+        assertEquals((-2).toShort(), (-7).toShort().divEuclid(4.toShort()))
+
+        assertEquals(Int.MAX_VALUE, (Int.MAX_VALUE - 5).saturatingAddUnsigned(10u))
+        assertEquals(Int.MIN_VALUE, (Int.MIN_VALUE + 5).saturatingSubUnsigned(10u))
+        assertEquals(Pair(121, false), 100.carryingAdd(20, true))
+        assertEquals(Pair(6, false), 10.borrowingSub(3, true))
+        assertEquals(4u, 16.checkedIlog2())
+        assertEquals(2u, 100.checkedIlog10())
+        assertEquals(3u, 27.checkedIlog(3))
+        assertEquals(3u, 27.ilog(3))
+        assertEquals(-2, (-7).divEuclid(4))
+        assertEquals(1, (-7).remEuclid(4))
+        assertNull((-7).checkedDivEuclid(0))
+        assertNull((-7).checkedRemEuclid(0))
+        assertEquals(Int.MIN_VALUE, Int.MIN_VALUE.wrappingDivEuclid(-1))
+        assertEquals(0, Int.MIN_VALUE.wrappingRemEuclid(-1))
+        assertEquals(Pair(Int.MIN_VALUE, true), Int.MIN_VALUE.overflowingDivEuclid(-1))
+        assertEquals(Pair(0, true), Int.MIN_VALUE.overflowingRemEuclid(-1))
+
+        assertEquals(Long.MAX_VALUE, (Long.MAX_VALUE - 5L).saturatingAddUnsigned(10uL))
+        assertEquals(Long.MIN_VALUE, (Long.MIN_VALUE + 5L).saturatingSubUnsigned(10uL))
+        assertEquals(3u, 1000L.checkedIlog10())
+        assertEquals(Pair(Long.MIN_VALUE, true), Long.MIN_VALUE.overflowingDivEuclid(-1L))
+        assertEquals(0L, Long.MIN_VALUE.wrappingRemEuclid(-1L))
     }
 }

@@ -11,6 +11,7 @@ import io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Less
 import io.github.kotlinmania.rustlang.core.hint.assertUnchecked
 import io.github.kotlinmania.rustlang.core.hint.selectUnpredictable
+import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactLength
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
@@ -136,7 +137,8 @@ public fun <T> copyFromSliceImpl(dest: MutableList<T>, src: List<T>) {
  * check(a.len() == 3)
  * ```
  */
-public fun <T> List<T>.len(): Usize = this.size.toUsize()
+public fun <T> List<T>.len(): Usize =
+    if (this is ExactLength) this.len() else this.size.toUsize()
 
 /**
  * Returns `true` if the slice has a length of 0.

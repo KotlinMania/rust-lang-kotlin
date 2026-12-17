@@ -28,6 +28,7 @@ import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.mem.kmPartialCompareValues
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
+import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.ops.deref.DerefPure
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
@@ -346,7 +347,7 @@ public open class Vec<T, A : Allocator> internal constructor(
         }
 
     public open fun intoBoxedSlice(): List<T> {
-        val slice = this.asSlice()
+        val slice = this.asSlice().toList()
         this.drop()
         return slice
     }
@@ -393,19 +394,13 @@ public open class Vec<T, A : Allocator> internal constructor(
         return MutRef(this.slotAddr(index.toIndex()), this.elemLayout)
     }
 
-    public open fun asSlice(): List<T> {
-        val curLen = this.len.toIndex()
-        if (curLen == 0) return emptyList()
-        val base = this.buf.ptr().rawAddress
-        val layout = this.elemLayout
-        if (this.isZst) {
-            return List(curLen) { layout.readNative(base) }
-        }
-        val stride = this.elemStride
-        return List(curLen) { idx ->
-            layout.readNative(base + idx.toLong() * stride)
-        }
-    }
+    public open fun asSlice(): List<T> =
+        linearSliceView(this.buf.ptr().asConstPtr(), this.len, this.elemLayout)
+
+    public open fun asMutSlice(): MutableList<T> =
+        linearMutSliceView(this.buf.ptr(), this.len, this.elemLayout)
+
+    public open fun derefMut(): MutableList<T> = this.asMutSlice()
 
     public open operator fun get(index: Usize): T {
         check(index < this.len) { "index out of bounds: $index not in 0..<${this.len}" }
