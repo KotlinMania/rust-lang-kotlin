@@ -1,6 +1,7 @@
 // port-lint: source iter/traits/iterator.rs
 package io.github.kotlinmania.rustlang.core.iter.traits.iterator
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.array.iter.IntoIter
 import io.github.kotlinmania.rustlang.core.array.iterNextChunk
 import io.github.kotlinmania.rustlang.core.clone.Clone
@@ -76,7 +77,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
  * Helper trait to specialize `advanceBy` via `tryFold` for `Sized` iterators.
  */
 internal interface SpecAdvanceBy {
-    public fun specAdvanceBy(n1: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>>
+    public fun specAdvanceBy(n1: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>>
 }
 
 internal fun assertIsDynCompatible(arg0: Iterator<*, Unit>) {}
@@ -154,7 +155,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun nextChunk(n: Int = 0): Result<List<Item>, IntoIter<Item>> = iterNextChunk((this as SelfType), n)
+    public fun nextChunk(n: Usize = Usize.ZERO): Result<List<Item>, IntoIter<Item>> = iterNextChunk((this as SelfType), n)
 
     /**
      * Returns the bounds on the remaining length of the iterator.
@@ -219,7 +220,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * check(Pair(Int.MAX_VALUE, null) == iter.sizeHint())
      * ```
      */
-    public fun sizeHint(): Pair<Int, Int?> = Pair(0, null)
+    public fun sizeHint(): Pair<Usize, Usize?> = Pair(Usize.ZERO, null)
 
     /**
      * Consumes the iterator, counting the number of iterations and returning it.
@@ -251,7 +252,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * check(a1.iter().count() == 5)
      * ```
      */
-    public fun count(): Int = this.fold(0, { accum, elem -> accum + 1 })
+    public fun count(): Usize = this.fold(Usize.ZERO, { accum, _ -> accum + Usize.ONE })
 
     /**
      * Consumes the iterator, returning the last element.
@@ -315,15 +316,15 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
-        fun <Item, I : Iterator<I, Item>> I.specAdvanceBy(n1: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
-            for (i in 0 until n1) {
+    public fun advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> {
+        fun <Item, I : Iterator<I, Item>> I.specAdvanceBy(n1: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> {
+            for (i in Usize.ZERO until n1) {
                 if (this.next() == null) {
                     // SAFETY: `i` is always less than `n`.
-                    return Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(n1 - i))
+                    return Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Usize>(n1 - i))
                 }
             }
-            return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+            return Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
         }
         return (this as SelfType).specAdvanceBy(n)
     }
@@ -367,7 +368,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * check(a.intoIter().nth(10) == null)
      * ```
      */
-    public fun nth(n: Int): Item? {
+    public fun nth(n: Usize): Item? {
         (this.advanceBy(n).ok() ?: return null)
         return this.next()
     }
@@ -414,7 +415,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun stepBy(step: Int): StepBy<SelfType> = StepBy.new((this as SelfType), step)
+    public fun stepBy(step: Usize): StepBy<SelfType> = StepBy.new((this as SelfType), step)
 
     /**
      * Takes two iterators and creates a new iterator over both in sequence.
@@ -1136,7 +1137,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun skip(n: Int): Skip<SelfType> = Skip.new((this as SelfType), n)
+    public fun skip(n: Usize): Skip<SelfType> = Skip.new((this as SelfType), n)
 
     /**
      * Creates an iterator that yields the first `n` elements, or fewer
@@ -1198,7 +1199,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * [byRef]: Iterator.byRef
      */
     @Suppress("UNCHECKED_CAST")
-    public fun take(n: Int): Take<SelfType> = Take.new((this as SelfType), n)
+    public fun take(n: Usize): Take<SelfType> = Take.new((this as SelfType), n)
 
     /**
      * An iterator adapter which, like [fold], holds internal state, but
@@ -1415,7 +1416,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun <R> mapWindows(f: (List<Item>) -> R, n: Int = 0): MapWindows<SelfType, (List<Item>) -> R, Item> = MapWindows.new((this as SelfType), f, n)
+    public fun <R> mapWindows(f: (List<Item>) -> R, n: Usize = Usize.ZERO): MapWindows<SelfType, (List<Item>) -> R, Item> = MapWindows.new((this as SelfType), f, n)
 
     /**
      * Creates an iterator which ends after the first [None].
@@ -2490,8 +2491,8 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * check(iter.indexOfFirst({ x -> x == 4 }).takeIf { it >= 0 } == 0)
      * ```
      */
-    public fun position(predicate: (Item) -> Boolean): Int? {
-        fun <T> check(predicate1: (T) -> Boolean, acc: RustMutableReference<Int>): (Unit, T) -> ControlFlow<Int, Unit> {
+    public fun position(predicate: (Item) -> Boolean): Usize? {
+        fun <T> check(predicate1: (T) -> Boolean, acc: RustMutableReference<Usize>): (Unit, T) -> ControlFlow<Usize, Unit> {
             val acc1 = acc
             return { _, x ->
                 if (predicate1(x)) {
@@ -2499,15 +2500,15 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
                 } else {
                     (acc1).let { targetPlace ->
                         var currentValue = targetPlace.read()
-                        currentValue += (1)
+                        currentValue += Usize.ONE
                         targetPlace.write(currentValue)
                     }
                     ControlFlow.Continue(Unit)
                 }
             }
         }
-        val localStorageL3167C8 = AddressableLocal(0, PrimitiveLayouts.I32)
-        return this.tryFold(Unit, check(predicate, RustMutableReference(localStorageL3167C8.asMutPtr(), localStorageL3167C8.layout)), { wArg0: Unit -> ControlFlow.fromOutput<Int, Unit>(wArg0) }, { wArg0: ControlFlow<Int, Nothing> -> ControlFlow.fromResidual<Int, Unit>(wArg0) }).breakValue()
+        val localStorageL3167C8 = AddressableLocal(Usize.ZERO, PrimitiveLayouts.USIZE)
+        return this.tryFold(Unit, check(predicate, RustMutableReference(localStorageL3167C8.asMutPtr(), localStorageL3167C8.layout)), { wArg0: Unit -> ControlFlow.fromOutput<Usize, Unit>(wArg0) }, { wArg0: ControlFlow<Usize, Nothing> -> ControlFlow.fromResidual<Usize, Unit>(wArg0) }).breakValue()
     }
 
     /**
@@ -2546,12 +2547,12 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun rposition(predicate: (Item) -> Boolean): Int? {
+    public fun rposition(predicate: (Item) -> Boolean): Usize? {
         // No need for an overflow check here, because `ExactSizeIterator`
-        // implies that the number of elements fits into a `Int`.
-        fun <T> check(predicate1: (T) -> Boolean): (Int, T) -> ControlFlow<Int, Int> =
+        // implies that the number of elements fits into a `Usize`.
+        fun <T> check(predicate1: (T) -> Boolean): (Usize, T) -> ControlFlow<Usize, Usize> =
             { i, x ->
-                val i1 = i - 1
+                val i1 = i - Usize.ONE
                 if (predicate1(x)) {
                     ControlFlow.Break(i1)
                 } else {
@@ -2559,7 +2560,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
                 }
             }
         val n = (this as ExactSizeIterator<*, Item>).len()
-        return (this as DoubleEndedIterator<*, Item>).tryRfold(n, check(predicate), { wArg0: Int -> ControlFlow.fromOutput<Int, Int>(wArg0) }, { wArg0: ControlFlow<Int, Nothing> -> ControlFlow.fromResidual<Int, Int>(wArg0) }).breakValue()
+        return (this as DoubleEndedIterator<*, Item>).tryRfold(n, check(predicate), { wArg0: Usize -> ControlFlow.fromOutput<Usize, Usize>(wArg0) }, { wArg0: ControlFlow<Usize, Nothing> -> ControlFlow.fromResidual<Usize, Usize>(wArg0) }).breakValue()
     }
 
     /**
@@ -2756,7 +2757,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun arrayChunks(n: Int = 0): ArrayChunks<SelfType, Item> = ArrayChunks.new((this as SelfType), n)
+    public fun arrayChunks(n: Usize = Usize.ZERO): ArrayChunks<SelfType, Item> = ArrayChunks.new((this as SelfType), n)
 
     /**
      * Sums the elements of an iterator.
@@ -3212,7 +3213,7 @@ public interface Iterator<SelfType : Iterator<SelfType, Item>, Item> : IntoItera
     /**
      * See [TrustedRandomAccess][TrustedRandomAccess]
      */
-    public fun iteratorGetUnchecked(idx: Int): Item {
+    public fun iteratorGetUnchecked(idx: Usize): Item {
         // Always specialized
         error("unreachable")
     }
@@ -3473,17 +3474,17 @@ public fun <Output, Residual, TryType, SelfType : Iterator<SelfType, Item>, Item
  * }
  * ```
  */
-public fun <SelfType : DoubleEndedIterator<SelfType, T>, T> SelfType.partitionInPlace(predicate: (T) -> Boolean): Int {
+public fun <SelfType : DoubleEndedIterator<SelfType, T>, T> SelfType.partitionInPlace(predicate: (T) -> Boolean): Usize {
     // Note: should we worry about the count overflowing? The only way to have more than
-    // `Int.MAX` mutable references is with ZSTs, which aren't useful to partition...
+    // `Usize.MAX` mutable references is with ZSTs, which aren't useful to partition...
     // These closure "factory" functions exist to avoid genericity in `Self`.
-    fun <T> isFalse(predicate1: (T) -> Boolean, trueCount: RustMutableReference<Int>): (T) -> Boolean {
+    fun <T> isFalse(predicate1: (T) -> Boolean, trueCount: RustMutableReference<Usize>): (T) -> Boolean {
         val trueCount1 = trueCount
         return { x ->
             val p = predicate1(x)
             (trueCount1).let { targetPlace ->
                 var currentValue = targetPlace.read()
-                currentValue += ((if (p) 1 else 0))
+                currentValue += if (p) Usize.ONE else Usize.ZERO
                 targetPlace.write(currentValue)
             }
             !p
@@ -3491,7 +3492,7 @@ public fun <SelfType : DoubleEndedIterator<SelfType, T>, T> SelfType.partitionIn
     }
     fun <T> isTrue(predicate1: (T) -> Boolean): (T) -> Boolean = { x -> predicate1(x) }
     // Repeatedly find the first `false` and swap it with the last `true`.
-    val localStorageL2372C8 = AddressableLocal(0, PrimitiveLayouts.I32)
+    val localStorageL2372C8 = AddressableLocal(Usize.ZERO, PrimitiveLayouts.USIZE)
     var trueCount by localStorageL2372C8
     while (true) {
         val matchVal = this.find(isFalse(predicate, RustMutableReference(localStorageL2372C8.asMutPtr(), localStorageL2372C8.layout)))
@@ -3504,7 +3505,7 @@ public fun <SelfType : DoubleEndedIterator<SelfType, T>, T> SelfType.partitionIn
             else -> {
                 val tail = matchVal1
                 swap(head, tail)
-                trueCount += 1
+                trueCount += Usize.ONE
             }
         }
     }

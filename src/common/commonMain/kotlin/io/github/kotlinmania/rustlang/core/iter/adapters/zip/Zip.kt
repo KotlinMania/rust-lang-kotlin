@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/zip.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.zip
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -27,8 +28,8 @@ public open class Zip<A, B>(
     public var a: A,
     public var b: B,
     // index, len and aLen are only used by the specialized version of zip
-    public var index: Int,
-    public var len: Int,
+    public var index: Usize,
+    public var len: Usize,
 ) : ZipFmt<A, B> {
     public open fun clone(): Zip<A, B> = Zip(a, b, index, len)
 
@@ -45,16 +46,16 @@ public open class Zip<A, B>(
     }
 }
 
-public fun <ItemA, ItemB, A : Iterator<A, ItemA>, B : Iterator<B, ItemB>> Zip<A, B>.superNth(n: Int): Pair<ItemA, ItemB>? {
+public fun <ItemA, ItemB, A : Iterator<A, ItemA>, B : Iterator<B, ItemB>> Zip<A, B>.superNth(n: Usize): Pair<ItemA, ItemB>? {
     var n1 = n
     while (true) {
         val matchVal = this.next()
         if (matchVal == null) break
         val x = matchVal
-        if (n1 == 0) {
+        if (n1 == Usize.ZERO) {
             return x
         }
-        n1 -= 1
+        n1 -= Usize.ONE
     }
     return null
 }
@@ -89,13 +90,13 @@ public fun <ItemA, IntoIterA, ItemB, IntoIterB, A, B> zip(a: A, b: B): Zip<IntoI
 
 public fun <ItemA, ItemB, A, B> Zip<A, B>.next(): Pair<ItemA, ItemB>? where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = this.nextAB()
 
-public fun <ItemA, ItemB, A, B> Zip<A, B>.sizeHint(): Pair<Int, Int?> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = this.sizeHintAB()
+public fun <ItemA, ItemB, A, B> Zip<A, B>.sizeHint(): Pair<Usize, Usize?> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = this.sizeHintAB()
 
-public fun <ItemA, ItemB, A, B> Zip<A, B>.nth(n: Int): Pair<ItemA, ItemB>? where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = this.nthAB(n)
+public fun <ItemA, ItemB, A, B> Zip<A, B>.nth(n: Usize): Pair<ItemA, ItemB>? where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = this.nthAB(n)
 
 public fun <ItemA, ItemB, A, B, Acc> Zip<A, B>.fold(init: Acc, f: (Acc, Pair<ItemA, ItemB>) -> Acc): Acc where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = this.foldAB(init, f)
 
-public fun <ItemA, ItemB, A, B> Zip<A, B>.iteratorGetUnchecked(idx: Int): Pair<ItemA, ItemB> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> {
+public fun <ItemA, ItemB, A, B> Zip<A, B>.iteratorGetUnchecked(idx: Usize): Pair<ItemA, ItemB> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> {
     // SAFETY: `ZipImpl.__iterator_get_unchecked` has same safety
     // requirements as `Iterator.__iterator_get_unchecked`.
     return this.getUnchecked(idx)
@@ -106,7 +107,7 @@ public class ZipIteratorAdapter<ItemA, ItemB, A, B>(
 ) : Iterator<ZipIteratorAdapter<ItemA, ItemB, A, B>, Pair<ItemA, ItemB>> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> {
     public override fun next(): Pair<ItemA, ItemB>? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <ItemA, ItemB, A, B> Zip<A, B>.asIterator(): ZipIteratorAdapter<ItemA, ItemB, A, B> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = ZipIteratorAdapter<ItemA, ItemB, A, B>(this)
@@ -118,7 +119,7 @@ public class ZipDoubleEndedIteratorAdapter<ItemA, ItemB, A, B>(
 ) : DoubleEndedIterator<ZipDoubleEndedIteratorAdapter<ItemA, ItemB, A, B>, Pair<ItemA, ItemB>> where A : DoubleEndedIterator<A, ItemA>, A : ExactSizeIterator<A, ItemA>, B : DoubleEndedIterator<B, ItemB>, B : ExactSizeIterator<B, ItemB> {
     public override fun next(): Pair<ItemA, ItemB>? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): Pair<ItemA, ItemB>? = this.value.nextBack()
 }
@@ -131,19 +132,19 @@ public interface ZipImpl<A, B, T, Item> {
 
     public fun next(): Item?
 
-    public fun sizeHint(): Pair<Int, Int?>
+    public fun sizeHint(): Pair<Usize, Usize?>
 
-    public fun nth(n: Int): Item?
+    public fun nth(n: Usize): Item?
 
     public fun <ItemA, ItemB> nextBack(): Item?
 
     public fun <Acc> fold(init: Acc, f: (Acc, Item) -> Acc): Acc
 
-    public fun getUnchecked(idx: Int): Item
+    public fun getUnchecked(idx: Usize): Item
 }
 
 // General Zip impl
-public fun <ItemA, ItemB, A, B> zipImplNewZipAB(a: A, b: B): Zip<A, B> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = Zip(a = a, b = b, index = 0, len = 0)
+public fun <ItemA, ItemB, A, B> zipImplNewZipAB(a: A, b: B): Zip<A, B> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = Zip(a = a, b = b, index = Usize.ZERO, len = Usize.ZERO)
 
 public fun <ItemA, ItemB, A, B> Zip<A, B>.nextAB(): Pair<ItemA, ItemB>? where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> {
     val x = (this.a.next() ?: return null)
@@ -151,18 +152,18 @@ public fun <ItemA, ItemB, A, B> Zip<A, B>.nextAB(): Pair<ItemA, ItemB>? where A 
     return Pair(x, y)
 }
 
-public fun <ItemA, ItemB, A, B> Zip<A, B>.nthAB(n: Int): Pair<ItemA, ItemB>? where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = this.superNth(n)
+public fun <ItemA, ItemB, A, B> Zip<A, B>.nthAB(n: Usize): Pair<ItemA, ItemB>? where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = this.superNth(n)
 
 public fun <ItemA, ItemB, A, B> Zip<A, B>.nextBackAB(): Pair<ItemA, ItemB>? where A : Iterator<A, ItemA>, B : Iterator<B, ItemB>, A : DoubleEndedIterator<A, ItemA>, A : ExactSizeIterator<A, ItemA>, B : DoubleEndedIterator<B, ItemB>, B : ExactSizeIterator<B, ItemB> {
     val aSz = this.a.len()
     val bSz = this.b.len()
     if (aSz != bSz) {
         if (aSz > bSz) {
-            repeat(aSz - bSz) {
+            for (_i in Usize.ZERO until (aSz - bSz)) {
                 this.a.nextBack()
             }
         } else {
-            repeat(bSz - aSz) {
+            for (_i in Usize.ZERO until (bSz - aSz)) {
                 this.b.nextBack()
             }
         }
@@ -181,7 +182,7 @@ public fun <ItemA, ItemB, A, B> Zip<A, B>.nextBackAB(): Pair<ItemA, ItemB>? wher
     }
 }
 
-public fun <ItemA, ItemB, A, B> Zip<A, B>.sizeHintAB(): Pair<Int, Int?> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> {
+public fun <ItemA, ItemB, A, B> Zip<A, B>.sizeHintAB(): Pair<Usize, Usize?> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> {
     val (aLower, aUpper) = this.a.sizeHint()
     val (bLower, bUpper) = this.b.sizeHint()
     val lower = min(aLower, bLower)
@@ -208,29 +209,29 @@ public fun <ItemA, ItemB, A, B> Zip<A, B>.sizeHintAB(): Pair<Int, Int?> where A 
     return Pair(lower, upper)
 }
 
-public fun <ItemA, ItemB, A, B> Zip<A, B>.getUnchecked(idx: Int): Pair<ItemA, ItemB> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> {
+public fun <ItemA, ItemB, A, B> Zip<A, B>.getUnchecked(idx: Usize): Pair<ItemA, ItemB> where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> {
     error("Always specialized")
 }
 
 public fun <ItemA, ItemB, A, B, Acc> Zip<A, B>.foldAB(init: Acc, f: (Acc, Pair<ItemA, ItemB>) -> Acc): Acc where A : Iterator<A, ItemA>, B : Iterator<B, ItemB> = this.specFold(init, f)
 
-public fun <ItemA, ItemB, A, B> zipImplNewZipABAB(a: A, b: B): Zip<A, B> where A : TrustedRandomAccessNoCoerce, A : Iterator<A, ItemA>, B : TrustedRandomAccessNoCoerce, B : Iterator<B, ItemB> = Zip(a = a, b = b, index = 0, len = 0)
+public fun <ItemA, ItemB, A, B> zipImplNewZipABAB(a: A, b: B): Zip<A, B> where A : TrustedRandomAccessNoCoerce, A : Iterator<A, ItemA>, B : TrustedRandomAccessNoCoerce, B : Iterator<B, ItemB> = Zip(a = a, b = b, index = Usize.ZERO, len = Usize.ZERO)
 
-public fun <ItemA, ItemB, A, B> Zip<A, B>.getUncheckedAB(idx: Int): Pair<ItemA, ItemB> where A : TrustedRandomAccessNoCoerce, A : Iterator<A, ItemA>, B : TrustedRandomAccessNoCoerce, B : Iterator<B, ItemB> {
+public fun <ItemA, ItemB, A, B> Zip<A, B>.getUncheckedAB(idx: Usize): Pair<ItemA, ItemB> where A : TrustedRandomAccessNoCoerce, A : Iterator<A, ItemA>, B : TrustedRandomAccessNoCoerce, B : Iterator<B, ItemB> {
     val idx1 = this.index + idx
     // SAFETY: the caller must uphold the contract for
     // `Iterator.__iterator_get_unchecked`.
     return Pair(this.a.iteratorGetUnchecked(idx1), this.b.iteratorGetUnchecked(idx1))
 }
 
-public fun <ItemA, ItemB, A, B> Zip<A, B>.nth(n: Int, mayHaveSideEffectAVal: Boolean = false, mayHaveSideEffectBVal: Boolean = false): Pair<ItemA, ItemB>? where A : TrustedRandomAccess, A : Iterator<A, ItemA>, B : TrustedRandomAccess, B : Iterator<B, ItemB> {
+public fun <ItemA, ItemB, A, B> Zip<A, B>.nth(n: Usize, mayHaveSideEffectAVal: Boolean = false, mayHaveSideEffectBVal: Boolean = false): Pair<ItemA, ItemB>? where A : TrustedRandomAccess, A : Iterator<A, ItemA>, B : TrustedRandomAccess, B : Iterator<B, ItemB> {
     val delta = min(n, this.len - this.index)
     val end = this.index + delta
     while (this.index < end) {
         val i = this.index
         // since getUnchecked executes code which can panic we increment the counters beforehand
         // so that the same index won't be accessed twice, as required by TrustedRandomAccess
-        this.index += 1
+        this.index += Usize.ONE
         if (mayHaveSideEffectAVal) {
             // SAFETY: the usage of `cmp.min` to calculate `delta`
             // ensures that `end` is smaller than or equal to `self.len`,
@@ -259,7 +260,7 @@ public fun <ItemA, ItemB, A, B> Zip<A, B>.nextBack(mayHaveSideEffectAVal: Boolea
         // which can panic we decrement the counter beforehand
         // so that the same index won't be accessed twice, as required by TrustedRandomAccess.
         // Additionally this will ensure that the side-effects code won't run a second time.
-        this.len -= 1
+        this.len -= Usize.ONE
         // Adjust a, b to equal length if we're iterating backwards.
         if (mayHaveSideEffectAVal || mayHaveSideEffectBVal) {
             // note if some forward-iteration already happened then these aren't the real
@@ -272,12 +273,12 @@ public fun <ItemA, ItemB, A, B> Zip<A, B>.nextBack(mayHaveSideEffectAVal: Boolea
             // after calling `getUnchecked()`.
             if (szA != szB && (oldLen == szA || oldLen == szB)) {
                 if (mayHaveSideEffectAVal && szA > oldLen) {
-                    repeat(szA - oldLen) {
+                    for (_i in Usize.ZERO until (szA - oldLen)) {
                         this.a.nextBack()
                     }
                 }
                 if (mayHaveSideEffectBVal && szB > oldLen) {
-                    repeat(szB - oldLen) {
+                    for (_i in Usize.ZERO until (szB - oldLen)) {
                         this.b.nextBack()
                     }
                 }
@@ -416,7 +417,7 @@ public interface TrustedRandomAccessNoCoerce {
     public val MAY_HAVE_SIDE_EFFECT: Boolean
 }
 
-public fun <Item, SelfType> SelfType.size(): Int where SelfType : TrustedRandomAccessNoCoerce, SelfType : Iterator<SelfType, Item> = this.sizeHint().first
+public fun <Item, SelfType> SelfType.size(): Usize where SelfType : TrustedRandomAccessNoCoerce, SelfType : Iterator<SelfType, Item> = this.sizeHint().first
 
 /**
  * Like `Iterator.__iterator_get_unchecked`, but doesn't require the compiler to
@@ -426,7 +427,7 @@ public fun <Item, SelfType> SelfType.size(): Int where SelfType : TrustedRandomA
  *
  * Same requirements calling `getUnchecked` directly.
  */
-public fun <Item, I> tryGetUnchecked(it: I, idx: Int): Item where I : Iterator<I, Item> {
+public fun <Item, I> tryGetUnchecked(it: I, idx: Usize): Item where I : Iterator<I, Item> {
     // SAFETY: the caller must uphold the contract for
     // `Iterator.__iterator_get_unchecked`.
     return it.tryGetUnchecked(idx)
@@ -437,11 +438,11 @@ public interface SpecTrustedRandomAccess<T : SpecTrustedRandomAccess<T, Item>, I
      * If `Self: TrustedRandomAccess`, it must be safe to call
      * `Iterator.__iterator_get_unchecked(self, index)`.
      */
-    public fun tryGetUnchecked(index: Int): Item
+    public fun tryGetUnchecked(index: Usize): Item
 }
 
 @kotlin.jvm.JvmName("iteratorTryGetUnchecked")
-public fun <Item, I : Iterator<I, Item>> I.tryGetUnchecked(arg0: Int): Item {
+public fun <Item, I : Iterator<I, Item>> I.tryGetUnchecked(arg0: Usize): Item {
     error("Should only be called on TrustedRandomAccess iterators")
 }
 

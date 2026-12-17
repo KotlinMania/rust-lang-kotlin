@@ -4,7 +4,16 @@
 package io.github.kotlinmania.rustlang.core
 
 import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
+import io.github.kotlinmania.rustlang.core.array.fromFn
+import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
+import io.github.kotlinmania.rustlang.core.ascii.escapeDefault
+import io.github.kotlinmania.rustlang.core.cell.BorrowCounter
+import io.github.kotlinmania.rustlang.core.cell.RefCell
+import io.github.kotlinmania.rustlang.core.cell.UNUSED
+import io.github.kotlinmania.rustlang.core.cell.isReading
+import io.github.kotlinmania.rustlang.core.cell.isWriting
 import io.github.kotlinmania.rustlang.core.char.RustChar
+import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.chainingGreater
 import io.github.kotlinmania.rustlang.core.cmp.chainingLess
@@ -17,6 +26,8 @@ import io.github.kotlinmania.rustlang.core.cmp.lt
 import io.github.kotlinmania.rustlang.core.cmp.max
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.cmp.partialCmp
+import io.github.kotlinmania.rustlang.core.convert.num.from
+import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
 import io.github.kotlinmania.rustlang.core.ffi.bcmp
 import io.github.kotlinmania.rustlang.core.ffi.cstr.Bytes
 import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
@@ -55,6 +66,15 @@ import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUshort
 import io.github.kotlinmania.rustlang.core.ffi.strlen
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
+import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.StepBy
+import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.specNextRangeUsize
+import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.specRangeSetupSetupRangeUsize
+import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.specSizeHintRangeUsize
+import io.github.kotlinmania.rustlang.core.iter.range.backwardChecked
+import io.github.kotlinmania.rustlang.core.iter.range.forwardChecked
+import io.github.kotlinmania.rustlang.core.iter.range.stepForwardOverflowingAsciiChar
+import io.github.kotlinmania.rustlang.core.iter.range.stepsBetween
+import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.repeatN
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
@@ -89,6 +109,7 @@ import io.github.kotlinmania.rustlang.core.num.countZeros
 import io.github.kotlinmania.rustlang.core.num.divCeil
 import io.github.kotlinmania.rustlang.core.num.divEuclid
 import io.github.kotlinmania.rustlang.core.num.divFloor
+import io.github.kotlinmania.rustlang.core.num.error.IntErrorKind
 import io.github.kotlinmania.rustlang.core.num.fromBeBytes
 import io.github.kotlinmania.rustlang.core.num.fromLeBytes
 import io.github.kotlinmania.rustlang.core.num.fromNeBytes
@@ -192,6 +213,10 @@ import io.github.kotlinmania.rustlang.core.num.wrappingShl
 import io.github.kotlinmania.rustlang.core.num.wrappingShr
 import io.github.kotlinmania.rustlang.core.num.wrappingSub
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
+import io.github.kotlinmania.rustlang.core.ops.indexrange.IndexRange
+import io.github.kotlinmania.rustlang.core.ops.range.Range
+import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
+import io.github.kotlinmania.rustlang.core.ops.range.RangeTo
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.addr
@@ -264,6 +289,7 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.store
 import io.github.kotlinmania.rustlang.core.sync.atomic.swap
 import io.github.kotlinmania.rustlang.core.sync.atomic.tryUpdate
 import io.github.kotlinmania.rustlang.core.sync.atomic.update
+import io.github.kotlinmania.rustlang.core.wtf8.Wtf8
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -272,6 +298,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.kotlinmania.rustlang.core.array.iter.IntoIter as ArrayIntoIter
+import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.next as stepByNext
+import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.nextBack as stepByNextBack
+import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.sizeHint as stepBySizeHint
+import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.len as repeatNLen
+import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.next as repeatNNext
+import io.github.kotlinmania.rustlang.core.iter.sources.repeatn.sizeHint as repeatNSizeHint
 import io.github.kotlinmania.rustlang.core.num.saturating.MAX_ISIZE as SATURATING_MAX_ISIZE
 import io.github.kotlinmania.rustlang.core.num.saturating.MAX_USIZE as SATURATING_MAX_USIZE
 import io.github.kotlinmania.rustlang.core.num.saturating.MIN_ISIZE as SATURATING_MIN_ISIZE
@@ -1326,5 +1359,198 @@ class UsizeIsizeAndCTypesTest {
 
         val badCStr = CStr.fromBytesWithNul("he\u0000llo\u0000".encodeToByteArray().map { it.toUByte() })
         assertEquals(Result.Err<CStr, FromBytesWithNulError>(FromBytesWithNulError.InteriorNul(2.toUsize())), badCStr)
+    }
+
+    @Test
+    fun usizeIsizeFromAndTryFromCoretests() {
+        // Lossless From -> Usize / Isize
+        assertEquals(Usize.ZERO, Usize.from(false))
+        assertEquals(Usize.ONE, Usize.from(true))
+        assertEquals(255.toUsize(), Usize.from(UByte.MAX_VALUE))
+        assertEquals(65535.toUsize(), Usize.from(UShort.MAX_VALUE))
+
+        assertEquals(Isize.ZERO, Isize.from(false))
+        assertEquals(Isize.ONE, Isize.from(true))
+        assertEquals((-128).toIsize(), Isize.from(Byte.MIN_VALUE))
+        assertEquals(255.toIsize(), Isize.from(UByte.MAX_VALUE))
+        assertEquals(Short.MIN_VALUE.toIsize(), Isize.from(Short.MIN_VALUE))
+
+        // Fallible TryFrom -> Usize / Isize
+        assertEquals(IntErrorKind.NegOverflow, Usize.tryFrom((-1).toByte()).unwrapErr().kind())
+        assertEquals(IntErrorKind.NegOverflow, Usize.tryFrom((-1).toShort()).unwrapErr().kind())
+        assertEquals(IntErrorKind.NegOverflow, Usize.tryFrom(-1).unwrapErr().kind())
+        assertEquals(IntErrorKind.NegOverflow, Usize.tryFrom(-1L).unwrapErr().kind())
+        assertEquals(IntErrorKind.NegOverflow, Usize.tryFrom(I128.fromLong(-1L)).unwrapErr().kind())
+        assertEquals(IntErrorKind.NegOverflow, Usize.tryFrom((-1).toIsize()).unwrapErr().kind())
+        assertEquals(Isize.MAX.toUsize(), Usize.tryFrom(Isize.MAX).unwrap())
+        assertEquals(42.toUsize(), Usize.tryFrom(42u).unwrap())
+        assertEquals(42.toUsize(), Usize.tryFrom(42u.toUShort()).unwrap())
+        assertEquals(42.toUsize(), Usize.tryFrom(42u.toUByte()).unwrap())
+        assertEquals(42.toUsize(), Usize.tryFrom(Usize.tryFrom(42).unwrap()).unwrap())
+
+        assertEquals(IntErrorKind.NegOverflow, Isize.tryFrom(I128.fromLong(Long.MIN_VALUE) - I128.ONE).unwrapErr().kind())
+        assertEquals(IntErrorKind.PosOverflow, Isize.tryFrom(U128.fromULong(ULong.MAX_VALUE)).unwrapErr().kind())
+        assertEquals(IntErrorKind.PosOverflow, Isize.tryFrom(Usize.MAX).unwrapErr().kind())
+        assertEquals(Isize.MAX, Isize.tryFrom(Isize.MAX.toUsize()).unwrap())
+
+        // Fallible TryFrom(Usize/Isize) -> target primitives
+        assertEquals(IntErrorKind.PosOverflow, UByte.tryFrom(256.toUsize()).unwrapErr().kind())
+        assertEquals(IntErrorKind.PosOverflow, UShort.tryFrom(65536.toUsize()).unwrapErr().kind())
+        assertEquals(IntErrorKind.PosOverflow, Byte.tryFrom(128.toUsize()).unwrapErr().kind())
+        assertEquals(IntErrorKind.PosOverflow, Short.tryFrom(32768.toUsize()).unwrapErr().kind())
+        assertEquals(IntErrorKind.PosOverflow, Int.tryFrom((Int.MAX_VALUE.toLong() + 1L).toUsize()).unwrapErr().kind())
+
+        assertEquals(IntErrorKind.NegOverflow, UByte.tryFrom((-1).toIsize()).unwrapErr().kind())
+        assertEquals(IntErrorKind.PosOverflow, UByte.tryFrom(256.toIsize()).unwrapErr().kind())
+        assertEquals(IntErrorKind.NegOverflow, Byte.tryFrom((-129).toIsize()).unwrapErr().kind())
+        assertEquals(IntErrorKind.PosOverflow, Byte.tryFrom(128.toIsize()).unwrapErr().kind())
+        assertEquals(IntErrorKind.NegOverflow, Short.tryFrom((-32769).toIsize()).unwrapErr().kind())
+        assertEquals(IntErrorKind.PosOverflow, Short.tryFrom(32768.toIsize()).unwrapErr().kind())
+
+        if (POINTER_WIDTH == 64) {
+            assertEquals(Long.MAX_VALUE.toUsize(), Usize.tryFrom(Long.MAX_VALUE).unwrap())
+            assertEquals(ULong.MAX_VALUE.toUsize(), Usize.tryFrom(ULong.MAX_VALUE).unwrap())
+            assertEquals(IntErrorKind.PosOverflow, Usize.tryFrom(U128.fromULong(ULong.MAX_VALUE) + U128.ONE).unwrapErr().kind())
+            assertEquals(IntErrorKind.PosOverflow, UInt.tryFrom((UInt.MAX_VALUE.toULong() + 1uL).toUsize()).unwrapErr().kind())
+            assertEquals(IntErrorKind.PosOverflow, Long.tryFrom(Usize.MAX).unwrapErr().kind())
+            assertEquals(IntErrorKind.NegOverflow, Int.tryFrom((Int.MIN_VALUE.toLong() - 1L).toIsize()).unwrapErr().kind())
+            assertEquals(IntErrorKind.PosOverflow, Int.tryFrom((Int.MAX_VALUE.toLong() + 1L).toIsize()).unwrapErr().kind())
+            assertEquals(Isize.MIN, Isize.tryFrom(Long.MIN_VALUE).unwrap())
+            assertEquals(Isize.MAX, Isize.tryFrom(Long.MAX_VALUE).unwrap())
+        } else {
+            assertEquals(32, POINTER_WIDTH)
+            assertEquals(IntErrorKind.PosOverflow, Usize.tryFrom(UInt.MAX_VALUE.toULong() + 1uL).unwrapErr().kind())
+            assertEquals(IntErrorKind.PosOverflow, Isize.tryFrom(Int.MAX_VALUE.toLong() + 1L).unwrapErr().kind())
+            assertEquals(IntErrorKind.NegOverflow, Isize.tryFrom(Int.MIN_VALUE.toLong() - 1L).unwrapErr().kind())
+            assertEquals(UInt.MAX_VALUE, UInt.tryFrom(Usize.MAX).unwrap())
+            assertEquals(UInt.MAX_VALUE.toLong(), Long.tryFrom(Usize.MAX).unwrap())
+        }
+    }
+
+    @Test
+    fun coreIterAdaptersRangeAndIndexRangeUsizeSemantics() {
+        val idx = IndexRange(Usize.ZERO, 5.toUsize())
+        assertEquals(5.toUsize(), idx.len())
+        assertEquals(Pair(5.toUsize(), 5.toUsize()), idx.sizeHint())
+        assertEquals(Usize.ZERO, idx.next())
+        assertEquals(4.toUsize(), idx.nextBack())
+        assertTrue(idx.advanceBy(2.toUsize()).isOk())
+        assertEquals(3.toUsize(), idx.next())
+        val err = idx.advanceBy(3.toUsize())
+        assertTrue(err.isErr())
+        assertEquals(3.toUsize(), err.unwrapErr().get())
+
+        // Step on Usize, Isize, Long, ULong, AsciiChar
+        assertEquals(Pair(10.toUsize(), 10.toUsize()), Usize.stepsBetween(5.toUsize(), 15.toUsize()))
+        assertEquals(Pair(Usize.ZERO, null), Usize.stepsBetween(15.toUsize(), 5.toUsize()))
+        assertNull(Usize.forwardChecked(Usize.MAX, Usize.ONE))
+        assertEquals(2.toUsize(), Usize.backwardChecked(5.toUsize(), 3.toUsize()))
+        assertNull(Usize.backwardChecked(Usize.ZERO, Usize.ONE))
+        assertEquals(Usize.ONE, Isize.stepsBetween(Isize.MIN, Isize.MIN + Isize.ONE).first)
+        assertEquals(Pair(2.toUsize(), 2.toUsize()), Isize.stepsBetween((-1).toIsize(), Isize.ONE))
+
+        if (POINTER_WIDTH == 64) {
+            assertEquals(Pair(Usize.MAX, Usize.MAX), ULong.stepsBetween(0uL, ULong.MAX_VALUE))
+            assertEquals(Pair(Usize.MAX, Usize.MAX), Long.stepsBetween(Long.MIN_VALUE, Long.MAX_VALUE))
+            assertEquals(0L, Long.forwardChecked(Long.MIN_VALUE, (Long.MAX_VALUE.toULong() + 1uL).toUsize()))
+        } else {
+            assertEquals(Pair(Usize.MAX, null), ULong.stepsBetween(0uL, ULong.MAX_VALUE))
+            assertEquals(Pair(Usize.MAX, null), Long.stepsBetween(Long.MIN_VALUE, Long.MAX_VALUE))
+            assertEquals(10L, Long.forwardChecked(0L, 10.toUsize()))
+        }
+
+        val asciiOverflow = stepForwardOverflowingAsciiChar(AsciiChar.Delete, 2.toUsize())
+        assertTrue(asciiOverflow.second)
+
+        // RepeatN & StepBy<Range<Usize>>
+        class CloneStr(
+            val s: String,
+        ) : Clone<CloneStr> {
+            override fun clone(): CloneStr = CloneStr(s)
+        }
+        val rep = repeatN(CloneStr("x"), 4.toUsize())
+        assertEquals(4.toUsize(), rep.repeatNLen())
+        assertEquals(Usize.ZERO, repeatN(CloneStr("x"), Usize.ZERO).repeatNLen())
+        assertEquals(Pair(4.toUsize(), 4.toUsize()), rep.repeatNSizeHint())
+        assertEquals("x", rep.repeatNNext()!!.s)
+        assertEquals(3.toUsize(), rep.repeatNLen())
+
+        val stepRange = specRangeSetupSetupRangeUsize(Range(start = Usize.ZERO, end = 7.toUsize()), 2.toUsize())
+        val stepBy = StepBy(stepRange, Usize.ONE, true)
+        assertEquals(Pair(4.toUsize(), 4.toUsize()), stepBy.specSizeHintRangeUsize())
+        assertEquals(Usize.ZERO, stepBy.specNextRangeUsize())
+        assertEquals(2.toUsize(), stepBy.specNextRangeUsize())
+        assertEquals(4.toUsize(), stepBy.specNextRangeUsize())
+        assertEquals(6.toUsize(), stepBy.specNextRangeUsize())
+        assertNull(stepBy.specNextRangeUsize())
+
+        val vecStep = StepBy.new(IndexRange(Usize.ZERO, 6.toUsize()), 2.toUsize())
+        assertEquals(Pair(3.toUsize(), 3.toUsize()), vecStep.stepBySizeHint())
+        assertEquals(4.toUsize(), vecStep.stepByNextBack())
+        assertEquals(Usize.ZERO, vecStep.stepByNext())
+    }
+
+    @Test
+    fun coreCellEscapeAsciiWtf8ArrayUsizeSemantics() {
+        // Cell BorrowCounter is Isize
+        val unusedFlag: BorrowCounter = UNUSED
+        assertEquals(Isize.ZERO, unusedFlag)
+        assertTrue(isReading(Isize.ONE))
+        assertTrue(isWriting((-1).toIsize()))
+        val cell = RefCell.allocNative(123, PrimitiveLayouts.I32)
+        try {
+            val r1 = cell.borrow()
+            val r2 = cell.borrow()
+            assertEquals(123, r1.deref())
+            assertTrue(cell.tryBorrowMut().isErr())
+            r2.drop()
+            r1.drop()
+            val m = cell.borrowMut()
+            m.set(456)
+            m.drop()
+            assertEquals(
+                456,
+                cell.borrow().let { b ->
+                    val v = b.deref()
+                    b.drop()
+                    v
+                },
+            )
+        } finally {
+            cell.close()
+        }
+
+        // EscapeDefault (Ascii.kt / Escape.kt)
+        val esc = escapeDefault(9u.toUByte()) // '\t'
+        assertEquals(2.toUsize(), esc.len())
+        assertEquals(2.toUsize(), esc.count())
+        assertEquals(Pair(2.toUsize(), 2.toUsize()), esc.sizeHint())
+        assertEquals('\\'.code.toUByte(), esc.next())
+        assertEquals('t'.code.toUByte(), esc.next())
+        assertNull(esc.next())
+
+        // Wtf8
+        val wtf8 = Wtf8.fromStr("ab")
+        assertEquals(2.toUsize(), wtf8.len())
+        assertTrue(wtf8.isCodePointBoundary(Usize.ZERO))
+        assertTrue(wtf8.isCodePointBoundary(2.toUsize()))
+        assertFalse(wtf8.isCodePointBoundary(5.toUsize()))
+        assertEquals('a'.code.toUByte(), wtf8.asciiByteAt(Usize.ZERO))
+        assertEquals(Pair(1.toUsize(), 2.toUsize()), wtf8.codePoints().sizeHint())
+        assertEquals(Pair(1.toUsize(), 4.toUsize()), wtf8.encodeWide().sizeHint())
+        assertEquals(Usize.ONE, wtf8.index(RangeFrom(Usize.ONE)).len())
+        assertEquals(Usize.ONE, wtf8.index(RangeTo(Usize.ONE)).len())
+
+        // core.array.fromFn + IntoIter
+        val squares = fromFn({ idx -> idx * idx }, 4.toUsize())
+        assertEquals(listOf(Usize.ZERO, Usize.ONE, 4.toUsize(), 9.toUsize()), squares)
+        val iter = ArrayIntoIter.new(squares, 4.toUsize())
+        assertEquals(4.toUsize(), iter.len())
+        assertEquals(Pair(4.toUsize(), 4.toUsize()), iter.sizeHint())
+        assertTrue(iter.advanceBy(2.toUsize()).isOk())
+        assertEquals(2.toUsize(), iter.len())
+        assertEquals(4.toUsize(), iter.next())
+        assertEquals(9.toUsize(), iter.nextBack())
+        assertEquals(Usize.ZERO, iter.count())
     }
 }

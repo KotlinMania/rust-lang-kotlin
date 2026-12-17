@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/by_ref_sized.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.byrefsized
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
@@ -33,11 +34,11 @@ public open class ByRefSized<I>(
 // to avoid accidentally calling the `Iterator` implementations.
 public fun <Item, I : Iterator<I, Item>> ByRefSized<I>.next(): Item? = this.value.next()
 
-public fun <Item, I : Iterator<I, Item>> ByRefSized<I>.sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+public fun <Item, I : Iterator<I, Item>> ByRefSized<I>.sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
-public fun <Item, I : Iterator<I, Item>> ByRefSized<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBy(n)
+public fun <Item, I : Iterator<I, Item>> ByRefSized<I>.advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> = this.value.advanceBy(n)
 
-public fun <Item, I : Iterator<I, Item>> ByRefSized<I>.nth(n: Int): Item? = this.value.nth(n)
+public fun <Item, I : Iterator<I, Item>> ByRefSized<I>.nth(n: Usize): Item? = this.value.nth(n)
 
 public fun <Item, I : Iterator<I, Item>, B> ByRefSized<I>.fold(init: B, f: (B, Item) -> B): B {
     // `fold` needs ownership, so this can't forward directly.
@@ -51,16 +52,16 @@ public class ByRefSizedIteratorAdapter<Item, I : Iterator<I, Item>>(
 ) : Iterator<ByRefSizedIteratorAdapter<Item, I>, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, I : Iterator<I, Item>> ByRefSized<I>.asIterator(): ByRefSizedIteratorAdapter<Item, I> = ByRefSizedIteratorAdapter<Item, I>(this)
 
 public fun <Item, I : DoubleEndedIterator<I, Item>> ByRefSized<I>.nextBack(): Item? = this.value.nextBack()
 
-public fun <Item, I : DoubleEndedIterator<I, Item>> ByRefSized<I>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBackBy(n)
+public fun <Item, I : DoubleEndedIterator<I, Item>> ByRefSized<I>.advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> = this.value.advanceBackBy(n)
 
-public fun <Item, I : DoubleEndedIterator<I, Item>> ByRefSized<I>.nthBack(n: Int): Item? = this.value.nthBack(n)
+public fun <Item, I : DoubleEndedIterator<I, Item>> ByRefSized<I>.nthBack(n: Usize): Item? = this.value.nthBack(n)
 
 public fun <Item, I : DoubleEndedIterator<I, Item>, B> ByRefSized<I>.rfold(init: B, f: (B, Item) -> B): B {
     // `rfold` needs ownership, so this can't forward directly.
@@ -74,7 +75,7 @@ public class ByRefSizedDoubleEndedIteratorAdapter<Item, I : DoubleEndedIterator<
 ) : DoubleEndedIterator<ByRefSizedDoubleEndedIteratorAdapter<Item, I>, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): Item? = this.value.nextBack()
 }

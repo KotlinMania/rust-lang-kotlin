@@ -1,6 +1,7 @@
 // port-lint: source wtf8.rs
 package io.github.kotlinmania.rustlang.core.wtf8
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.char.methods.EscapeDebugExtArgs
 import io.github.kotlinmania.rustlang.core.char.methods.encodeUtf16Raw
 import io.github.kotlinmania.rustlang.core.char.methods.eqIgnoreAsciiCase
@@ -15,13 +16,13 @@ import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.fmt.DebugList
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.fmt.Error
+import io.github.kotlinmania.rustlang.core.mem.FixedArrayTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
@@ -32,7 +33,6 @@ import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFull
 import io.github.kotlinmania.rustlang.core.ops.range.RangeTo
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.add
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
@@ -219,22 +219,22 @@ public open class Wtf8 internal constructor(
             return Result.Ok<Unit, Error>(Unit)
         }
         formatter.append('"')
-        var pos = 0
+        var pos = Usize.ZERO
         while (true) {
             val matchVal = this.nextSurrogate(pos)
             if (matchVal == null) break
             val surrogatePos = matchVal.first
             val surrogate = matchVal.second
             // SAFETY: nextSurrogate provides an index for a range of valid UTF-8 bytes.
-            when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, surrogatePos))))) {
+            when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos.toIndex(), surrogatePos.toIndex()))))) {
                 is Result.Ok<*, *> -> tryResult.okValue()
                 is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
             }
             formatter.append("\\u{$surrogate}")
-            pos = surrogatePos + 3
+            pos = surrogatePos + 3.toUsize()
         }
         // SAFETY: after nextSurrogate returns None, the remainder is valid UTF-8.
-        when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos, (this.bytes).size))))) {
+        when (val tryResult = writeStrEscaped(formatter, fromUtf8Unchecked(((this.bytes).subList(pos.toIndex(), (this.bytes).size))))) {
             is Result.Ok<*, *> -> tryResult.okValue()
             is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue())
         }
@@ -250,13 +250,13 @@ public open class Wtf8 internal constructor(
      */
     public open fun fmtDisplay(formatter: StringBuilder): Result<Unit, Error> {
         val wtf8Bytes = this.bytes
-        var pos = 0
+        var pos = Usize.ZERO
         while (true) {
             when (val matchVal = this.nextSurrogate(pos)) {
                 null -> {
                     // SAFETY: after nextSurrogate returns None, the remainder is valid UTF-8.
-                    val s = fromUtf8Unchecked(((wtf8Bytes).subList(pos, (wtf8Bytes).size)))
-                    if (pos == 0) {
+                    val s = fromUtf8Unchecked(((wtf8Bytes).subList(pos.toIndex(), (wtf8Bytes).size)))
+                    if (pos == Usize.ZERO) {
                         return run {
                             formatter.append(s)
                             Result.Ok<Unit, Error>(Unit)
@@ -271,9 +271,9 @@ public open class Wtf8 internal constructor(
                 else -> {
                     val surrogatePos = matchVal.first
                     // SAFETY: nextSurrogate provides an index for a range of valid UTF-8 bytes.
-                    formatter.append(fromUtf8Unchecked(((wtf8Bytes).subList(pos, surrogatePos))))
+                    formatter.append(fromUtf8Unchecked(((wtf8Bytes).subList(pos.toIndex(), surrogatePos.toIndex()))))
                     formatter.append('\uFFFD')
-                    pos = surrogatePos + 3
+                    pos = surrogatePos + 3.toUsize()
                 }
             }
         }
@@ -282,7 +282,7 @@ public open class Wtf8 internal constructor(
     /**
      * Returns the length, in WTF-8 bytes.
      */
-    public open fun len(): Int = this.bytes.size
+    public open fun len(): Usize = this.bytes.size.toUsize()
 
     public open fun isEmpty(): Boolean = this.bytes.isEmpty()
 
@@ -294,8 +294,8 @@ public open class Wtf8 internal constructor(
      *
      * Panics if `position` is beyond the end of the string.
      */
-    public open fun asciiByteAt(position: Int): UByte =
-        when (val matchVal = this.bytes[position]) {
+    public open fun asciiByteAt(position: Usize): UByte =
+        when (val matchVal = this.bytes[position.toIndex()]) {
             in 0x00u.toUByte()..0x7Fu.toUByte() -> {
                 val asciiByte = matchVal
                 asciiByte
@@ -332,16 +332,16 @@ public open class Wtf8 internal constructor(
      */
     public open fun encodeWide(): EncodeWide = EncodeWide(codePoints = this.codePoints(), extra = 0u.toUShort())
 
-    public open fun nextSurrogate(pos: Int): Pair<Int, UShort>? {
+    public open fun nextSurrogate(pos: Usize): Pair<Usize, UShort>? {
         var pos1 = pos
-        val iter = ArrayDeque(((this.bytes).subList(pos1, (this.bytes).size)))
+        val iter = ArrayDeque(((this.bytes).subList(pos1.toIndex(), (this.bytes).size)))
         while (true) {
             val b = (iter.removeFirstOrNull() ?: return null)
             if (b < 0x80u.toUByte()) {
-                pos1 += 1
+                pos1 += Usize.ONE
             } else if (b < 0xE0u.toUByte()) {
                 iter.removeFirstOrNull()
-                pos1 += 2
+                pos1 += 2.toUsize()
             } else if (b == 0xEDu.toUByte()) {
                 run {
                     val matchVal = Pair(iter.removeFirstOrNull(), iter.removeFirstOrNull())
@@ -351,18 +351,18 @@ public open class Wtf8 internal constructor(
                             val b3 = matchVal.second!!
                             return Pair(pos1, decodeSurrogate(b2, b3))
                         }
-                        else -> pos1 += 3
+                        else -> pos1 += 3.toUsize()
                     }
                 }
             } else if (b < 0xF0u.toUByte()) {
                 iter.removeFirstOrNull()
                 iter.removeFirstOrNull()
-                pos1 += 3
+                pos1 += 3.toUsize()
             } else {
                 iter.removeFirstOrNull()
                 iter.removeFirstOrNull()
                 iter.removeFirstOrNull()
-                pos1 += 4
+                pos1 += 4.toUsize()
             }
         }
     }
@@ -413,7 +413,7 @@ public open class Wtf8 internal constructor(
      * Panics when `begin` and `end` do not point to code point boundaries,
      * or point beyond the end of the string.
      */
-    public open fun index(range: Range<Int>): Wtf8 =
+    public open fun index(range: Range<Usize>): Wtf8 =
         if (range.start <= range.end && this.isCodePointBoundary(range.start) && this.isCodePointBoundary(range.end)) {
             // SAFETY: isCodePointBoundary checks that the index is valid
             sliceUnchecked(this, range.start, range.end)
@@ -429,7 +429,7 @@ public open class Wtf8 internal constructor(
      * Panics when `begin` is not at a code point boundary,
      * or is beyond the end of the string.
      */
-    public open fun index(range: RangeFrom<Int>): Wtf8 =
+    public open fun index(range: RangeFrom<Usize>): Wtf8 =
         if (this.isCodePointBoundary(range.start)) {
             // SAFETY: isCodePointBoundary checks that the index is valid
             sliceUnchecked(this, range.start, this.len())
@@ -445,12 +445,12 @@ public open class Wtf8 internal constructor(
      * Panics when `end` is not at a code point boundary,
      * or is beyond the end of the string.
      */
-    public open fun index(range: RangeTo<Int>): Wtf8 =
+    public open fun index(range: RangeTo<Usize>): Wtf8 =
         if (this.isCodePointBoundary(range.end)) {
             // SAFETY: isCodePointBoundary checks that the index is valid
-            sliceUnchecked(this, 0, range.end)
+            sliceUnchecked(this, Usize.ZERO, range.end)
         } else {
-            sliceErrorFail(this, 0, range.end)
+            sliceErrorFail(this, Usize.ZERO, range.end)
         }
 
     public open fun index(range: RangeFull): Wtf8 = this
@@ -458,17 +458,19 @@ public open class Wtf8 internal constructor(
     /**
      * Copied from str.isCharBoundary
      */
-    public open fun isCodePointBoundary(index: Int): Boolean {
-        if (index == 0) {
+    public open fun isCodePointBoundary(index: Usize): Boolean {
+        if (index == Usize.ZERO) {
             return true
         }
-        return when (val matchVal = this.bytes.getOrNull(index)) {
-            null -> index == this.len()
-            else -> {
-                val b = matchVal
-                (b.toByte()) >= (-0x40).toByte()
-            }
+        val len = this.len()
+        if (index == len) {
+            return true
         }
+        if (index > len) {
+            return false
+        }
+        val b = this.bytes[index.toIndex()]
+        return (b.toByte()) >= (-0x40).toByte()
     }
 
     /**
@@ -480,7 +482,7 @@ public open class Wtf8 internal constructor(
      * we do not permit it in the public API because WTF-8 is considered an
      * implementation detail.
      */
-    public open fun checkUtf8Boundary(index: Int) {
+    public open fun checkUtf8Boundary(index: Usize) {
         val err =
             when (val tryResult = this.tryCheckUtf8Boundary(index)) {
                 is Result.Err<*, *> -> tryResult.errValue()
@@ -497,32 +499,32 @@ public open class Wtf8 internal constructor(
         }
     }
 
-    public open fun tryCheckUtf8Boundary(index: Int): Result<Unit, Utf8BoundaryError> {
-        if (index == 0) {
+    public open fun tryCheckUtf8Boundary(index: Usize): Result<Unit, Utf8BoundaryError> {
+        if (index == Usize.ZERO) {
             return Result.Ok<Unit, Utf8BoundaryError>(Unit)
         }
-        run {
-            val matchVal = this.bytes.getOrNull(index)
-            when {
-                matchVal != null && matchVal == 0xEDu.toUByte() -> Unit
-                // Might be a surrogate
-                matchVal != null && (matchVal.toByte()) >= (-0x40).toByte() -> {
-                    return Result.Ok<Unit, Utf8BoundaryError>(Unit)
-                }
-                matchVal != null -> {
-                    return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.NotABoundary)
-                }
-                index == this.len() -> {
-                    return Result.Ok<Unit, Utf8BoundaryError>(Unit)
-                }
-                else -> {
-                    return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.OutOfBounds)
-                }
+        val len = this.len()
+        if (index > len) {
+            return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.OutOfBounds)
+        }
+        if (index == len) {
+            return Result.Ok<Unit, Utf8BoundaryError>(Unit)
+        }
+        val idx = index.toIndex()
+        val matchVal = this.bytes[idx]
+        when {
+            matchVal == 0xEDu.toUByte() -> Unit
+            // Might be a surrogate
+            (matchVal.toByte()) >= (-0x40).toByte() -> {
+                return Result.Ok<Unit, Utf8BoundaryError>(Unit)
+            }
+            else -> {
+                return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.NotABoundary)
             }
         }
-        if (this.bytes[index + 1] >= 0xA0u.toUByte()) {
+        if (this.bytes[idx + 1] >= 0xA0u.toUByte()) {
             // There's a surrogate after index. Now check before index.
-            if (index >= 3 && this.bytes[index - 3] == 0xEDu.toUByte() && this.bytes[index - 2] >= 0xA0u.toUByte()) {
+            if (idx >= 3 && this.bytes[idx - 3] == 0xEDu.toUByte() && this.bytes[idx - 2] >= 0xA0u.toUByte()) {
                 return Result.Err<Unit, Utf8BoundaryError>(Utf8BoundaryError.BetweenSurrogates)
             }
         }
@@ -561,10 +563,8 @@ public open class Wtf8 internal constructor(
          *
          * `value` must contain well-formed WTF-8.
          */
-        public fun fromBytesUnchecked(value: List<UByte>): Wtf8 {
-            // SAFETY: start with &[u8], end with fancy &[u8]
-            return (UnresolvedTypeLayout<Wtf8>()).readNative((((constPtrFromRustCast(value)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })).rawAddress)
-        }
+        public fun fromBytesUnchecked(value: List<UByte>): Wtf8 =
+            Wtf8(bytes = value, fieldLayout = FixedArrayTypeLayout(PrimitiveLayouts.U8, value.size))
 
         /**
          * Creates a mutable WTF-8 slice from a mutable WTF-8 byte slice.
@@ -619,16 +619,16 @@ public sealed class Utf8BoundaryError {
 /**
  * Copied from core.str.raw.sliceUnchecked
  */
-public fun sliceUnchecked(s: Wtf8, begin: Int, end: Int): Wtf8 {
+public fun sliceUnchecked(s: Wtf8, begin: Usize, end: Usize): Wtf8 {
     // SAFETY: memory layout of a &[u8] and &Wtf8 are the same
     return run {
         val len = end - begin
-        val start = s.asBytes().asPtr().add(begin.toUsize(), PrimitiveLayouts.U8)
-        Wtf8.fromBytesUnchecked(linearSliceView(start, len.toUsize(), PrimitiveLayouts.U8))
+        val start = s.asBytes().asPtr().add(begin, PrimitiveLayouts.U8)
+        Wtf8.fromBytesUnchecked(linearSliceView(start, len, PrimitiveLayouts.U8))
     }
 }
 
-public fun sliceErrorFail(s: Wtf8, begin: Int, end: Int): Nothing {
+public fun sliceErrorFail(s: Wtf8, begin: Usize, end: Usize): Nothing {
     val len = s.len()
     if (begin > len) {
         error("start byte index $begin is out of bounds for string of length $len")
@@ -670,9 +670,9 @@ public open class Wtf8CodePoints(
         return nextCodePoint(this.bytes)?.let({ c -> CodePoint.fromU32Unchecked(c) })
     }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
-        val len = this.bytes.size
-        return Pair(len.saturatingAdd(3) / 4, len)
+    public open fun sizeHint(): Pair<Usize, Usize?> {
+        val len = this.bytes.size.toUsize()
+        return Pair(len.saturatingAdd(3.toUsize()) / 4u, len)
     }
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
@@ -720,13 +720,13 @@ public open class EncodeWide(
         })
     }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<Usize, Usize?> {
         val (low, high) = this.codePoints.sizeHint()
-        val ext = (if (this.extra != 0u.toUShort()) 1 else 0)
+        val ext = (if (this.extra != 0u.toUShort()) Usize.ONE else Usize.ZERO)
         // every code point gets either one u16 or two u16,
         // so this iterator is between 1 or 2 times as
         // long as the underlying iterator.
-        return Pair(low + ext, high?.let({ n -> n.checkedMul(2) })?.let({ n -> n.checkedAdd(ext) }))
+        return Pair(low + ext, high?.let({ n -> n.checkedMul(2.toUsize()) })?.let({ n -> n.checkedAdd(ext) }))
     }
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> {

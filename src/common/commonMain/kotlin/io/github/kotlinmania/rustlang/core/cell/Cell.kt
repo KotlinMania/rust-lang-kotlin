@@ -2,6 +2,8 @@
 // port-lint: source cell.rs
 package io.github.kotlinmania.rustlang.core.cell
 
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.intrinsics.KmResourceCleaner
@@ -19,6 +21,7 @@ import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.mem.kmPartialCompareValues
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.withStackFrame
+import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.ops.deref.DerefPure
 import io.github.kotlinmania.rustlang.core.panic.location.Location
 import io.github.kotlinmania.rustlang.core.pin.PinSafePointer
@@ -26,6 +29,7 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.core.ptr.MutRef as PtrMutRef
 import io.github.kotlinmania.rustlang.core.ptr.Ref as PtrRef
 
@@ -677,9 +681,9 @@ public open class Cell<T> internal constructor(
 // `self: Cell<Self>` won't work
 // `self: CellWrapper<Self>` becomes possible
 
-public fun <T> Cell<List<T>>.asRef(n: Int = 0): List<Cell<T>> = this.asArrayOfCells(n)
+public fun <T> Cell<List<T>>.asRef(n: Usize = Usize.ZERO): List<Cell<T>> = this.asArrayOfCells(n)
 
-public fun <T> Cell<List<T>>.asRefCellTSlice(n: Int = 0): List<Cell<T>> = this.asArrayOfCells(n)
+public fun <T> Cell<List<T>>.asRefCellTSlice(n: Usize = Usize.ZERO): List<Cell<T>> = this.asArrayOfCells(n)
 
 public fun <T> Cell<List<T>>.asRef(): List<Cell<T>> = this.asSliceOfCells()
 
@@ -730,9 +734,9 @@ public fun <T> Cell<List<T>>.asSliceOfCells(typeLayoutT: TypeLayout<T> = Unresol
  * val arrayCell: List<Cell<Int>> = cellArray.asArrayOfCells()
  * ```
  */
-public fun <T> Cell<List<T>>.asArrayOfCells(n: Int = 0, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): List<Cell<T>> {
-    if (n > 0) {
-        check(this.get().size == n) { "Cell::asArrayOfCells size mismatch: expected $n" }
+public fun <T> Cell<List<T>>.asArrayOfCells(n: Usize = Usize.ZERO, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): List<Cell<T>> {
+    if (n > Usize.ZERO) {
+        check(this.get().size.toUsize() == n) { "Cell::asArrayOfCells size mismatch: expected $n" }
     }
     return this.asSliceOfCells(typeLayoutT)
 }
@@ -807,7 +811,7 @@ public open class RefCell<T> internal constructor(
         when (val b = BorrowRef.new(this.borrow)) {
             null -> Result.Err(BorrowError(location = this.borrowedAt.get() ?: Location.caller()))
             else -> {
-                if (b.borrow.get() == 1) {
+                if (b.borrow.get() == Isize.ONE) {
                     this.borrowedAt.replace(Location.caller())
                 }
                 Result.Ok(RefGuard(ref = this.value.asRef(), borrow = b))
@@ -1028,7 +1032,7 @@ public open class RefCell<T> internal constructor(
             null -> Result.Err<Ref<T>, BorrowError>(BorrowError(location = this.borrowedAt.get()!!))
             else -> {
                 val b = matchVal
-                if (b.borrow.get() == 1) {
+                if (b.borrow.get() == Isize.ONE) {
                     this.borrowedAt.replace(Location.caller())
                 }
                 val cell = this.value
@@ -1391,7 +1395,7 @@ public open class RefCell<T> internal constructor(
             )
 
         /**
-         * Allocates a native/linear-memory-backed [RefCell] whose borrow flag (`I32`) and payload (`layout`)
+         * Allocates a native/linear-memory-backed [RefCell] whose borrow flag (`Isize`) and payload (`layout`)
          * both reside in real `kmAlloc` memory.
          */
         public fun <T> allocNative(
@@ -1399,14 +1403,15 @@ public open class RefCell<T> internal constructor(
             layout: TypeLayout<T>,
         ): RefCell<T> {
             require(layout !is UnresolvedTypeLayout<*>) { "RefCell.allocNative requires a concrete TypeLayout" }
+            val borrowLayout = PrimitiveLayouts.ISIZE
             val valueAlign = maxOf(1L, layout.alignBytes)
-            val totalAlign = maxOf(4L, valueAlign)
-            val valueOffset = ((4L + valueAlign - 1L) / valueAlign) * valueAlign
+            val totalAlign = maxOf(borrowLayout.alignBytes, valueAlign)
+            val valueOffset = ((borrowLayout.sizeBytes + valueAlign - 1L) / valueAlign) * valueAlign
             val totalSize = maxOf(valueOffset + layout.sizeBytes, totalAlign)
             val baseAddr = kmAlloc(totalSize, totalAlign)
-            PrimitiveLayouts.I32.writeNative(baseAddr, UNUSED)
+            borrowLayout.writeNative(baseAddr, UNUSED)
             layout.writeNative(baseAddr + valueOffset, value)
-            val borrowCell = Cell.fromMutRef(PtrMutRef(baseAddr, PrimitiveLayouts.I32))
+            val borrowCell = Cell.fromMutRef(PtrMutRef(baseAddr, borrowLayout))
             val unsafeValue = UnsafeCell.fromMutPtr(MutPtr(baseAddr + valueOffset), layout)
             val refCell =
                 RefCell(
@@ -1427,8 +1432,8 @@ public open class RefCell<T> internal constructor(
             layout: TypeLayout<T>,
         ): RefCell<T> {
             require(layout !is UnresolvedTypeLayout<*>) { "RefCell.fromFieldStorage requires a concrete TypeLayout" }
-            PrimitiveLayouts.I32.writeNative(borrowPtr.rawAddress, UNUSED)
-            val borrowCell = Cell.fromMutRef(PtrMutRef(borrowPtr.rawAddress, PrimitiveLayouts.I32))
+            PrimitiveLayouts.ISIZE.writeNative(borrowPtr.rawAddress, UNUSED)
+            val borrowCell = Cell.fromMutRef(PtrMutRef(borrowPtr.rawAddress, PrimitiveLayouts.ISIZE))
             val unsafeValue = UnsafeCell.fromMutPtr(valuePtr, layout)
             return RefCell(
                 borrowCtorArg = borrowCell,
@@ -1500,9 +1505,9 @@ public fun panicAlreadyMutablyBorrowed(err: BorrowError): Nothing {
 // explicitly check for overflow and underflow in order to avoid unsafety, or at
 // least behave correctly in the event that overflow or underflow happens (e.g.,
 // see BorrowRef.new).
-public typealias BorrowCounter = Int
+public typealias BorrowCounter = Isize
 
-public val UNUSED: BorrowCounter = 0
+public val UNUSED: BorrowCounter = Isize.ZERO
 
 public fun isWriting(x: BorrowCounter): Boolean = x < UNUSED
 
@@ -1522,7 +1527,7 @@ public open class BorrowRef internal constructor(
         if (false) {
             check(isReading(borrow))
         }
-        this.borrow.replace(borrow - 1)
+        this.borrow.replace(borrow - Isize.ONE)
     }
 
     public open fun clone(): BorrowRef {
@@ -1534,8 +1539,8 @@ public open class BorrowRef internal constructor(
         }
         // Prevent the borrow counter from overflowing into
         // a writing borrow.
-        check(borrow != Int.MAX_VALUE)
-        this.borrow.replace(borrow + 1)
+        check(borrow != Isize.MAX)
+        this.borrow.replace(borrow + Isize.ONE)
         return BorrowRef(borrow = this.borrow)
     }
 
@@ -1548,7 +1553,7 @@ public open class BorrowRef internal constructor(
             )
 
         public fun new(borrow: Cell<BorrowCounter>): BorrowRef? {
-            val b = borrow.get() + 1
+            val b = borrow.get().wrappingAdd(Isize.ONE)
             return if (!isReading(b)) {
                 // Incrementing borrow can result in a non-reading value (<= 0) in these cases:
                 // 1. It was < 0, i.e. there are writing borrows, so we can't allow a read borrow
@@ -1791,7 +1796,7 @@ public open class BorrowRefMut internal constructor(
         if (false) {
             check(isWriting(borrow))
         }
-        this.borrow.replace(borrow + 1)
+        this.borrow.replace(borrow + Isize.ONE)
     }
 
     // Clones a `BorrowRefMut`.
@@ -1805,8 +1810,8 @@ public open class BorrowRefMut internal constructor(
             check(isWriting(borrow))
         }
         // Prevent the borrow counter from underflowing.
-        check(borrow != Int.MIN_VALUE)
-        this.borrow.set(borrow - 1)
+        check(borrow != Isize.MIN)
+        this.borrow.set(borrow - Isize.ONE)
         return BorrowRefMut(borrow = this.borrow)
     }
 
@@ -1825,7 +1830,7 @@ public open class BorrowRefMut internal constructor(
             // we explicitly only allow going from UNUSED to UNUSED - 1.
             return when (borrow.get()) {
                 UNUSED -> {
-                    borrow.replace(UNUSED - 1)
+                    borrow.replace(UNUSED - Isize.ONE)
                     BorrowRefMut(borrow = borrow)
                 }
                 else -> null

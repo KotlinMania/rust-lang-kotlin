@@ -15,6 +15,7 @@ import io.github.kotlinmania.rustlang.core.iter.traits.collect.Extend
 import io.github.kotlinmania.rustlang.core.iter.traits.collect.IntoIterator
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.option.expect
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.std.env.VarError
 import io.github.kotlinmania.rustlang.std.env.varOs
 import io.github.kotlinmania.rustlang.std.env.varStr
@@ -132,7 +133,7 @@ class StdPathEnvFsAndIoReadTest {
     @Test
     fun extendTraitSupportsExtendAndExtendOne() {
         val appender = ListAppender<Int>()
-        appender.extendReserve(4)
+        appender.extendReserve(4.toUsize())
         appender.extend(SimpleRustIter(listOf(1, 2)))
         appender.extendOne(3)
         assertEquals(listOf(1, 2, 3), appender.items)

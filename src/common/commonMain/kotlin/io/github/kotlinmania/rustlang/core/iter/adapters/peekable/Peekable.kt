@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/peekable.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.peekable
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
@@ -59,26 +60,26 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
             is Option.None -> this.iter.next()
         }
 
-    public override fun count(): Int =
+    public override fun count(): Usize =
         run {
             val matchVal = this.peeked.also { this.peeked = Option.None<Item?>() }
             when {
-                matchVal is Option.Some && matchVal.value == null -> 0
-                matchVal is Option.Some && matchVal.value != null -> 1 + this.iter.count()
+                matchVal is Option.Some && matchVal.value == null -> Usize.ZERO
+                matchVal is Option.Some && matchVal.value != null -> Usize.ONE + this.iter.count()
                 else -> this.iter.count()
             }
         }
 
-    public override fun nth(n: Int): Item? =
+    public override fun nth(n: Usize): Item? =
         run {
             val matchVal = this.peeked.also { this.peeked = Option.None<Item?>() }
             when {
                 matchVal is Option.Some && matchVal.value == null -> null
-                matchVal is Option.Some && matchVal.value != null && n == 0 -> {
+                matchVal is Option.Some && matchVal.value != null && n == Usize.ZERO -> {
                     val v = matchVal.value
                     v
                 }
-                matchVal is Option.Some && matchVal.value != null -> this.iter.nth(n - 1)
+                matchVal is Option.Some && matchVal.value != null -> this.iter.nth(n - Usize.ONE)
                 else -> this.iter.nth(n)
             }
         }
@@ -101,16 +102,16 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
         return (this.iter.last() ?: peekOpt)
     }
 
-    public override fun sizeHint(): Pair<Int, Int?> {
+    public override fun sizeHint(): Pair<Usize, Usize?> {
         val peekLen =
             run {
                 val matchVal = this.peeked
                 when {
                     matchVal is Option.Some && matchVal.value == null -> {
-                        return Pair(0, 0)
+                        return Pair(Usize.ZERO, Usize.ZERO)
                     }
-                    matchVal is Option.Some && matchVal.value != null -> 1
-                    else -> 0
+                    matchVal is Option.Some && matchVal.value != null -> Usize.ONE
+                    else -> Usize.ZERO
                 }
             }
         val (lo, hi) = this.iter.sizeHint()

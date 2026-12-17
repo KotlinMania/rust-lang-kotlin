@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/take_while.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.takewhile
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
@@ -59,12 +60,12 @@ public fun <Item, I : Iterator<I, Item>> (TakeWhile<I, (Item) -> Boolean>).next(
     }
 }
 
-public fun <Item, I : Iterator<I, Item>> (TakeWhile<I, (Item) -> Boolean>).sizeHint(): Pair<Int, Int?> =
+public fun <Item, I : Iterator<I, Item>> (TakeWhile<I, (Item) -> Boolean>).sizeHint(): Pair<Usize, Usize?> =
     if (this.flag) {
-        Pair(0, 0)
+        Pair(Usize.ZERO, Usize.ZERO)
     } else {
         val (_, upper) = this.iter.sizeHint()
-        Pair(0, upper)
+        Pair(Usize.ZERO, upper)
         // can't know a lower bound, due to the predicate
     }
 
@@ -96,7 +97,7 @@ public class TakeWhileIteratorAdapter<Item, I : Iterator<I, Item>>(
 ) : Iterator<TakeWhileIteratorAdapter<Item, I>, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, I : Iterator<I, Item>> (TakeWhile<I, (Item) -> Boolean>).asIterator(): TakeWhileIteratorAdapter<Item, I> = TakeWhileIteratorAdapter<Item, I>(this)

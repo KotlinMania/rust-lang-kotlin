@@ -17,7 +17,6 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.addr
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.offsetFromUnsigned
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.ptr.withoutProvenanceMut
-import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * This function returns a function that lets you index the given array in const.
@@ -34,7 +33,7 @@ import io.github.kotlinmania.rustlang.core.toUsize
 public fun <T, U> Drain.Companion.new(
     array: ManuallyDrop<List<T>>,
     f: (T) -> U,
-    n: Int = 0,
+    n: Usize = Usize.ZERO,
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): Drain<T, (T) -> U> {
     // dont drop the array, transfers "ownership" to Self
@@ -46,9 +45,9 @@ public fun <T, U> Drain.Companion.new(
     return run {
         val endOrLen =
             if (((typeLayoutT).sizeBytes == 0L)) {
-                withoutProvenanceMut(n.toUsize())
+                withoutProvenanceMut(n)
             } else {
-                ptr.asPtr().add(n.toUsize(), typeLayoutT)
+                ptr.asPtr().add(n, typeLayoutT)
             }
         Drain<T, (T) -> U>(ptr = ptr, endOrLen = endOrLen, f = f, l = PhantomData(), elemLayout = typeLayoutT)
     }
@@ -125,19 +124,19 @@ public open class Drain<T, F> internal constructor(
 /**
  * This implementation is useless.
  */
-public fun <T, U> (Drain<T, (T) -> U>).callOnce(args: Int): U = this.callMut(args, this.elemLayout)
+public fun <T, U> (Drain<T, (T) -> U>).callOnce(args: Usize): U = this.callMut(args, this.elemLayout)
 
 // Note(const-Note): ideally this would be an unchecked fn `next()`, and to use it you would instead `| _ | unchecked ( drain.next() )`.
 public fun <T, U> (Drain<T, (T) -> U>).callMut(
-    tupleArg0: Int,
+    tupleArg0: Usize,
     typeLayoutT: TypeLayout<T> = this.elemLayout,
 ): U =
     if (((typeLayoutT).sizeBytes == 0L)) {
-        val len = this.endOrLen.addr().toIndex()
+        val len = this.endOrLen.addr()
         // SAFETY:
         // The caller guarantees that this is never called more than N times
         // (see `Drain.new`), hence this cannot underflow.
-        this.endOrLen = withoutProvenanceMut(len.uncheckedSub(1).toUsize())
+        this.endOrLen = withoutProvenanceMut(len.uncheckedSub(Usize.ONE))
         // its UB to call this more than N times, so returning more ZSTs is valid.
         // SAFETY: its a ZST? we conjur.
         (this.f)(conjureZst<T>(typeLayoutT))

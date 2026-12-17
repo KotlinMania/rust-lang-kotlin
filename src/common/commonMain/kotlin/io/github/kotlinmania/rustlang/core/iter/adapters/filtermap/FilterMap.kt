@@ -108,7 +108,7 @@ internal fun <Residual, T, B, Acc, R : Try<R, Acc, Residual>> filterMapTryFold(f
 
 public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).next(): B? = this.iter.findMap(this.f)
 
-public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextChunk(n: Int = 0): Result<List<B>, IntoIter<B>> {
+public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextChunk(n: Usize = Usize.ZERO): Result<List<B>, IntoIter<B>> {
     open class Guard<T>(
         public var array: MutableList<MaybeUninit<T>>,
         public var initialized: Int,
@@ -122,7 +122,8 @@ public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextChu
             }
         }
     }
-    val array: MutableList<MaybeUninit<B>> = MutableList(n) { MaybeUninit.uninit(UnresolvedTypeLayout<B>()) }
+    val nCount = n.toIndex()
+    val array: MutableList<MaybeUninit<B>> = MutableList(nCount) { MaybeUninit.uninit(UnresolvedTypeLayout<B>()) }
     val guard = Guard(array = array, initialized = 0)
     val result =
         this.iter.tryForEach({ element ->
@@ -137,7 +138,7 @@ public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextChu
                 copyNonoverlapping<MaybeUninit<B>>(optPayloadAt, dst, Usize.ONE, typeLayoutT = UnresolvedTypeLayout<MaybeUninit<B>>())
                 forget(value)
             }
-            if (guard.initialized < n) {
+            if (guard.initialized < nCount) {
                 ControlFlow.Continue(Unit)
             } else {
                 ControlFlow.Break(Unit)
@@ -147,19 +148,19 @@ public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextChu
     return when (result) {
         is ControlFlow.Break -> {
             // SAFETY: The loop above is only explicitly broken when the array has been fully initialized
-            Result.Ok<List<B>, IntoIter<B>>(MaybeUninit.arrayAssumeInit(array, n))
+            Result.Ok<List<B>, IntoIter<B>>(MaybeUninit.arrayAssumeInit(array, nCount))
         }
         is ControlFlow.Continue -> {
             val initialized = (guard1).deref().initialized
             // SAFETY: The range is in bounds since the loop breaks when reaching N elements.
-            Result.Err<List<B>, IntoIter<B>>(IntoIter.newUnchecked(array, Range(start = 0, end = initialized), n))
+            Result.Err<List<B>, IntoIter<B>>(IntoIter.newUnchecked(array, Range(start = Usize.ZERO, end = initialized.toUsize()), n))
         }
     }
 }
 
-public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).sizeHint(): Pair<Int, Int?> {
+public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).sizeHint(): Pair<Usize, Usize?> {
     val (_, upper) = this.iter.sizeHint()
-    return Pair(0, upper)
+    return Pair(Usize.ZERO, upper)
     // can't know a lower bound, due to the predicate
 }
 
@@ -172,7 +173,7 @@ public class FilterMapIteratorAdapter<Item, B, I : Iterator<I, Item>>(
 ) : Iterator<FilterMapIteratorAdapter<Item, B, I>, B> {
     public override fun next(): B? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).asIterator(): FilterMapIteratorAdapter<Item, B, I> = FilterMapIteratorAdapter<Item, B, I>(this)
@@ -200,7 +201,7 @@ public class FilterMapDoubleEndedIteratorAdapter<Item, B, I : DoubleEndedIterato
 ) : DoubleEndedIterator<FilterMapDoubleEndedIteratorAdapter<Item, B, I>, B> {
     public override fun next(): B? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): B? = this.value.nextBack()
 }

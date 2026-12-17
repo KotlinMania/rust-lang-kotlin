@@ -25,14 +25,9 @@ import io.github.kotlinmania.rustlang.core.fmt.Arguments
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.intrinsics.ubChecks
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.get
-import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
 import io.github.kotlinmania.rustlang.core.num.uncheckedAdd
 import io.github.kotlinmania.rustlang.core.panicking.panicNounwindFmt
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asAscii
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar.ReverseSolidus as Backslash
@@ -1415,7 +1410,7 @@ public sealed class AsciiChar(
                 }
             }
             // SAFETY: Our safety precondition is that `b` is in-range.
-            return transmuteWithLayouts<UByte, AsciiChar>(b, PrimitiveLayouts.U8, UnresolvedTypeLayout<AsciiChar>())
+            return ALL_VALUES[b.toInt()]
         }
 
         /**
@@ -1469,6 +1464,138 @@ public sealed class AsciiChar(
                 AsciiChar.fromU8Unchecked(byte)
             }
         }
+
+        private val ALL_VALUES: Array<AsciiChar> =
+            arrayOf(
+                Null,
+                StartOfHeading,
+                StartOfText,
+                EndOfText,
+                EndOfTransmission,
+                Enquiry,
+                Acknowledge,
+                Bell,
+                Backspace,
+                CharacterTabulation,
+                LineFeed,
+                LineTabulation,
+                FormFeed,
+                CarriageReturn,
+                ShiftOut,
+                ShiftIn,
+                DataLinkEscape,
+                DeviceControlOne,
+                DeviceControlTwo,
+                DeviceControlThree,
+                DeviceControlFour,
+                NegativeAcknowledge,
+                SynchronousIdle,
+                EndOfTransmissionBlock,
+                Cancel,
+                EndOfMedium,
+                Substitute,
+                Escape,
+                InformationSeparatorFour,
+                InformationSeparatorThree,
+                InformationSeparatorTwo,
+                InformationSeparatorOne,
+                Space,
+                ExclamationMark,
+                QuotationMark,
+                NumberSign,
+                DollarSign,
+                PercentSign,
+                Ampersand,
+                Apostrophe,
+                LeftParenthesis,
+                RightParenthesis,
+                Asterisk,
+                PlusSign,
+                Comma,
+                HyphenMinus,
+                FullStop,
+                Solidus,
+                Digit0,
+                Digit1,
+                Digit2,
+                Digit3,
+                Digit4,
+                Digit5,
+                Digit6,
+                Digit7,
+                Digit8,
+                Digit9,
+                Colon,
+                Semicolon,
+                LessThanSign,
+                EqualsSign,
+                GreaterThanSign,
+                QuestionMark,
+                CommercialAt,
+                CapitalA,
+                CapitalB,
+                CapitalC,
+                CapitalD,
+                CapitalE,
+                CapitalF,
+                CapitalG,
+                CapitalH,
+                CapitalI,
+                CapitalJ,
+                CapitalK,
+                CapitalL,
+                CapitalM,
+                CapitalN,
+                CapitalO,
+                CapitalP,
+                CapitalQ,
+                CapitalR,
+                CapitalS,
+                CapitalT,
+                CapitalU,
+                CapitalV,
+                CapitalW,
+                CapitalX,
+                CapitalY,
+                CapitalZ,
+                LeftSquareBracket,
+                ReverseSolidus,
+                RightSquareBracket,
+                CircumflexAccent,
+                LowLine,
+                GraveAccent,
+                SmallA,
+                SmallB,
+                SmallC,
+                SmallD,
+                SmallE,
+                SmallF,
+                SmallG,
+                SmallH,
+                SmallI,
+                SmallJ,
+                SmallK,
+                SmallL,
+                SmallM,
+                SmallN,
+                SmallO,
+                SmallP,
+                SmallQ,
+                SmallR,
+                SmallS,
+                SmallT,
+                SmallU,
+                SmallV,
+                SmallW,
+                SmallX,
+                SmallY,
+                SmallZ,
+                LeftCurlyBracket,
+                VerticalLine,
+                RightCurlyBracket,
+                Tilde,
+                Delete,
+            )
     }
 }
 
@@ -1487,13 +1614,7 @@ public fun Char.Companion.from(chr: AsciiChar): Char = (chr.toUByte()).toInt().t
 /**
  * Views this slice of ASCII characters as a UTF-8 `String`.
  */
-public fun List<AsciiChar>.asStr(): String {
-    val asciiPtr: ConstPtr = NonNull.from(this).asPtr().asConstPtr()
-    val strPtr = ConstPtr(asciiPtr.rawAddress, asciiPtr.rawMeta)
-    // SAFETY: Each ASCII codepoint in UTF-8 is encoded as one single-byte
-    // code unit having the same value as the ASCII byte.
-    return (UnresolvedTypeLayout<String>()).readNative((strPtr).rawAddress)
-}
+public fun List<AsciiChar>.asStr(): String = CharArray(this.size) { this[it].toChar() }.concatToString()
 
 /**
  * Views this slice of ASCII characters as a slice of `UByte` bytes.

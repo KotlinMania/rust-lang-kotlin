@@ -4,7 +4,9 @@ package io.github.kotlinmania.rustlang.core.iter.traits.accum
 import io.github.kotlinmania.rustlang.core.F128
 import io.github.kotlinmania.rustlang.core.F16
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.num.saturating.Saturating
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.saturatingMul
@@ -158,6 +160,22 @@ public fun productU128(items: List<U128>): U128 = items.iterator().kmFold(U128.O
 
 public inline fun <reified I : Iterator<U128>> productU128(iter: I): U128 = iter.kmFold(U128.ONE, { a, b -> a * b })
 
+public fun sumUsize(items: List<Usize>): Usize = items.iterator().kmFold(Usize.ZERO, { a, b -> a + b })
+
+public inline fun <reified I : Iterator<Usize>> sumUsize(iter: I): Usize = iter.kmFold(Usize.ZERO, { a, b -> a + b })
+
+public fun productUsize(items: List<Usize>): Usize = items.iterator().kmFold(Usize.ONE, { a, b -> a * b })
+
+public inline fun <reified I : Iterator<Usize>> productUsize(iter: I): Usize = iter.kmFold(Usize.ONE, { a, b -> a * b })
+
+public fun sumIsize(items: List<Isize>): Isize = items.iterator().kmFold(Isize.ZERO, { a, b -> a + b })
+
+public inline fun <reified I : Iterator<Isize>> sumIsize(iter: I): Isize = iter.kmFold(Isize.ZERO, { a, b -> a + b })
+
+public fun productIsize(items: List<Isize>): Isize = items.iterator().kmFold(Isize.ONE, { a, b -> a * b })
+
+public inline fun <reified I : Iterator<Isize>> productIsize(iter: I): Isize = iter.kmFold(Isize.ONE, { a, b -> a * b })
+
 public inline fun <reified I : Iterator<Wrapping<Byte>>> sumWrappingByte(iter: I): Wrapping<Byte> = iter.kmFold(Wrapping(0.toByte()), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
 
 public inline fun <reified I : Iterator<Wrapping<Byte>>> productWrappingByte(iter: I): Wrapping<Byte> = iter.kmFold(Wrapping(1.toByte()), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
@@ -197,6 +215,14 @@ public inline fun <reified I : Iterator<Wrapping<ULong>>> productWrappingULong(i
 public inline fun <reified I : Iterator<Wrapping<U128>>> sumWrappingU128(iter: I): Wrapping<U128> = iter.kmFold(Wrapping(U128.ZERO), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
 
 public inline fun <reified I : Iterator<Wrapping<U128>>> productWrappingU128(iter: I): Wrapping<U128> = iter.kmFold(Wrapping(U128.ONE), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<Usize>>> sumWrappingUsize(iter: I): Wrapping<Usize> = iter.kmFold(Wrapping(Usize.ZERO), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<Usize>>> productWrappingUsize(iter: I): Wrapping<Usize> = iter.kmFold(Wrapping(Usize.ONE), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<Isize>>> sumWrappingIsize(iter: I): Wrapping<Isize> = iter.kmFold(Wrapping(Isize.ZERO), { a, b -> Wrapping(a.value.wrappingAdd(b.value)) })
+
+public inline fun <reified I : Iterator<Wrapping<Isize>>> productWrappingIsize(iter: I): Wrapping<Isize> = iter.kmFold(Wrapping(Isize.ONE), { a, b -> Wrapping(a.value.wrappingMul(b.value)) })
 
 /**
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
@@ -257,6 +283,14 @@ public inline fun <reified I : Iterator<Saturating<Int>>> sumSaturatingInt(iter:
  * The short-circuiting behavior of this implementation is unspecified. If you care about short-circuiting, use [Iterator.fold] directly.
  */
 public inline fun <reified I : Iterator<Saturating<Int>>> productSaturatingInt(iter: I): Saturating<Int> = iter.kmFold(Saturating(1), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
+
+public inline fun <reified I : Iterator<Saturating<Usize>>> sumSaturatingUsize(iter: I): Saturating<Usize> = iter.kmFold(Saturating(Usize.ZERO), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
+
+public inline fun <reified I : Iterator<Saturating<Usize>>> productSaturatingUsize(iter: I): Saturating<Usize> = iter.kmFold(Saturating(Usize.ONE), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
+
+public inline fun <reified I : Iterator<Saturating<Isize>>> sumSaturatingIsize(iter: I): Saturating<Isize> = iter.kmFold(Saturating(Isize.ZERO), { a, b -> Saturating(a.value.saturatingAdd(b.value)) })
+
+public inline fun <reified I : Iterator<Saturating<Isize>>> productSaturatingIsize(iter: I): Saturating<Isize> = iter.kmFold(Saturating(Isize.ONE), { a, b -> Saturating(a.value.saturatingMul(b.value)) })
 
 public fun sumF16(items: List<F16>): F16 = items.iterator().kmFold(F16.NEG_ZERO, { a, b -> a + b })
 

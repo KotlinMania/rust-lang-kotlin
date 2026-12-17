@@ -2,6 +2,8 @@
 // port-lint: source ops/range.rs
 package io.github.kotlinmania.rustlang.core.ops.range
 
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.iter.range.Step
 import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.ops.range.Bound.Excluded
@@ -20,8 +22,10 @@ private fun <Idx> stepRangeForward(cur: Idx): Idx? =
         is ULong -> if (cur < ULong.MAX_VALUE) (cur + 1uL) as Idx else null
         is UShort -> if (cur < UShort.MAX_VALUE) (cur + 1u).toUShort() as Idx else null
         is UByte -> if (cur < UByte.MAX_VALUE) (cur + 1u).toUByte() as Idx else null
+        is Usize -> if (cur < Usize.MAX) (cur + Usize.ONE) as Idx else null
+        is Isize -> if (cur < Isize.MAX) (cur + Isize.ONE) as Idx else null
         is Char -> if (cur < Char.MAX_VALUE) (cur.code + 1).toChar() as Idx else null
-        is Step<*> -> (cur as Step<Idx>).forwardChecked(cur, 1)
+        is Step<*> -> (cur as Step<Idx>).forwardChecked(cur, Usize.ONE)
         else -> throw UnsupportedOperationException("Range iteration requires an integer, Char, or Step type, got ${cur?.let { it::class }}")
     }
 

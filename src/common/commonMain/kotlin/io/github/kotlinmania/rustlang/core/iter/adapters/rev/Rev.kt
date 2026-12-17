@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/rev.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.rev
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
@@ -53,11 +54,11 @@ public open class Rev<T>(
 
 public fun <Item, I> Rev<I>.next(): Item? where I : DoubleEndedIterator<I, Item> = this.iter.nextBack()
 
-public fun <Item, I> Rev<I>.sizeHint(): Pair<Int, Int?> where I : DoubleEndedIterator<I, Item> = this.iter.sizeHint()
+public fun <Item, I> Rev<I>.sizeHint(): Pair<Usize, Usize?> where I : DoubleEndedIterator<I, Item> = this.iter.sizeHint()
 
-public fun <Item, I> Rev<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, Item> = this.iter.advanceBackBy(n)
+public fun <Item, I> Rev<I>.advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, Item> = this.iter.advanceBackBy(n)
 
-public fun <Item, I> Rev<I>.nth(n: Int): Item? where I : DoubleEndedIterator<I, Item> = this.iter.nthBack(n)
+public fun <Item, I> Rev<I>.nth(n: Usize): Item? where I : DoubleEndedIterator<I, Item> = this.iter.nthBack(n)
 
 public fun <Item, Residual, I, B, R> Rev<I>.tryFold(init: B, f: (B, Item) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where I : DoubleEndedIterator<I, Item>, R : Try<R, B, Residual> = this.iter.tryRfold(init, f, fromOutputRFn, fromResidualRFn)
 
@@ -70,16 +71,16 @@ public class RevIteratorAdapter<Item, I>(
 ) : Iterator<RevIteratorAdapter<Item, I>, Item> where I : DoubleEndedIterator<I, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, I> Rev<I>.asIterator(): RevIteratorAdapter<Item, I> where I : DoubleEndedIterator<I, Item> = RevIteratorAdapter<Item, I>(this)
 
 public fun <Item, I> Rev<I>.nextBack(): Item? where I : DoubleEndedIterator<I, Item> = this.iter.next()
 
-public fun <Item, I> Rev<I>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, Item> = this.iter.advanceBy(n)
+public fun <Item, I> Rev<I>.advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, Item> = this.iter.advanceBy(n)
 
-public fun <Item, I> Rev<I>.nthBack(n: Int): Item? where I : DoubleEndedIterator<I, Item> = this.iter.nth(n)
+public fun <Item, I> Rev<I>.nthBack(n: Usize): Item? where I : DoubleEndedIterator<I, Item> = this.iter.nth(n)
 
 public fun <Item, Residual, I, B, R> Rev<I>.tryRfold(init: B, f: (B, Item) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where I : DoubleEndedIterator<I, Item>, R : Try<R, B, Residual> = this.iter.tryFold(init, f, fromOutputRFn, fromResidualRFn)
 
@@ -92,14 +93,14 @@ public class RevDoubleEndedIteratorAdapter<Item, I>(
 ) : DoubleEndedIterator<RevDoubleEndedIteratorAdapter<Item, I>, Item> where I : DoubleEndedIterator<I, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): Item? = this.value.nextBack()
 }
 
 public fun <Item, I> Rev<I>.asDoubleEndedIterator(): RevDoubleEndedIteratorAdapter<Item, I> where I : DoubleEndedIterator<I, Item> = RevDoubleEndedIteratorAdapter<Item, I>(this)
 
-public fun <Item, I> Rev<I>.len(): Int where I : ExactSizeIterator<I, Item>, I : DoubleEndedIterator<I, Item> = this.iter.len()
+public fun <Item, I> Rev<I>.len(): Usize where I : ExactSizeIterator<I, Item>, I : DoubleEndedIterator<I, Item> = this.iter.len()
 
 public fun <Item, I> Rev<I>.isEmpty(): Boolean where I : ExactSizeIterator<I, Item>, I : DoubleEndedIterator<I, Item> = this.iter.isEmpty()
 

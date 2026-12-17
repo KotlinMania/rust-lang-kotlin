@@ -1,6 +1,7 @@
 // port-lint: source ascii.rs
 package io.github.kotlinmania.rustlang.core.ascii
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.escape.AlwaysEscaped
 import io.github.kotlinmania.rustlang.core.escape.EscapeIterInner
 import io.github.kotlinmania.rustlang.core.escape.advanceBackBy
@@ -14,8 +15,8 @@ import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Operations on ASCII strings and characters.
 //
@@ -58,22 +59,22 @@ public open class EscapeDefault internal constructor(
 
     public open fun next(): UByte? = this.value.next()
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<Usize, Usize?> {
         val n = this.value.len()
         return Pair(n, n)
     }
 
-    public open fun count(): Int = this.value.len()
+    public open fun count(): Usize = this.value.len()
 
     public open fun last(): UByte? = this.value.nextBack()
 
-    public open fun advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBy(n)
+    public open fun advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> = this.value.advanceBy(n)
 
     public open fun nextBack(): UByte? = this.value.nextBack()
 
-    public open fun advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.value.advanceBackBy(n)
+    public open fun advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> = this.value.advanceBackBy(n)
 
-    public open fun len(): Int = this.value.len()
+    public open fun len(): Usize = this.value.len()
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
@@ -95,9 +96,9 @@ public open class EscapeDefault internal constructor(
                 valueCtorArg = value,
             )
 
-        public fun new(c: UByte): EscapeDefault = EscapeDefault(EscapeIterInner.ascii(c))
+        public fun new(c: UByte): EscapeDefault = EscapeDefault(EscapeIterInner.ascii(c, 4.toUsize()))
 
-        public fun empty(): EscapeDefault = EscapeDefault(EscapeIterInner.empty())
+        public fun empty(): EscapeDefault = EscapeDefault(EscapeIterInner.empty(4.toUsize()))
     }
 }
 

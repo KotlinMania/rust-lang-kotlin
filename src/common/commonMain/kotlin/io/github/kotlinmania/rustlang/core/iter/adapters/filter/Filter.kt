@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/filter.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.filter
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.array.iter.IntoIter
 import io.github.kotlinmania.rustlang.core.array.iterNextChunk
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
@@ -23,6 +24,7 @@ import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Continue
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * An iterator that filters the elements of `iter` with `predicate`.
@@ -76,8 +78,9 @@ public open class Filter<I, P>(
     }
 }
 
-public fun <Item, I> (Filter<I, (Item) -> Boolean>).nextChunkDropless(n: Int = 0): Result<List<Item>, IntoIter<Item>> where I : Iterator<I, Item> {
-    val array: MutableList<MaybeUninit<Item>> = MutableList(n) { MaybeUninit.uninit(UnresolvedTypeLayout<Item>()) }
+public fun <Item, I> (Filter<I, (Item) -> Boolean>).nextChunkDropless(n: Usize = Usize.ZERO): Result<List<Item>, IntoIter<Item>> where I : Iterator<I, Item> {
+    val nCount = n.toIndex()
+    val array: MutableList<MaybeUninit<Item>> = MutableList(nCount) { MaybeUninit.uninit(UnresolvedTypeLayout<Item>()) }
     var initialized = 0
     val result =
         this.iter.tryForEach({ element ->
@@ -87,7 +90,7 @@ public fun <Item, I> (Filter<I, (Item) -> Boolean>).nextChunkDropless(n: Int = 0
             initialized = idx + (if ((this.predicate)(element)) 1 else 0)
             // SAFETY: Loop conditions ensure the index is in bounds.
             array[idx].write(element)
-            if (initialized < n) {
+            if (initialized < nCount) {
                 ControlFlow.Continue(Unit)
             } else {
                 ControlFlow.Break(Unit)
@@ -96,11 +99,11 @@ public fun <Item, I> (Filter<I, (Item) -> Boolean>).nextChunkDropless(n: Int = 0
     return when (result) {
         is ControlFlow.Break -> {
             // SAFETY: The loop above is only explicitly broken when the array has been fully initialized
-            Result.Ok<List<Item>, IntoIter<Item>>(MaybeUninit.arrayAssumeInit(array, n))
+            Result.Ok<List<Item>, IntoIter<Item>>(MaybeUninit.arrayAssumeInit(array, nCount))
         }
         is ControlFlow.Continue -> {
             // SAFETY: The range is in bounds since the loop breaks when reaching N elements.
-            Result.Err<List<Item>, IntoIter<Item>>(IntoIter.newUnchecked(array, Range(start = 0, end = initialized), n))
+            Result.Err<List<Item>, IntoIter<Item>>(IntoIter.newUnchecked(array, Range(start = Usize.ZERO, end = initialized.toUsize()), n))
         }
     }
 }
@@ -125,7 +128,7 @@ internal fun <Residual, T, Acc, R : Try<R, Acc, Residual>> filterTryFold(predica
 
 public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).next(): Item? = this.iter.find(this.predicate)
 
-public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).nextChunk(n: Int = 0): Result<List<Item>, IntoIter<Item>> {
+public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).nextChunk(n: Usize = Usize.ZERO): Result<List<Item>, IntoIter<Item>> {
     // avoid codegen for the dead branch
     val fn =
         if (needsDrop<Item>()) {
@@ -136,9 +139,9 @@ public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).nextChun
     return fn(this)
 }
 
-public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).sizeHint(): Pair<Int, Int?> {
+public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).sizeHint(): Pair<Usize, Usize?> {
     val (_, upper) = this.iter.sizeHint()
-    return Pair(0, upper)
+    return Pair(Usize.ZERO, upper)
     // can't know a lower bound, due to the predicate
 }
 
@@ -148,15 +151,15 @@ public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).sizeHint
 // virtually all real workloads) and only a tiny bit slower in the rest.
 //
 // Having this specialization thus allows us to write `.filter(p).count()`
-// where we would otherwise write `.map(| x | p(x) as Int).sum()`, which is
+// where we would otherwise write `.map(| x | p(x) as Usize).sum()`, which is
 // less readable and also less backwards-compatible to Rust before 1.10.
 //
 // Using the branchless version will also simplify the LLVM byte code, thus
 // leaving more budget for LLVM optimizations.
-public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).count(assumeCountLeUpperBoundIFn: (Int, Int) -> Unit): Int {
-    fun <T> toUsize(predicate: (T) -> Boolean): (T) -> Int = { x -> (if (predicate(x)) 1 else 0) }
-    val before = (this.iter.sizeHint().second ?: Int.MAX_VALUE)
-    val total = this.iter.map(toUsize(this.predicate)).fold(0, { acc, x -> acc + x })
+public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).count(assumeCountLeUpperBoundIFn: (Usize, Usize) -> Unit): Usize {
+    fun <T> toUsize(predicate: (T) -> Boolean): (T) -> Usize = { x -> if (predicate(x)) Usize.ONE else Usize.ZERO }
+    val before = (this.iter.sizeHint().second ?: Usize.MAX)
+    val total = this.iter.map(toUsize(this.predicate)).fold(Usize.ZERO, { acc, x -> acc + x })
     // SAFETY: `total` and `before` came from the same iterator of type `I`
     run {
         assumeCountLeUpperBoundIFn(total, before)
@@ -173,7 +176,7 @@ public class FilterIteratorAdapter<Item, I : Iterator<I, Item>>(
 ) : Iterator<FilterIteratorAdapter<Item, I>, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, I : Iterator<I, Item>> (Filter<I, (Item) -> Boolean>).asIterator(): FilterIteratorAdapter<Item, I> = FilterIteratorAdapter<Item, I>(this)
@@ -189,7 +192,7 @@ public class FilterDoubleEndedIteratorAdapter<Item, I : DoubleEndedIterator<I, I
 ) : DoubleEndedIterator<FilterDoubleEndedIteratorAdapter<Item, I>, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): Item? = this.value.nextBack()
 }

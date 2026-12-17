@@ -1,6 +1,7 @@
 // port-lint: source iter/traits/double_ended.rs
 package io.github.kotlinmania.rustlang.core.iter.traits.doubleended
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.array.iter.IntoIter
 import io.github.kotlinmania.rustlang.core.array.iterNextChunkBack
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
@@ -17,7 +18,7 @@ import io.github.kotlinmania.rustlang.core.result.Result
  * Helper trait to specialize `advanceBackBy` via `tryRfold` for `Sized` iterators.
  */
 internal interface SpecAdvanceBackBy {
-    public fun specAdvanceBackBy(n1: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>>
+    public fun specAdvanceBackBy(n1: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>>
 }
 
 /**
@@ -149,7 +150,7 @@ public interface DoubleEndedIterator<T : DoubleEndedIterator<T, Item>, Item> : I
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun nextChunkBack(n: Int = 0): Result<List<Item>, IntoIter<Item>> = iterNextChunkBack((this as T), n)
+    public fun nextChunkBack(n: Usize = Usize.ZERO): Result<List<Item>, IntoIter<Item>> = iterNextChunkBack((this as T), n)
 
     /**
      * Advances the iterator from the back by `n` elements.
@@ -195,15 +196,15 @@ public interface DoubleEndedIterator<T : DoubleEndedIterator<T, Item>, Item> : I
      * [Err]: Err
      */
     @Suppress("UNCHECKED_CAST")
-    public fun advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
-        fun <Item, I : DoubleEndedIterator<I, Item>> I.specAdvanceBackBy(n1: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
-            for (i in 0 until n1) {
+    public fun advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> {
+        fun <Item, I : DoubleEndedIterator<I, Item>> I.specAdvanceBackBy(n1: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> {
+            for (i in Usize.ZERO until n1) {
                 if (this.nextBack() == null) {
                     // SAFETY: `i` is always less than `n`.
-                    return Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Int>(n1 - i))
+                    return Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(NonZero.newUnchecked<NonZeroUsizeInner, Usize>(n1 - i))
                 }
             }
-            return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+            return Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
         }
         return (this as T).specAdvanceBackBy(n)
     }
@@ -249,7 +250,7 @@ public interface DoubleEndedIterator<T : DoubleEndedIterator<T, Item>, Item> : I
      * check(a.iter().nthBack(10) == null)
      * ```
      */
-    public fun nthBack(n: Int): Item? {
+    public fun nthBack(n: Usize): Item? {
         (this.advanceBackBy(n).ok() ?: return null)
         return this.nextBack()
     }

@@ -253,5 +253,15 @@ struct RustLangExportTests {
         #expect(NumPkg.pow(CorePkg.toUsize(UInt32(2)), exp: 10) == CorePkg.toUsize(UInt32(1024)))
         #expect(CharPkg.RustChar.Companion.shared.fromU32(i: 0x20AC)!.lenUtf8() == CorePkg.toUsize(UInt32(3)))
         #expect(StrErrPkg.Utf8Error(validUpTo: CorePkg.toUsize(UInt32(2)), errorLen: 1).validUpTo() == CorePkg.toUsize(UInt32(2)))
+
+        typealias AsciiPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.ascii
+        let esc = AsciiPkg.escapeDefault(c: 9)
+        #expect(esc.len() == CorePkg.toUsize(UInt32(2)))
+        #expect(esc.count() == CorePkg.toUsize(UInt32(2)))
+
+        let esc2 = AsciiPkg.escapeDefault(c: 9)
+        #expect(esc2.next() == 92)
+        #expect(esc2.nextBack() == 116)
+        #expect(esc2.len() == CorePkg.Usize.Companion.shared.ZERO)
     }
 }

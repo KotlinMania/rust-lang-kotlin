@@ -3,6 +3,7 @@ package io.github.kotlinmania.rustlang.alloc.collections.vecdeque.intoiter
 
 import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.VecDeque
 import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.WrappedIndex
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -23,6 +24,7 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * An owning iterator over the elements of a `VecDeque`.
@@ -184,7 +186,7 @@ public open class IntoIter<T, A : Allocator> internal constructor(
             this.inner.len = 0
             Result.Err<List<T>, io.github.kotlinmania.rustlang.core.array.iter.IntoIter<T>>(
                 io.github.kotlinmania.rustlang.core.array.iter.IntoIter
-                    .newUnchecked(rawArr, Range(start = 0, end = init)),
+                    .newUnchecked(rawArr, Range(start = Usize.ZERO, end = init.toUsize())),
             )
         }
     }
