@@ -1,6 +1,7 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang
 
+import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.core.I128
 import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.char.RustChar
@@ -601,6 +602,48 @@ class RustKernelOracleTest {
         } finally {
             arena.close()
         }
+    }
+
+    @OptIn(ExperimentalUnsignedTypes::class)
+    @Test
+    fun sectionE2_stackFrameAllocPtrAndMutPtrZeroLeakOracle() {
+        val baselineUsed = KmStackArena.default().usedBytes()
+        withStackFrame { frame ->
+            val u64Arr = ulongArrayOf(11uL, 22uL, 33uL)
+            val u64MutPtr = frame.allocMutPtr(u64Arr)
+            assertEquals(3L, u64MutPtr.rawMeta)
+            assertEquals(22uL, PrimitiveLayouts.U64.readNative(u64MutPtr.rawAddress + 8L))
+            kmStoreU64(u64MutPtr.rawAddress + 8L, 99uL)
+            assertEquals(99uL, PrimitiveLayouts.U64.readNative(u64MutPtr.rawAddress + 8L))
+
+            val u8Ptr = frame.allocPtr(ubyteArrayOf(5u, 6u, 7u))
+            assertEquals(3L, u8Ptr.rawMeta)
+            assertEquals(6u.toUByte(), kmLoadU8(u8Ptr.rawAddress + 1L))
+
+            val listPtr = frame.allocPtr(listOf(101uL, 202uL))
+            assertEquals(2L, listPtr.rawMeta)
+            assertEquals(202uL, PrimitiveLayouts.U64.readNative(listPtr.rawAddress + 8L))
+
+            val strPtr = frame.allocPtr("hi")
+            assertEquals(2L, strPtr.rawMeta)
+            assertEquals('i'.code.toUByte(), kmLoadU8(strPtr.rawAddress + 1L))
+
+            val vec = Vec.fromElem(7u.toUByte(), 4.toUsize(), PrimitiveLayouts.U8)
+            val vecSlice = vec.asSlice()
+            val passthroughPtr = frame.allocPtr(vecSlice)
+            assertEquals(vec.asPtr().rawAddress, passthroughPtr.rawAddress)
+        }
+        assertEquals(baselineUsed, KmStackArena.default().usedBytes())
+
+        repeat(10_000) {
+            withStackFrame { frame ->
+                val ptr = frame.allocMutPtr(ulongArrayOf(1uL, 2uL, 3uL, 4uL, 5uL, 6uL))
+                kmStoreU64(ptr.rawAddress, 42uL)
+                val constPtr = frame.allocPtr(ulongArrayOf(7uL, 8uL, 9uL, 10uL, 11uL, 12uL))
+                assertEquals(7uL, kmLoadU64(constPtr.rawAddress))
+            }
+        }
+        assertEquals(baselineUsed, KmStackArena.default().usedBytes())
     }
 
     @Test

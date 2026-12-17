@@ -5,6 +5,7 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonMemset
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU8
+import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutRef
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
@@ -74,6 +75,10 @@ public class KmStackFrame internal constructor(
         }
         return SliceMut(ptr.rawAddress, bytes.size.toUsize(), PrimitiveLayouts.U8)
     }
+
+    public fun allocMutPtr(value: Any?): MutPtr = stackMutPtrFromRustCast(this, value)
+
+    public fun allocPtr(value: Any?): ConstPtr = allocMutPtr(value).asConstPtr()
 }
 
 /**

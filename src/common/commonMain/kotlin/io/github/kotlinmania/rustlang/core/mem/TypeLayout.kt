@@ -2304,68 +2304,74 @@ public object PrimitiveArrayLayouts {
 private fun <T> allocNativeArrayFromList(
     values: List<*>,
     layout: TypeLayout<T>,
+    alloc: (bytes: Long, align: Long) -> Long = ::kmAlloc,
     cast: (Any?) -> T,
 ): MutPtr {
     val count = values.size.toLong()
     val stride = maxOf(1L, layout.strideBytes)
     val bytes = maxOf(1L, count * stride)
-    val addr = kmAlloc(bytes, maxOf(1L, layout.alignBytes))
+    val addr = alloc(bytes, maxOf(1L, layout.alignBytes))
     for (index in values.indices) {
         layout.writeNative(addr + index.toLong() * stride, cast(values[index]))
     }
     return MutPtr(addr, count)
 }
 
-private fun nativePtrFromList(values: List<*>): MutPtr {
+private fun nativePtrFromList(
+    values: List<*>,
+    alloc: (bytes: Long, align: Long) -> Long = ::kmAlloc,
+): MutPtr {
     if (values.isEmpty()) return MutPtr(16L, 0L)
     return when (values[0]) {
-        is Boolean -> allocNativeArrayFromList(values, PrimitiveLayouts.BOOL) { it as Boolean }
-        is Byte -> allocNativeArrayFromList(values, PrimitiveLayouts.I8) { it as Byte }
-        is UByte -> allocNativeArrayFromList(values, PrimitiveLayouts.U8) { it as UByte }
-        is Short -> allocNativeArrayFromList(values, PrimitiveLayouts.I16) { it as Short }
-        is UShort -> allocNativeArrayFromList(values, PrimitiveLayouts.U16) { it as UShort }
-        is Int -> allocNativeArrayFromList(values, PrimitiveLayouts.I32) { it as Int }
-        is UInt -> allocNativeArrayFromList(values, PrimitiveLayouts.U32) { it as UInt }
-        is Long -> allocNativeArrayFromList(values, PrimitiveLayouts.I64) { it as Long }
-        is ULong -> allocNativeArrayFromList(values, PrimitiveLayouts.U64) { it as ULong }
-        is Float -> allocNativeArrayFromList(values, PrimitiveLayouts.F32) { it as Float }
-        is Double -> allocNativeArrayFromList(values, PrimitiveLayouts.F64) { it as Double }
-        is Char -> allocNativeArrayFromList(values, PrimitiveLayouts.CHAR) { it as Char }
-        is Usize -> allocNativeArrayFromList(values, PrimitiveLayouts.USIZE) { it as Usize }
-        is Isize -> allocNativeArrayFromList(values, PrimitiveLayouts.ISIZE) { it as Isize }
-        is CChar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_CHAR) { it as CChar }
-        is CSchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SCHAR) { it as CSchar }
-        is CUchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UCHAR) { it as CUchar }
-        is CShort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SHORT) { it as CShort }
-        is CUshort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_USHORT) { it as CUshort }
-        is CInt -> allocNativeArrayFromList(values, PrimitiveLayouts.C_INT) { it as CInt }
-        is CUint -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UINT) { it as CUint }
-        is CLong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONG) { it as CLong }
-        is CUlong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONG) { it as CUlong }
-        is CLonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONGLONG) { it as CLonglong }
-        is CUlonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONGLONG) { it as CUlonglong }
-        is CFloat -> allocNativeArrayFromList(values, PrimitiveLayouts.C_FLOAT) { it as CFloat }
-        is CDouble -> allocNativeArrayFromList(values, PrimitiveLayouts.C_DOUBLE) { it as CDouble }
-        is F16 -> allocNativeArrayFromList(values, PrimitiveLayouts.F16_LAYOUT) { it as F16 }
-        is F128 -> allocNativeArrayFromList(values, PrimitiveLayouts.F128_LAYOUT) { it as F128 }
+        is Boolean -> allocNativeArrayFromList(values, PrimitiveLayouts.BOOL, alloc) { it as Boolean }
+        is Byte -> allocNativeArrayFromList(values, PrimitiveLayouts.I8, alloc) { it as Byte }
+        is UByte -> allocNativeArrayFromList(values, PrimitiveLayouts.U8, alloc) { it as UByte }
+        is Short -> allocNativeArrayFromList(values, PrimitiveLayouts.I16, alloc) { it as Short }
+        is UShort -> allocNativeArrayFromList(values, PrimitiveLayouts.U16, alloc) { it as UShort }
+        is Int -> allocNativeArrayFromList(values, PrimitiveLayouts.I32, alloc) { it as Int }
+        is UInt -> allocNativeArrayFromList(values, PrimitiveLayouts.U32, alloc) { it as UInt }
+        is Long -> allocNativeArrayFromList(values, PrimitiveLayouts.I64, alloc) { it as Long }
+        is ULong -> allocNativeArrayFromList(values, PrimitiveLayouts.U64, alloc) { it as ULong }
+        is Float -> allocNativeArrayFromList(values, PrimitiveLayouts.F32, alloc) { it as Float }
+        is Double -> allocNativeArrayFromList(values, PrimitiveLayouts.F64, alloc) { it as Double }
+        is Char -> allocNativeArrayFromList(values, PrimitiveLayouts.CHAR, alloc) { it as Char }
+        is Usize -> allocNativeArrayFromList(values, PrimitiveLayouts.USIZE, alloc) { it as Usize }
+        is Isize -> allocNativeArrayFromList(values, PrimitiveLayouts.ISIZE, alloc) { it as Isize }
+        is CChar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_CHAR, alloc) { it as CChar }
+        is CSchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SCHAR, alloc) { it as CSchar }
+        is CUchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UCHAR, alloc) { it as CUchar }
+        is CShort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SHORT, alloc) { it as CShort }
+        is CUshort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_USHORT, alloc) { it as CUshort }
+        is CInt -> allocNativeArrayFromList(values, PrimitiveLayouts.C_INT, alloc) { it as CInt }
+        is CUint -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UINT, alloc) { it as CUint }
+        is CLong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONG, alloc) { it as CLong }
+        is CUlong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONG, alloc) { it as CUlong }
+        is CLonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONGLONG, alloc) { it as CLonglong }
+        is CUlonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONGLONG, alloc) { it as CUlonglong }
+        is CFloat -> allocNativeArrayFromList(values, PrimitiveLayouts.C_FLOAT, alloc) { it as CFloat }
+        is CDouble -> allocNativeArrayFromList(values, PrimitiveLayouts.C_DOUBLE, alloc) { it as CDouble }
+        is F16 -> allocNativeArrayFromList(values, PrimitiveLayouts.F16_LAYOUT, alloc) { it as F16 }
+        is F128 -> allocNativeArrayFromList(values, PrimitiveLayouts.F128_LAYOUT, alloc) { it as F128 }
         is U128 ->
             allocNativeArrayFromList(
                 values,
                 PrimitiveLayouts.u128Layout({ hi, lo -> U128(hi, lo) }, { it.high }, { it.low }),
+                alloc,
             ) { it as U128 }
         is I128 ->
             allocNativeArrayFromList(
                 values,
                 PrimitiveLayouts.i128Layout({ hi, lo -> I128(hi, lo) }, { it.high }, { it.low }),
+                alloc,
             ) { it as I128 }
-        is ConstPtr -> allocNativeArrayFromList(values, PrimitiveLayouts.constPtrLayout()) { it as ConstPtr }
-        is MutPtr -> allocNativeArrayFromList(values, PrimitiveLayouts.mutPtrLayout()) { it as MutPtr }
+        is ConstPtr -> allocNativeArrayFromList(values, PrimitiveLayouts.constPtrLayout(), alloc) { it as ConstPtr }
+        is MutPtr -> allocNativeArrayFromList(values, PrimitiveLayouts.mutPtrLayout(), alloc) { it as MutPtr }
         is RustMutableReference<*> -> {
             val layout = PrimitiveLayouts.mutPtrLayout()
-            allocNativeArrayFromList(values, layout) { (it as RustMutableReference<*>).pointer }
+            allocNativeArrayFromList(values, layout, alloc) { (it as RustMutableReference<*>).pointer }
         }
-        is Wrapping<*> -> allocNativeWrappingList(values)
-        is MaybeUninit<*> -> allocNativeMaybeUninitList(values)
+        is Wrapping<*> -> allocNativeWrappingList(values, alloc)
+        is MaybeUninit<*> -> allocNativeMaybeUninitList(values, alloc)
         else -> {
             val elemName = values[0]?.let { it::class.simpleName } ?: "null"
             throw UnsupportedOperationException("Cannot convert List<$elemName> to raw native pointer")
@@ -2373,52 +2379,60 @@ private fun nativePtrFromList(values: List<*>): MutPtr {
     }
 }
 
-private fun allocNativeWrappingList(values: List<*>): MutPtr =
+private fun allocNativeWrappingList(
+    values: List<*>,
+    alloc: (bytes: Long, align: Long) -> Long = ::kmAlloc,
+): MutPtr =
     when ((values[0] as Wrapping<*>).value) {
-        is Byte -> allocNativeArrayFromList(values, PrimitiveLayouts.I8) { (it as Wrapping<*>).value as Byte }
-        is UByte -> allocNativeArrayFromList(values, PrimitiveLayouts.U8) { (it as Wrapping<*>).value as UByte }
-        is Short -> allocNativeArrayFromList(values, PrimitiveLayouts.I16) { (it as Wrapping<*>).value as Short }
-        is UShort -> allocNativeArrayFromList(values, PrimitiveLayouts.U16) { (it as Wrapping<*>).value as UShort }
-        is Int -> allocNativeArrayFromList(values, PrimitiveLayouts.I32) { (it as Wrapping<*>).value as Int }
-        is UInt -> allocNativeArrayFromList(values, PrimitiveLayouts.U32) { (it as Wrapping<*>).value as UInt }
-        is Long -> allocNativeArrayFromList(values, PrimitiveLayouts.I64) { (it as Wrapping<*>).value as Long }
-        is ULong -> allocNativeArrayFromList(values, PrimitiveLayouts.U64) { (it as Wrapping<*>).value as ULong }
-        is Usize -> allocNativeArrayFromList(values, PrimitiveLayouts.USIZE) { (it as Wrapping<*>).value as Usize }
-        is Isize -> allocNativeArrayFromList(values, PrimitiveLayouts.ISIZE) { (it as Wrapping<*>).value as Isize }
+        is Byte -> allocNativeArrayFromList(values, PrimitiveLayouts.I8, alloc) { (it as Wrapping<*>).value as Byte }
+        is UByte -> allocNativeArrayFromList(values, PrimitiveLayouts.U8, alloc) { (it as Wrapping<*>).value as UByte }
+        is Short -> allocNativeArrayFromList(values, PrimitiveLayouts.I16, alloc) { (it as Wrapping<*>).value as Short }
+        is UShort -> allocNativeArrayFromList(values, PrimitiveLayouts.U16, alloc) { (it as Wrapping<*>).value as UShort }
+        is Int -> allocNativeArrayFromList(values, PrimitiveLayouts.I32, alloc) { (it as Wrapping<*>).value as Int }
+        is UInt -> allocNativeArrayFromList(values, PrimitiveLayouts.U32, alloc) { (it as Wrapping<*>).value as UInt }
+        is Long -> allocNativeArrayFromList(values, PrimitiveLayouts.I64, alloc) { (it as Wrapping<*>).value as Long }
+        is ULong -> allocNativeArrayFromList(values, PrimitiveLayouts.U64, alloc) { (it as Wrapping<*>).value as ULong }
+        is Usize -> allocNativeArrayFromList(values, PrimitiveLayouts.USIZE, alloc) { (it as Wrapping<*>).value as Usize }
+        is Isize -> allocNativeArrayFromList(values, PrimitiveLayouts.ISIZE, alloc) { (it as Wrapping<*>).value as Isize }
         is U128 ->
             allocNativeArrayFromList(
                 values,
                 PrimitiveLayouts.u128Layout({ hi, lo -> U128(hi, lo) }, { it.high }, { it.low }),
+                alloc,
             ) { (it as Wrapping<*>).value as U128 }
         is I128 ->
             allocNativeArrayFromList(
                 values,
                 PrimitiveLayouts.i128Layout({ hi, lo -> I128(hi, lo) }, { it.high }, { it.low }),
+                alloc,
             ) { (it as Wrapping<*>).value as I128 }
-        is CChar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_CHAR) { (it as Wrapping<*>).value as CChar }
-        is CSchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SCHAR) { (it as Wrapping<*>).value as CSchar }
-        is CUchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UCHAR) { (it as Wrapping<*>).value as CUchar }
-        is CShort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SHORT) { (it as Wrapping<*>).value as CShort }
-        is CUshort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_USHORT) { (it as Wrapping<*>).value as CUshort }
-        is CInt -> allocNativeArrayFromList(values, PrimitiveLayouts.C_INT) { (it as Wrapping<*>).value as CInt }
-        is CUint -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UINT) { (it as Wrapping<*>).value as CUint }
-        is CLong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONG) { (it as Wrapping<*>).value as CLong }
-        is CUlong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONG) { (it as Wrapping<*>).value as CUlong }
-        is CLonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONGLONG) { (it as Wrapping<*>).value as CLonglong }
-        is CUlonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONGLONG) { (it as Wrapping<*>).value as CUlonglong }
+        is CChar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_CHAR, alloc) { (it as Wrapping<*>).value as CChar }
+        is CSchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SCHAR, alloc) { (it as Wrapping<*>).value as CSchar }
+        is CUchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UCHAR, alloc) { (it as Wrapping<*>).value as CUchar }
+        is CShort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SHORT, alloc) { (it as Wrapping<*>).value as CShort }
+        is CUshort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_USHORT, alloc) { (it as Wrapping<*>).value as CUshort }
+        is CInt -> allocNativeArrayFromList(values, PrimitiveLayouts.C_INT, alloc) { (it as Wrapping<*>).value as CInt }
+        is CUint -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UINT, alloc) { (it as Wrapping<*>).value as CUint }
+        is CLong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONG, alloc) { (it as Wrapping<*>).value as CLong }
+        is CUlong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONG, alloc) { (it as Wrapping<*>).value as CUlong }
+        is CLonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONGLONG, alloc) { (it as Wrapping<*>).value as CLonglong }
+        is CUlonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONGLONG, alloc) { (it as Wrapping<*>).value as CUlonglong }
         else -> {
             val innerName = (values[0] as Wrapping<*>).value?.let { it::class.simpleName } ?: "null"
             throw UnsupportedOperationException("Cannot convert List<Wrapping<$innerName>> to raw native pointer")
         }
     }
 
-private fun allocNativeMaybeUninitList(values: List<*>): MutPtr {
+private fun allocNativeMaybeUninitList(
+    values: List<*>,
+    alloc: (bytes: Long, align: Long) -> Long = ::kmAlloc,
+): MutPtr {
     val first = values[0] as MaybeUninit<*>
     val layout = first.layout
     val count = values.size.toLong()
     val stride = maxOf(1L, layout.strideBytes)
     val bytes = maxOf(1L, count * stride)
-    val addr = kmAlloc(bytes, maxOf(1L, layout.alignBytes))
+    val addr = alloc(bytes, maxOf(1L, layout.alignBytes))
     if (layout.sizeBytes > 0L) {
         for (index in values.indices) {
             val elem = values[index] as MaybeUninit<*>
@@ -2458,8 +2472,22 @@ public fun <T> rustDerefPtr(ptr: MutPtr): T =
 public fun <T> rustDerefPtr(ptr: ConstPtr): T =
     lookupObjectPtr(ptr.rawAddress) as T
 
+private fun <A> allocNativeArrayValue(
+    layout: TypeLayout<A>,
+    value: A,
+    length: Int,
+    alloc: (bytes: Long, align: Long) -> Long,
+): MutPtr {
+    val addr = alloc(maxOf(1L, layout.sizeBytes), maxOf(1L, layout.alignBytes))
+    layout.writeNative(addr, value)
+    return MutPtr(addr, length.toLong())
+}
+
 @OptIn(ExperimentalUnsignedTypes::class)
-public fun mutPtrFromRustCast(value: Any?): MutPtr =
+private fun mutPtrFromRustCastWithAlloc(
+    value: Any?,
+    alloc: (bytes: Long, align: Long) -> Long,
+): MutPtr =
     when (value) {
         null -> MutPtr(0L, 0L)
         is ConstPtr -> MutPtr(value.rawAddress, value.rawMeta)
@@ -2469,24 +2497,35 @@ public fun mutPtrFromRustCast(value: Any?): MutPtr =
         is RustMutableReference<*> -> MutPtr(value.pointer.rawAddress, value.pointer.rawMeta)
         is AddressableLocal<*> -> MutPtr(value.rawAddress)
         is AddressableArrayLocal<*> -> MutPtr(value.rawAddress, value.length.toLong())
-        is BooleanArray -> AddressableArrayLocal.fromBooleanArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is ByteArray -> AddressableArrayLocal.fromByteArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is UByteArray -> AddressableArrayLocal.fromUByteArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is ShortArray -> AddressableArrayLocal.fromShortArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is UShortArray -> AddressableArrayLocal.fromUShortArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is IntArray -> AddressableArrayLocal.fromIntArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is UIntArray -> AddressableArrayLocal.fromUIntArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is LongArray -> AddressableArrayLocal.fromLongArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is ULongArray -> AddressableArrayLocal.fromULongArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is FloatArray -> AddressableArrayLocal.fromFloatArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is DoubleArray -> AddressableArrayLocal.fromDoubleArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
+        is BooleanArray -> allocNativeArrayValue(PrimitiveArrayLayouts.booleanArray(value.size), value, value.size, alloc)
+        is ByteArray -> allocNativeArrayValue(PrimitiveArrayLayouts.byteArray(value.size), value, value.size, alloc)
+        is UByteArray -> allocNativeArrayValue(PrimitiveArrayLayouts.uByteArray(value.size), value, value.size, alloc)
+        is ShortArray -> allocNativeArrayValue(PrimitiveArrayLayouts.shortArray(value.size), value, value.size, alloc)
+        is UShortArray -> allocNativeArrayValue(PrimitiveArrayLayouts.uShortArray(value.size), value, value.size, alloc)
+        is IntArray -> allocNativeArrayValue(PrimitiveArrayLayouts.intArray(value.size), value, value.size, alloc)
+        is UIntArray -> allocNativeArrayValue(PrimitiveArrayLayouts.uIntArray(value.size), value, value.size, alloc)
+        is LongArray -> allocNativeArrayValue(PrimitiveArrayLayouts.longArray(value.size), value, value.size, alloc)
+        is ULongArray -> allocNativeArrayValue(PrimitiveArrayLayouts.uLongArray(value.size), value, value.size, alloc)
+        is FloatArray -> allocNativeArrayValue(PrimitiveArrayLayouts.floatArray(value.size), value, value.size, alloc)
+        is DoubleArray -> allocNativeArrayValue(PrimitiveArrayLayouts.doubleArray(value.size), value, value.size, alloc)
         is String ->
             value.encodeToByteArray().let { bytes ->
-                AddressableArrayLocal.fromByteArray(bytes).let { MutPtr(it.rawAddress, it.length.toLong()) }
+                allocNativeArrayValue(PrimitiveArrayLayouts.byteArray(bytes.size), bytes, bytes.size, alloc)
             }
-        is List<*> -> nativePtrFromList(value)
+        is List<*> -> nativePtrFromList(value, alloc)
         else -> MutPtr(registerObjectPtr(value), 0L)
     }
+
+internal fun stackMutPtrFromRustCast(
+    frame: KmStackFrame,
+    value: Any?,
+): MutPtr =
+    mutPtrFromRustCastWithAlloc(value) { bytes, align ->
+        frame.allocRaw(bytes, align).rawAddress
+    }
+
+@OptIn(ExperimentalUnsignedTypes::class)
+public fun mutPtrFromRustCast(value: Any?): MutPtr = mutPtrFromRustCastWithAlloc(value, ::kmAlloc)
 
 public fun constPtrFromRustCast(value: Any?): ConstPtr {
     val mutPtr = mutPtrFromRustCast(value)
