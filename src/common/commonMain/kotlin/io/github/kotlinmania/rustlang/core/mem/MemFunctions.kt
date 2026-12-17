@@ -412,7 +412,7 @@ public fun <T> sizeOfValRaw(value: ConstPtr, typeLayoutT: TypeLayout<T> = Unreso
  * check(4 == mem.minAlignOf<Int>())
  * ```
  */
-public fun <T> minAlignOf(typeLayoutT: TypeLayout<T>): Int = (typeLayoutT).alignBytes.toInt()
+public fun <T> minAlignOf(typeLayoutT: TypeLayout<T>): Usize = (typeLayoutT).alignBytes.toUsize()
 
 /**
  * Returns the [ABI]-required minimum alignment of the type of the value that `val` points to in
@@ -430,9 +430,9 @@ public fun <T> minAlignOf(typeLayoutT: TypeLayout<T>): Int = (typeLayoutT).align
  * check(4 == mem.minAlignOfVal(5))
  * ```
  */
-public fun <T> minAlignOfVal(value: T, typeLayoutT: TypeLayout<T>): Int {
+public fun <T> minAlignOfVal(value: T, typeLayoutT: TypeLayout<T>): Usize {
     // SAFETY: val is a reference, so it's a valid raw pointer
-    return (typeLayoutT).alignBytes.toInt()
+    return (typeLayoutT).alignBytes.toUsize()
 }
 
 /**
@@ -1274,7 +1274,7 @@ public fun <T> discriminant(v: T): Discriminant<T> {
  * check(mem.variantCount<Result<Nothing>>() == 2)
  * ```
  */
-public fun <T> variantCount(): Int = 1
+public fun <T> variantCount(): Usize = Usize.ONE
 
 // typeName() called only at run time
 

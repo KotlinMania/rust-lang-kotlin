@@ -15,7 +15,6 @@ import io.github.kotlinmania.rustlang.core.fmt.precision
 import io.github.kotlinmania.rustlang.core.fmt.width
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
 import io.github.kotlinmania.rustlang.core.net.displaybuffer.DisplayBuffer
 import io.github.kotlinmania.rustlang.core.num.fromBeUShort
@@ -2216,7 +2215,7 @@ public open class Ipv6Addr(
          */
         public fun new(a: UShort, b: UShort, c: UShort, d: UShort, e: UShort, f: UShort, g: UShort, h: UShort): Ipv6Addr {
             val addr16 = ushortArrayOf(a.toBe(), b.toBe(), c.toBe(), d.toBe(), e.toBe(), f.toBe(), g.toBe(), h.toBe())
-            return Ipv6Addr(octets = transmuteWithLayouts<UShortArray, UByteArray>(addr16, UnresolvedTypeLayout<UShortArray>(), PrimitiveArrayLayouts.uByteArray((16).toInt())))
+            return Ipv6Addr(octets = transmuteWithLayouts<UShortArray, UByteArray>(addr16, PrimitiveArrayLayouts.uShortArray(8), PrimitiveArrayLayouts.uByteArray((16).toInt())))
         }
 
         /**

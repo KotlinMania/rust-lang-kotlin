@@ -10,6 +10,7 @@ import io.github.kotlinmania.rustlang.core.cmp.cmp
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.intrinsics.aggregateRawPtr
 import io.github.kotlinmania.rustlang.core.intrinsics.ptrMetadata
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
@@ -178,20 +179,20 @@ public open class DynMetadata<Dyn> internal constructor(
     /**
      * Returns the size of the type associated with this vtable.
      */
-    public open fun sizeOf(): Int {
+    public open fun sizeOf(): Usize {
         // Note that "size stored in vtable" is *not* the same as "result of sizeOfValRaw".
         // Consider a reference like `(Int, dynamic Send)`: the vtable will only store the size of the
         // `Send` part!
         // SAFETY: DynMetadata always contains a valid vtable pointer
-        return 8
+        return PrimitiveLayouts.CONST_PTR.sizeBytes.toUsize()
     }
 
     /**
      * Returns the alignment of the type associated with this vtable.
      */
-    public open fun alignOf(): Int {
+    public open fun alignOf(): Usize {
         // SAFETY: DynMetadata always contains a valid vtable pointer
-        return 8
+        return PrimitiveLayouts.CONST_PTR.alignBytes.toUsize()
     }
 
     /**
@@ -200,7 +201,7 @@ public open class DynMetadata<Dyn> internal constructor(
     public open fun layout(): Layout {
         // SAFETY: the compiler emitted this vtable for a concrete Rust type which
         // is known to have a valid layout. Same rationale as in `Layout.forValue`.
-        return Layout.fromSizeAlignUnchecked(this.sizeOf().toUsize(), this.alignOf().toUsize())
+        return Layout.fromSizeAlignUnchecked(this.sizeOf(), this.alignOf())
     }
 
     public open fun fmt(f: StringBuilder): Result<Unit, Unit> =

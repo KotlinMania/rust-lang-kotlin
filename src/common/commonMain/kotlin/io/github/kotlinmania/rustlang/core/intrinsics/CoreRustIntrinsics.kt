@@ -5,6 +5,7 @@ package io.github.kotlinmania.rustlang.core.intrinsics
 
 import io.github.kotlinmania.rustlang.core.I128
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
@@ -242,13 +243,13 @@ public fun ptrMetadata(ptr: MutPtr): Long = ptr.rawMeta
 public fun aggregateRawPtr(dataPointer: ConstPtr, metadata: Long): ConstPtr =
     ConstPtr(dataPointer.rawAddress, metadata)
 
-public fun aggregateRawPtr(dataPointer: ConstPtr, metadata: Int): ConstPtr =
+public fun aggregateRawPtr(dataPointer: ConstPtr, metadata: Usize): ConstPtr =
     ConstPtr(dataPointer.rawAddress, metadata.toLong())
 
 public fun aggregateRawPtr(dataPointer: MutPtr, metadata: Long): MutPtr =
     MutPtr(dataPointer.rawAddress, metadata)
 
-public fun aggregateRawPtr(dataPointer: MutPtr, metadata: Int): MutPtr =
+public fun aggregateRawPtr(dataPointer: MutPtr, metadata: Usize): MutPtr =
     MutPtr(dataPointer.rawAddress, metadata.toLong())
 
 private fun kmSwapNativeRanges(addrX: Long, addrY: Long, bytes: Long, align: Long) {

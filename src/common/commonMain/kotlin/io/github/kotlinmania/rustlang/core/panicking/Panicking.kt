@@ -301,7 +301,7 @@ public fun panicBoundsCheck(index: Usize, len: Usize): Nothing {
 
 // needed by codegen for panic on misaligned pointer deref
 // `CheckAlignment` MIR pass requires this function to never unwind
-public fun panicMisalignedPointerDereference(required: Int, found: Int): Nothing {
+public fun panicMisalignedPointerDereference(required: Usize, found: Usize): Nothing {
     if (false) {
         kmAbort()
     }

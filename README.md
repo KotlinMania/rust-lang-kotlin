@@ -26,7 +26,10 @@ JVM-only or third-party Java dependencies in common code.
 
 ## Status
 
-Version `0.5.0` publishes the zero-fallback linear-memory Rust Kernel (`core.mem.StructLayout`,
+Version `0.5.0` publishes target-accurate `Usize`, `Isize`, and C scalar value-class types
+(`core.ffi.primitives`: `CChar`..`CDouble`, `CSizeT`, `CPtrdiffT`, `CSsizeT`) with full
+`Usize`/`Isize` API parity across `core`, `alloc`, and `std`, alongside the zero-fallback
+linear-memory Rust Kernel (`core.mem.StructLayout`,
 `StructTypeLayout`, `BitfieldLayout`, `NativeHandleTypeLayout`, `PrimitiveLayouts`, `KmStackArena`,
 `Ref`/`MutRef`/`SliceRef`/`SliceMut`, `core`, `alloc` including `Vec`, `VecDeque`, `Box`, `Rc`/`Weak`,
 `Arc`/`Weak`, `CString`, `alloc.io`), `core.fmt` (`DebugStruct`, `DebugTuple`, `DebugList`, `DebugSet`,

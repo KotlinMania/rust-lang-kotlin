@@ -2176,7 +2176,7 @@ public fun <T> Option<Option<T>>.flattenMut(): Option<T> =
  * }
  * ```
  */
-public fun <T> List<Option<T>>.transpose(n: Int = 0): Option<List<T>> {
+public fun <T> List<Option<T>>.transpose(n: Usize = Usize.ZERO): Option<List<T>> {
     val out = mutableListOf<T>()
     for (o in this) {
         when (o) {

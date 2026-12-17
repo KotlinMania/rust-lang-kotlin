@@ -334,18 +334,18 @@ public interface GlobalAlloc {
      *
      * [handleAllocError]: ../../alloc/alloc/fn.handleAllocError.html
      */
-    public fun realloc(ptr: MutPtr, layout: Layout, newSize: Int): MutPtr {
+    public fun realloc(ptr: MutPtr, layout: Layout, newSize: Usize): MutPtr {
         val alignment = layout.alignment()
         // SAFETY: the caller must ensure that the `newSize` does not overflow
         // when rounded up to the next multiple of `alignment`.
-        val newLayout = Layout.fromSizeAlignmentUnchecked(newSize.toUsize(), alignment)
+        val newLayout = Layout.fromSizeAlignmentUnchecked(newSize, alignment)
         // SAFETY: the caller must ensure that `newLayout` is greater than zero.
         val newPtr = this.alloc(newLayout)
         if (!newPtr.isNull()) {
             // SAFETY: the previously allocated block cannot overlap the newly allocated block.
             // The safety contract for `dealloc` must be upheld by the caller.
             run {
-                copyNonoverlapping((ptr).asConstPtr(), newPtr, minOf(layout.size(), newSize.toUsize()), typeLayoutT = PrimitiveLayouts.U8)
+                copyNonoverlapping((ptr).asConstPtr(), newPtr, minOf(layout.size(), newSize), typeLayoutT = PrimitiveLayouts.U8)
                 this.dealloc(ptr, layout)
             }
         }
@@ -397,17 +397,17 @@ public fun <A> A.allocZeroed(layout: Layout): MutPtr where A : GlobalAllocator {
     }
 }
 
-public fun <A> A.realloc(ptr: MutPtr, layout: Layout, newSize: Int): MutPtr where A : GlobalAllocator {
+public fun <A> A.realloc(ptr: MutPtr, layout: Layout, newSize: Usize): MutPtr where A : GlobalAllocator {
     // SAFETY: guaranteed by the caller.
     assertUnchecked(layout.size() != Usize.ZERO)
     // SAFETY: guaranteed by the caller.
-    assertUnchecked(newSize != 0)
+    assertUnchecked(newSize != Usize.ZERO)
     // SAFETY: only non-null pointers can be currently allocated.
     val ptr1 = NonNull.newUnchecked(ptr)
     val alignment = layout.alignment()
     // SAFETY: the caller must ensure that the `newSize` does not overflow
     // when rounded up to the next multiple of `alignment`.
-    val newLayout = Layout.fromSizeAlignmentUnchecked(newSize.toUsize(), alignment)
+    val newLayout = Layout.fromSizeAlignmentUnchecked(newSize, alignment)
     // SAFETY:
     // Two preconditions are guaranteed by the caller:
     // * `ptr` is currently allocated with this allocator.
@@ -415,7 +415,7 @@ public fun <A> A.realloc(ptr: MutPtr, layout: Layout, newSize: Int): MutPtr wher
     // The size precondition is upheld by selecting between `grow` and `shrink`
     // based on the size.
     val ptr2 =
-        if (newSize.toUsize() >= layout.size()) {
+        if (newSize >= layout.size()) {
             this.grow(ptr1, layout, newLayout)
         } else {
             this.shrink(ptr1, layout, newLayout)

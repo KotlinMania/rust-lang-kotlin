@@ -13,6 +13,17 @@ public fun <T> List<T>.getOrNull(index: Usize): T? =
 
 public operator fun <T> MutableList<T>.set(index: Usize, value: T): T = this.set(index.toIndex(), value)
 
+public operator fun <T> Array<T>.get(index: Usize): T = this[index.toIndex()]
+
+public fun <T> Array<T>.getOrNull(index: Usize): T? =
+    if (index.toULong() < this.size.toULong()) this[index.toInt()] else null
+
+public operator fun <T> Array<T>.set(index: Usize, value: T) {
+    this[index.toIndex()] = value
+}
+
+public fun <T> Array<T>.len(): Usize = this.size.toUsize()
+
 public operator fun String.get(index: Usize): Char = this[index.toIndex()]
 
 public operator fun ByteArray.get(index: Usize): Byte = this[index.toIndex()]

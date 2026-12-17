@@ -94,6 +94,8 @@ import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUint
 import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUlong
 import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUshort
 import io.github.kotlinmania.rustlang.core.ffi.strlen
+import io.github.kotlinmania.rustlang.core.fmt.precision
+import io.github.kotlinmania.rustlang.core.fmt.width
 import io.github.kotlinmania.rustlang.core.hash.Hasher
 import io.github.kotlinmania.rustlang.core.hash.hash
 import io.github.kotlinmania.rustlang.core.hash.sip.Sip24Rounds
@@ -121,8 +123,13 @@ import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
 import io.github.kotlinmania.rustlang.core.mem.alignment.Alignment
 import io.github.kotlinmania.rustlang.core.mem.get
+import io.github.kotlinmania.rustlang.core.mem.minAlignOf
+import io.github.kotlinmania.rustlang.core.mem.minAlignOfVal
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
+import io.github.kotlinmania.rustlang.core.mem.variantCount
 import io.github.kotlinmania.rustlang.core.mem.withStackFrame
+import io.github.kotlinmania.rustlang.core.net.parser.fromStrIpv4Addr
+import io.github.kotlinmania.rustlang.core.net.parser.fromStrIpv6Addr
 import io.github.kotlinmania.rustlang.core.num.abs
 import io.github.kotlinmania.rustlang.core.num.absDiff
 import io.github.kotlinmania.rustlang.core.num.borrowingSub
@@ -182,6 +189,7 @@ import io.github.kotlinmania.rustlang.core.num.nonzero.fromStrNonZeroUsize
 import io.github.kotlinmania.rustlang.core.num.nonzero.rem
 import io.github.kotlinmania.rustlang.core.num.nonzero.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.nonzero.tryFromNonZeroIsize
+import io.github.kotlinmania.rustlang.core.num.nonzero.tryFromNonZeroTArrayn
 import io.github.kotlinmania.rustlang.core.num.nonzero.tryFromNonZeroUsize
 import io.github.kotlinmania.rustlang.core.num.overflowingAdd
 import io.github.kotlinmania.rustlang.core.num.overflowingMul
@@ -258,6 +266,8 @@ import io.github.kotlinmania.rustlang.core.ops.indexrange.IndexRange
 import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeFrom
 import io.github.kotlinmania.rustlang.core.ops.range.RangeTo
+import io.github.kotlinmania.rustlang.core.option.Option
+import io.github.kotlinmania.rustlang.core.option.transpose
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.addr
@@ -391,6 +401,7 @@ import io.github.kotlinmania.rustlang.core.num.saturating.unaryMinus as saturati
 import io.github.kotlinmania.rustlang.core.num.saturating.xor as saturatingWrapXor
 import io.github.kotlinmania.rustlang.core.ptr.constptr.add as constPtrAdd
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len as constPtrLen
+import io.github.kotlinmania.rustlang.core.ptr.hash as ptrHash
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.addr as mutPtrAddr
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.byteAdd as mutPtrByteAdd
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.offsetFrom as mutPtrOffsetFrom
@@ -1944,5 +1955,56 @@ class UsizeIsizeAndCTypesTest {
         assertTrue(Barrier.new(Usize.ONE).wait().isLeader())
         val builder = Builder.new().stackSize(64.toUsize())
         assertNotNull(builder)
+    }
+
+    @Test
+    fun milestone3AuditPolishSemantics() {
+        assertEquals(4.toUsize(), minAlignOf(PrimitiveLayouts.I32))
+        assertEquals(4.toUsize(), minAlignOfVal(123, PrimitiveLayouts.I32))
+        assertEquals(Usize.ONE, variantCount<Int>())
+
+        val arr = arrayOf("a", "b", "c")
+        assertEquals(3.toUsize(), arr.len())
+        assertEquals("b", arr[Usize.ONE])
+        arr[2.toUsize()] = "z"
+        assertEquals("z", arr.getOrNull(2.toUsize()))
+        assertNull(arr.getOrNull(5.toUsize()))
+
+        val ptr = ConstPtr(0x1234L)
+        class SipBackedHasher : Hasher {
+            private val sip = SipHasher.new()
+
+            override fun finish(): ULong = sip.finish()
+
+            override fun write(bytes: List<UByte>) {
+                sip.write(bytes)
+            }
+        }
+        val hasherPtrFn = SipBackedHasher()
+        val hasherMember = SipBackedHasher()
+        ptrHash(ptr, hasherPtrFn)
+        ptr.hash(hasherMember)
+        assertEquals(hasherPtrFn.finish(), hasherMember.finish())
+
+        val nzArr = NonZero.fromArray<NonZeroUsizeInner, Usize>(listOf(1.toUsize(), 2.toUsize()), 2.toUsize())
+        assertNotNull(nzArr)
+        assertEquals(listOf(1.toUsize(), 2.toUsize()), nzArr.map { it.get() })
+        assertTrue(tryFromNonZeroTArrayn<NonZeroUsizeInner, Usize>(listOf(1.toUsize(), Usize.ZERO), 2.toUsize()).isErr())
+
+        val someOpts = listOf(Option.Some(1), Option.Some(2)).transpose(2.toUsize())
+        assertTrue(someOpts is Option.Some && someOpts.value == listOf(1, 2))
+        val noneOpts = listOf(Option.Some(1), Option.None<Int>()).transpose(2.toUsize())
+        assertTrue(noneOpts is Option.None)
+
+        val sb = StringBuilder()
+        assertNull(sb.width())
+        assertNull(sb.precision())
+
+        val v4 = fromStrIpv4Addr("127.0.0.1").unwrap()
+        assertContentEquals(ubyteArrayOf(127u, 0u, 0u, 1u), v4.octets())
+        val v6 = fromStrIpv6Addr("2001:db8::1").unwrap()
+        assertEquals(0x2001.toUShort(), v6.segments()[0])
+        assertEquals(0x0db8.toUShort(), v6.segments()[1])
+        assertEquals(1.toUShort(), v6.segments()[7])
     }
 }

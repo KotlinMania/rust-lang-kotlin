@@ -400,7 +400,7 @@ public open class NonZero<T, NonZeroInner> internal constructor(
         /**
          * Implementation of `TryFrom<[T; N]> for [NonZero<T>; N]`.
          */
-        public fun <NonZeroInner, T> fromArray(n: List<T>, len: Int = 0): List<NonZero<T, NonZeroInner>>? = fromSlice(n)
+        public fun <NonZeroInner, T> fromArray(n: List<T>, len: Usize = Usize.ZERO): List<NonZero<T, NonZeroInner>>? = fromSlice(n)
     }
 }
 
@@ -493,7 +493,7 @@ public fun tryFromNonZeroChar(zeroable: Char): Result<NonZero<Char, NonZeroCharI
 
 public fun <NonZeroInner, T> tryFromNonZeroTSlice(zeroable: List<T>): Result<List<NonZero<T, NonZeroInner>>, TryFromIntError> = (NonZero.fromSlice<NonZeroInner, T>(zeroable)?.let { Result.Ok<List<NonZero<T, NonZeroInner>>, TryFromIntError>(it) } ?: Result.Err<List<NonZero<T, NonZeroInner>>, TryFromIntError>(TryFromIntError(IntErrorKind.Zero)))
 
-public fun <NonZeroInner, T> tryFromNonZeroTArrayn(zeroable: List<T>, n: Int = 0): Result<List<NonZero<T, NonZeroInner>>, TryFromIntError> = (NonZero.fromArray<NonZeroInner, T>(zeroable, n)?.let { Result.Ok<List<NonZero<T, NonZeroInner>>, TryFromIntError>(it) } ?: Result.Err<List<NonZero<T, NonZeroInner>>, TryFromIntError>(TryFromIntError(IntErrorKind.Zero)))
+public fun <NonZeroInner, T> tryFromNonZeroTArrayn(zeroable: List<T>, n: Usize = Usize.ZERO): Result<List<NonZero<T, NonZeroInner>>, TryFromIntError> = (NonZero.fromArray<NonZeroInner, T>(zeroable, n)?.let { Result.Ok<List<NonZero<T, NonZeroInner>>, TryFromIntError>(it) } ?: Result.Err<List<NonZero<T, NonZeroInner>>, TryFromIntError>(TryFromIntError(IntErrorKind.Zero)))
 
 /**
  * Implementation of `From<[NonZero<T>; N]> for [T; N]`.

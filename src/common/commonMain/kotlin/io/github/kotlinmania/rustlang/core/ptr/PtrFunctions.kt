@@ -6,6 +6,8 @@ package io.github.kotlinmania.rustlang.core.ptr
 import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.cmp
+import io.github.kotlinmania.rustlang.core.hash.Hasher
+import io.github.kotlinmania.rustlang.core.hash.hash
 import io.github.kotlinmania.rustlang.core.intrinsics.kmCopy
 import io.github.kotlinmania.rustlang.core.intrinsics.kmCopyNonoverlapping
 import io.github.kotlinmania.rustlang.core.intrinsics.kmWriteBytes
@@ -1787,7 +1789,9 @@ public fun <T : FnPtr<*>, U : FnPtr<*>> fnAddrEq(f: T, g: U): Boolean = f.addr()
  * check(actual == expected)
  * ```
  */
-public fun <S> hash(hashee: ConstPtr, into: S): Int = hashee.rawAddress.hashCode()
+public fun <S : Hasher> hash(hashee: ConstPtr, into: S) {
+    hashee.hash(into)
+}
 
 public fun <F : FnPtr<*>> F.eq(other: F): Boolean = this.addr() == other.addr()
 
@@ -1798,6 +1802,6 @@ public fun <F : FnPtr<*>> F.cmp(other: F): Ordering = this.addr().cmp(other.addr
 public fun <F : FnPtr<*>> F.fmt(f: StringBuilder): Result<Unit, Unit> =
     run {
         f.append("0x")
-        f.append(this.addr().toUInt().toString(16))
+        f.append(this.addr().toULong().toString(16))
         Result.Ok<Unit, Unit>(Unit)
     }
