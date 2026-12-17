@@ -10,11 +10,7 @@ import io.github.kotlinmania.rustlang.std.sys.os.stdOsFutexWakeOne
 
 public typealias Futex = AtomicU32
 
-public typealias Primitive = UInt
-
 public typealias SmallFutex = AtomicU32
-
-public typealias SmallPrimitive = UInt
 
 private const val MAX_SAFE_WAIT_SECS: ULong = 9_223_372_036uL
 private const val NANOS_PER_SEC: Long = 1_000_000_000L

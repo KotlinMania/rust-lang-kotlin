@@ -1,6 +1,7 @@
 // port-lint: source async_iter/async_iter.rs
 package io.github.kotlinmania.rustlang.core.asynciter.asynciter
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.pin.Pin
 import io.github.kotlinmania.rustlang.core.task.poll.Poll
 import io.github.kotlinmania.rustlang.core.task.wake.Context
@@ -77,12 +78,12 @@ public interface AsyncIterator<Item> {
      * The default implementation returns <code>(0, [None])</code> which is correct for any
      * async iterator.
      */
-    public fun sizeHint(): Pair<Int, Int?> = Pair(0, null)
+    public fun sizeHint(): Pair<Usize, Usize?> = Pair(Usize.ZERO, null)
 }
 
 public fun <Item, P : AsyncIterator<Item>> Pin<P>.pollNext(cx: Context): Poll<Item?> = this.pointer.pollNext(cx)
 
-public fun <Item, P : AsyncIterator<Item>> Pin<P>.sizeHint(): Pair<Int, Int?> = this.pointer.sizeHint()
+public fun <Item, P : AsyncIterator<Item>> Pin<P>.sizeHint(): Pair<Usize, Usize?> = this.pointer.sizeHint()
 
 /**
  * A helper function for internal desugaring -- produces `Ready(Some(t))`,

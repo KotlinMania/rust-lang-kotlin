@@ -1,6 +1,7 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.std
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.std.ffi.OsStr
@@ -24,7 +25,7 @@ class StdProcessAndThreadSpawnTest {
             Builder
                 .new()
                 .name("km-worker")
-                .stackSize(0)
+                .stackSize(Usize.ZERO)
                 .spawn { currentId() }
         when (res) {
             is RustResult.Ok<*, *> -> {

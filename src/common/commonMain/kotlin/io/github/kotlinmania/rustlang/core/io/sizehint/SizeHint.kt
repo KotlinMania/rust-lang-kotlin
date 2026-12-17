@@ -1,6 +1,8 @@
 // port-lint: source io/size_hint.rs
 package io.github.kotlinmania.rustlang.core.io.sizehint
 
+import io.github.kotlinmania.rustlang.core.Usize
+
 /**
  * Internal trait used to allow for specialization in `Read.sizeHint` and
  * `Iterator.sizeHint`.
@@ -26,7 +28,7 @@ public interface SizeHint {
      * Implementations *must* ensure the returned value is less than or equal to
      * the true element count.
      */
-    public fun lowerBound(): Int = 0
+    public fun lowerBound(): Usize = Usize.ZERO
 
     /**
      * Returns an upper bound on the number of elements this container-like item
@@ -38,7 +40,7 @@ public interface SizeHint {
      * Implementations *must* ensure the returned value is greater than or equal
      * to the true element count.
      */
-    public fun upperBound(): Int? = null
+    public fun upperBound(): Usize? = null
 
     /**
      * Returns an estimate for the number of elements this container like type
@@ -49,9 +51,9 @@ public interface SizeHint {
      *
      * Without specialization, types implementing this trait will return `(0, None)`.
      */
-    public fun sizeHint(): Pair<Int, Int?> = Pair(this.lowerBound(), this.upperBound())
+    public fun sizeHint(): Pair<Usize, Usize?> = Pair(this.lowerBound(), this.upperBound())
 }
 
-public fun <T> T.lowerBound(): Int = 0
+public fun <T> T.lowerBound(): Usize = Usize.ZERO
 
-public fun <T> T.upperBound(): Int? = null
+public fun <T> T.upperBound(): Usize? = null

@@ -1,6 +1,7 @@
 // port-lint: source io/util.rs
 package io.github.kotlinmania.rustlang.core.io.util
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
 import io.github.kotlinmania.rustlang.core.fmt.Arguments
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
@@ -18,6 +19,7 @@ import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedAddSigned
 import io.github.kotlinmania.rustlang.core.num.checkedSignedDiff
 import io.github.kotlinmania.rustlang.core.num.wrappingSub
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
@@ -35,13 +37,13 @@ public open class Empty :
     Seek {
     public open fun clone(): Empty = Empty()
 
-    public override fun upperBound(): Int? = 0
+    public override fun upperBound(): Usize? = Usize.ZERO
 
-    public override fun write(buf: List<UByte>): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size)
+    public override fun write(buf: List<UByte>): Result<Usize> = RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size.toUsize())
 
-    public override fun writeVectored(bufs: List<IoSlice>): Result<Int> {
-        val totalLen = bufs.map({ b -> b.deref().size }).sum()
-        return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(totalLen)
+    public override fun writeVectored(bufs: List<IoSlice>): Result<Usize> {
+        val totalLen = bufs.map({ b -> b.deref().size }).sum().toUsize()
+        return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(totalLen)
     }
 
     public override fun isWriteVectored(): Boolean = true
@@ -105,9 +107,9 @@ public fun empty(): Empty = Empty()
 public open class Repeat(
     public var byte: UByte,
 ) : SizeHint {
-    public override fun lowerBound(): Int = Int.MAX_VALUE
+    public override fun lowerBound(): Usize = Usize.MAX
 
-    public override fun upperBound(): Int? = null
+    public override fun upperBound(): Usize? = null
 
     public open fun fmt(f: StringBuilder): RustResult<Unit, Error> =
         run {
@@ -145,11 +147,11 @@ public fun repeat(byte: UByte): Repeat = Repeat(byte = byte)
 public open class Sink : Write<Sink> {
     public open fun clone(): Sink = Sink()
 
-    public override fun write(buf: List<UByte>): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size)
+    public override fun write(buf: List<UByte>): Result<Usize> = RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size.toUsize())
 
-    public override fun writeVectored(bufs: List<IoSlice>): Result<Int> {
-        val totalLen = bufs.map({ b -> b.deref().size }).sum()
-        return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(totalLen)
+    public override fun writeVectored(bufs: List<IoSlice>): Result<Usize> {
+        val totalLen = bufs.map({ b -> b.deref().size }).sum().toUsize()
+        return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(totalLen)
     }
 
     public override fun isWriteVectored(): Boolean = true
@@ -198,9 +200,9 @@ public open class Chain<T, U>(
     public var second: U,
     public var doneFirst: Boolean,
 ) : SizeHint {
-    public override fun lowerBound(): Int = this.first.lowerBound() + this.second.lowerBound()
+    public override fun lowerBound(): Usize = this.first.lowerBound() + this.second.lowerBound()
 
-    public override fun upperBound(): Int? =
+    public override fun upperBound(): Usize? =
         run {
             val matchVal = Pair(this.first.upperBound(), this.second.upperBound())
             when {
@@ -302,14 +304,14 @@ public open class Take<T>(
     public var len: ULong,
     internal var limit: ULong,
 ) : SizeHint {
-    public override fun lowerBound(): Int = minOf(this.inner.lowerBound().toULong(), this.limit).toInt()
+    public override fun lowerBound(): Usize = minOf(this.inner.lowerBound().toULong(), this.limit).toUsize()
 
-    public override fun upperBound(): Int? =
+    public override fun upperBound(): Usize? =
         when (val matchVal = this.inner.upperBound()) {
-            null -> Int.tryFrom(this.limit).ok()
+            null -> Usize.tryFrom(this.limit).ok()
             else -> {
                 val upperBound = matchVal
-                minOf(upperBound.toULong(), this.limit).toInt()
+                minOf(upperBound.toULong(), this.limit).toUsize()
             }
         }
 

@@ -13,6 +13,17 @@ import io.github.kotlinmania.rustlang.alloc.boxed.newZeroedSlice
 import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.VecDeque
 import io.github.kotlinmania.rustlang.alloc.ffi.cstr.CString
 import io.github.kotlinmania.rustlang.alloc.ffi.cstr.FromBytesWithNulErrorKind
+import io.github.kotlinmania.rustlang.alloc.io.buffered.bufreader.BufReader
+import io.github.kotlinmania.rustlang.alloc.io.buffered.bufwriter.BufWriter
+import io.github.kotlinmania.rustlang.alloc.io.buffered.linewriter.LineWriter
+import io.github.kotlinmania.rustlang.alloc.io.copy.generic.IN_MEMORY
+import io.github.kotlinmania.rustlang.alloc.io.copy.generic.UNBUFFERED
+import io.github.kotlinmania.rustlang.alloc.io.copy.generic.bufferPriority
+import io.github.kotlinmania.rustlang.alloc.io.read.Read
+import io.github.kotlinmania.rustlang.alloc.io.read.fromEndianBytesReadBeFromIsize
+import io.github.kotlinmania.rustlang.alloc.io.read.fromEndianBytesReadBeFromUsize
+import io.github.kotlinmania.rustlang.alloc.io.read.fromEndianBytesReadLeFromIsize
+import io.github.kotlinmania.rustlang.alloc.io.read.fromEndianBytesReadLeFromUsize
 import io.github.kotlinmania.rustlang.alloc.rawvec.RawVec
 import io.github.kotlinmania.rustlang.alloc.rawvec.new
 import io.github.kotlinmania.rustlang.alloc.rcs.arc.Arc
@@ -83,8 +94,19 @@ import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUint
 import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUlong
 import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUshort
 import io.github.kotlinmania.rustlang.core.ffi.strlen
+import io.github.kotlinmania.rustlang.core.hash.Hasher
+import io.github.kotlinmania.rustlang.core.hash.hash
+import io.github.kotlinmania.rustlang.core.hash.sip.Sip24Rounds
+import io.github.kotlinmania.rustlang.core.hash.sip.SipHasher
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
+import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedBuf
+import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedBufDebug
+import io.github.kotlinmania.rustlang.core.io.cursor.Cursor
+import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
+import io.github.kotlinmania.rustlang.core.io.ioslice.IoSliceMut
+import io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.Iovec
+import io.github.kotlinmania.rustlang.core.io.write.Write
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.StepBy
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.specNextRangeUsize
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.specRangeSetupSetupRangeUsize
@@ -309,6 +331,9 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.swap
 import io.github.kotlinmania.rustlang.core.sync.atomic.tryUpdate
 import io.github.kotlinmania.rustlang.core.sync.atomic.update
 import io.github.kotlinmania.rustlang.core.wtf8.Wtf8
+import io.github.kotlinmania.rustlang.std.ffi.OsString
+import io.github.kotlinmania.rustlang.std.sync.barrier.Barrier
+import io.github.kotlinmania.rustlang.std.thread.builder.Builder
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -317,6 +342,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.kotlinmania.rustlang.alloc.io.buffered.bufreader.consume as bufReaderConsume
+import io.github.kotlinmania.rustlang.alloc.io.buffered.bufreader.read as bufReaderRead
+import io.github.kotlinmania.rustlang.alloc.io.cursor.consume as cursorConsume
+import io.github.kotlinmania.rustlang.alloc.io.cursor.read as cursorRead
 import io.github.kotlinmania.rustlang.alloc.rcs.arc.Weak as ArcWeak
 import io.github.kotlinmania.rustlang.alloc.rcs.arc.dataOffsetAlignment as arcDataOffsetAlignment
 import io.github.kotlinmania.rustlang.alloc.rcs.arc.new as arcNew
@@ -326,6 +355,8 @@ import io.github.kotlinmania.rustlang.alloc.rcs.rc.dataOffsetAlignment as rcData
 import io.github.kotlinmania.rustlang.alloc.rcs.rc.new as rcNew
 import io.github.kotlinmania.rustlang.alloc.rcs.rc.new as rcWeakNew
 import io.github.kotlinmania.rustlang.core.array.iter.IntoIter as ArrayIntoIter
+import io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSlice as IovecIoSlice
+import io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSliceMut as IovecIoSliceMut
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.next as stepByNext
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.nextBack as stepByNextBack
 import io.github.kotlinmania.rustlang.core.iter.adapters.stepby.sizeHint as stepBySizeHint
@@ -1754,5 +1785,164 @@ class UsizeIsizeAndCTypesTest {
         assertEquals(listOf(40), dqRight.asSlices().first)
         dqRight.drop()
         dq.drop()
+    }
+
+    @Test
+    fun milestone2e3CoreIoStdAndAllocatorMigrationSemantics() {
+        // 1. Hasher & SipHasher: Usize / Isize / Int width separation and Hasher layout
+        val recorded = mutableListOf<UByte>()
+        val recorder =
+            object : Hasher {
+                override fun finish(): ULong = recorded.size.toULong()
+
+                override fun write(bytes: List<UByte>) {
+                    recorded.addAll(bytes)
+                }
+            }
+        val expectedWidth = PrimitiveLayouts.USIZE.sizeBytes.toInt()
+        recorder.writeUsize(0x1234.toUsize())
+        assertEquals(expectedWidth, recorded.size)
+        recorded.clear()
+
+        recorder.writeIsize((-7).toIsize())
+        assertEquals(expectedWidth, recorded.size)
+        recorded.clear()
+
+        recorder.writeLengthPrefix(9.toUsize())
+        assertEquals(expectedWidth, recorded.size)
+        recorded.clear()
+
+        42.hash(recorder)
+        assertEquals(4, recorded.size)
+        recorded.clear()
+
+        42.toUsize().hash(recorder)
+        assertEquals(expectedWidth, recorded.size)
+        recorded.clear()
+
+        (-42).toIsize().hash(recorder)
+        assertEquals(expectedWidth, recorded.size)
+
+        val sip1 = SipHasher.newWithKeys(1uL, 2uL)
+        sip1.write(0xABCD.toUsize().toLeBytes().asList())
+        val sip2 = SipHasher.newWithKeys(1uL, 2uL)
+        sip2.write(0xABCD.toUsize().toLeBytes().asList())
+        assertEquals(sip1.finish(), sip2.finish())
+        assertEquals(
+            64L + PrimitiveLayouts.USIZE.sizeBytes,
+            io.github.kotlinmania.rustlang.core.hash.sip.Hasher
+                .typeLayout<Sip24Rounds>()
+                .sizeBytes,
+        )
+
+        // 2. BorrowedBuf / BorrowedCursor & BorrowedBufDebug layout
+        val spareVec = Vec.withCapacity<UByte>(6.toUsize(), PrimitiveLayouts.U8)
+        val bbuf = BorrowedBuf.from(spareVec.spareCapacityMut())
+        assertEquals(6.toUsize(), bbuf.capacity())
+        assertEquals(Usize.ZERO, bbuf.len())
+        val bcursor = bbuf.unfilled()
+        assertEquals(6.toUsize(), bcursor.capacity())
+        bcursor.append(listOf(10u.toUByte(), 20u.toUByte(), 30u.toUByte()))
+        assertEquals(3.toUsize(), bcursor.written())
+        assertEquals(3.toUsize(), bbuf.len())
+        spareVec.drop()
+        assertEquals(3L * PrimitiveLayouts.USIZE.sizeBytes, BorrowedBufDebug.typeLayout().sizeBytes)
+
+        // 3. IoSlice / IoSliceMut / Iovec pointer + Usize layouts & advancing
+        val twoUsizeBytes = 2L * PrimitiveLayouts.USIZE.sizeBytes
+        assertEquals(twoUsizeBytes, Iovec.typeLayout().sizeBytes)
+        assertEquals(twoUsizeBytes, IovecIoSlice.typeLayout().sizeBytes)
+        assertEquals(twoUsizeBytes, IovecIoSliceMut.typeLayout().sizeBytes)
+        val singleSlice = IoSlice.new(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte()))
+        singleSlice.advance(Usize.ONE)
+        assertEquals(listOf(2u.toUByte(), 3u.toUByte()), singleSlice.deref())
+        val slices =
+            mutableListOf(
+                IoSlice.new(listOf(1u.toUByte(), 2u.toUByte())),
+                IoSlice.new(listOf(3u.toUByte(), 4u.toUByte(), 5u.toUByte())),
+            )
+        IoSlice.advanceSlices(slices, 3.toUsize())
+        assertEquals(1, slices.size)
+        assertEquals(listOf(4u.toUByte(), 5u.toUByte()), slices[0].deref())
+        val mutSlice = IoSliceMut.new(mutableListOf(7u.toUByte(), 8u.toUByte(), 9u.toUByte()))
+        mutSlice.advance(2.toUsize())
+        assertEquals(listOf(9u.toUByte()), mutSlice.deref())
+
+        // 4. Cursor, BufReader, BufWriter, LineWriter, BufferPriority, FromEndianBytes Usize/Isize
+        class MemReader(
+            private val bytes: List<UByte>,
+        ) : Read<MemReader> {
+            private var readPos: Int = 0
+
+            override fun read(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
+                val avail = bytes.size - readPos
+                val n = minOf(avail, buf.size)
+                for (i in 0 until n) {
+                    buf[i] = bytes[readPos + i]
+                }
+                readPos += n
+                return Result.Ok(n.toUsize())
+            }
+        }
+
+        class MemWriter : Write<MemWriter> {
+            val bytes: MutableList<UByte> = mutableListOf()
+
+            override fun write(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
+                bytes.addAll(buf)
+                return Result.Ok(buf.size.toUsize())
+            }
+
+            override fun flush(): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> = Result.Ok(Unit)
+        }
+
+        val cursor = Cursor.new(listOf(11u.toUByte(), 22u.toUByte(), 33u.toUByte(), 44u.toUByte()))
+        val tmpRead = MutableList(2) { 0u.toUByte() }
+        assertEquals(2.toUsize(), cursor.cursorRead(tmpRead).unwrap())
+        assertEquals(listOf(11u.toUByte(), 22u.toUByte()), tmpRead)
+        cursor.cursorConsume(Usize.ONE)
+        assertEquals(3uL, cursor.position())
+
+        val readerTarget = MemReader(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte(), 4u.toUByte(), 5u.toUByte()))
+        val bufReader = BufReader.withCapacity(4.toUsize(), readerTarget)
+        assertEquals(4.toUsize(), bufReader.capacity())
+        val brOut = MutableList(3) { 0u.toUByte() }
+        assertEquals(3.toUsize(), bufReader.bufReaderRead(brOut).unwrap())
+        bufReader.bufReaderConsume(Usize.ZERO)
+        assertEquals(listOf(1u.toUByte(), 2u.toUByte(), 3u.toUByte()), brOut)
+
+        val sink = MemWriter()
+        val bufWriter = BufWriter.withCapacity(8.toUsize(), sink)
+        assertEquals(8.toUsize(), bufWriter.capacity())
+        assertEquals(3.toUsize(), bufWriter.write(listOf(9u.toUByte(), 8u.toUByte(), 7u.toUByte())).unwrap())
+        bufWriter.flush().unwrap()
+        assertEquals(listOf(9u.toUByte(), 8u.toUByte(), 7u.toUByte()), sink.bytes)
+
+        val lineSink = MemWriter()
+        val lineWriter = LineWriter.withCapacity(16.toUsize(), lineSink)
+        assertEquals(3.toUsize(), lineWriter.write(listOf(65u.toUByte(), 66u.toUByte(), 10u.toUByte())).unwrap())
+        assertEquals(listOf(65u.toUByte(), 66u.toUByte(), 10u.toUByte()), lineSink.bytes)
+
+        assertEquals(Usize.MIN, UNBUFFERED)
+        assertEquals(Usize.MAX, IN_MEMORY)
+        val priorityVec = Vec.withCapacity<UByte>(16.toUsize(), PrimitiveLayouts.U8)
+        priorityVec.push(1u.toUByte())
+        assertEquals(15.toUsize(), priorityVec.bufferPriority())
+        priorityVec.drop()
+
+        val uSample = if (POINTER_WIDTH == 64) 0x0102_0304_0506_0708uL.toUsize() else 0x0102_0304u.toUsize()
+        val iSample = (-123456).toIsize()
+        assertEquals(uSample, fromEndianBytesReadLeFromUsize(MemReader(uSample.toLeBytes().asList())).unwrap())
+        assertEquals(uSample, fromEndianBytesReadBeFromUsize(MemReader(uSample.toBeBytes().asList())).unwrap())
+        assertEquals(iSample, fromEndianBytesReadLeFromIsize(MemReader(iSample.toLeBytes().asList())).unwrap())
+        assertEquals(iSample, fromEndianBytesReadBeFromIsize(MemReader(iSample.toBeBytes().asList())).unwrap())
+
+        // 5. std OsString, Barrier, Builder
+        val osStr = OsString.withCapacity(12.toUsize())
+        assertEquals(Usize.ZERO, osStr.len())
+        assertEquals(7.toUsize(), OsString.from("rust-km").len())
+        assertTrue(Barrier.new(Usize.ONE).wait().isLeader())
+        val builder = Builder.new().stackSize(64.toUsize())
+        assertNotNull(builder)
     }
 }

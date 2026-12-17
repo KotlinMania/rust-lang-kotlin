@@ -1,6 +1,7 @@
 // port-lint: source net/display_buffer.rs
 package io.github.kotlinmania.rustlang.core.net.displaybuffer
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
@@ -16,7 +17,7 @@ import io.github.kotlinmania.rustlang.core.toUsize
  */
 public open class DisplayBuffer internal constructor(
     bufCtorArg: MutableList<MaybeUninit<UByte>>,
-    public var len: Int,
+    public var len: Usize,
 ) : Appendable {
     public var buf: MutableList<MaybeUninit<UByte>> = bufCtorArg
         internal set
@@ -42,21 +43,21 @@ public open class DisplayBuffer internal constructor(
         // SAFETY: `buf` is only written to by the `fmt.Write.writeStr` implementation
         // which writes a valid UTF-8 string to `buf` and correctly sets `len`.
         return run {
-            val s = ((this.buf).subList(0, this.len)).assumeInitRef()
+            val s = ((this.buf).subList(0, this.len.toIndex())).assumeInitRef()
             fromUtf8Unchecked(s)
         }
     }
 
     public open fun writeStr(s: String): Result<Unit, Error> {
         val bytes = s.encodeToByteArray().map { it.toUByte() }
-        return when (val matchVal = this.buf.getMut(this.len.toUsize() until (this.len + bytes.size).toUsize())) {
+        return when (val matchVal = this.buf.getMut(this.len until (this.len + bytes.size.toUsize()))) {
             null -> {
                 Result.Err<Unit, Error>(Error())
             }
             else -> {
                 val buf = matchVal
                 buf.writeCopyOfSlice(bytes)
-                this.len += bytes.size
+                this.len += bytes.size.toUsize()
                 Result.Ok<Unit, Error>(Unit)
             }
         }
@@ -65,19 +66,19 @@ public open class DisplayBuffer internal constructor(
     public companion object {
         public operator fun invoke(
             buf: MutableList<MaybeUninit<UByte>>,
-            len: Int,
+            len: Usize,
         ): DisplayBuffer =
             DisplayBuffer(
                 bufCtorArg = buf,
                 len = len,
             )
 
-        public fun new(buf: MutableList<MaybeUninit<UByte>>): DisplayBuffer = DisplayBuffer(buf = buf, len = 0)
+        public fun new(buf: MutableList<MaybeUninit<UByte>>): DisplayBuffer = DisplayBuffer(buf = buf, len = Usize.ZERO)
 
-        public fun buffer(size: Int = 0): MutableList<MaybeUninit<UByte>> =
+        public fun buffer(size: Usize = Usize.ZERO): MutableList<MaybeUninit<UByte>> =
             run {
                 val repeatElem0 = MaybeUninit.uninit(PrimitiveLayouts.U8)
-                MutableList(size) { repeatElem0 }
+                MutableList(size.toCount()) { repeatElem0 }
             }
     }
 }

@@ -10,6 +10,7 @@ import io.github.kotlinmania.rustlang.core.net.ipaddr.IpAddr
 import io.github.kotlinmania.rustlang.core.net.ipaddr.Ipv4Addr
 import io.github.kotlinmania.rustlang.core.net.ipaddr.Ipv6Addr
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * An internet socket address, either IPv4 or IPv6.
@@ -448,7 +449,7 @@ public open class SocketAddrV4(
             }
         } else {
             val LONGEST_IPV4_SOCKET_ADDR: String = "255.255.255.255:65535"
-            val buf = DisplayBuffer.buffer(LONGEST_IPV4_SOCKET_ADDR.length)
+            val buf = DisplayBuffer.buffer(LONGEST_IPV4_SOCKET_ADDR.length.toUsize())
             val buf1 = DisplayBuffer.new(buf)
             buf1.writeFmt("${this.ip()}:${this.port()}").unwrap()
             run {
@@ -722,7 +723,7 @@ public open class SocketAddrV6(
             }
         } else {
             val LONGEST_IPV6_SOCKET_ADDR: String = "[ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff%4294967295]:65535"
-            val buf = DisplayBuffer.buffer(LONGEST_IPV6_SOCKET_ADDR.length)
+            val buf = DisplayBuffer.buffer(LONGEST_IPV6_SOCKET_ADDR.length.toUsize())
             val buf1 = DisplayBuffer.new(buf)
             when (val matchVal1 = this.scopeId()) {
                 0u -> buf1.writeFmt("[${this.ip()}]:${this.port()}")

@@ -10,10 +10,13 @@ import io.github.kotlinmania.rustlang.alloc.io.util.bytes
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.tryExtendFromSliceOfBytes
+import io.github.kotlinmania.rustlang.alloc.vec.withCapacity
 import io.github.kotlinmania.rustlang.core.F128
 import io.github.kotlinmania.rustlang.core.F16
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedBuf
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedCursor
 import io.github.kotlinmania.rustlang.core.io.error.Error
@@ -32,6 +35,8 @@ import io.github.kotlinmania.rustlang.core.num.f32.f32FromBeBytes
 import io.github.kotlinmania.rustlang.core.num.f32.f32FromLeBytes
 import io.github.kotlinmania.rustlang.core.num.f64.f64FromBeBytes
 import io.github.kotlinmania.rustlang.core.num.f64.f64FromLeBytes
+import io.github.kotlinmania.rustlang.core.num.fromBeBytes
+import io.github.kotlinmania.rustlang.core.num.fromLeBytes
 import io.github.kotlinmania.rustlang.core.num.saturatingMul
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
@@ -191,7 +196,7 @@ public interface Read<SelfType : Read<SelfType>> {
      * return Result.Ok<Unit, Error>(Unit)
      * ```
      */
-    public fun read(buf: MutableList<UByte>): Result<Int> {
+    public fun read(buf: MutableList<UByte>): Result<Usize> {
         val buf1 = BorrowedBuf.from(buf)
         return this.readBuf(buf1.unfilled()).map({ buf1.len() })
     }
@@ -207,7 +212,7 @@ public interface Read<SelfType : Read<SelfType>> {
      * The default implementation calls `read` with either the first nonempty
      * buffer provided, or an empty one if none exists.
      */
-    public fun readVectored(bufs: MutableList<IoSliceMut>): Result<Int> = defaultReadVectored({ b: MutableList<UByte> -> this.read(b) }, bufs)
+    public fun readVectored(bufs: MutableList<IoSliceMut>): Result<Usize> = defaultReadVectored({ b: MutableList<UByte> -> this.read(b) }, bufs)
 
     /**
      * Determines if this `Read`er has an efficient `readVectored`
@@ -311,7 +316,7 @@ public interface Read<SelfType : Read<SelfType>> {
      * [read]: Read.read
      */
     @Suppress("UNCHECKED_CAST")
-    public fun readToEnd(buf: Vec<UByte, Global>): Result<Int> = defaultReadToEnd((this as SelfType), buf, null)
+    public fun readToEnd(buf: Vec<UByte, Global>): Result<Usize> = defaultReadToEnd((this as SelfType), buf, null)
 
     /**
      * Reads all bytes until EOF in this source, appending them to `buf`.
@@ -365,7 +370,7 @@ public interface Read<SelfType : Read<SelfType>> {
      * [read]: Read.read
      */
     @Suppress("UNCHECKED_CAST")
-    public fun readToString(buf: RustAllocString): Result<Int> = defaultReadToString((this as SelfType), buf, null)
+    public fun readToString(buf: RustAllocString): Result<Usize> = defaultReadToString((this as SelfType), buf, null)
 
     /**
      * Reads the exact number of bytes required to fill `buf`.
@@ -638,21 +643,22 @@ public interface Read<SelfType : Read<SelfType>> {
      * }
      * ```
      */
-    public fun readArray(n: Int = 0): Result<UByteArray> {
-        val buf =
-            run {
-                val repeatElem0 = MaybeUninit.uninit(PrimitiveLayouts.U8)
-                MutableList(n) { repeatElem0 }
+    public fun readArray(n: Usize = Usize.ZERO): Result<UByteArray> {
+        val raw = Vec.withCapacity<UByte>(n, PrimitiveLayouts.U8)
+        return try {
+            val buf = raw.spareCapacityMut().subList(0, n.toCount())
+            val borrowedBuf = BorrowedBuf.from(buf)
+            when (val tryResult = this.readBufExact(borrowedBuf.unfilled())) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<UByteArray, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
-        val borrowedBuf = BorrowedBuf.from(buf)
-        when (val tryResult = this.readBufExact(borrowedBuf.unfilled())) {
-            is RustResult.Ok -> tryResult.okValue()
-            is RustResult.Err -> return RustResult.Err<UByteArray, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            // Guard against incorrect `readBufExact` implementations.
+            check(borrowedBuf.len() == n)
+            // SAFETY: Buffer was initialised above.
+            RustResult.Ok<UByteArray, io.github.kotlinmania.rustlang.core.io.error.Error>((MaybeUninit.arrayAssumeInit(buf)).toUByteArray())
+        } finally {
+            raw.drop()
         }
-        // Guard against incorrect `readBufExact` implementations.
-        check(borrowedBuf.len() == n)
-        // SAFETY: Buffer was initialised above.
-        return RustResult.Ok<UByteArray, io.github.kotlinmania.rustlang.core.io.error.Error>((MaybeUninit.arrayAssumeInit(buf)).toUByteArray())
     }
 
     /**
@@ -801,7 +807,7 @@ public fun <R : Read<R>> readToString(reader: R): Result<RustAllocString> {
  * Bare metal platforms usually have very small amounts of RAM
  * (in the order of hundreds of KB)
  */
-public val DEFAULT_BUF_SIZE: Int = 8 * 1024
+public val DEFAULT_BUF_SIZE: Usize = (8 * 1024).toUsize()
 
 /**
  * Several `readToString` and `readLine` methods in the standard library will
@@ -824,7 +830,7 @@ public val DEFAULT_BUF_SIZE: Int = 8 * 1024
  *    the function only *appends* bytes to the buffer. We'll get undefined
  *    behavior if existing bytes are overwritten to have non-UTF-8 data.
  */
-public fun appendToString(buf: RustAllocString, f: (Vec<UByte, Global>) -> Result<Int>): Result<Int> {
+public fun appendToString(buf: RustAllocString, f: (Vec<UByte, Global>) -> Result<Usize>): Result<Usize> {
     val lenOriginal = buf.len()
     // SAFETY: invalid UTF-8 discarded before return or unwind
     val bufVec = buf.asMutVec()
@@ -839,7 +845,7 @@ public fun appendToString(buf: RustAllocString, f: (Vec<UByte, Global>) -> Resul
     // SAFETY: the caller promises to only append data to `buf`
     val appended = ((g).deref().second).asSlice().subList((g).deref().first.toCount(), ((g).deref().second).len().toCount())
     return if (fromUtf8(appended).isErr()) {
-        ret.andThen({ RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.INVALID_UTF8) })
+        ret.andThen({ RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.INVALID_UTF8) })
     } else {
         g.inner = ManuallyDrop.new(g.deref().copy(first = (g).deref().second.len()))
         ret
@@ -858,16 +864,16 @@ public fun appendToString(buf: RustAllocString, f: (Vec<UByte, Global>) -> Resul
  *   at the same time, i.e. small reads suffer from syscall overhead, all reads incur costs proportional to buffer size (#110650)
  * - also avoid <4 byte reads as this may split UTF-8 code points, which can be a problem for Windows console reads (#142847)
  */
-public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHint: Int?): Result<Int> {
-    val PROBE_SIZE: Int = 32
-    fun <R : Read<R>> smallProbeRead(r1: R, buf1: Vec<UByte, Global>): Result<Int> {
-        val probe = MutableList(PROBE_SIZE) { 0u.toUByte() }
+public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHint: Usize?): Result<Usize> {
+    val PROBE_SIZE: Usize = 32u.toUsize()
+    fun <R : Read<R>> smallProbeRead(r1: R, buf1: Vec<UByte, Global>): Result<Usize> {
+        val probe = MutableList(PROBE_SIZE.toCount()) { 0u.toUByte() }
         while (true) {
             // Without global OOM handling we must proactively allocate the buffer
             // to avoid failing after already reading data.
-            when (val tryResult = buf1.tryReserve(PROBE_SIZE.toUsize())) {
+            when (val tryResult = buf1.tryReserve(PROBE_SIZE)) {
                 is RustResult.Ok -> tryResult.okValue()
-                is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+                is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
             }
             run {
                 val matchVal = r1.read(probe)
@@ -876,18 +882,18 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
                         val n = matchVal.okValue()
                         // there is no way to recover from allocation failure here
                         // because the data has already been read.
-                        when (val tryResult = buf1.tryExtendFromSliceOfBytes(probe.subList(0, n))) {
+                        when (val tryResult = buf1.tryExtendFromSliceOfBytes(probe.subList(0, n.toCount()))) {
                             is RustResult.Ok -> tryResult.okValue()
-                            is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+                            is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
                         }
-                        return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
+                        return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
                     }
                     matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> {
                         continue
                     }
                     matchVal is RustResult.Err -> {
                         val e = matchVal.errValue()
-                        return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
+                        return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
                     }
                     else -> error("unreachable")
                 }
@@ -902,13 +908,13 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
         sizeHint?.let(
             closure1@{ s ->
                 run {
-                    val mulLhs2 = ((s.checkedAdd(1024) ?: return@closure1 null))
+                    val mulLhs2 = ((s.checkedAdd(1024u.toUsize()) ?: return@closure1 null))
                     val mulRhs3 = DEFAULT_BUF_SIZE
-                    if (mulRhs3 == 0) {
+                    if (mulRhs3 == Usize.ZERO) {
                         null
                     } else {
                         val mulRem4 = mulLhs2 % mulRhs3
-                        if (mulRem4 == 0) mulLhs2 else mulLhs2.checkedAdd((mulRhs3 - mulRem4))
+                        if (mulRem4 == Usize.ZERO) mulLhs2 else mulLhs2.checkedAdd((mulRhs3 - mulRem4))
                     }
                 }
             },
@@ -917,18 +923,18 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
     // Tracks how many bytes are initialized in the buffer
     var initUntil = buf.len()
     // avoid inflating empty/small vecs before we have determined that there's anything to read
-    if ((sizeHint == null || sizeHint == 0) && buf.capacity() - buf.len() < PROBE_SIZE.toUsize()) {
+    if ((sizeHint == null || sizeHint == Usize.ZERO) && buf.capacity() - buf.len() < PROBE_SIZE) {
         val read =
             when (val tryResult = smallProbeRead(r, buf)) {
                 is RustResult.Ok -> tryResult.okValue()
-                is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
-        if (read == 0) {
-            return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+        if (read == Usize.ZERO) {
+            return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
         }
     }
     while (true) {
-        if (buf.spareCapacityMut().size < PROBE_SIZE && buf.capacity() == startCap) {
+        if (buf.spareCapacityMut().size.toUsize() < PROBE_SIZE && buf.capacity() == startCap) {
             // The buffer might be an exact fit. Let's read into a probe buffer
             // and see if it returns `Ok(0)`. If so, we've avoided an
             // unnecessary doubling of the capacity. But if not, append the
@@ -936,10 +942,10 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
             val read1 =
                 when (val tryResult = smallProbeRead(r, buf)) {
                     is RustResult.Ok -> tryResult.okValue()
-                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                    is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
                 }
-            if (read1 == 0) {
-                return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>((buf.len() - startLen).toCount())
+            if (read1 == Usize.ZERO) {
+                return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.len() - startLen)
             }
             initUntil = buf.len()
             // In the case of very short reads, continue to use the stack buffer
@@ -948,11 +954,11 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
         }
         // Avoid unnecessarily short reads by ensuring there's at least PROBE_SIZE space available.
         // And assert that PROBE_SIZE is always at least large enough to fit any UTF-8 encoded code point.
-        check(PROBE_SIZE >= 4)
-        if (buf.spareCapacityMut().size < PROBE_SIZE) {
-            when (val tryResult = buf.tryReserve(PROBE_SIZE.toUsize())) {
+        check(PROBE_SIZE >= 4u.toUsize())
+        if (buf.spareCapacityMut().size.toUsize() < PROBE_SIZE) {
+            when (val tryResult = buf.tryReserve(PROBE_SIZE)) {
                 is RustResult.Ok -> tryResult.okValue()
-                is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+                is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
             }
             // When reallocation occurs, we have to update initUntil accordingly
             // to re-calibrate how many bytes are actually initialized in the buffer
@@ -962,10 +968,10 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
         // spare buffer before determining that we need to initialize more bytes into
         // the spare buffer
         val bufLen =
-            if (initUntil > buf.len() + PROBE_SIZE.toUsize()) {
+            if (initUntil > buf.len() + PROBE_SIZE) {
                 initUntil - buf.len()
             } else {
-                minOf(maxReadSize.toUsize(), buf.capacity() - buf.len())
+                minOf(maxReadSize, buf.capacity() - buf.len())
             }
         val wasInit = initUntil >= buf.len() + bufLen
         var spare = buf.spareCapacityMut()
@@ -1004,16 +1010,16 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
         }
         // SAFETY: BorrowedBuf's invariants mean this much memory is initialized.
         run {
-            val newLen = bytesRead.toUsize() + buf.len()
+            val newLen = bytesRead + buf.len()
             buf.setLen(newLen)
         }
         // Now that all data is pushed to the vector, we can fail without data loss
         when (val tryResult = result) {
             is RustResult.Ok -> tryResult.okValue()
-            is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
-        if (bytesRead == 0) {
-            return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>((buf.len() - startLen).toCount())
+        if (bytesRead == Usize.ZERO) {
+            return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.len() - startLen)
         }
         // Use heuristics to determine the max read size if no initial size hint was provided
         if (sizeHint == null) {
@@ -1024,15 +1030,15 @@ public fun <R : Read<R>> defaultReadToEnd(r: R, buf: Vec<UByte, Global>, sizeHin
             // So we wait for at least 2 short reads before uncapping the read buffer;
             // this helps with the Windows issue.
             if (!isInit) {
-                maxReadSize = Int.MAX_VALUE
+                maxReadSize = Usize.MAX
             } else if (bytesRead == maxReadSize) {
-                maxReadSize = maxReadSize.saturatingMul(2)
+                maxReadSize = maxReadSize.saturatingMul(2u.toUsize())
             }
         }
     }
 }
 
-public fun <R : Read<R>> defaultReadToString(r: R, buf: RustAllocString, sizeHint: Int?): Result<Int> {
+public fun <R : Read<R>> defaultReadToString(r: R, buf: RustAllocString, sizeHint: Usize?): Result<Usize> {
     // Note that we do *not* call `r.readToEnd()` here. We are passing
     // `Vec<UByte>` (the raw contents of `buf`) into the `readToEnd`
     // method to fill it up. An arbitrary implementation could overwrite the
@@ -1046,7 +1052,7 @@ public fun <R : Read<R>> defaultReadToString(r: R, buf: RustAllocString, sizeHin
     return appendToString(buf, { b: Vec<UByte, Global> -> defaultReadToEnd(r, b, sizeHint) })
 }
 
-public fun defaultReadVectored(read: (MutableList<UByte>) -> Result<Int>, bufs: MutableList<IoSliceMut>): Result<Int> {
+public fun defaultReadVectored(read: (MutableList<UByte>) -> Result<Usize>, bufs: MutableList<IoSliceMut>): Result<Usize> {
     val buf =
         run {
             val optRecv6 = bufs.find({ b -> !b.deref().isEmpty() })
@@ -1062,12 +1068,12 @@ public fun <R : Read<R>> defaultReadExact(thisRef: R, buf: MutableList<UByte>): 
         run {
             val matchVal = thisRef.read(buf1)
             when {
-                matchVal is RustResult.Ok && matchVal.okValue() == 0 -> {
+                matchVal is RustResult.Ok && matchVal.okValue() == Usize.ZERO -> {
                     break
                 }
                 matchVal is RustResult.Ok -> {
                     val n = matchVal.okValue()
-                    buf1 = buf1.subList(n, buf1.size)
+                    buf1 = buf1.subList(n.toCount(), buf1.size)
                 }
                 matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> {}
                 matchVal is RustResult.Err -> {
@@ -1085,7 +1091,7 @@ public fun <R : Read<R>> defaultReadExact(thisRef: R, buf: MutableList<UByte>): 
     }
 }
 
-public fun defaultReadBuf(read: (MutableList<UByte>) -> Result<Int>, cursor: BorrowedCursor<UByte>): Result<Unit> {
+public fun defaultReadBuf(read: (MutableList<UByte>) -> Result<Usize>, cursor: BorrowedCursor<UByte>): Result<Unit> {
     val n =
         when (val tryResult = read(cursor.ensureInit(defaultTFn = { 0u.toUByte() }))) {
             is RustResult.Ok -> tryResult.okValue()
@@ -1096,7 +1102,7 @@ public fun defaultReadBuf(read: (MutableList<UByte>) -> Result<Int>, cursor: Bor
 }
 
 public fun <R : Read<R>> defaultReadBufExact(thisRef: R, cursor: BorrowedCursor<UByte>): Result<Unit> {
-    while (cursor.capacity() > 0) {
+    while (cursor.capacity() > Usize.ZERO) {
         val prevWritten = cursor.written()
         run {
             val matchVal = thisRef.readBuf(cursor.reborrow())
@@ -1253,30 +1259,25 @@ public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromU128(r: ImplI): Result
     )
 }
 
-public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromInt(r: ImplI): Result<Int> {
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(
-        run {
-            val bytesTmp13 =
-                when (val tryResult = r.readArray()) {
-                    is RustResult.Ok -> tryResult.okValue()
-                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
-                }
-            ((bytesTmp13[3].toInt() shl 24) or (bytesTmp13[2].toInt() shl 16) or (bytesTmp13[1].toInt() shl 8) or bytesTmp13[0].toInt())
-        },
+public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromUsize(r: ImplI): Result<Usize> {
+    return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        Usize.fromLeBytes(
+            when (val tryResult = r.readArray((Usize.BITS / 8u).toUsize())) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
     )
 }
 
-public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromInt(r: ImplI): Result<Int> {
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(
-        run {
-            val bytesTmp14 =
-                when (val tryResult = r.readArray()) {
-                    is RustResult.Ok -> tryResult.okValue()
-                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
-                }
-            val offTmp14 = bytesTmp14.size - 4
-            ((bytesTmp14[offTmp14].toInt() shl 24) or (bytesTmp14[offTmp14 + 1].toInt() shl 16) or (bytesTmp14[offTmp14 + 2].toInt() shl 8) or bytesTmp14[offTmp14 + 3].toInt())
-        },
+public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromUsize(r: ImplI): Result<Usize> {
+    return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        Usize.fromBeBytes(
+            when (val tryResult = r.readArray((Usize.BITS / 8u).toUsize())) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
     )
 }
 
@@ -1397,6 +1398,28 @@ public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromI128(r: ImplI): Result
             when (val tryResult = r.readArray()) {
                 is RustResult.Ok -> tryResult.okValue()
                 is RustResult.Err -> return RustResult.Err<I128, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
+}
+
+public fun <ImplI : Read<ImplI>> fromEndianBytesReadLeFromIsize(r: ImplI): Result<Isize> {
+    return RustResult.Ok<Isize, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        Isize.fromLeBytes(
+            when (val tryResult = r.readArray((Isize.BITS / 8u).toUsize())) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Isize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            },
+        ),
+    )
+}
+
+public fun <ImplI : Read<ImplI>> fromEndianBytesReadBeFromIsize(r: ImplI): Result<Isize> {
+    return RustResult.Ok<Isize, io.github.kotlinmania.rustlang.core.io.error.Error>(
+        Isize.fromBeBytes(
+            when (val tryResult = r.readArray((Isize.BITS / 8u).toUsize())) {
+                is RustResult.Ok -> tryResult.okValue()
+                is RustResult.Err -> return RustResult.Err<Isize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             },
         ),
     )

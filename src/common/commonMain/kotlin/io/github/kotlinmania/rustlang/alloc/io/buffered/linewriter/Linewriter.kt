@@ -4,12 +4,14 @@ package io.github.kotlinmania.rustlang.alloc.io.buffered.linewriter
 import io.github.kotlinmania.rustlang.alloc.io.buffered.IntoInnerError
 import io.github.kotlinmania.rustlang.alloc.io.buffered.bufwriter.BufWriter
 import io.github.kotlinmania.rustlang.alloc.io.buffered.linewritershim.LineWriterShim
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.Arguments
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
 import io.github.kotlinmania.rustlang.core.io.write.Write
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Wraps a writer and buffers output to it, flushing whenever a newline
@@ -146,11 +148,11 @@ public open class LineWriter<W : Write<W>> internal constructor(
      */
     public open fun getRef(): W = this.inner.getRef()
 
-    public override fun write(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> = LineWriterShim.new(this.inner).write(buf)
+    public override fun write(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> = LineWriterShim.new(this.inner).write(buf)
 
     public override fun flush(): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> = this.inner.flush()
 
-    public override fun writeVectored(bufs: List<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> = LineWriterShim.new(this.inner).writeVectored(bufs)
+    public override fun writeVectored(bufs: List<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> = LineWriterShim.new(this.inner).writeVectored(bufs)
 
     public override fun isWriteVectored(): Boolean = this.inner.isWriteVectored()
 
@@ -195,7 +197,7 @@ public open class LineWriter<W : Write<W>> internal constructor(
          */
         public fun <W : Write<W>> new(inner: W): LineWriter<W> {
             // Lines typically aren't that long, don't use a giant buffer
-            return LineWriter.withCapacity(1024, inner)
+            return LineWriter.withCapacity(1024u.toUsize(), inner)
         }
 
         /**
@@ -218,6 +220,6 @@ public open class LineWriter<W : Write<W>> internal constructor(
          * return Result.Ok<Unit, Error>(Unit)
          * ```
          */
-        public fun <W : Write<W>> withCapacity(capacity: Int, inner: W): LineWriter<W> = LineWriter(inner = BufWriter.withCapacity(capacity, inner))
+        public fun <W : Write<W>> withCapacity(capacity: Usize, inner: W): LineWriter<W> = LineWriter(inner = BufWriter.withCapacity(capacity, inner))
     }
 }

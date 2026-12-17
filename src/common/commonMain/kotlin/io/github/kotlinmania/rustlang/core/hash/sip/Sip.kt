@@ -1,6 +1,7 @@
 // port-lint: source hash/sip.rs
 package io.github.kotlinmania.rustlang.core.hash.sip
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
@@ -146,23 +147,23 @@ public open class SipHasher(
 public open class Hasher<S : Sip>(
     public var k0: ULong,
     public var k1: ULong,
-    public var length: Int,
+    public var length: Usize,
     // how many bytes we've processed
     public var state: State,
     // hash State
     public var tail: ULong,
     // unprocessed bytes le
-    public var ntail: Int,
+    public var ntail: Usize,
     // how many bytes in tail are valid
     public var marker: Unit,
 ) {
     public open fun reset() {
-        this.length = 0
+        this.length = Usize.ZERO
         this.state.v0 = this.k0 xor 0x736f6d6570736575uL
         this.state.v1 = this.k1 xor 0x646f72616e646f6duL
         this.state.v2 = this.k0 xor 0x6c7967656e657261uL
         this.state.v3 = this.k1 xor 0x7465646279746573uL
-        this.ntail = 0
+        this.ntail = Usize.ZERO
     }
 
     // Note: no integer hashing methods (`writeU *`, `writeI *`) are defined
@@ -173,13 +174,13 @@ public open class Hasher<S : Sip>(
     // slightly slowing down compile speeds on some benchmarks. See #69152 for
     // details.
     public open fun write(msg: List<UByte>, cRoundsSFn: (State) -> Unit) {
-        val length = msg.size
+        val length = msg.size.toUsize()
         this.length += length
-        var needed = 0
-        if (this.ntail != 0) {
-            needed = 8 - this.ntail
+        var needed = Usize.ZERO
+        if (this.ntail != Usize.ZERO) {
+            needed = 8.toUsize() - this.ntail
             // SAFETY: `cmp.min(length, needed)` is guaranteed to not be over `length`
-            this.tail = this.tail or (u8to64Le(msg, 0, minOf(length, needed)) shl (8 * this.ntail))
+            this.tail = this.tail or (u8to64Le(msg, Usize.ZERO, minOf(length, needed)) shl (8 * this.ntail.toIndex()))
             if (length < needed) {
                 this.ntail += length
                 return
@@ -187,12 +188,12 @@ public open class Hasher<S : Sip>(
                 this.state.v3 = this.state.v3 xor this.tail
                 cRoundsSFn(this.state)
                 this.state.v0 = this.state.v0 xor this.tail
-                this.ntail = 0
+                this.ntail = Usize.ZERO
             }
         }
         // Buffered tail is now flushed, process new input.
         val len = length - needed
-        val left = len and 0x7
+        val left = len and 0x7u.toUsize()
         // len % 8
         var i = needed
         while (i < len - left) {
@@ -202,17 +203,17 @@ public open class Hasher<S : Sip>(
             val mi =
                 run {
                     if (false) {
-                        check(i + sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64).toInt() <= msg.size)
+                        check(i + sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64) <= msg.size.toUsize())
                     }
                     val localStorageL1C0 = AddressableLocal(0.toULong(), PrimitiveLayouts.U64)
                     val data by localStorageL1C0
-                    copyNonoverlapping<UByte>(msg.asPtr().add(i.toUsize(), PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64), typeLayoutT = PrimitiveLayouts.U8)
+                    copyNonoverlapping<UByte>(msg.asPtr().add(i, PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64), typeLayoutT = PrimitiveLayouts.U8)
                     data.toLe()
                 }
             this.state.v3 = this.state.v3 xor mi
             cRoundsSFn(this.state)
             this.state.v0 = this.state.v0 xor mi
-            i += 8
+            i += 8.toUsize()
         }
         // SAFETY: `i` is now `needed + len.divEuclid(8) * 8`,
         // so `i + left` = `needed + len` = `length`, which is by
@@ -252,49 +253,49 @@ public open class Hasher<S : Sip>(
         public fun <S : Sip> typeLayout(): TypeLayout<Hasher<S>> =
             object : TypeLayout<Hasher<S>> {
                 override val alignBytes: Long = 8L
-                override val sizeBytes: Long = 72L
+                override val sizeBytes: Long = 64L + PrimitiveLayouts.USIZE.sizeBytes
                 override fun readNative(addr: Long): Hasher<S> =
                     Hasher(
                         (PrimitiveLayouts.U64).readNative(addr),
                         (PrimitiveLayouts.U64).readNative(addr + 8L),
-                        (PrimitiveLayouts.USIZE32).readNative(addr + 16L),
+                        (PrimitiveLayouts.USIZE).readNative(addr + 16L),
                         (State.typeLayout()).readNative(addr + 24L),
                         (PrimitiveLayouts.U64).readNative(addr + 56L),
-                        (PrimitiveLayouts.USIZE32).readNative(addr + 64L),
-                        (PrimitiveLayouts.UNIT).readNative(addr + 68L),
+                        (PrimitiveLayouts.USIZE).readNative(addr + 64L),
+                        (PrimitiveLayouts.UNIT).readNative(addr + 64L + PrimitiveLayouts.USIZE.sizeBytes),
                     )
                 override fun writeNative(addr: Long, value: Hasher<S>) {
                     (PrimitiveLayouts.U64).writeNative(addr, value.k0)
                     (PrimitiveLayouts.U64).writeNative(addr + 8L, value.k1)
-                    (PrimitiveLayouts.USIZE32).writeNative(addr + 16L, value.length)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + 16L, value.length)
                     (State.typeLayout()).writeNative(addr + 24L, value.state)
                     (PrimitiveLayouts.U64).writeNative(addr + 56L, value.tail)
-                    (PrimitiveLayouts.USIZE32).writeNative(addr + 64L, value.ntail)
-                    (PrimitiveLayouts.UNIT).writeNative(addr + 68L, value.marker)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + 64L, value.ntail)
+                    (PrimitiveLayouts.UNIT).writeNative(addr + 64L + PrimitiveLayouts.USIZE.sizeBytes, value.marker)
                 }
                 override fun readBytes(buf: ByteArray, offset: Int): Hasher<S> =
                     Hasher(
                         (PrimitiveLayouts.U64).readBytes(buf, offset),
                         (PrimitiveLayouts.U64).readBytes(buf, offset + 8),
-                        (PrimitiveLayouts.USIZE32).readBytes(buf, offset + 16),
+                        (PrimitiveLayouts.USIZE).readBytes(buf, offset + 16),
                         (State.typeLayout()).readBytes(buf, offset + 24),
                         (PrimitiveLayouts.U64).readBytes(buf, offset + 56),
-                        (PrimitiveLayouts.USIZE32).readBytes(buf, offset + 64),
-                        (PrimitiveLayouts.UNIT).readBytes(buf, offset + 68),
+                        (PrimitiveLayouts.USIZE).readBytes(buf, offset + 64),
+                        (PrimitiveLayouts.UNIT).readBytes(buf, offset + 64 + PrimitiveLayouts.USIZE.sizeBytes.toInt()),
                     )
                 override fun writeBytes(buf: ByteArray, offset: Int, value: Hasher<S>) {
                     (PrimitiveLayouts.U64).writeBytes(buf, offset, value.k0)
                     (PrimitiveLayouts.U64).writeBytes(buf, offset + 8, value.k1)
-                    (PrimitiveLayouts.USIZE32).writeBytes(buf, offset + 16, value.length)
+                    (PrimitiveLayouts.USIZE).writeBytes(buf, offset + 16, value.length)
                     (State.typeLayout()).writeBytes(buf, offset + 24, value.state)
                     (PrimitiveLayouts.U64).writeBytes(buf, offset + 56, value.tail)
-                    (PrimitiveLayouts.USIZE32).writeBytes(buf, offset + 64, value.ntail)
-                    (PrimitiveLayouts.UNIT).writeBytes(buf, offset + 68, value.marker)
+                    (PrimitiveLayouts.USIZE).writeBytes(buf, offset + 64, value.ntail)
+                    (PrimitiveLayouts.UNIT).writeBytes(buf, offset + 64 + PrimitiveLayouts.USIZE.sizeBytes.toInt(), value.marker)
                 }
             }
 
         public fun <S : Sip> newWithKeys(key0: ULong, key1: ULong): Hasher<S> {
-            val state = Hasher<S>(k0 = key0, k1 = key1, length = 0, state = State(v0 = 0uL, v1 = 0uL, v2 = 0uL, v3 = 0uL), tail = 0uL, ntail = 0, marker = Unit)
+            val state = Hasher<S>(k0 = key0, k1 = key1, length = Usize.ZERO, state = State(v0 = 0uL, v1 = 0uL, v2 = 0uL, v3 = 0uL), tail = 0uL, ntail = Usize.ZERO, marker = Unit)
             state.reset()
             return state
         }
@@ -361,53 +362,53 @@ public open class State(
  * Safety: this performs unchecked indexing of `buf` at `start .. start + len`, so
  * that must be in-bounds.
  */
-public fun u8to64Le(buf: List<UByte>, start: Int, len: Int): ULong {
+public fun u8to64Le(buf: List<UByte>, start: Usize, len: Usize): ULong {
     if (false) {
-        check(len < 8)
+        check(len < 8.toUsize())
     }
-    var i = 0
+    var i = Usize.ZERO
     // current byte index (from LSB) in the output u64
     var out = 0uL
-    if (i + 3 < len) {
+    if (i + 3.toUsize() < len) {
         // SAFETY: `i` cannot be greater than `len`, and the caller must guarantee
         // that the index start..start+len is in bounds.
         out =
             (
                 run {
                     if (false) {
-                        check(start + i + sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32).toInt() <= buf.size)
+                        check(start + i + sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32) <= buf.size.toUsize())
                     }
                     val localStorageL1C0 = AddressableLocal(0.toUInt(), PrimitiveLayouts.U32)
                     val data by localStorageL1C0
-                    copyNonoverlapping<UByte>(buf.asPtr().add((start + i).toUsize(), PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32), typeLayoutT = PrimitiveLayouts.U8)
+                    copyNonoverlapping<UByte>(buf.asPtr().add(start + i, PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32), typeLayoutT = PrimitiveLayouts.U8)
                     data.toLe()
                 }
             ).toULong()
-        i += 4
+        i += 4.toUsize()
     }
-    if (i + 1 < len) {
+    if (i + 1.toUsize() < len) {
         // SAFETY: same as above.
         out = out or (
             (
                 (
                     run {
                         if (false) {
-                            check(start + i + sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16).toInt() <= buf.size)
+                            check(start + i + sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16) <= buf.size.toUsize())
                         }
                         val localStorageL1C0 = AddressableLocal(0.toUShort(), PrimitiveLayouts.U16)
                         val data1 by localStorageL1C0
-                        copyNonoverlapping<UByte>(buf.asPtr().add((start + i).toUsize(), PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16), typeLayoutT = PrimitiveLayouts.U8)
+                        copyNonoverlapping<UByte>(buf.asPtr().add(start + i, PrimitiveLayouts.U8), (MutPtr(localStorageL1C0.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16), typeLayoutT = PrimitiveLayouts.U8)
                         data1.toLe()
                     }
                 ).toULong()
-            ) shl (i * 8)
+            ) shl (i.toIndex() * 8)
         )
-        i += 2
+        i += 2.toUsize()
     }
     if (i < len) {
         // SAFETY: same as above.
-        out = out or (((buf.getUnchecked((start + i).toUsize())).toULong()) shl (i * 8))
-        i += 1
+        out = out or (((buf.getUnchecked(start + i)).toULong()) shl (i.toIndex() * 8))
+        i += Usize.ONE
     }
     if (false) {
         when (val matchVal = Pair(i, len)) {

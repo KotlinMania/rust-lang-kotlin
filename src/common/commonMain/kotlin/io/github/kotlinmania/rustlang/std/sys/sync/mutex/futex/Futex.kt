@@ -11,13 +11,10 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.load
 import io.github.kotlinmania.rustlang.core.sync.atomic.new
 import io.github.kotlinmania.rustlang.core.sync.atomic.swap
 import io.github.kotlinmania.rustlang.std.sys.sync.futex.SmallFutex
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.SmallPrimitive
 import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWait
 import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWake
 
 public typealias Futex = SmallFutex
-
-public typealias State = SmallPrimitive
 
 public open class Mutex(
     public var futex: Futex,
@@ -67,7 +64,7 @@ public open class Mutex(
         }
     }
 
-    public open fun spin(): State {
+    public open fun spin(): UInt {
         var spin = 100
         while (true) {
             // We only use `load` (and not `swap` or `compareExchange`)
@@ -103,9 +100,9 @@ public open class Mutex(
     }
 }
 
-public val UNLOCKED: State = 0u
+public val UNLOCKED: UInt = 0u
 
-public val LOCKED: State = 1u
+public val LOCKED: UInt = 1u
 
 // locked, no other threads waiting
-public val CONTENDED: State = 2u
+public val CONTENDED: UInt = 2u

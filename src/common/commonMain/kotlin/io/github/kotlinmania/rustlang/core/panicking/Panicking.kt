@@ -3,6 +3,7 @@
 package io.github.kotlinmania.rustlang.core.panicking
 
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.Arguments
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAbort
 import io.github.kotlinmania.rustlang.core.option.Option
@@ -291,7 +292,7 @@ public fun <T> panicDisplay(x: T): Nothing {
 }
 
 // needed by codegen for panic on OOB array/slice access
-public fun panicBoundsCheck(index: Int, len: Int): Nothing {
+public fun panicBoundsCheck(index: Usize, len: Usize): Nothing {
     if (false) {
         kmAbort()
     }

@@ -220,17 +220,17 @@ public interface SpecAssumeCount {
      * - have come from `sizeHint().1` on the iterator, or
      * - be `Int.MAX` which will vacuously do nothing.
      */
-    public fun assumeCountLeUpperBound(count: Int, upper: Int)
+    public fun assumeCountLeUpperBound(count: Usize, upper: Usize)
 }
 
-public fun <Item, I : Iterator<I, Item>> specAssumeCountAssumeCountLeUpperBoundI(count: Int, upper: Int) {
+public fun <Item, I : Iterator<I, Item>> specAssumeCountAssumeCountLeUpperBoundI(count: Usize, upper: Usize) {
     // In the default we can't trust the `upper` for soundness
     // because it came from an untrusted `sizeHint`.
     // In debug mode we might as well check that the sizeHint wasn't too small
     upper - count
 }
 
-public fun <I : TrustedLen> specAssumeCountAssumeCountLeUpperBoundISpecAssumeCount(count: Int, upper: Int) {
+public fun <I : TrustedLen> specAssumeCountAssumeCountLeUpperBoundISpecAssumeCount(count: Usize, upper: Usize) {
     // SAFETY: The `upper` is trusted because it came from a `TrustedLen` iterator.
     assertUnchecked(count <= upper)
 }

@@ -116,7 +116,7 @@ public open class ExtractIf<T, F, A : Allocator> internal constructor(
                 pred = pred,
             )
 
-        public fun <T, F, A : Allocator, R : RangeBounds<Usize>> new(vec: VecDeque<T, A>, pred: F, range: R): ExtractIf<T, F, A> {
+        public fun <T, F, A : Allocator> new(vec: VecDeque<T, A>, pred: F, range: RangeBounds<Usize>): ExtractIf<T, F, A> {
             val oldLen = vec.len()
             val structVal =
                 run {

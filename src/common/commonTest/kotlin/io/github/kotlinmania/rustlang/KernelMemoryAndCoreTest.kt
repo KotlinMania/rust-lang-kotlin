@@ -103,22 +103,22 @@ import io.github.kotlinmania.rustlang.core.cmp.Ordering as CmpOrdering
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering as AtomicOrdering
 
 private class KernelRangeBounds(
-    private val start: Int,
-    private val end: Int,
-) : RangeBounds<Int> {
-    override fun startBound(): Bound<Int> = Bound.Included(start)
+    private val start: Usize,
+    private val end: Usize,
+) : RangeBounds<Usize> {
+    override fun startBound(): Bound<Usize> = Bound.Included(start)
 
-    override fun endBound(): Bound<Int> = Bound.Excluded(end)
+    override fun endBound(): Bound<Usize> = Bound.Excluded(end)
 }
 
 private class KernelOneSidedEnd(
-    private val end: Int,
-) : OneSidedRange<Int> {
-    override fun startBound(): Bound<Int> = Bound.Unbounded()
+    private val end: Usize,
+) : OneSidedRange<Usize> {
+    override fun startBound(): Bound<Usize> = Bound.Unbounded()
 
-    override fun endBound(): Bound<Int> = Bound.Excluded(end)
+    override fun endBound(): Bound<Usize> = Bound.Excluded(end)
 
-    override fun bound(): Pair<OneSidedRangeBound, Int> = Pair(OneSidedRangeBound.End, end)
+    override fun bound(): Pair<OneSidedRangeBound, Usize> = Pair(OneSidedRangeBound.End, end)
 }
 
 class KernelMemoryAndCoreTest {
@@ -259,14 +259,14 @@ class KernelMemoryAndCoreTest {
         assertEquals(listOf(10, 20, 30, 40), sl.second)
 
         assertEquals<List<Int>?>(listOf(20, 30), nums.getMut(1.toUsize()..2.toUsize()))
-        nums.copyWithin(KernelRangeBounds(0, 2), 3.toUsize())
+        nums.copyWithin(KernelRangeBounds(Usize.ZERO, 2.toUsize()), 3.toUsize())
         assertEquals(listOf(10, 20, 30, 10, 20), nums)
 
         val chunks = listOf(1, 2, 3, 4, 5).asChunksMut(2.toUsize())
         assertEquals(2, chunks.first.size)
         assertEquals(listOf(5), chunks.second)
 
-        val splitPrefix = listOf('a', 'b', 'c', 'd').splitOff(KernelOneSidedEnd(2))
+        val splitPrefix = listOf('a', 'b', 'c', 'd').splitOff(KernelOneSidedEnd(2.toUsize()))
         assertEquals(listOf('a', 'b'), splitPrefix)
 
         // Buffer >= 16 bytes exercises memchr/memrchr 4-byte aligned word scanning path.

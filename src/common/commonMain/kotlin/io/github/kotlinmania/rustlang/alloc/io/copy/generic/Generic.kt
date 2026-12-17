@@ -9,6 +9,7 @@ import io.github.kotlinmania.rustlang.alloc.io.buffered.bufwriter.BufWriter
 import io.github.kotlinmania.rustlang.alloc.io.read.DEFAULT_BUF_SIZE
 import io.github.kotlinmania.rustlang.alloc.io.read.Read
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedBuf
@@ -20,7 +21,6 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
-import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
@@ -50,17 +50,17 @@ public fun <R, W> genericCopy(reader: R, writer: W): Result<ULong> where R : Rea
  * This is used by [genericCopy] to decide whether to use [BufferedReaderSpec.copyTo]
  * or [BufferedWriterSpec.copyFrom].
  */
-public typealias BufferPriority = Int
+public typealias BufferPriority = Usize
 
 /**
  * Unbuffered readers and writers have the lowest priority.
  */
-public val UNBUFFERED: BufferPriority = Int.MIN_VALUE
+public val UNBUFFERED: BufferPriority = Usize.MIN
 
 /**
  * Readers and writers with their entire contents have the highest priority.
  */
-public val IN_MEMORY: BufferPriority = Int.MAX_VALUE
+public val IN_MEMORY: BufferPriority = Usize.MAX
 
 /**
  * Specialization of the read-write loop in [genericCopy] that reuses the
@@ -190,13 +190,13 @@ public fun <I : Write<I>, R : Read<R>> BufWriter<I>.copyFrom(reader: R): Result<
                 when {
                     matchVal is RustResult.Ok -> {
                         val bytesRead = cursor.written()
-                        if (bytesRead == 0) {
+                        if (bytesRead == Usize.ZERO) {
                             return RustResult.Ok<ULong, io.github.kotlinmania.rustlang.core.io.error.Error>(len)
                         }
                         init = readBuf.isInit()
                         len += bytesRead.toULong()
                         // SAFETY: BorrowedBuf guarantees all of its filled bytes are init
-                        buf.setLen(buf.len() + bytesRead.toUsize())
+                        buf.setLen(buf.len() + bytesRead)
                         // Read again if the buffer still has enough capacity, as BufWriter itself would do
                         // This will occur if the reader returns short reads
                     }
@@ -219,7 +219,7 @@ public fun <I : Write<I>, R : Read<R>> BufWriter<I>.copyFrom(reader: R): Result<
     }
 }
 
-public fun Vec<UByte, Global>.bufferPriority(): BufferPriority = (this.capacity() - this.len()).toCount()
+public fun Vec<UByte, Global>.bufferPriority(): BufferPriority = this.capacity() - this.len()
 
 public fun <R : Read<R>> Vec<UByte, Global>.copyFrom(reader: R): Result<ULong> = reader.readToEnd(this).map({ bytes -> ULong.tryFrom(bytes).expect("usize overflowed u64") })
 
@@ -230,7 +230,7 @@ internal fun <R : Read<R>, W : Write<W>> stackBufferCopy(reader: R, writer: W): 
     val buf =
         run {
             val repeatElem0 = MaybeUninit.uninit(PrimitiveLayouts.U8)
-            MutableList(DEFAULT_BUF_SIZE) { repeatElem0 }
+            MutableList(DEFAULT_BUF_SIZE.toCount()) { repeatElem0 }
         }
     val buf1: BorrowedBuf<UByte> = BorrowedBuf.from(buf)
     var len = 0uL

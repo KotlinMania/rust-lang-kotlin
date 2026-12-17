@@ -6,6 +6,7 @@ import io.github.kotlinmania.rustlang.alloc.rcs.arc.new
 import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.time.Duration
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.std.sync.barrier.Barrier
 import io.github.kotlinmania.rustlang.std.sync.once.Once
 import io.github.kotlinmania.rustlang.std.sync.oncelock.OnceLock
@@ -243,7 +244,7 @@ class StdSyncMultithreadedJvmTest {
     fun barrierMultiGenerationRendezvous() {
         val threadCount = 4
         val generations = 8
-        val barrier = Barrier.new(threadCount)
+        val barrier = Barrier.new(threadCount.toUsize())
         val leaderCount = AtomicInt(0)
         val phaseCounters = Array(generations) { AtomicInt(0) }
 

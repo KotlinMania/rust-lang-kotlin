@@ -14,7 +14,6 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.store
 import io.github.kotlinmania.rustlang.core.sync.atomic.swap
 import io.github.kotlinmania.rustlang.std.sync.once.OnceExclusiveState
 import io.github.kotlinmania.rustlang.std.sys.sync.futex.Futex
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.Primitive
 import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWait
 import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWakeAll
 
@@ -24,45 +23,45 @@ import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWakeAll
 /**
  * No initialization has run yet, and no thread is currently using the Once.
  */
-public val INCOMPLETE: Primitive = 3u
+public val INCOMPLETE: UInt = 3u
 
 /**
  * Some thread has previously attempted to initialize the Once, but it panicked,
  * so the Once is now poisoned. There are no other threads currently accessing
  * this Once.
  */
-public val POISONED: Primitive = 2u
+public val POISONED: UInt = 2u
 
 /**
  * Some thread is currently attempting to run initialization. It may succeed,
  * so all future threads need to wait for it to finish.
  */
-public val RUNNING: Primitive = 1u
+public val RUNNING: UInt = 1u
 
 /**
  * Initialization has completed and all future calls should finish immediately.
  * By choosing this state as the all-zero state the `isCompleted` check can be
  * a bit faster on some platforms.
  */
-public val COMPLETE: Primitive = 0u
+public val COMPLETE: UInt = 0u
 
 // An additional bit indicates whether there are waiting threads:
 
 /**
  * May only be set if the state is not COMPLETE.
  */
-public val QUEUED: Primitive = 4u
+public val QUEUED: UInt = 4u
 
 // Threads wait by setting the QUEUED bit and calling `futexWait` on the state
 // variable. When the running thread finishes, it will wake all waiting threads using
 // `futexWakeAll`.
-public val STATE_MASK: Primitive = 0x3u
+public val STATE_MASK: UInt = 0x3u
 
 public open class OnceState internal constructor(
     public var poisoned: Boolean,
-    setStateToCtorArg: Cell<Primitive>,
+    setStateToCtorArg: Cell<UInt>,
 ) {
-    public var setStateTo: Cell<Primitive> = setStateToCtorArg
+    public var setStateTo: Cell<UInt> = setStateToCtorArg
         internal set
 
     public open fun isPoisoned(): Boolean = this.poisoned
@@ -74,7 +73,7 @@ public open class OnceState internal constructor(
     public companion object {
         public operator fun invoke(
             poisoned: Boolean,
-            setStateTo: Cell<Primitive>,
+            setStateTo: Cell<UInt>,
         ): OnceState =
             OnceState(
                 poisoned = poisoned,
@@ -85,7 +84,7 @@ public open class OnceState internal constructor(
 
 public open class CompletionGuard(
     public var stateAndQueued: Futex,
-    public var setStateOnDropTo: Primitive,
+    public var setStateOnDropTo: UInt,
 ) : Drop,
     AutoCloseable {
     private var dropped: Boolean = false

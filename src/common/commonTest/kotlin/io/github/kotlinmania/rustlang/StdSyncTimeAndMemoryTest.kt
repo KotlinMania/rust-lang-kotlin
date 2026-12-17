@@ -573,7 +573,7 @@ class StdSyncTimeAndMemoryTest {
         assertEquals(88, LazyLock.get(lazy))
         assertEquals(88, LazyLock.intoInner(lazy).unwrap())
 
-        val singleBarrier = Barrier.new(1)
+        val singleBarrier = Barrier.new(Usize.ONE)
         assertTrue(singleBarrier.wait().isLeader())
         assertTrue(singleBarrier.wait().isLeader())
 

@@ -2,6 +2,7 @@
 package io.github.kotlinmania.rustlang.alloc.io.buffered.linewritershim
 
 import io.github.kotlinmania.rustlang.alloc.io.buffered.bufwriter.BufWriter
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.io.ioslice.IoSlice
 import io.github.kotlinmania.rustlang.core.io.write.Write
@@ -70,7 +71,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
      * dropped past the cap can never end up stuck in the buffer. Bytes not
      * accounted for in the return value are left for the next call.
      */
-    public open fun writeVectoredScanned(bufs: List<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
+    public open fun writeVectoredScanned(bufs: List<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
         // Find the buffer containing the last newline.
         val lastNewlineBufIdx = (bufs.mapIndexed { index, item -> Pair(index, item) }).asReversed().firstNotNullOfOrNull({ (i, buf) -> memchr(10u.toUByte(), buf.deref())?.let({ i }) })
         // If there are no new newlines (that is, if this write is less than
@@ -80,7 +81,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
                 null -> {
                     when (val tryResult = this.flushIfCompletedLine()) {
                         is Result.Ok -> tryResult.okValue()
-                        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                        is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
                     }
                     return this.buffer.writeVectored(bufs)
                 }
@@ -92,7 +93,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
         // Flush existing content to prepare for our write.
         when (val tryResult = this.buffer.flushBuf()) {
             is Result.Ok -> tryResult.okValue()
-            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
         // This is what we're going to try to write directly to the inner
         // writer. The rest will be buffered, if nothing goes wrong.
@@ -105,35 +106,35 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
         val flushed =
             when (val tryResult = this.innerMut().writeVectored(lines)) {
                 is Result.Ok -> tryResult.okValue()
-                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
         // If inner returns Ok(0), propagate that to the caller without
         // doing additional buffering; otherwise we're just guaranteeing
         // an "ErrorKind.WriteZero" later.
-        if (flushed == 0) {
-            return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+        if (flushed == Usize.ZERO) {
+            return Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
         }
         // Don't try to reconstruct the exact amount written; just bail
         // in the event of a partial write.
-        var linesLen: Int = 0
+        var linesLen: Usize = Usize.ZERO
         for (buf in lines) {
             // With overlapping/duplicate slices the total length may in theory
             // exceed usize.Max
-            linesLen = linesLen.saturatingAdd(buf.deref().size)
+            linesLen = linesLen.saturatingAdd(buf.deref().size.toUsize())
             if (flushed < linesLen) {
-                return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(flushed)
+                return Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(flushed)
             }
         }
         // Now that the write has succeeded, buffer the rest (or as much of the
         // rest as possible). `tail` is the part of the scanned prefix after the
         // last newline, so it cannot contain a newline of its own.
-        val buffered: Int =
+        val buffered: Usize =
             tail
                 .filter({ buf1 -> !buf1.deref().isEmpty() })
                 .map({ buf1 -> this.buffer.writeToBuf(buf1.deref()) })
-                .takeWhile({ n -> n > 0 })
-                .sum()
-        return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(flushed + buffered)
+                .takeWhile({ n -> n > Usize.ZERO })
+                .fold(Usize.ZERO, { acc, n -> acc + n })
+        return Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(flushed + buffered)
     }
 
     /**
@@ -152,7 +153,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
      * writer, it will also flush the existing buffer if it ends with a
      * newline, even if the incoming data does not contain any newlines.
      */
-    public override fun write(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
+    public override fun write(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
         val newlineIdx1 =
             when (val matchVal = memrchr(10u.toUByte(), buf)) {
                 // If there are no new newlines (that is, if this write is less than
@@ -161,7 +162,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
                 null -> {
                     when (val tryResult = this.flushIfCompletedLine()) {
                         is Result.Ok -> tryResult.okValue()
-                        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                        is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
                     }
                     return this.buffer.write(buf)
                 }
@@ -169,7 +170,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
                 // inner writer.
                 else -> {
                     val newlineIdx = matchVal
-                    newlineIdx.toInt() + 1
+                    newlineIdx + Usize.ONE
                 }
             }
         // Flush existing content to prepare for our write. We have to do this
@@ -179,11 +180,11 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
         // errors that occur during flush.
         when (val tryResult = this.buffer.flushBuf()) {
             is Result.Ok -> tryResult.okValue()
-            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
         // This is what we're going to try to write directly to the inner
         // writer. The rest will be buffered, if nothing goes wrong.
-        val lines = ((buf).subList(0, newlineIdx1))
+        val lines = ((buf).subList(0, newlineIdx1.toCount()))
         // Write `lines` directly to the inner writer. In keeping with the
         // `write` convention, make at most one attempt to add new (unbuffered)
         // data. Because this write doesn't touch the BufWriter state directly,
@@ -192,13 +193,13 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
         val flushed =
             when (val tryResult = this.innerMut().write(lines)) {
                 is Result.Ok -> tryResult.okValue()
-                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
         // If buffer returns Ok(0), propagate that to the caller without
         // doing additional buffering; otherwise we're just guaranteeing
         // an "ErrorKind.WriteZero" later.
-        if (flushed == 0) {
-            return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+        if (flushed == Usize.ZERO) {
+            return Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
         }
         // Now that the write has succeeded, buffer the rest (or as much of
         // the rest as possible). If there were any unwritten newlines, we
@@ -214,29 +215,29 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
         // - If not, scan for the last newline that *does* fit in the buffer
         val tail1 =
             if (flushed >= newlineIdx1) {
-                val tail = ((buf).subList(flushed, (buf).size))
+                val tail = ((buf).subList(flushed.toCount(), (buf).size))
                 // Avoid unnecessary short writes by not splitting the remaining
                 // bytes if they're larger than the buffer.
                 // They can be written in full by the next call to write.
-                if (tail.size >= this.buffer.capacity()) {
-                    return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(flushed)
+                if (tail.size.toUsize() >= this.buffer.capacity()) {
+                    return Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(flushed)
                 }
                 tail
             } else if (newlineIdx1 - flushed <= this.buffer.capacity()) {
-                ((buf).subList(flushed, newlineIdx1))
+                ((buf).subList(flushed.toCount(), newlineIdx1.toCount()))
             } else {
-                val scanArea = ((buf).subList(flushed, (buf).size))
-                val scanArea1 = ((scanArea).subList(0, this.buffer.capacity()))
+                val scanArea = ((buf).subList(flushed.toCount(), (buf).size))
+                val scanArea1 = ((scanArea).subList(0, this.buffer.capacity().toCount()))
                 when (val matchVal1 = memrchr(10u.toUByte(), scanArea1)) {
                     null -> scanArea1
                     else -> {
                         val newlineIdx2 = matchVal1
-                        ((scanArea1).subList(0, newlineIdx2.toInt() + 1))
+                        ((scanArea1).subList(0, (newlineIdx2 + Usize.ONE).toCount()))
                     }
                 }
             }
         val buffered = this.buffer.writeToBuf(tail1)
-        return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(flushed + buffered)
+        return Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(flushed + buffered)
     }
 
     public override fun flush(): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> = this.buffer.flush()
@@ -272,7 +273,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
      * get the benefits of more granular partial-line handling without losing
      * anything in efficiency
      */
-    public override fun writeVectored(bufs: List<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
+    public override fun writeVectored(bufs: List<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
         // Only scan (and operate on) the first MAX_BUFS_TO_SCAN slices. The cap
         // is what keeps writeAllVectored() from going quadratic when callers
         // pass many newline-free slices -- without it, every iteration of the
@@ -296,7 +297,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
         // write. This has the benefit of more granular partial-line handling.
         if (!this.isWriteVectored()) {
             return when (val matchVal = bufs.find({ buf -> !buf.deref().isEmpty() })) {
-                null -> Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+                null -> Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
                 else -> {
                     val buf = matchVal
                     this.write(buf.deref())
@@ -333,7 +334,7 @@ public open class LineWriterShim<W : Write<W>> internal constructor(
             }
             else -> {
                 val newlineIdx = matchVal
-                val (lines, tail) = buf.splitAt((newlineIdx.toInt() + 1).toUsize())
+                val (lines, tail) = buf.splitAt(newlineIdx + Usize.ONE)
                 if (this.buffered().isEmpty()) {
                     when (val tryResult = this.innerMut().writeAll(lines)) {
                         is Result.Ok -> tryResult.okValue()

@@ -148,6 +148,7 @@ struct RustLangExportTests {
 
     @Test("std time, thread, Once, Barrier, and WaitTimeoutResult exports bridge to Swift")
     func testStdSyncTimeAndThreadExports() throws {
+        typealias CorePkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core
         typealias TimeCore = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.time
         typealias TimeStd = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.time
         typealias SyncPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.sync
@@ -178,7 +179,7 @@ struct RustLangExportTests {
         #expect(calls == 1)
         #expect(once.isCompleted() == true)
 
-        let barrier = BarrierPkg.Barrier.Companion.shared.new(n: 1)
+        let barrier = BarrierPkg.Barrier.Companion.shared.new(n: CorePkg.Usize.Companion.shared.ONE)
         #expect(barrier.wait().isLeader() == true)
 
         let tid1 = ThreadIdPkg.ThreadId.Companion.shared.new()

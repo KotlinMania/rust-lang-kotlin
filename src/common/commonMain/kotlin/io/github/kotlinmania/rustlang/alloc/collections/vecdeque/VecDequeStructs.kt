@@ -740,7 +740,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun <R> extractIf(range: R, filter: (T) -> Boolean): ExtractIf<T, (T) -> Boolean, A> where R : RangeBounds<Usize> = ExtractIf.new(this, filter, range)
+    public open fun extractIf(range: RangeBounds<Usize>, filter: (T) -> Boolean): ExtractIf<T, (T) -> Boolean, A> = ExtractIf.new(this, filter, range)
 
     /**
      * Provides a reference to the element at the given index.
@@ -1307,7 +1307,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * check(buf == listOf(2, 3, 4))
      * ```
      */
-    public open fun <R> truncateToRange(range: R) where R : RangeBounds<Usize> {
+    public open fun truncateToRange(range: RangeBounds<Usize>) {
         val structVal =
             run {
                 val sliceBoundEnd = this.len
@@ -1584,7 +1584,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * calling `slice.range(range, .. len)` represents a valid range into the
      * logical buffer, and that all elements in that range are initialized.
      */
-    public open fun <R> sliceRanges(range: R, len: Usize): Pair<Range<Usize>, Range<Usize>> where R : RangeBounds<Usize> {
+    public open fun sliceRanges(range: RangeBounds<Usize>, len: Usize): Pair<Range<Usize>, Range<Usize>> {
         val structVal =
             run {
                 val sliceBoundEnd = len
@@ -1647,7 +1647,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * check(all.len() == 3)
      * ```
      */
-    public open fun <R> range(range: R): Iter<T> where R : RangeBounds<Usize> {
+    public open fun range(range: RangeBounds<Usize>): Iter<T> {
         val (aRange, bRange) = this.sliceRanges(range, this.len)
         // SAFETY: The ranges returned by `sliceRanges`
         // are valid ranges into the physical buffer, so
@@ -1680,7 +1680,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * check(deque == listOf(2, 4, 12))
      * ```
      */
-    public open fun <R> rangeMut(range: R): IterMut<T> where R : RangeBounds<Usize> {
+    public open fun rangeMut(range: RangeBounds<Usize>): IterMut<T> {
         val (aRange, bRange) = this.sliceRanges(range, this.len)
         val (a, b) = Pair(this.bufferMutSliceView(aRange), this.bufferMutSliceView(bRange))
         return IterMut.new(ArrayDeque(a), ArrayDeque(b))
@@ -1719,7 +1719,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * check(deque.isEmpty())
      * ```
      */
-    public open fun <R> drain(range: R): Drain<T, A> where R : RangeBounds<Usize> {
+    public open fun drain(range: RangeBounds<Usize>): Drain<T, A> {
         // Memory safety
         //
         // When the Drain is first created, the source deque is shortened to
@@ -1825,7 +1825,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * check(v == listOf(1, 2, 3, 4, 5))
      * ```
      */
-    public open fun <R, I> splice(range: R, replaceWith: I): Splice<Iterator<T>, A, T> where R : RangeBounds<Usize>, I : Iterable<T> = Splice(drain = this.drain(range), replaceWith = replaceWith.iterator())
+    public open fun <I> splice(range: RangeBounds<Usize>, replaceWith: I): Splice<Iterator<T>, A, T> where I : Iterable<T> = Splice(drain = this.drain(range), replaceWith = replaceWith.iterator())
 
     /**
      * Clears the deque, removing all values.
@@ -3196,7 +3196,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun <R> extendFromWithin(src: R) where R : RangeBounds<Usize> {
+    public open fun extendFromWithin(src: RangeBounds<Usize>) {
         val range =
             run {
                 val sliceBoundEnd = this.len()
@@ -3257,7 +3257,7 @@ public open class VecDeque<T, A : Allocator> internal constructor(
      * }
      * ```
      */
-    public open fun <R> prependFromWithin(src: R) where R : RangeBounds<Usize> {
+    public open fun prependFromWithin(src: RangeBounds<Usize>) {
         val range =
             run {
                 val sliceBoundEnd = this.len()

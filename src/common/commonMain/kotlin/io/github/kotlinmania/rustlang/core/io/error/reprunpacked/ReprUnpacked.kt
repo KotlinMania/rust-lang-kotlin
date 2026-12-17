@@ -5,7 +5,6 @@ import io.github.kotlinmania.rustlang.core.io.error.Custom
 import io.github.kotlinmania.rustlang.core.io.error.CustomOwner
 import io.github.kotlinmania.rustlang.core.io.error.ErrorData
 import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
-import io.github.kotlinmania.rustlang.core.io.error.RawOsError
 import io.github.kotlinmania.rustlang.core.io.error.SimpleMessage
 
 // This is a fairly simple unpacked error representation that's used on
@@ -78,7 +77,7 @@ public open class Repr internal constructor(
 
         public fun newCustom(b: CustomOwner): Repr = Repr(ErrorData.Custom(b))
 
-        public fun newOs(code: RawOsError): Repr = Repr(ErrorData.Os(code))
+        public fun newOs(code: Int): Repr = Repr(ErrorData.Os(code))
 
         public fun newSimple(kind: ErrorKind): Repr = Repr(ErrorData.Simple(kind))
 

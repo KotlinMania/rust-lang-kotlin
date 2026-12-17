@@ -4,7 +4,6 @@ package io.github.kotlinmania.rustlang.core.io.error.osfunctionsatomic
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
 import io.github.kotlinmania.rustlang.core.io.error.OsFunctions
-import io.github.kotlinmania.rustlang.core.io.error.RawOsError
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.rustDerefPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
@@ -51,17 +50,17 @@ public fun setFunctions(f: OsFunctions) {
     }
 }
 
-public fun formatOsError(errno: RawOsError, fmt: StringBuilder): Result<Unit, Error> {
+public fun formatOsError(errno: Int, fmt: StringBuilder): Result<Unit, Error> {
     val f = getOsFunctions()
     return (f.formatOsError)(errno, fmt)
 }
 
-public fun decodeErrorKind(errno: RawOsError): ErrorKind {
+public fun decodeErrorKind(errno: Int): ErrorKind {
     val f = getOsFunctions()
     return (f.decodeErrorKind)(errno)
 }
 
-public fun isInterrupted(errno: RawOsError): Boolean {
+public fun isInterrupted(errno: Int): Boolean {
     val f = getOsFunctions()
     return (f.isInterrupted)(errno)
 }

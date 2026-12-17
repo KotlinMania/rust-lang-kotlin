@@ -53,26 +53,20 @@ private fun orderingFromCmpInt(cmp: Int): Ordering =
         else -> Ordering.Equal
     }
 
-private fun boundUsizeValue(value: Any?): Usize =
-    when (value) {
-        is Usize -> value
-        else -> throw IllegalArgumentException("range bound must be Usize, got $value")
-    }
-
 private fun resolveRangeBounds(
-    src: RangeBounds<*>,
+    src: RangeBounds<Usize>,
     len: Usize,
 ): Range<Usize> {
     val start =
         when (val sb = src.startBound()) {
-            is Bound.Included -> boundUsizeValue(sb.value)
-            is Bound.Excluded -> boundUsizeValue(sb.value) + Usize.ONE
+            is Bound.Included -> sb.value
+            is Bound.Excluded -> sb.value + Usize.ONE
             is Bound.Unbounded -> Usize.ZERO
         }
     val endExclusive =
         when (val eb = src.endBound()) {
-            is Bound.Included -> boundUsizeValue(eb.value) + Usize.ONE
-            is Bound.Excluded -> boundUsizeValue(eb.value)
+            is Bound.Included -> eb.value + Usize.ONE
+            is Bound.Excluded -> eb.value
             is Bound.Unbounded -> len
         }
     check(endExclusive <= len && start <= endExclusive) {
@@ -513,7 +507,7 @@ public open class Vec<T, A : Allocator> internal constructor(
             this.drain(Range(start = range.start(), end = range.end() + Usize.ONE))
         }
 
-    public open fun <I, R : RangeBounds<I>> drain(range: R): Vec<T, Global> =
+    public open fun drain(range: RangeBounds<Usize>): Vec<T, Global> =
         this.drain(resolveRangeBounds(range, this.len))
 
     public open fun drain(range: Range<Usize>): Vec<T, Global> {
@@ -830,7 +824,7 @@ public open class Vec<T, A : Allocator> internal constructor(
         }
     }
 
-    public open fun <I, R : RangeBounds<I>> extendFromWithin(src: R) {
+    public open fun extendFromWithin(src: RangeBounds<Usize>) {
         this.specExtendFromWithin(resolveRangeBounds(src, this.len))
     }
 

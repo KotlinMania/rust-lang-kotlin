@@ -7,7 +7,6 @@ import io.github.kotlinmania.rustlang.core.io.error.Custom
 import io.github.kotlinmania.rustlang.core.io.error.CustomOwner
 import io.github.kotlinmania.rustlang.core.io.error.ErrorData
 import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
-import io.github.kotlinmania.rustlang.core.io.error.RawOsError
 import io.github.kotlinmania.rustlang.core.io.error.SimpleMessage
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
@@ -245,7 +244,7 @@ public open class Repr internal constructor(
             return res
         }
 
-        public fun newOs(code: RawOsError): Repr {
+        public fun newOs(code: Int): Repr {
             val utagged = ((code.toUInt().toULong() shl 32) or TAG_OS.toULong()).toUsize()
             // SAFETY: `TAG_OS` is not zero, so the result of the `|` is not 0.
             val utagged1 = NonZeroUsize.newUnchecked(utagged)

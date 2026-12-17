@@ -1,6 +1,7 @@
 // port-lint: source io/write.rs
 package io.github.kotlinmania.rustlang.core.io.write
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.Arguments
 import io.github.kotlinmania.rustlang.core.fmt.write
 import io.github.kotlinmania.rustlang.core.io.error.Error
@@ -99,7 +100,7 @@ public interface Write<T> {
      *
      * [Ok]: Ok
      */
-    public fun write(buf: List<UByte>): Result<Int>
+    public fun write(buf: List<UByte>): Result<Usize>
 
     /**
      * Like [write], except that it writes from a slice of buffers.
@@ -132,7 +133,7 @@ public interface Write<T> {
      *
      * [write]: Write.write
      */
-    public fun writeVectored(bufs: List<IoSlice>): Result<Int> = defaultWriteVectored({ b: List<UByte> -> this.write(b) }, bufs)
+    public fun writeVectored(bufs: List<IoSlice>): Result<Usize> = defaultWriteVectored({ b: List<UByte> -> this.write(b) }, bufs)
 
     /**
      * Determines if this `Write`r has an efficient [writeVectored]
@@ -212,12 +213,12 @@ public interface Write<T> {
             run {
                 val matchVal = this.write(buf1)
                 when {
-                    matchVal is RustResult.Ok<*, *> && matchVal.okValue() == 0 -> {
+                    matchVal is RustResult.Ok<*, *> && matchVal.okValue() == Usize.ZERO -> {
                         return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
                     }
                     matchVal is RustResult.Ok<*, *> -> {
                         val n = matchVal.okValue()
-                        buf1 = ((buf1).subList(n, (buf1).size))
+                        buf1 = ((buf1).subList(n.toCount(), (buf1).size))
                     }
                     matchVal is RustResult.Err<*, *> && matchVal.errValue().isInterrupted() -> {}
                     else -> {
@@ -277,12 +278,12 @@ public interface Write<T> {
     public fun writeAllVectored(bufs: MutableList<IoSlice>): Result<Unit> {
         // Guarantee that bufs is empty if it contains no data,
         // to avoid calling writeVectored if there is no data to be written.
-        IoSlice.advanceSlices(bufs, 0)
+        IoSlice.advanceSlices(bufs, Usize.ZERO)
         while (!bufs.isEmpty()) {
             run {
                 val matchVal = this.writeVectored(bufs)
                 when {
-                    matchVal is RustResult.Ok<*, *> && matchVal.okValue() == 0 -> {
+                    matchVal is RustResult.Ok<*, *> && matchVal.okValue() == Usize.ZERO -> {
                         return RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.WRITE_ALL_EOF)
                     }
                     matchVal is RustResult.Ok<*, *> -> {
@@ -376,7 +377,7 @@ public interface Write<T> {
  * Default implementation of [Write.writeVectored], which is currently used
  * in `libstd` for file system implementations of similar methods.
  */
-public fun defaultWriteVectored(write: (List<UByte>) -> Result<Int>, bufs: List<IoSlice>): Result<Int> {
+public fun defaultWriteVectored(write: (List<UByte>) -> Result<Usize>, bufs: List<IoSlice>): Result<Usize> {
     val buf =
         run {
             val optRecv0 = bufs.find({ b -> !b.deref().isEmpty() })

@@ -29,6 +29,7 @@ import io.github.kotlinmania.rustlang.core.ops.bit.bitandAssign
 import io.github.kotlinmania.rustlang.core.ops.bit.bitorAssign
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitFirst
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * An IP address, either IPv4 or IPv6.
@@ -1055,7 +1056,7 @@ public open class Ipv4Addr(
             }
         } else {
             val LONGEST_IPV4_ADDR: String = "255.255.255.255"
-            val buf = DisplayBuffer.buffer(LONGEST_IPV4_ADDR.length)
+            val buf = DisplayBuffer.buffer(LONGEST_IPV4_ADDR.length.toUsize())
             val buf1 = DisplayBuffer.new(buf)
             buf1.writeFmt("${octets[0]}.${octets[1]}.${octets[2]}.${octets[3]}").unwrap()
             run {
@@ -2099,7 +2100,7 @@ public open class Ipv6Addr(
             }
         } else {
             val LONGEST_IPV6_ADDR: String = "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
-            val buf = DisplayBuffer.buffer(LONGEST_IPV6_ADDR.length)
+            val buf = DisplayBuffer.buffer(LONGEST_IPV6_ADDR.length.toUsize())
             val buf1 = DisplayBuffer.new(buf)
             buf1.writeFmt("$this").unwrap()
             run {

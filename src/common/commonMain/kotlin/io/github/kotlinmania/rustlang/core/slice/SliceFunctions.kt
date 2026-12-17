@@ -59,22 +59,12 @@ private fun <T> kmCompareOrdering(a: T, b: T): Ordering {
     }
 }
 
-private fun boundUsizeValue(value: Any?): Usize =
-    when (value) {
-        is Usize -> value
-        is Int -> {
-            require(value >= 0) { "range bound must be non-negative, got $value" }
-            value.toUsize()
-        }
-        else -> throw IllegalArgumentException("range bound must be Usize or Int, got $value")
-    }
-
-private fun resolveIntRangeBounds(range: RangeBounds<*>, len: Int): Pair<Int, Int> {
+private fun resolveIntRangeBounds(range: RangeBounds<Usize>, len: Int): Pair<Int, Int> {
     val startU =
         when (val b = range.startBound()) {
-            is Bound.Included -> boundUsizeValue(b.value)
+            is Bound.Included -> b.value
             is Bound.Excluded -> {
-                boundUsizeValue(b.value).checkedAdd(Usize.ONE)
+                b.value.checkedAdd(Usize.ONE)
                     ?: error("range start bound overflow")
             }
             is Bound.Unbounded -> Usize.ZERO
@@ -82,10 +72,10 @@ private fun resolveIntRangeBounds(range: RangeBounds<*>, len: Int): Pair<Int, In
     val endU =
         when (val b = range.endBound()) {
             is Bound.Included -> {
-                boundUsizeValue(b.value).checkedAdd(Usize.ONE)
+                b.value.checkedAdd(Usize.ONE)
                     ?: error("range end bound overflow")
             }
-            is Bound.Excluded -> boundUsizeValue(b.value)
+            is Bound.Excluded -> b.value
             is Bound.Unbounded -> len.toUsize()
         }
     check(startU <= endU && endU.toULong() <= len.toULong()) {
@@ -101,20 +91,20 @@ private fun resolveIntRangeBounds(range: RangeBounds<*>, len: Int): Pair<Int, In
  * the direction of the split (front or back) as well as the index at
  * which to split. Returns `None` if the split index would overflow.
  */
-private fun splitPointOf(range: OneSidedRange<*>): Pair<Direction, Usize>? {
+private fun splitPointOf(range: OneSidedRange<Usize>): Pair<Direction, Usize>? {
     return run {
         val matchVal = range.bound()
         when {
             matchVal.first == StartInclusive -> {
-                val i = boundUsizeValue(matchVal.second)
+                val i = matchVal.second
                 Pair(Direction.Back, i)
             }
             matchVal.first == End -> {
-                val i1 = boundUsizeValue(matchVal.second)
+                val i1 = matchVal.second
                 Pair(Direction.Front, i1)
             }
             else -> {
-                val i2 = boundUsizeValue(matchVal.second)
+                val i2 = matchVal.second
                 Pair(Direction.Front, (i2.checkedAdd(Usize.ONE) ?: return null))
             }
         }
@@ -2177,7 +2167,7 @@ public fun <T, K> List<T>.sortUnstableByKey(f: (T) -> K) {
  *
  * [sortUnstable]: slice.sortUnstable
  */
-public fun <T, I, R : RangeBounds<I>> List<T>.partialSortUnstable(range: R, ltTFn: (T, T) -> Boolean = { a, b -> kmCompareValues(a, b) < 0 }) {
+public fun <T> List<T>.partialSortUnstable(range: RangeBounds<Usize>, ltTFn: (T, T) -> Boolean = { a, b -> kmCompareValues(a, b) < 0 }) {
     resolveIntRangeBounds(range, this.size)
     this.sortUnstable(ltTFn)
 }
@@ -2241,7 +2231,7 @@ public fun <T, I, R : RangeBounds<I>> List<T>.partialSortUnstable(range: R, ltTF
  *
  * [sortUnstableBy]: slice.sortUnstableBy
  */
-public fun <T, I, R : RangeBounds<I>> List<T>.partialSortUnstableBy(range: R, compare: (T, T) -> Ordering) {
+public fun <T> List<T>.partialSortUnstableBy(range: RangeBounds<Usize>, compare: (T, T) -> Ordering) {
     resolveIntRangeBounds(range, this.size)
     this.sortUnstableBy(compare)
 }
@@ -2305,7 +2295,7 @@ public fun <T, I, R : RangeBounds<I>> List<T>.partialSortUnstableBy(range: R, co
  *
  * [sortUnstableByKey]: slice.sortUnstableByKey
  */
-public fun <T, K, I, R : RangeBounds<I>> List<T>.partialSortUnstableByKey(range: R, f: (T) -> K) {
+public fun <T, K> List<T>.partialSortUnstableByKey(range: RangeBounds<Usize>, f: (T) -> K) {
     resolveIntRangeBounds(range, this.size)
     this.sortUnstableByKey(f)
 }
@@ -3028,7 +3018,7 @@ public fun <T> List<T>.copyFromSlice(src: List<T>) {
  * check(bytes == "Hello, Wello!".encodeToByteArray())
  * ```
  */
-public fun <T, I, R : RangeBounds<I>> List<T>.copyWithin(src: R, dest: Usize) {
+public fun <T> List<T>.copyWithin(src: RangeBounds<Usize>, dest: Usize) {
     val (srcStart, srcEnd) = resolveIntRangeBounds(src, this.size)
     val count = srcEnd - srcStart
     check(dest.toULong() <= (this.size - count).toULong()) { "dest is out of bounds" }
@@ -3461,7 +3451,7 @@ public fun <T> List<T>.partitionPoint(pred: (T) -> Boolean): Usize =
  * check(expected == slice.splitOff(0 until 4))
  * ```
  */
-public fun <T, I, R : OneSidedRange<I>> List<T>.splitOff(range: R): List<T>? {
+public fun <T> List<T>.splitOff(range: OneSidedRange<Usize>): List<T>? {
     var selfMut = this
     val (direction, splitIndex) = (splitPointOf(range) ?: return null)
     if (splitIndex > selfMut.len()) {
@@ -3527,7 +3517,7 @@ public fun <T, I, R : OneSidedRange<I>> List<T>.splitOff(range: R): List<T>? {
  * check(expected == slice.splitOffMut(0 until 4))
  * ```
  */
-public fun <T, I, R : OneSidedRange<I>> List<T>.splitOffMut(range: R): List<T>? {
+public fun <T> List<T>.splitOffMut(range: OneSidedRange<Usize>): List<T>? {
     var selfMut = this
     val (direction, splitIndex) = (splitPointOf(range) ?: return null)
     if (splitIndex > selfMut.len()) {

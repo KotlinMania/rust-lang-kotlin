@@ -989,57 +989,6 @@ public object PrimitiveLayouts {
     public val C_PTRDIFF_T: TypeLayout<CPtrdiffT> = ISIZE
     public val C_SSIZE_T: TypeLayout<CSsizeT> = ISIZE
 
-    public val ISIZE64: TypeLayout<Int> =
-        object : TypeLayout<Int> {
-            override val sizeBytes: Long = 8L
-            override val alignBytes: Long = 8L
-            override val isSigned: Boolean = true
-            override fun readNative(addr: Long): Int = kmLoadU64(addr).toLong().toInt()
-            override fun writeNative(addr: Long, value: Int) {
-                kmStoreU64(addr, value.toLong().toULong())
-            }
-            override fun readBytes(buf: ByteArray, offset: Int): Int = kmBytesLoadU64Le(buf, offset).toLong().toInt()
-            override fun writeBytes(buf: ByteArray, offset: Int, value: Int): Unit =
-                kmBytesStoreU64Le(buf, offset, value.toLong().toULong())
-            override fun readVolatileNative(addr: Long): Int = kmVolatileLoadU64(addr).toLong().toInt()
-            override fun writeVolatileNative(addr: Long, value: Int): Unit = kmVolatileStoreU64(addr, value.toLong().toULong())
-            override fun toBitsU64(value: Int): ULong = value.toLong().toULong()
-            override fun fromBitsU64(bits: ULong): Int = bits.toLong().toInt()
-        }
-
-    public val USIZE64: TypeLayout<Int> =
-        object : TypeLayout<Int> {
-            override val sizeBytes: Long = 8L
-            override val alignBytes: Long = 8L
-            override fun readNative(addr: Long): Int = kmLoadU64(addr).toInt()
-            override fun writeNative(addr: Long, value: Int) {
-                kmStoreU64(addr, value.toUInt().toULong())
-            }
-            override fun readBytes(buf: ByteArray, offset: Int): Int = kmBytesLoadU64Le(buf, offset).toInt()
-            override fun writeBytes(buf: ByteArray, offset: Int, value: Int): Unit =
-                kmBytesStoreU64Le(buf, offset, value.toUInt().toULong())
-            override fun readVolatileNative(addr: Long): Int = kmVolatileLoadU64(addr).toInt()
-            override fun writeVolatileNative(addr: Long, value: Int): Unit = kmVolatileStoreU64(addr, value.toUInt().toULong())
-            override fun toBitsU64(value: Int): ULong = value.toUInt().toULong()
-            override fun fromBitsU64(bits: ULong): Int = bits.toInt()
-        }
-
-    public val ISIZE32: TypeLayout<Int> = I32
-    public val USIZE32: TypeLayout<Int> =
-        object : TypeLayout<Int> {
-            override val sizeBytes: Long = 4L
-            override val alignBytes: Long = 4L
-            override val isSigned: Boolean = false
-            override fun readNative(addr: Long): Int = I32.readNative(addr)
-            override fun writeNative(addr: Long, value: Int): Unit = I32.writeNative(addr, value)
-            override fun readBytes(buf: ByteArray, offset: Int): Int = I32.readBytes(buf, offset)
-            override fun writeBytes(buf: ByteArray, offset: Int, value: Int): Unit = I32.writeBytes(buf, offset, value)
-            override fun readVolatileNative(addr: Long): Int = I32.readVolatileNative(addr)
-            override fun writeVolatileNative(addr: Long, value: Int): Unit = I32.writeVolatileNative(addr, value)
-            override fun toBitsU64(value: Int): ULong = I32.toBitsU64(value)
-            override fun fromBitsU64(bits: ULong): Int = I32.fromBitsU64(bits)
-        }
-
     public fun constPtrLayout(pointerWidthBits: Long = POINTER_WIDTH.toLong()): TypeLayout<ConstPtr> {
         val bytes = pointerWidthBits / 8L
         return object : TypeLayout<ConstPtr> {

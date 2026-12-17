@@ -11,6 +11,7 @@ import io.github.kotlinmania.rustlang.alloc.io.util.lines
 import io.github.kotlinmania.rustlang.alloc.io.util.split
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
 import io.github.kotlinmania.rustlang.core.io.error.Result
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -130,7 +131,7 @@ public interface BufRead<T : BufRead<T>> : Read<T> {
      *
      * [fillBuf]: BufRead.fillBuf
      */
-    public fun consume(amount: Int)
+    public fun consume(amount: Usize)
 
     /**
      * Checks if there is any data left to be `read`.
@@ -222,7 +223,7 @@ public interface BufRead<T : BufRead<T>> : Read<T> {
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun readUntil(byte: UByte, buf: Vec<UByte, Global>): Result<Int> = defaultReadUntil((this as T), byte, buf)
+    public fun readUntil(byte: UByte, buf: Vec<UByte, Global>): Result<Usize> = defaultReadUntil((this as T), byte, buf)
 
     /**
      * Skips all bytes until the delimiter `byte` or EOF is reached.
@@ -280,7 +281,7 @@ public interface BufRead<T : BufRead<T>> : Read<T> {
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun skipUntil(byte: UByte): Result<Int> = defaultSkipUntil((this as T), byte)
+    public fun skipUntil(byte: UByte): Result<Usize> = defaultSkipUntil((this as T), byte)
 
     /**
      * Reads all bytes until a newline (the `0xA` byte) is reached, and append
@@ -343,7 +344,7 @@ public interface BufRead<T : BufRead<T>> : Read<T> {
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    public fun readLine(buf: RustAllocString): Result<Int> {
+    public fun readLine(buf: RustAllocString): Result<Usize> {
         // Note that we are not calling the `.readUntil` method here, but
         // rather our hardcoded implementation. For more details as to why, see
         // the comments in `defaultReadToString`.
@@ -419,8 +420,8 @@ public interface BufRead<T : BufRead<T>> : Read<T> {
     public fun lines(): Lines<T> = lines((this as T))
 }
 
-internal fun <R : BufRead<R>> defaultReadUntil(r: R, delim: UByte, buf: Vec<UByte, Global>): Result<Int> {
-    var read = 0
+internal fun <R : BufRead<R>> defaultReadUntil(r: R, delim: UByte, buf: Vec<UByte, Global>): Result<Usize> {
+    var read = Usize.ZERO
     while (true) {
         val (done1, used) =
             run {
@@ -437,7 +438,7 @@ internal fun <R : BufRead<R>> defaultReadUntil(r: R, delim: UByte, buf: Vec<UByt
                             }
                             matchVal is RustResult.Err -> {
                                 val e = matchVal.errValue()
-                                return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
+                                return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
                             }
                             else -> error("unreachable")
                         }
@@ -447,13 +448,13 @@ internal fun <R : BufRead<R>> defaultReadUntil(r: R, delim: UByte, buf: Vec<UByt
                         null -> Pair(false, available)
                         else -> {
                             val i = matchVal1
-                            Pair(true, ((available).subList(0, ((i.toInt()) + 1))))
+                            Pair(true, ((available).subList(0, (i + Usize.ONE).toCount())))
                         }
                     }
-                val count = available1.size
-                when (val tryResult = buf.tryReserve(count.toUsize())) {
+                val count = available1.size.toUsize()
+                when (val tryResult = buf.tryReserve(count)) {
                     is RustResult.Ok -> tryResult.okValue()
-                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+                    is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
                 }
                 // SAFETY:
                 // * self and buf are non-overlapping
@@ -464,21 +465,21 @@ internal fun <R : BufRead<R>> defaultReadUntil(r: R, delim: UByte, buf: Vec<UByt
                     val len = buf.len()
                     val src = available1.asPtr()
                     val dst = buf.asMutPtr().add(len, PrimitiveLayouts.U8)
-                    copyNonoverlapping<UByte>(src, dst, count.toUsize(), typeLayoutT = PrimitiveLayouts.U8)
-                    buf.setLen(len + count.toUsize())
+                    copyNonoverlapping<UByte>(src, dst, count, typeLayoutT = PrimitiveLayouts.U8)
+                    buf.setLen(len + count)
                 }
-                Pair(done, available1.size)
+                Pair(done, available1.size.toUsize())
             }
         r.consume(used)
         read += used
-        if (done1 || used == 0) {
-            return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(read)
+        if (done1 || used == Usize.ZERO) {
+            return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(read)
         }
     }
 }
 
-internal fun <R : BufRead<R>> defaultSkipUntil(r: R, delim: UByte): Result<Int> {
-    var read = 0
+internal fun <R : BufRead<R>> defaultSkipUntil(r: R, delim: UByte): Result<Usize> {
+    var read = Usize.ZERO
     while (true) {
         val (done, used) =
             run {
@@ -495,23 +496,23 @@ internal fun <R : BufRead<R>> defaultSkipUntil(r: R, delim: UByte): Result<Int> 
                             }
                             matchVal is RustResult.Err -> {
                                 val e = matchVal.errValue()
-                                return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
+                                return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(e)
                             }
                             else -> error("unreachable")
                         }
                     }
                 when (val matchVal1 = memchr(delim, available)) {
-                    null -> Pair(false, available.size)
+                    null -> Pair(false, available.size.toUsize())
                     else -> {
                         val i = matchVal1
-                        Pair(true, i.toInt() + 1)
+                        Pair(true, i + Usize.ONE)
                     }
                 }
             }
         r.consume(used)
         read += used
-        if (done || used == 0) {
-            return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(read)
+        if (done || used == Usize.ZERO) {
+            return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(read)
         }
     }
 }

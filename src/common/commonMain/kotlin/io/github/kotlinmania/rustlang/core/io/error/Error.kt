@@ -24,15 +24,15 @@ import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 public fun interface OsFunctionsFormatOsErrorCallback {
-    public operator fun invoke(arg0: RawOsError, arg1: StringBuilder): io.github.kotlinmania.rustlang.core.result.Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>
+    public operator fun invoke(arg0: Int, arg1: StringBuilder): io.github.kotlinmania.rustlang.core.result.Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>
 }
 
 public fun interface OsFunctionsDecodeErrorKindCallback {
-    public operator fun invoke(arg0: RawOsError): ErrorKind
+    public operator fun invoke(arg0: Int): ErrorKind
 }
 
 public fun interface OsFunctionsIsInterruptedCallback {
-    public operator fun invoke(arg0: RawOsError): Boolean
+    public operator fun invoke(arg0: Int): Boolean
 }
 
 public fun interface CustomErrorDropCallback {
@@ -154,7 +154,7 @@ public open class Error(
      * }
      * ```
      */
-    public open fun rawOsError(): RawOsError? =
+    public open fun rawOsError(): Int? =
         when (val matchVal = this.repr.data()) {
             is ErrorData.Os<*> -> {
                 val (i) = matchVal as ErrorData.Os<Custom>
@@ -468,7 +468,7 @@ public open class Error(
         /**
          * Creates a new instance of an [Error] from a particular OS error code.
          */
-        public fun fromRawOsError(code: RawOsError): Error = Error(repr = Repr.newOs(code))
+        public fun fromRawOsError(code: Int): Error = Error(repr = Repr.newOs(code))
 
         /**
          * # Safety
@@ -476,7 +476,7 @@ public open class Error(
          * `functions` must point to data that is entirely constant; it must
          * not be created during runtime.
          */
-        public fun fromRawOsErrorWithFunctions(code: RawOsError, functions: OsFunctions): Error {
+        public fun fromRawOsErrorWithFunctions(code: Int, functions: OsFunctions): Error {
             // SAFETY: Caller ensures `functions` is a constant not created at runtime.
             run {
                 setFunctions(functions)
@@ -490,7 +490,7 @@ public open class Error(
 // doesn't accidentally get printed.
 public sealed class ErrorData<C> {
     public data class Os<C>(
-        public var value: RawOsError,
+        public var value: Int,
     ) : ErrorData<C>()
     public data class Simple<C>(
         public var value: ErrorKind,
@@ -768,7 +768,6 @@ public open class CustomOwner internal constructor(
  *
  * [into]: Into.into
  */
-public typealias RawOsError = Int
 
 /**
  * A list specifying general categories of I/O error.
