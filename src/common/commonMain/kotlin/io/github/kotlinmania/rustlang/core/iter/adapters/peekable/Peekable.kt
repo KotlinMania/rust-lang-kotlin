@@ -1,8 +1,11 @@
 // port-lint: source iter/adapters/peekable.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.peekable
 
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
+import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
@@ -23,10 +26,11 @@ import io.github.kotlinmania.rustlang.core.result.Result
  * [peekable]: Iterator.peekable
  * [Iterator]: trait.Iterator.html
  */
-public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
+public open class Peekable<I : Iterator<*, Item>, Item> internal constructor(
     public var iter: I,
     peekedCtorArg: Option<Item?>,
 ) : Iterator<Peekable<I, Item>, Item>,
+    Clone<Peekable<I, Item>>,
     Iterable<Item> {
     /**
      * Remember a peeked value, even if it was None.
@@ -44,7 +48,12 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
             }
         }
 
-    public open fun clone(): Peekable<I, Item> = Peekable(iter, peeked)
+    @Suppress("UNCHECKED_CAST")
+    public override fun clone(): Peekable<I, Item> =
+        Peekable(
+            iter = if (iter is Clone<*>) (iter as Clone<I>).clone() else iter,
+            peeked = peeked,
+        )
 
     // Peekable must remember if a None has been seen in the `.peek()` method.
     // It ensures that `.peek();.peek();` or `.peek();.next();` only advances the
@@ -59,26 +68,26 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
             is Option.None -> this.iter.next()
         }
 
-    public override fun count(): Int =
+    public override fun count(): Usize =
         run {
             val matchVal = this.peeked.also { this.peeked = Option.None<Item?>() }
             when {
-                matchVal is Option.Some && matchVal.value == null -> 0
-                matchVal is Option.Some && matchVal.value != null -> 1 + this.iter.count()
+                matchVal is Option.Some && matchVal.value == null -> Usize.ZERO
+                matchVal is Option.Some && matchVal.value != null -> Usize.ONE + this.iter.count()
                 else -> this.iter.count()
             }
         }
 
-    public override fun nth(n: Int): Item? =
+    public override fun nth(n: Usize): Item? =
         run {
             val matchVal = this.peeked.also { this.peeked = Option.None<Item?>() }
             when {
                 matchVal is Option.Some && matchVal.value == null -> null
-                matchVal is Option.Some && matchVal.value != null && n == 0 -> {
+                matchVal is Option.Some && matchVal.value != null && n == Usize.ZERO -> {
                     val v = matchVal.value
                     v
                 }
-                matchVal is Option.Some && matchVal.value != null -> this.iter.nth(n - 1)
+                matchVal is Option.Some && matchVal.value != null -> this.iter.nth(n - Usize.ONE)
                 else -> this.iter.nth(n)
             }
         }
@@ -101,16 +110,16 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
         return (this.iter.last() ?: peekOpt)
     }
 
-    public override fun sizeHint(): Pair<Int, Int?> {
+    public override fun sizeHint(): Pair<Usize, Usize?> {
         val peekLen =
             run {
                 val matchVal = this.peeked
                 when {
                     matchVal is Option.Some && matchVal.value == null -> {
-                        return Pair(0, 0)
+                        return Pair(Usize.ZERO, Usize.ZERO)
                     }
-                    matchVal is Option.Some && matchVal.value != null -> 1
-                    else -> 0
+                    matchVal is Option.Some && matchVal.value != null -> Usize.ONE
+                    else -> Usize.ZERO
                 }
             }
         val (lo, hi) = this.iter.sizeHint()
@@ -479,7 +488,7 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
     }
 
     public companion object {
-        public operator fun <I : Iterator<I, Item>, Item> invoke(
+        public operator fun <I : Iterator<*, Item>, Item> invoke(
             iter: I,
             peeked: Option<Item?>,
         ): Peekable<I, Item> =
@@ -488,7 +497,7 @@ public open class Peekable<I : Iterator<I, Item>, Item> internal constructor(
                 peekedCtorArg = peeked,
             )
 
-        public fun <Item, I : Iterator<I, Item>> new(iter: I): Peekable<I, Item> = Peekable(iter = iter, peeked = Option.None<Item?>())
+        public fun <Item, I : Iterator<*, Item>> new(iter: I): Peekable<I, Item> = Peekable(iter = iter, peeked = Option.None<Item?>())
     }
 }
 
@@ -550,3 +559,13 @@ public fun <Item, Source, I> Peekable<I, Item>.asInner(): Source where I : Itera
     // SAFETY: unchecked function forwarding to unchecked function with the same requirements
     return this.iter.asInner()
 }
+
+public fun <Item, I : Iterator<*, Item>> I.peekable(): Peekable<I, Item> = Peekable.new(this)
+
+public fun <Item, I : ExactSizeIterator<*, Item>> Peekable<I, Item>.len(): Usize {
+    val (lo, hi) = this.sizeHint()
+    check(hi == lo) { "ExactSizeIterator sizeHint mismatch: ($lo, $hi)" }
+    return lo
+}
+
+public fun <Item, I : ExactSizeIterator<*, Item>> Peekable<I, Item>.isEmpty(): Boolean = this.len() == Usize.ZERO

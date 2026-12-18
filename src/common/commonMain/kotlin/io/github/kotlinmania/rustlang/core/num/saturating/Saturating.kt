@@ -3,12 +3,15 @@
 package io.github.kotlinmania.rustlang.core.num.saturating
 
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.num.countOnes
 import io.github.kotlinmania.rustlang.core.num.countZeros
 import io.github.kotlinmania.rustlang.core.num.isNegative
 import io.github.kotlinmania.rustlang.core.num.isPositive
 import io.github.kotlinmania.rustlang.core.num.isPowerOfTwo
+import io.github.kotlinmania.rustlang.core.num.leadingOnes
 import io.github.kotlinmania.rustlang.core.num.leadingZeros
 import io.github.kotlinmania.rustlang.core.num.reverseBits
 import io.github.kotlinmania.rustlang.core.num.rotateLeft
@@ -24,12 +27,16 @@ import io.github.kotlinmania.rustlang.core.num.signum
 import io.github.kotlinmania.rustlang.core.num.swapBytes
 import io.github.kotlinmania.rustlang.core.num.toBe
 import io.github.kotlinmania.rustlang.core.num.toLe
+import io.github.kotlinmania.rustlang.core.num.trailingOnes
 import io.github.kotlinmania.rustlang.core.num.trailingZeros
 import io.github.kotlinmania.rustlang.core.num.wrappingRem
+import io.github.kotlinmania.rustlang.core.num.wrappingShl
+import io.github.kotlinmania.rustlang.core.num.wrappingShr
 import io.github.kotlinmania.rustlang.core.result.Result
 import kotlin.experimental.and
 import kotlin.experimental.or
 import kotlin.experimental.xor
+import kotlin.jvm.JvmName
 
 // Definitions of `Saturating<T>`.
 
@@ -1338,3 +1345,400 @@ public fun Saturating<Int>.neg(): Saturating<Int> = Saturating(this.value.satura
  * ```
  */
 public fun Saturating<Int>.isPowerOfTwo(): Boolean = this.value.isPowerOfTwo()
+
+// ---- Saturating<Usize> ----
+public val MIN_USIZE: Saturating<Usize>
+    get() = Saturating(Usize.MIN)
+
+public val MAX_USIZE: Saturating<Usize>
+    get() = Saturating(Usize.MAX)
+
+public val BITS_USIZE: UInt
+    get() = Usize.BITS
+
+@JvmName("saturatingUsizePlus")
+public operator fun Saturating<Usize>.plus(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value.saturatingAdd(other.value))
+
+@JvmName("saturatingUsizeAdd")
+public fun Saturating<Usize>.add(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value.saturatingAdd(other.value))
+
+public fun Saturating<Usize>.addAssign(other: Usize) {
+    this.value = this.value.saturatingAdd(other)
+}
+
+@JvmName("saturatingUsizeAddAssignSaturated")
+public fun Saturating<Usize>.addAssign(other: Saturating<Usize>) {
+    this.value = this.value.saturatingAdd(other.value)
+}
+
+@JvmName("saturatingUsizeMinus")
+public operator fun Saturating<Usize>.minus(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value.saturatingSub(other.value))
+
+@JvmName("saturatingUsizeSub")
+public fun Saturating<Usize>.sub(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value.saturatingSub(other.value))
+
+public fun Saturating<Usize>.subAssign(other: Usize) {
+    this.value = this.value.saturatingSub(other)
+}
+
+@JvmName("saturatingUsizeSubAssignSaturated")
+public fun Saturating<Usize>.subAssign(other: Saturating<Usize>) {
+    this.value = this.value.saturatingSub(other.value)
+}
+
+@JvmName("saturatingUsizeTimes")
+public operator fun Saturating<Usize>.times(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value.saturatingMul(other.value))
+
+@JvmName("saturatingUsizeMul")
+public fun Saturating<Usize>.mul(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value.saturatingMul(other.value))
+
+public fun Saturating<Usize>.mulAssign(other: Usize) {
+    this.value = this.value.saturatingMul(other)
+}
+
+@JvmName("saturatingUsizeMulAssignSaturated")
+public fun Saturating<Usize>.mulAssign(other: Saturating<Usize>) {
+    this.value = this.value.saturatingMul(other.value)
+}
+
+@JvmName("saturatingUsizeDiv")
+public operator fun Saturating<Usize>.div(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value.saturatingDiv(other.value))
+
+public fun Saturating<Usize>.divAssign(other: Usize) {
+    this.value = this.value.saturatingDiv(other)
+}
+
+@JvmName("saturatingUsizeDivAssignSaturated")
+public fun Saturating<Usize>.divAssign(other: Saturating<Usize>) {
+    this.value = this.value.saturatingDiv(other.value)
+}
+
+@JvmName("saturatingUsizeRem")
+public operator fun Saturating<Usize>.rem(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value.wrappingRem(other.value))
+
+public fun Saturating<Usize>.remAssign(other: Usize) {
+    this.value = this.value.wrappingRem(other)
+}
+
+@JvmName("saturatingUsizeRemAssignSaturated")
+public fun Saturating<Usize>.remAssign(other: Saturating<Usize>) {
+    this.value = this.value.wrappingRem(other.value)
+}
+
+@JvmName("saturatingUsizeNot")
+public operator fun Saturating<Usize>.not(): Saturating<Usize> = Saturating(this.value.inv())
+
+@JvmName("saturatingUsizeBitand")
+public infix fun Saturating<Usize>.and(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value and other.value)
+
+@JvmName("saturatingUsizeBitandNamed")
+public fun Saturating<Usize>.bitand(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value and other.value)
+
+public fun Saturating<Usize>.bitandAssign(other: Usize) {
+    this.value = this.value and other
+}
+
+@JvmName("saturatingUsizeBitandAssignSaturated")
+public fun Saturating<Usize>.bitandAssign(other: Saturating<Usize>) {
+    this.value = this.value and other.value
+}
+
+@JvmName("saturatingUsizeBitor")
+public infix fun Saturating<Usize>.or(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value or other.value)
+
+@JvmName("saturatingUsizeBitorNamed")
+public fun Saturating<Usize>.bitor(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value or other.value)
+
+public fun Saturating<Usize>.bitorAssign(other: Usize) {
+    this.value = this.value or other
+}
+
+@JvmName("saturatingUsizeBitorAssignSaturated")
+public fun Saturating<Usize>.bitorAssign(other: Saturating<Usize>) {
+    this.value = this.value or other.value
+}
+
+@JvmName("saturatingUsizeBitxor")
+public infix fun Saturating<Usize>.xor(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value xor other.value)
+
+@JvmName("saturatingUsizeBitxorNamed")
+public fun Saturating<Usize>.bitxor(other: Saturating<Usize>): Saturating<Usize> = Saturating(this.value xor other.value)
+
+public fun Saturating<Usize>.bitxorAssign(other: Usize) {
+    this.value = this.value xor other
+}
+
+@JvmName("saturatingUsizeBitxorAssignSaturated")
+public fun Saturating<Usize>.bitxorAssign(other: Saturating<Usize>) {
+    this.value = this.value xor other.value
+}
+
+@JvmName("saturatingUsizeShl")
+public infix fun Saturating<Usize>.shl(other: UInt): Saturating<Usize> = Saturating(this.value.wrappingShl(other))
+
+@JvmName("saturatingUsizeShlInt")
+public infix fun Saturating<Usize>.shl(other: Int): Saturating<Usize> = Saturating(this.value.wrappingShl(other.toUInt()))
+
+@JvmName("saturatingUsizeShlAssign")
+public fun Saturating<Usize>.shlAssign(other: UInt) {
+    this.value = this.value.wrappingShl(other)
+}
+
+@JvmName("saturatingUsizeShr")
+public infix fun Saturating<Usize>.shr(other: UInt): Saturating<Usize> = Saturating(this.value.wrappingShr(other))
+
+@JvmName("saturatingUsizeShrInt")
+public infix fun Saturating<Usize>.shr(other: Int): Saturating<Usize> = Saturating(this.value.wrappingShr(other.toUInt()))
+
+@JvmName("saturatingUsizeShrAssign")
+public fun Saturating<Usize>.shrAssign(other: UInt) {
+    this.value = this.value.wrappingShr(other)
+}
+
+@JvmName("saturatingUsizeCountOnes")
+public fun Saturating<Usize>.countOnes(): UInt = this.value.countOnes()
+
+@JvmName("saturatingUsizeCountZeros")
+public fun Saturating<Usize>.countZeros(): UInt = this.value.countZeros()
+
+@JvmName("saturatingUsizeLeadingZeros")
+public fun Saturating<Usize>.leadingZeros(): UInt = this.value.leadingZeros()
+
+@JvmName("saturatingUsizeTrailingZeros")
+public fun Saturating<Usize>.trailingZeros(): UInt = this.value.trailingZeros()
+
+@JvmName("saturatingUsizeLeadingOnes")
+public fun Saturating<Usize>.leadingOnes(): UInt = this.value.leadingOnes()
+
+@JvmName("saturatingUsizeTrailingOnes")
+public fun Saturating<Usize>.trailingOnes(): UInt = this.value.trailingOnes()
+
+@JvmName("saturatingUsizeRotateLeft")
+public fun Saturating<Usize>.rotateLeft(n: UInt): Saturating<Usize> = Saturating(this.value.rotateLeft(n))
+
+@JvmName("saturatingUsizeRotateRight")
+public fun Saturating<Usize>.rotateRight(n: UInt): Saturating<Usize> = Saturating(this.value.rotateRight(n))
+
+@JvmName("saturatingUsizeSwapBytes")
+public fun Saturating<Usize>.swapBytes(): Saturating<Usize> = Saturating(this.value.swapBytes())
+
+@JvmName("saturatingUsizeReverseBits")
+public fun Saturating<Usize>.reverseBits(): Saturating<Usize> = Saturating(this.value.reverseBits())
+
+@JvmName("saturatingUsizeToBe")
+public fun Saturating<Usize>.toBe(): Saturating<Usize> = Saturating(this.value.toBe())
+
+@JvmName("saturatingUsizeToLe")
+public fun Saturating<Usize>.toLe(): Saturating<Usize> = Saturating(this.value.toLe())
+
+@JvmName("saturatingUsizePow")
+public fun Saturating<Usize>.pow(exp: UInt): Saturating<Usize> = Saturating(this.value.saturatingPow(exp))
+
+@JvmName("saturatingUsizeIsPowerOfTwo")
+public fun Saturating<Usize>.isPowerOfTwo(): Boolean = this.value.isPowerOfTwo()
+
+// ---- Saturating<Isize> ----
+public val MIN_ISIZE: Saturating<Isize>
+    get() = Saturating(Isize.MIN)
+
+public val MAX_ISIZE: Saturating<Isize>
+    get() = Saturating(Isize.MAX)
+
+public val BITS_ISIZE: UInt
+    get() = Isize.BITS
+
+@JvmName("saturatingIsizeUnaryMinus")
+public operator fun Saturating<Isize>.unaryMinus(): Saturating<Isize> = Saturating(this.value.saturatingNeg())
+
+@JvmName("saturatingIsizeNeg")
+public fun Saturating<Isize>.neg(): Saturating<Isize> = Saturating(this.value.saturatingNeg())
+
+@JvmName("saturatingIsizePlus")
+public operator fun Saturating<Isize>.plus(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value.saturatingAdd(other.value))
+
+@JvmName("saturatingIsizeAdd")
+public fun Saturating<Isize>.add(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value.saturatingAdd(other.value))
+
+public fun Saturating<Isize>.addAssign(other: Isize) {
+    this.value = this.value.saturatingAdd(other)
+}
+
+@JvmName("saturatingIsizeAddAssignSaturated")
+public fun Saturating<Isize>.addAssign(other: Saturating<Isize>) {
+    this.value = this.value.saturatingAdd(other.value)
+}
+
+@JvmName("saturatingIsizeMinus")
+public operator fun Saturating<Isize>.minus(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value.saturatingSub(other.value))
+
+@JvmName("saturatingIsizeSub")
+public fun Saturating<Isize>.sub(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value.saturatingSub(other.value))
+
+public fun Saturating<Isize>.subAssign(other: Isize) {
+    this.value = this.value.saturatingSub(other)
+}
+
+@JvmName("saturatingIsizeSubAssignSaturated")
+public fun Saturating<Isize>.subAssign(other: Saturating<Isize>) {
+    this.value = this.value.saturatingSub(other.value)
+}
+
+@JvmName("saturatingIsizeTimes")
+public operator fun Saturating<Isize>.times(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value.saturatingMul(other.value))
+
+@JvmName("saturatingIsizeMul")
+public fun Saturating<Isize>.mul(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value.saturatingMul(other.value))
+
+public fun Saturating<Isize>.mulAssign(other: Isize) {
+    this.value = this.value.saturatingMul(other)
+}
+
+@JvmName("saturatingIsizeMulAssignSaturated")
+public fun Saturating<Isize>.mulAssign(other: Saturating<Isize>) {
+    this.value = this.value.saturatingMul(other.value)
+}
+
+@JvmName("saturatingIsizeDiv")
+public operator fun Saturating<Isize>.div(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value.saturatingDiv(other.value))
+
+public fun Saturating<Isize>.divAssign(other: Isize) {
+    this.value = this.value.saturatingDiv(other)
+}
+
+@JvmName("saturatingIsizeDivAssignSaturated")
+public fun Saturating<Isize>.divAssign(other: Saturating<Isize>) {
+    this.value = this.value.saturatingDiv(other.value)
+}
+
+@JvmName("saturatingIsizeRem")
+public operator fun Saturating<Isize>.rem(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value.wrappingRem(other.value))
+
+public fun Saturating<Isize>.remAssign(other: Isize) {
+    this.value = this.value.wrappingRem(other)
+}
+
+@JvmName("saturatingIsizeRemAssignSaturated")
+public fun Saturating<Isize>.remAssign(other: Saturating<Isize>) {
+    this.value = this.value.wrappingRem(other.value)
+}
+
+@JvmName("saturatingIsizeNot")
+public operator fun Saturating<Isize>.not(): Saturating<Isize> = Saturating(this.value.inv())
+
+@JvmName("saturatingIsizeBitand")
+public infix fun Saturating<Isize>.and(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value and other.value)
+
+@JvmName("saturatingIsizeBitandNamed")
+public fun Saturating<Isize>.bitand(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value and other.value)
+
+public fun Saturating<Isize>.bitandAssign(other: Isize) {
+    this.value = this.value and other
+}
+
+@JvmName("saturatingIsizeBitandAssignSaturated")
+public fun Saturating<Isize>.bitandAssign(other: Saturating<Isize>) {
+    this.value = this.value and other.value
+}
+
+@JvmName("saturatingIsizeBitor")
+public infix fun Saturating<Isize>.or(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value or other.value)
+
+@JvmName("saturatingIsizeBitorNamed")
+public fun Saturating<Isize>.bitor(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value or other.value)
+
+public fun Saturating<Isize>.bitorAssign(other: Isize) {
+    this.value = this.value or other
+}
+
+@JvmName("saturatingIsizeBitorAssignSaturated")
+public fun Saturating<Isize>.bitorAssign(other: Saturating<Isize>) {
+    this.value = this.value or other.value
+}
+
+@JvmName("saturatingIsizeBitxor")
+public infix fun Saturating<Isize>.xor(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value xor other.value)
+
+@JvmName("saturatingIsizeBitxorNamed")
+public fun Saturating<Isize>.bitxor(other: Saturating<Isize>): Saturating<Isize> = Saturating(this.value xor other.value)
+
+public fun Saturating<Isize>.bitxorAssign(other: Isize) {
+    this.value = this.value xor other
+}
+
+@JvmName("saturatingIsizeBitxorAssignSaturated")
+public fun Saturating<Isize>.bitxorAssign(other: Saturating<Isize>) {
+    this.value = this.value xor other.value
+}
+
+@JvmName("saturatingIsizeShl")
+public infix fun Saturating<Isize>.shl(other: UInt): Saturating<Isize> = Saturating(this.value.wrappingShl(other))
+
+@JvmName("saturatingIsizeShlInt")
+public infix fun Saturating<Isize>.shl(other: Int): Saturating<Isize> = Saturating(this.value.wrappingShl(other.toUInt()))
+
+@JvmName("saturatingIsizeShlAssign")
+public fun Saturating<Isize>.shlAssign(other: UInt) {
+    this.value = this.value.wrappingShl(other)
+}
+
+@JvmName("saturatingIsizeShr")
+public infix fun Saturating<Isize>.shr(other: UInt): Saturating<Isize> = Saturating(this.value.wrappingShr(other))
+
+@JvmName("saturatingIsizeShrInt")
+public infix fun Saturating<Isize>.shr(other: Int): Saturating<Isize> = Saturating(this.value.wrappingShr(other.toUInt()))
+
+@JvmName("saturatingIsizeShrAssign")
+public fun Saturating<Isize>.shrAssign(other: UInt) {
+    this.value = this.value.wrappingShr(other)
+}
+
+@JvmName("saturatingIsizeCountOnes")
+public fun Saturating<Isize>.countOnes(): UInt = this.value.countOnes()
+
+@JvmName("saturatingIsizeCountZeros")
+public fun Saturating<Isize>.countZeros(): UInt = this.value.countZeros()
+
+@JvmName("saturatingIsizeLeadingZeros")
+public fun Saturating<Isize>.leadingZeros(): UInt = this.value.leadingZeros()
+
+@JvmName("saturatingIsizeTrailingZeros")
+public fun Saturating<Isize>.trailingZeros(): UInt = this.value.trailingZeros()
+
+@JvmName("saturatingIsizeLeadingOnes")
+public fun Saturating<Isize>.leadingOnes(): UInt = this.value.leadingOnes()
+
+@JvmName("saturatingIsizeTrailingOnes")
+public fun Saturating<Isize>.trailingOnes(): UInt = this.value.trailingOnes()
+
+@JvmName("saturatingIsizeRotateLeft")
+public fun Saturating<Isize>.rotateLeft(n: UInt): Saturating<Isize> = Saturating(this.value.rotateLeft(n))
+
+@JvmName("saturatingIsizeRotateRight")
+public fun Saturating<Isize>.rotateRight(n: UInt): Saturating<Isize> = Saturating(this.value.rotateRight(n))
+
+@JvmName("saturatingIsizeSwapBytes")
+public fun Saturating<Isize>.swapBytes(): Saturating<Isize> = Saturating(this.value.swapBytes())
+
+@JvmName("saturatingIsizeReverseBits")
+public fun Saturating<Isize>.reverseBits(): Saturating<Isize> = Saturating(this.value.reverseBits())
+
+@JvmName("saturatingIsizeToBe")
+public fun Saturating<Isize>.toBe(): Saturating<Isize> = Saturating(this.value.toBe())
+
+@JvmName("saturatingIsizeToLe")
+public fun Saturating<Isize>.toLe(): Saturating<Isize> = Saturating(this.value.toLe())
+
+@JvmName("saturatingIsizePow")
+public fun Saturating<Isize>.pow(exp: UInt): Saturating<Isize> = Saturating(this.value.saturatingPow(exp))
+
+@JvmName("saturatingIsizeAbs")
+public fun Saturating<Isize>.abs(): Saturating<Isize> = Saturating(this.value.saturatingAbs())
+
+@JvmName("saturatingIsizeSignum")
+public fun Saturating<Isize>.signum(): Saturating<Isize> = Saturating(this.value.signum())
+
+@JvmName("saturatingIsizeIsPositive")
+public fun Saturating<Isize>.isPositive(): Boolean = this.value.isPositive()
+
+@JvmName("saturatingIsizeIsNegative")
+public fun Saturating<Isize>.isNegative(): Boolean = this.value.isNegative()

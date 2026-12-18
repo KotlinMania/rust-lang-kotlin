@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/skip_while.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.skipwhile
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
@@ -59,9 +60,9 @@ public fun <Item, I : Iterator<I, Item>> (SkipWhile<I, (Item) -> Boolean>).next(
     return this.iter.find(check(flag, pred))
 }
 
-public fun <Item, I : Iterator<I, Item>> (SkipWhile<I, (Item) -> Boolean>).sizeHint(): Pair<Int, Int?> {
+public fun <Item, I : Iterator<I, Item>> (SkipWhile<I, (Item) -> Boolean>).sizeHint(): Pair<Usize, Usize?> {
     val (_, upper) = this.iter.sizeHint()
-    return Pair(0, upper)
+    return Pair(Usize.ZERO, upper)
     // can't know a lower bound, due to the predicate
 }
 
@@ -106,7 +107,7 @@ public class SkipWhileIteratorAdapter<Item, I : Iterator<I, Item>>(
 ) : Iterator<SkipWhileIteratorAdapter<Item, I>, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, I : Iterator<I, Item>> (SkipWhile<I, (Item) -> Boolean>).asIterator(): SkipWhileIteratorAdapter<Item, I> = SkipWhileIteratorAdapter<Item, I>(this)

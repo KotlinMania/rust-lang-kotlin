@@ -1,12 +1,12 @@
 // port-lint: source iter/sources/repeat.rs
 package io.github.kotlinmania.rustlang.core.iter.sources.repeat
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.result.Result
 
 /**
@@ -77,14 +77,14 @@ public open class Repeat<A>(
 
 public fun <A : Clone<A>> Repeat<A>.next(): A? = this.element.clone()
 
-public fun <A : Clone<A>> Repeat<A>.sizeHint(): Pair<Int, Int?> = Pair(Int.MAX_VALUE, null)
+public fun <A : Clone<A>> Repeat<A>.sizeHint(): Pair<Usize, Usize?> = Pair(Usize.MAX, null)
 
-public fun <A : Clone<A>> Repeat<A>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
+public fun <A : Clone<A>> Repeat<A>.advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> {
     // Advancing an infinite iterator of a single element is a no-op.
-    return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+    return Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
 }
 
-public fun <A : Clone<A>> Repeat<A>.nth(n: Int): A? = this.element.clone()
+public fun <A : Clone<A>> Repeat<A>.nth(n: Usize): A? = this.element.clone()
 
 /**
  * Consumes the iterator and panics.
@@ -104,7 +104,7 @@ public fun <A : Clone<A>> Repeat<A>.last(): A? {
  *
  * This method always panics because `Repeat` is infinite.
  */
-public fun <A : Clone<A>> Repeat<A>.count(): Int {
+public fun <A : Clone<A>> Repeat<A>.count(): Usize {
     error("iterator is infinite")
 }
 
@@ -113,26 +113,26 @@ public class RepeatIteratorAdapter<A : Clone<A>>(
 ) : Iterator<RepeatIteratorAdapter<A>, A> {
     public override fun next(): A? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <A : Clone<A>> Repeat<A>.asIterator(): RepeatIteratorAdapter<A> = RepeatIteratorAdapter<A>(this)
 
 public fun <A : Clone<A>> Repeat<A>.nextBack(): A? = this.element.clone()
 
-public fun <A : Clone<A>> Repeat<A>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
+public fun <A : Clone<A>> Repeat<A>.advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> {
     // Advancing an infinite iterator of a single element is a no-op.
-    return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+    return Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
 }
 
-public fun <A : Clone<A>> Repeat<A>.nthBack(n: Int): A? = this.element.clone()
+public fun <A : Clone<A>> Repeat<A>.nthBack(n: Usize): A? = this.element.clone()
 
 public class RepeatDoubleEndedIteratorAdapter<A : Clone<A>>(
     public val value: Repeat<A>,
 ) : DoubleEndedIterator<RepeatDoubleEndedIteratorAdapter<A>, A> {
     public override fun next(): A? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): A? = this.value.nextBack()
 }

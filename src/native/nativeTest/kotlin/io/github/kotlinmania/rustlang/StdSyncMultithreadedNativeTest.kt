@@ -5,8 +5,10 @@ package io.github.kotlinmania.rustlang
 
 import io.github.kotlinmania.rustlang.alloc.rcs.arc.Arc
 import io.github.kotlinmania.rustlang.alloc.rcs.arc.new
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.time.Duration
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.std.sync.barrier.Barrier
 import io.github.kotlinmania.rustlang.std.sync.once.Once
 import io.github.kotlinmania.rustlang.std.sync.oncelock.OnceLock
@@ -45,7 +47,7 @@ private fun runNativeWorkers(
     threadCount: Int,
     body: (Int) -> Unit,
 ) {
-    val startBarrier = Barrier.new(threadCount)
+    val startBarrier = Barrier.new(threadCount.toUsize())
     val failure = AtomicReference<Throwable?>(null)
     val workers = List(threadCount) { idx -> Worker.start(errorReporting = true) }
 
@@ -82,7 +84,7 @@ class StdSyncMultithreadedNativeTest {
         }
 
         assertEquals(threads * iters, shared.deref().load())
-        assertEquals(1, Arc.strongCount(shared))
+        assertEquals(Usize.ONE, Arc.strongCount(shared))
         shared.drop()
     }
 
@@ -242,7 +244,7 @@ class StdSyncMultithreadedNativeTest {
     fun barrierMultiGenerationRendezvous() {
         val threadCount = 4
         val generations = 8
-        val barrier = Barrier.new(threadCount)
+        val barrier = Barrier.new(threadCount.toUsize())
         val leaderCount = AtomicInt(0)
         val phaseCounters = Array(generations) { AtomicInt(0) }
 

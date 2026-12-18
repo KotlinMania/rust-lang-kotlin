@@ -1,6 +1,7 @@
 // port-lint: source io/borrowed_buf.rs
 package io.github.kotlinmania.rustlang.core.io.borrowedbuf
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
@@ -14,14 +15,12 @@ import io.github.kotlinmania.rustlang.core.mem.maybeuninit.sliceAsMaybeUninitMut
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.writeCopyOfSlice
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.writeDefault
 import io.github.kotlinmania.rustlang.core.mem.rustDerefPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
 import io.github.kotlinmania.rustlang.core.ptr.eq
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.getUnchecked
 import io.github.kotlinmania.rustlang.core.slice.getUncheckedMut
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A borrowed buffer of initially uninitialized elements, which is incrementally filled.
@@ -53,7 +52,7 @@ public open class BorrowedBuf<T>(
     /**
      * The number of elements of `self.buf` that are known to be filled.
      */
-    internal var filled: Int,
+    internal var filled: Usize,
     /**
      * Whether the entire unfilled part of `self.buf` has explicitly been initialized.
      */
@@ -64,12 +63,12 @@ public open class BorrowedBuf<T>(
     /**
      * Returns the total capacity of the buffer.
      */
-    public open fun capacity(): Int = this.buf.size
+    public open fun capacity(): Usize = this.buf.size.toUsize()
 
     /**
      * Returns the length of the filled part of the buffer.
      */
-    public open fun len(): Int = this.filled
+    public open fun len(): Usize = this.filled
 
     /**
      * Returns `true` if the buffer is initialized.
@@ -82,7 +81,7 @@ public open class BorrowedBuf<T>(
     public open fun filled(): List<T> {
         // SAFETY: We only slice the filled part of the buffer, which is always valid
         return run {
-            val buf = this.buf.getUnchecked(0 until this.filled)
+            val buf = this.buf.getUnchecked(0u.toUsize() until this.filled)
             buf.assumeInitRef()
         }
     }
@@ -93,7 +92,7 @@ public open class BorrowedBuf<T>(
     public open fun filledMut(): MutableList<T> {
         // SAFETY: We only slice the filled part of the buffer, which is always valid
         return run {
-            val buf = this.buf.getUncheckedMut(0 until this.filled)
+            val buf = this.buf.getUncheckedMut(0u.toUsize() until this.filled)
             buf.assumeInitMut()
         }
     }
@@ -104,7 +103,7 @@ public open class BorrowedBuf<T>(
     public open fun intoFilled(): List<T> {
         // SAFETY: We only slice the filled part of the buffer, which is always valid
         return run {
-            val buf = this.buf.getUnchecked(0 until this.filled)
+            val buf = this.buf.getUnchecked(0u.toUsize() until this.filled)
             buf.assumeInitRef()
         }
     }
@@ -115,7 +114,7 @@ public open class BorrowedBuf<T>(
     public open fun intoFilledMut(): MutableList<T> {
         // SAFETY: We only slice the filled part of the buffer, which is always valid
         return run {
-            val buf = this.buf.getUncheckedMut(0 until this.filled)
+            val buf = this.buf.getUncheckedMut(0u.toUsize() until this.filled)
             buf.assumeInitMut()
         }
     }
@@ -134,7 +133,7 @@ public open class BorrowedBuf<T>(
      * The contents of the buffer are not modified.
      */
     public open fun clear(): BorrowedBuf<T> {
-        this.filled = 0
+        this.filled = Usize.ZERO
         return this
     }
 
@@ -154,12 +153,12 @@ public open class BorrowedBuf<T>(
         /**
          * Creates a new `BorrowedBuf` from a fully initialized slice.
          */
-        public fun <T> from(slice: MutableList<T>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): BorrowedBuf<T> = BorrowedBuf(buf = sliceAsMaybeUninitMut(slice), filled = 0, init = true)
+        public fun <T> from(slice: MutableList<T>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): BorrowedBuf<T> = BorrowedBuf(buf = sliceAsMaybeUninitMut(slice), filled = Usize.ZERO, init = true)
 
         /**
          * Creates a new `BorrowedBuf` from an uninitialized buffer.
          */
-        public fun <T> from(buf: MutableList<MaybeUninit<T>>): BorrowedBuf<T> = BorrowedBuf(buf = buf, filled = 0, init = false)
+        public fun <T> from(buf: MutableList<MaybeUninit<T>>): BorrowedBuf<T> = BorrowedBuf(buf = buf, filled = Usize.ZERO, init = false)
 
         /**
          * Creates a new `BorrowedBuf` from a cursor.
@@ -170,15 +169,15 @@ public open class BorrowedBuf<T>(
             val filled = buf.filled()
             val init = buf.isBufInit()
             val len = buf.bufLen()
-            return BorrowedBuf(buf = buf.bufMut().subList(filled, len), filled = 0, init = init)
+            return BorrowedBuf(buf = buf.bufMut().subList(filled.toIndex(), len.toIndex()), filled = Usize.ZERO, init = init)
         }
     }
 }
 
 public open class BorrowedBufDebug(
     public var init: Boolean,
-    public var filled: Int,
-    public var capacity: Int,
+    public var filled: Usize,
+    public var capacity: Usize,
 ) {
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
@@ -193,29 +192,30 @@ public open class BorrowedBufDebug(
     public companion object {
         public fun typeLayout(): TypeLayout<BorrowedBufDebug> =
             object : TypeLayout<BorrowedBufDebug> {
-                override val alignBytes: Long = 4L
-                override val sizeBytes: Long = 12L
+                private val usizeSize: Long = PrimitiveLayouts.USIZE.sizeBytes
+                override val alignBytes: Long = PrimitiveLayouts.USIZE.alignBytes
+                override val sizeBytes: Long = usizeSize * 3L
                 override fun readNative(addr: Long): BorrowedBufDebug =
                     BorrowedBufDebug(
                         (PrimitiveLayouts.BOOL).readNative(addr),
-                        (PrimitiveLayouts.USIZE32).readNative(addr + 4L),
-                        (PrimitiveLayouts.USIZE32).readNative(addr + 8L),
+                        (PrimitiveLayouts.USIZE).readNative(addr + usizeSize),
+                        (PrimitiveLayouts.USIZE).readNative(addr + usizeSize * 2L),
                     )
                 override fun writeNative(addr: Long, value: BorrowedBufDebug) {
                     (PrimitiveLayouts.BOOL).writeNative(addr, value.init)
-                    (PrimitiveLayouts.USIZE32).writeNative(addr + 4L, value.filled)
-                    (PrimitiveLayouts.USIZE32).writeNative(addr + 8L, value.capacity)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + usizeSize, value.filled)
+                    (PrimitiveLayouts.USIZE).writeNative(addr + usizeSize * 2L, value.capacity)
                 }
                 override fun readBytes(buf: ByteArray, offset: Int): BorrowedBufDebug =
                     BorrowedBufDebug(
                         (PrimitiveLayouts.BOOL).readBytes(buf, offset),
-                        (PrimitiveLayouts.USIZE32).readBytes(buf, offset + 4),
-                        (PrimitiveLayouts.USIZE32).readBytes(buf, offset + 8),
+                        (PrimitiveLayouts.USIZE).readBytes(buf, offset + usizeSize.toInt()),
+                        (PrimitiveLayouts.USIZE).readBytes(buf, offset + usizeSize.toInt() * 2),
                     )
                 override fun writeBytes(buf: ByteArray, offset: Int, value: BorrowedBufDebug) {
                     (PrimitiveLayouts.BOOL).writeBytes(buf, offset, value.init)
-                    (PrimitiveLayouts.USIZE32).writeBytes(buf, offset + 4, value.filled)
-                    (PrimitiveLayouts.USIZE32).writeBytes(buf, offset + 8, value.capacity)
+                    (PrimitiveLayouts.USIZE).writeBytes(buf, offset + usizeSize.toInt(), value.filled)
+                    (PrimitiveLayouts.USIZE).writeBytes(buf, offset + usizeSize.toInt() * 2, value.capacity)
                 }
             }
     }
@@ -287,18 +287,19 @@ public open class BorrowedCursor<T> internal constructor(
         return rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).buf
     }
 
-    public open fun bufLen(): Int {
+    public open fun bufLen(): Usize {
         // SAFETY: We read just the metadata of `buf` and avoid retagging the reference.
-        return rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).buf.size
+        return rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).buf.size.toUsize()
     }
 
     public open fun unfilledSlice(): MutableList<MaybeUninit<T>> {
         val filled = this.filled()
         // SAFETY: always in bounds
-        return this.bufMut().getUncheckedMut(filled until Int.MAX_VALUE)
+        val buf = this.bufMut()
+        return buf.getUncheckedMut(filled until buf.size.toUsize())
     }
 
-    public open fun filled(): Int {
+    public open fun filled(): Usize {
         // SAFETY: We access just `filled` and avoid foreign read on `buf`.
         return rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).filled
     }
@@ -325,7 +326,7 @@ public open class BorrowedCursor<T> internal constructor(
      *
      * The next `n` elements of the cursor must be initialized.
      */
-    public open fun addFilled(n: Int) {
+    public open fun addFilled(n: Usize) {
         // SAFETY: We access just `filled` and avoid foreign read on `buf`.
         run {
             rustDerefPtr<BorrowedBuf<T>>(this.borrowedBuf.asPtr()).filled += n
@@ -343,14 +344,14 @@ public open class BorrowedCursor<T> internal constructor(
     /**
      * Returns the available space in the cursor.
      */
-    public open fun capacity(): Int = this.bufLen() - this.filled()
+    public open fun capacity(): Usize = this.bufLen() - this.filled()
 
     /**
      * Returns the number of elements written to the `BorrowedBuf` this cursor was created from.
      *
      * In particular, the count returned is shared by all reborrows of the cursor.
      */
-    public open fun written(): Int = this.filled()
+    public open fun written(): Usize = this.filled()
 
     /**
      * Returns `true` if the buffer is initialized.
@@ -392,13 +393,13 @@ public open class BorrowedCursor<T> internal constructor(
      *
      * Panics if there are less than `n` elements initialized.
      */
-    public open fun advanceChecked(n: Int): BorrowedCursor<T> {
+    public open fun advanceChecked(n: Usize): BorrowedCursor<T> {
         // The subtraction cannot underflow by invariant of this type.
         val initUnfilled =
             if (this.isBufInit()) {
                 this.bufLen() - this.filled()
             } else {
-                0
+                Usize.ZERO
             }
         check(n <= initUnfilled)
         // SAFETY: the next `n` elements are initialized, as asserted above.
@@ -417,7 +418,7 @@ public open class BorrowedCursor<T> internal constructor(
      *
      * The caller must ensure that the first `n` elements of the cursor have been initialized.
      */
-    public open fun advance(n: Int): BorrowedCursor<T> {
+    public open fun advance(n: Usize): BorrowedCursor<T> {
         // SAFETY: the caller guarantees that the first `n` elements of the cursor are initialized.
         this.addFilled(n)
         return this
@@ -431,13 +432,13 @@ public open class BorrowedCursor<T> internal constructor(
      * Panics if `self.capacity()` is less than `buf.len()`.
      */
     public open fun append(buf: List<T>) {
-        check(this.capacity() >= buf.size)
+        check(this.capacity() >= buf.size.toUsize())
         // SAFETY: we do not de-initialize any of the elements of the slice
         run {
             ((this.asMut()).subList(0, buf.size)).writeCopyOfSlice(buf)
         }
         // SAFETY: these elements have just been initialized.
-        this.advance(buf.size)
+        this.advance(buf.size.toUsize())
     }
 
     /**

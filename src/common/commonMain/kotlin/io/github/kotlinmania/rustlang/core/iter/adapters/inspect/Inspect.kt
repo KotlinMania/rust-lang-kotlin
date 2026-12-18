@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/inspect.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.inspect
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
@@ -63,7 +64,7 @@ public fun <Item, I : Iterator<I, Item>> (Inspect<I, (Item) -> Unit>).next(): It
     return this.doInspect(next)
 }
 
-public fun <Item, I : Iterator<I, Item>> (Inspect<I, (Item) -> Unit>).sizeHint(): Pair<Int, Int?> = this.iter.sizeHint()
+public fun <Item, I : Iterator<I, Item>> (Inspect<I, (Item) -> Unit>).sizeHint(): Pair<Usize, Usize?> = this.iter.sizeHint()
 
 public fun <Item, Residual, I : Iterator<I, Item>, Acc, R> (Inspect<I, (Item) -> Unit>).tryFold(init: Acc, fold: (Acc, Item) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, Acc, Residual> = this.iter.tryFold(init, inspectTryFold(this.f, fold), fromOutputRFn, fromResidualRFn)
 
@@ -74,7 +75,7 @@ public class InspectIteratorAdapter<Item, I : Iterator<I, Item>>(
 ) : Iterator<InspectIteratorAdapter<Item, I>, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, I : Iterator<I, Item>> (Inspect<I, (Item) -> Unit>).asIterator(): InspectIteratorAdapter<Item, I> = InspectIteratorAdapter<Item, I>(this)
@@ -93,14 +94,14 @@ public class InspectDoubleEndedIteratorAdapter<Item, I : DoubleEndedIterator<I, 
 ) : DoubleEndedIterator<InspectDoubleEndedIteratorAdapter<Item, I>, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): Item? = this.value.nextBack()
 }
 
 public fun <Item, I : DoubleEndedIterator<I, Item>> (Inspect<I, (Item) -> Unit>).asDoubleEndedIterator(): InspectDoubleEndedIteratorAdapter<Item, I> = InspectDoubleEndedIteratorAdapter<Item, I>(this)
 
-public fun <Item, I : ExactSizeIterator<I, Item>> (Inspect<I, (Item) -> Unit>).len(): Int = this.iter.len()
+public fun <Item, I : ExactSizeIterator<I, Item>> (Inspect<I, (Item) -> Unit>).len(): Usize = this.iter.len()
 
 public fun <Item, I : ExactSizeIterator<I, Item>> (Inspect<I, (Item) -> Unit>).isEmpty(): Boolean = this.iter.isEmpty()
 

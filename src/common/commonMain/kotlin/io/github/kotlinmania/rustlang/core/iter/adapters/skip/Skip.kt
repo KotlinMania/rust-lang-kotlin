@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/skip.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.skip
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.hint.unlikely
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
@@ -13,7 +14,6 @@ import io.github.kotlinmania.rustlang.core.mem.drop
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.saturatingSub
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
@@ -40,33 +40,33 @@ import io.github.kotlinmania.rustlang.core.str.len
  */
 public open class Skip<I>(
     public var iter: I,
-    public var n: Int,
+    public var n: Usize,
 ) {
     public open fun clone(): Skip<I> = Skip(iter, n)
 
     public companion object {
-        public fun <I> new(iter: I, n: Int): Skip<I> = Skip(iter = iter, n = n)
+        public fun <I> new(iter: I, n: Usize): Skip<I> = Skip(iter = iter, n = n)
     }
 }
 
 public fun <Item, I> Skip<I>.next(): Item? where I : Iterator<I, Item> =
-    if (unlikely(this.n > 0)) {
-        this.iter.nth((this.n).also { this.n = 0 })
+    if (unlikely(this.n > Usize.ZERO)) {
+        this.iter.nth((this.n).also { this.n = Usize.ZERO })
     } else {
         this.iter.next()
     }
 
-public fun <Item, I> Skip<I>.nth(n: Int): Item? where I : Iterator<I, Item> {
-    return if (this.n > 0) {
-        val skip: Int = (this.n).also { this.n = 0 }
+public fun <Item, I> Skip<I>.nth(n: Usize): Item? where I : Iterator<I, Item> {
+    return if (this.n > Usize.ZERO) {
+        val skip: Usize = (this.n).also { this.n = Usize.ZERO }
         // Checked add to handle overflow case.
         val n1 =
             when (val matchVal = skip.checkedAdd(n)) {
                 null -> {
                     // In case of overflow, load skip value, before loading `n`.
-                    // Because the amount of elements to iterate is beyond `Int.MAX`, this
+                    // Because the amount of elements to iterate is beyond `Usize.MAX`, this
                     // is split into two `nth` calls where the `skip` `nth` call is discarded.
-                    (this.iter.nth(skip - 1) ?: return null)
+                    (this.iter.nth(skip - Usize.ONE) ?: return null)
                     n
                 }
                 else -> {
@@ -81,25 +81,25 @@ public fun <Item, I> Skip<I>.nth(n: Int): Item? where I : Iterator<I, Item> {
     }
 }
 
-public fun <Item, I> Skip<I>.count(): Int where I : Iterator<I, Item> {
-    if (this.n > 0) {
+public fun <Item, I> Skip<I>.count(): Usize where I : Iterator<I, Item> {
+    if (this.n > Usize.ZERO) {
         // nth(n) skips n+1
-        if (this.iter.nth(this.n - 1) == null) {
-            return 0
+        if (this.iter.nth(this.n - Usize.ONE) == null) {
+            return Usize.ZERO
         }
     }
     return this.iter.count()
 }
 
 public fun <Item, I> Skip<I>.last(): Item? where I : Iterator<I, Item> {
-    if (this.n > 0) {
+    if (this.n > Usize.ZERO) {
         // nth(n) skips n+1
-        (this.iter.nth(this.n - 1) ?: return null)
+        (this.iter.nth(this.n - Usize.ONE) ?: return null)
     }
     return this.iter.last()
 }
 
-public fun <Item, I> Skip<I>.sizeHint(): Pair<Int, Int?> where I : Iterator<I, Item> {
+public fun <Item, I> Skip<I>.sizeHint(): Pair<Usize, Usize?> where I : Iterator<I, Item> {
     val (lower, upper) = this.iter.sizeHint()
     val lower1 = lower.saturatingSub(this.n)
     val upper1 =
@@ -115,10 +115,10 @@ public fun <Item, I> Skip<I>.sizeHint(): Pair<Int, Int?> where I : Iterator<I, I
 
 public fun <Item, Residual, I, Acc, R> Skip<I>.tryFold(init: Acc, fold: (Acc, Item) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : Iterator<I, Item>, R : Try<R, Acc, Residual> {
     val n = this.n
-    this.n = 0
-    if (n > 0) {
+    this.n = Usize.ZERO
+    if (n > Usize.ZERO) {
         // nth(n) skips n+1
-        if (this.iter.nth(n - 1) == null) {
+        if (this.iter.nth(n - Usize.ONE) == null) {
             return fromOutputRFn(init)
         }
     }
@@ -126,23 +126,23 @@ public fun <Item, Residual, I, Acc, R> Skip<I>.tryFold(init: Acc, fold: (Acc, It
 }
 
 public fun <Item, I, Acc> Skip<I>.fold(init: Acc, fold: (Acc, Item) -> Acc): Acc where I : Iterator<I, Item> {
-    if (this.n > 0) {
+    if (this.n > Usize.ZERO) {
         // nth(n) skips n+1
-        if (this.iter.nth(this.n - 1) == null) {
+        if (this.iter.nth(this.n - Usize.ONE) == null) {
             return init
         }
     }
     return this.iter.fold(init, fold)
 }
 
-public fun <Item, I> Skip<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : Iterator<I, Item> {
+public fun <Item, I> Skip<I>.advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : Iterator<I, Item> {
     var n1 = n
-    if (this.n > 0 && n1 == 0) {
+    if (this.n > Usize.ZERO && n1 == Usize.ZERO) {
         // If we try to process our skips now, we might witness the end of the inner iterator,
         // but there's no valid `Err(k)` that we could return. This is especially a problem for
         // unfused iterators that might end up called again by `Chain`, for example, so it's
         // better that we do nothing at all.
-        return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        return Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
     }
     val skipInner = this.n
     val skipAndAdvance = skipInner.saturatingAdd(n1)
@@ -151,7 +151,7 @@ public fun <Item, I> Skip<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZer
             val matchVal = this.iter.advanceBy(skipAndAdvance)
             when (matchVal) {
                 is Result.Ok<*, *> -> {
-                    0
+                    Usize.ZERO
                 }
                 is Result.Err<*, *> -> {
                     val n2 = matchVal.errValue()
@@ -163,13 +163,13 @@ public fun <Item, I> Skip<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZer
     n1 -= advancedInner.saturatingSub(skipInner)
     this.n = this.n.saturatingSub(advancedInner)
     // skipAndAdvance may have saturated
-    if (unlikely(remainder == 0 && n1 > 0)) {
+    if (unlikely(remainder == Usize.ZERO && n1 > Usize.ZERO)) {
         n1 =
             run {
                 val matchVal1 = this.iter.advanceBy(n1)
                 when (matchVal1) {
                     is Result.Ok<*, *> -> {
-                        0
+                        Usize.ZERO
                     }
                     is Result.Err<*, *> -> {
                         val n3 = matchVal1.errValue()
@@ -179,13 +179,13 @@ public fun <Item, I> Skip<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZer
             }
     }
     return run {
-        val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n1)
-        val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-        if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0
+        val optRecv0 = NonZero.new<NonZeroUsizeInner, Usize>(n1)
+        val optDefault0 = Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+        if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(it) }) else optDefault0
     }
 }
 
-public fun <Item, I> Skip<I>.iteratorGetUnchecked(idx: Int, mayHaveSideEffectSkipVal: Boolean = false): Item where I : Iterator<I, Item> {
+public fun <Item, I> Skip<I>.iteratorGetUnchecked(idx: Usize, mayHaveSideEffectSkipVal: Boolean = false): Item where I : Iterator<I, Item> {
     // SAFETY: the caller must uphold the contract for
     // `Iterator.__iterator_get_unchecked`.
     //
@@ -197,8 +197,8 @@ public fun <Item, I> Skip<I>.iteratorGetUnchecked(idx: Int, mayHaveSideEffectSki
     // * it does not conflict with in-place iteration since index 0 must be accessed
     // before something is written into the storage used by the prefix
     return run {
-        if (mayHaveSideEffectSkipVal && idx == 0) {
-            for (skippedIdx in 0 until this.n) {
+        if (mayHaveSideEffectSkipVal && idx == Usize.ZERO) {
+            for (skippedIdx in Usize.ZERO until this.n) {
                 drop(tryGetUnchecked(this.iter, skippedIdx))
             }
         }
@@ -211,7 +211,7 @@ public class SkipIteratorAdapter<Item, I>(
 ) : Iterator<SkipIteratorAdapter<Item, I>, Item> where I : Iterator<I, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, I> Skip<I>.asIterator(): SkipIteratorAdapter<Item, I> where I : Iterator<I, Item> = SkipIteratorAdapter<Item, I>(this)
@@ -244,7 +244,7 @@ public fun <Item, I> Skip<I>.asIterator(): SkipIteratorAdapter<Item, I> where I 
  * check(4 == range.len())
  * ```
  */
-public fun <Item, I> Skip<I>.len(): Int where I : ExactSizeIterator<I, Item> {
+public fun <Item, I> Skip<I>.len(): Usize where I : ExactSizeIterator<I, Item> {
     val (lower, upper) = this.sizeHint()
     when (val matchVal = Pair(upper, lower)) {
         else -> {
@@ -260,32 +260,32 @@ public fun <Item, I> Skip<I>.len(): Int where I : ExactSizeIterator<I, Item> {
 }
 
 public fun <Item, I> Skip<I>.nextBack(): Item? where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> =
-    if (this.len() > 0) {
+    if (this.len() > Usize.ZERO) {
         this.iter.nextBack()
     } else {
         null
     }
 
-public fun <Item, I> Skip<I>.nthBack(n: Int): Item? where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
+public fun <Item, I> Skip<I>.nthBack(n: Usize): Item? where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
     val len = this.len()
     return if (n < len) {
         this.iter.nthBack(n)
     } else {
-        if (len > 0) {
+        if (len > Usize.ZERO) {
             // consume the original iterator
-            this.iter.nthBack(len - 1)
+            this.iter.nthBack(len - Usize.ONE)
         }
         null
     }
 }
 
 public fun <Item, Residual, I, Acc, R> Skip<I>.tryRfold(init: Acc, fold: (Acc, Item) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item>, R : Try<R, Acc, Residual> {
-    fun <Residual, T, Acc, R : Try<R, Acc, Residual>> check(n: Int, fold1: (Acc, T) -> R, innerBranchRFn: (R) -> ControlFlow<Residual, Acc>, innerFromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> {
+    fun <Residual, T, Acc, R : Try<R, Acc, Residual>> check(n: Usize, fold1: (Acc, T) -> R, innerBranchRFn: (R) -> ControlFlow<Residual, Acc>, innerFromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> {
         var n1 = n
         return { acc, x ->
-            n1 -= 1
+            n1 -= Usize.ONE
             val r = fold1(acc, x)
-            if (n1 == 0) {
+            if (n1 == Usize.ZERO) {
                 ControlFlow.Break(r)
             } else {
                 ControlFlow.fromTry(r, innerBranchRFn, innerFromResidualRFn)
@@ -293,7 +293,7 @@ public fun <Item, Residual, I, Acc, R> Skip<I>.tryRfold(init: Acc, fold: (Acc, I
         }
     }
     val n = this.len()
-    return if (n == 0) {
+    return if (n == Usize.ZERO) {
         fromOutputRFn(init)
     } else {
         this.iter.tryRfold(init, check(n, fold, branchRFn, fromResidualRFn), { wArg0: Acc -> ControlFlow.fromOutput<R, Acc>(wArg0) }, { wArg0: ControlFlow<R, Nothing> -> ControlFlow.fromResidual<R, Acc>(wArg0) }).intoTry(fromOutputRFn)
@@ -302,14 +302,14 @@ public fun <Item, Residual, I, Acc, R> Skip<I>.tryRfold(init: Acc, fold: (Acc, I
 
 public fun <Item, I, Aaa> Skip<I>.rfold(init: Aaa, fold: (Aaa, Item) -> Aaa): Aaa where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> = this.tryRfold(init, NeverShortCircuit.wrapMut2(fold), { wArg0 -> wArg0.branch() }, { wArg0: Aaa -> NeverShortCircuit.fromOutput(wArg0) }, { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<Aaa>(wArg0) }).value
 
-public fun <Item, I> Skip<I>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
+public fun <Item, I> Skip<I>.advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
     val min = min(this.len(), n)
     val rem = this.iter.advanceBackBy(min)
     check(rem.isOk()) { "ExactSizeIterator contract violation" }
     return run {
-        val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n - min)
-        val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-        if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1
+        val optRecv1 = NonZero.new<NonZeroUsizeInner, Usize>(n - min)
+        val optDefault1 = Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+        if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(it) }) else optDefault1
     }
 }
 
@@ -318,7 +318,7 @@ public class SkipDoubleEndedIteratorAdapter<Item, I>(
 ) : DoubleEndedIterator<SkipDoubleEndedIteratorAdapter<Item, I>, Item> where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): Item? = this.value.nextBack()
 }

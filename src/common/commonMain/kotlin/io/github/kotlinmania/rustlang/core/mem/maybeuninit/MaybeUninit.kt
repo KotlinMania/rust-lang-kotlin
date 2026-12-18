@@ -2,6 +2,7 @@
 // port-lint: source mem/maybe_uninit.rs
 package io.github.kotlinmania.rustlang.core.mem.maybeuninit
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.TrivialClone
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.intrinsics.KmResourceCleaner
@@ -12,6 +13,8 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonMemcpy
 import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonMemset
 import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
 import io.github.kotlinmania.rustlang.core.mem.KmStackFrame
+import io.github.kotlinmania.rustlang.core.mem.LinearMutSliceMeta
+import io.github.kotlinmania.rustlang.core.mem.LinearSliceView
 import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
@@ -30,6 +33,7 @@ import io.github.kotlinmania.rustlang.core.ptr.Ref
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A wrapper type to construct uninitialized instances of `T` in real native/linear memory.
@@ -171,13 +175,13 @@ public open class MaybeUninit<T> internal constructor(
      * Views the raw bytes of this `MaybeUninit<T>` as a contiguous [SliceRef] of `UByte`.
      */
     public open fun asByteSlice(): SliceRef<UByte> =
-        SliceRef(fieldStorage.rawAddress, layout.sizeBytes.toInt(), PrimitiveLayouts.U8)
+        SliceRef(fieldStorage.rawAddress, layout.sizeBytes.toUsize(), PrimitiveLayouts.U8)
 
     /**
      * Views the raw bytes of this `MaybeUninit<T>` as a contiguous mutable [SliceMut] of `UByte`.
      */
     public open fun asByteSliceMut(): SliceMut<UByte> =
-        SliceMut(fieldStorage.rawAddress, layout.sizeBytes.toInt(), PrimitiveLayouts.U8)
+        SliceMut(fieldStorage.rawAddress, layout.sizeBytes.toUsize(), PrimitiveLayouts.U8)
 
     /**
      * Returns the contents of this `MaybeUninit<T>` as a list of `MaybeUninit<UByte>` views.
@@ -185,8 +189,9 @@ public open class MaybeUninit<T> internal constructor(
     public open fun asBytes(): List<MaybeUninit<UByte>> =
         linearSliceView(
             ConstPtr(fieldStorage.rawAddress),
-            layout.sizeBytes.toInt(),
+            layout.sizeBytes.toUsize(),
             MaybeUninit.typeLayout(PrimitiveLayouts.U8),
+            ownerPin = this,
         )
 
     /**
@@ -195,8 +200,9 @@ public open class MaybeUninit<T> internal constructor(
     public open fun asBytesMut(): MutableList<MaybeUninit<UByte>> =
         linearMutSliceView(
             fieldStorage,
-            layout.sizeBytes.toInt(),
+            layout.sizeBytes.toUsize(),
             MaybeUninit.typeLayout(PrimitiveLayouts.U8),
+            ownerPin = this,
         )
 
     public companion object {
@@ -207,7 +213,9 @@ public open class MaybeUninit<T> internal constructor(
             require(inner !is UnresolvedTypeLayout<*>) {
                 "MaybeUninit.typeLayout requires a concrete TypeLayout"
             }
-            return object : TypeLayout<MaybeUninit<T>> {
+            return object : MaybeUninitLayoutView<T> {
+                override val innerLayout: TypeLayout<T> = inner
+
                 override val sizeBytes: Long
                     get() = inner.sizeBytes
 
@@ -344,7 +352,7 @@ public open class MaybeUninit<T> internal constructor(
             require(count >= 0) { "allocSliceUninitIn count must be >= 0, got $count" }
             val totalBytes = count.toLong() * layout.strideBytes
             val ptr = frame.allocRaw(totalBytes, maxOf(1L, layout.alignBytes))
-            return SliceMut(ptr.rawAddress, count, typeLayout(layout))
+            return SliceMut(ptr.rawAddress, count.toUsize(), typeLayout(layout))
         }
 
         /**
@@ -413,15 +421,18 @@ public fun <T> SliceMut<MaybeUninit<T>>.writeFilled(
 ): SliceMut<T> {
     require(elemLayout !is UnresolvedTypeLayout<*>) { "writeFilled requires a concrete TypeLayout" }
     val out = SliceMut(rawAddress, len, elemLayout)
-    if (len > 0) {
+    if (len > Usize.ZERO) {
         if (value is UByte && elemLayout.sizeBytes == 1L && elemLayout.strideBytes == 1L) {
             kmNeonMemset(rawAddress, value, len.toLong())
         } else if (value is Byte && elemLayout.sizeBytes == 1L && elemLayout.strideBytes == 1L) {
             kmNeonMemset(rawAddress, value.toUByte(), len.toLong())
         } else {
             val stride = elemLayout.strideBytes
-            for (i in 0 until len) {
-                elemLayout.writeNative(rawAddress + i.toLong() * stride, value)
+            var i = 0L
+            val n = len.toLong()
+            while (i < n) {
+                elemLayout.writeNative(rawAddress + i * stride, value)
+                i += 1L
             }
         }
     }
@@ -448,13 +459,13 @@ public fun <T> SliceMut<MaybeUninit<T>>.sliceAssumeInitMut(elemLayout: TypeLayou
  * Zero-copy O(1) view of `&[MaybeUninit<T>]` as contiguous raw bytes.
  */
 public fun <T> SliceRef<MaybeUninit<T>>.asByteSlice(): SliceRef<UByte> =
-    SliceRef(rawAddress, byteLength.toInt(), PrimitiveLayouts.U8)
+    SliceRef(rawAddress, byteLength.toUsize(), PrimitiveLayouts.U8)
 
 /**
  * Zero-copy O(1) view of `&mut [MaybeUninit<T>]` as contiguous mutable raw bytes.
  */
 public fun <T> SliceMut<MaybeUninit<T>>.asByteSliceMut(): SliceMut<UByte> =
-    SliceMut(rawAddress, byteLength.toInt(), PrimitiveLayouts.U8)
+    SliceMut(rawAddress, byteLength.toUsize(), PrimitiveLayouts.U8)
 
 public fun <T> MutableList<MaybeUninit<T>>.writeCopyOfSlice(src: List<T>): MutableList<T> {
     require(this.size == src.size) { "destination and source slices have different lengths" }
@@ -500,11 +511,60 @@ public fun <T> MutableList<MaybeUninit<T>>.writeDefault(defaultTFn: () -> T): Mu
     return this.assumeInitMut()
 }
 
+internal interface MaybeUninitLayoutView<T> : TypeLayout<MaybeUninit<T>> {
+    val innerLayout: TypeLayout<T>
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun <T> resolveElementLayout(
+    explicit: TypeLayout<T>,
+    nativeElementLayout: TypeLayout<*>,
+): TypeLayout<T> =
+    if (explicit !is NativeHandleTypeLayout<*> && explicit !is UnresolvedTypeLayout<*>) {
+        explicit
+    } else {
+        nativeElementLayout as TypeLayout<T>
+    }
+
+@Suppress("UNCHECKED_CAST")
+private fun <T> resolveMaybeUninitInnerLayoutOrNull(
+    explicit: TypeLayout<T>?,
+    nativeElementLayout: TypeLayout<*>,
+): TypeLayout<T>? {
+    if (explicit != null && explicit !is NativeHandleTypeLayout<*> && explicit !is UnresolvedTypeLayout<*>) {
+        return explicit
+    }
+    return (nativeElementLayout as? MaybeUninitLayoutView<*>)?.innerLayout as? TypeLayout<T>
+}
+
+public fun <T> sliceAsMaybeUninit(
+    slice: List<T>,
+    typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
+): List<MaybeUninit<T>> {
+    if (slice is LinearSliceView<*>) {
+        val elemLayout = resolveElementLayout(typeLayoutT, slice.elementLayout)
+        return linearSliceView(slice.pointer, slice.size.toUsize(), MaybeUninit.typeLayout(elemLayout), ownerPin = slice.ownerPin)
+    }
+    if (slice is LinearMutSliceMeta) {
+        val elemLayout = resolveElementLayout(typeLayoutT, slice.elementLayout)
+        return linearSliceView(slice.pointer.asConstPtr(), slice.sliceSize.toUsize(), MaybeUninit.typeLayout(elemLayout), ownerPin = slice.ownerPin)
+    }
+    return object : AbstractList<MaybeUninit<T>>() {
+        override val size: Int get() = slice.size
+
+        override fun get(index: Int): MaybeUninit<T> = MaybeUninit.new(slice[index], typeLayoutT)
+    }
+}
+
 public fun <T> sliceAsMaybeUninitMut(
     slice: MutableList<T>,
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
-): MutableList<MaybeUninit<T>> =
-    object : AbstractMutableList<MaybeUninit<T>>() {
+): MutableList<MaybeUninit<T>> {
+    if (slice is LinearMutSliceMeta) {
+        val elemLayout = resolveElementLayout(typeLayoutT, slice.elementLayout)
+        return linearMutSliceView(slice.pointer, slice.sliceSize.toUsize(), MaybeUninit.typeLayout(elemLayout), ownerPin = slice.ownerPin)
+    }
+    return object : AbstractMutableList<MaybeUninit<T>>() {
         override val size: Int get() = slice.size
 
         override fun get(index: Int): MaybeUninit<T> {
@@ -535,6 +595,7 @@ public fun <T> sliceAsMaybeUninitMut(
         override fun removeAt(index: Int): MaybeUninit<T> =
             throw UnsupportedOperationException("slice length is fixed")
     }
+}
 
 public fun <T, I> MutableList<MaybeUninit<T>>.writeIter(it: I): Pair<MutableList<T>, MutableList<MaybeUninit<T>>> where I : Iterable<T> {
     val iter = it.iterator()
@@ -558,15 +619,40 @@ public fun <T> List<MaybeUninit<T>>.assumeInitDrop() {
     }
 }
 
-public fun <T> List<MaybeUninit<T>>.assumeInitRef(): List<T> =
-    this.map { it.assumeInit() }
+public fun <T> List<MaybeUninit<T>>.assumeInitRef(): List<T> {
+    if (this is LinearSliceView<*>) {
+        val innerLayout = resolveMaybeUninitInnerLayoutOrNull<T>(null, this.elementLayout)
+        if (innerLayout != null) {
+            return linearSliceView(this.pointer, this.size.toUsize(), innerLayout, ownerPin = this.ownerPin)
+        }
+    }
+    if (this is LinearMutSliceMeta) {
+        val innerLayout = resolveMaybeUninitInnerLayoutOrNull<T>(null, this.elementLayout)
+        if (innerLayout != null) {
+            return linearSliceView(this.pointer.asConstPtr(), this.sliceSize.toUsize(), innerLayout, ownerPin = this.ownerPin)
+        }
+    }
+    return this.map { it.assumeInit() }
+}
 
 public fun <T> List<MaybeUninit<T>>.assumeInitRef(typeLayoutT: TypeLayout<T>): List<T> {
     require(typeLayoutT !is UnresolvedTypeLayout<*>) { "assumeInitRef requires a concrete TypeLayout" }
+    if (this is LinearSliceView<*>) {
+        return linearSliceView(this.pointer, this.size.toUsize(), typeLayoutT, ownerPin = this.ownerPin)
+    }
+    if (this is LinearMutSliceMeta) {
+        return linearSliceView(this.pointer.asConstPtr(), this.sliceSize.toUsize(), typeLayoutT, ownerPin = this.ownerPin)
+    }
     return this.map { typeLayoutT.readNative(it.fieldStorage.rawAddress) }
 }
 
 public fun <T> List<MaybeUninit<T>>.assumeInitMut(): MutableList<T> {
+    if (this is LinearMutSliceMeta) {
+        val innerLayout = resolveMaybeUninitInnerLayoutOrNull<T>(null, this.elementLayout)
+        if (innerLayout != null) {
+            return linearMutSliceView(this.pointer, this.sliceSize.toUsize(), innerLayout, ownerPin = this.ownerPin)
+        }
+    }
     val backing = this
     return object : AbstractMutableList<T>() {
         override val size: Int get() = backing.size
@@ -594,6 +680,9 @@ public fun <T> List<MaybeUninit<T>>.assumeInitMut(): MutableList<T> {
 
 public fun <T> List<MaybeUninit<T>>.assumeInitMut(typeLayoutT: TypeLayout<T>): MutableList<T> {
     require(typeLayoutT !is UnresolvedTypeLayout<*>) { "assumeInitMut requires a concrete TypeLayout" }
+    if (this is LinearMutSliceMeta) {
+        return linearMutSliceView(this.pointer, this.sliceSize.toUsize(), typeLayoutT, ownerPin = this.ownerPin)
+    }
     val backing = this
     return object : AbstractMutableList<T>() {
         override val size: Int get() = backing.size

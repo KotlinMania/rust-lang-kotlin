@@ -13,6 +13,7 @@ import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.withMetadataOf
 import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // The `Clone` trait for types that cannot be implicitly copied'.
 //
@@ -590,11 +591,11 @@ public fun <T> List<T>.cloneToUninit(dest: MutPtr, cloneSliceTFn: (List<T>, MutP
 public fun String.cloneToUninit(dest: MutPtr) {
     // SAFETY: str is just a [u8] with UTF-8 invariant
     val bytes = this.encodeToByteArray().map { it.toUByte() }
-    copyNonoverlapping(bytes.asPtr(), dest, bytes.size, PrimitiveLayouts.U8)
+    copyNonoverlapping(bytes.asPtr(), dest, bytes.size.toUsize(), PrimitiveLayouts.U8)
 }
 
 public fun List<UByte>.cloneToUninit(dest: MutPtr) {
-    copyNonoverlapping(this.asPtr(), dest, this.size, PrimitiveLayouts.U8)
+    copyNonoverlapping(this.asPtr(), dest, this.size.toUsize(), PrimitiveLayouts.U8)
 }
 
 public fun CStr.cloneToUninit(dest: MutPtr) {
@@ -603,7 +604,7 @@ public fun CStr.cloneToUninit(dest: MutPtr) {
     // The pointer metadata properly preserves the length (so NUL is also copied).
     // See: `cstrMetadataIsLengthWithNul` in tests.
     val bytes = this.toBytesWithNul()
-    copyNonoverlapping(bytes.asPtr(), dest, bytes.size, PrimitiveLayouts.U8)
+    copyNonoverlapping(bytes.asPtr(), dest, bytes.size.toUsize(), PrimitiveLayouts.U8)
 }
 
 public fun Int.clone(): Int = this

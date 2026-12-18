@@ -11,6 +11,7 @@ import io.github.kotlinmania.rustlang.alloc.boxed.Box
 import io.github.kotlinmania.rustlang.alloc.rcs.rc.isDangling
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.core.RustAny
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.AllocError
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.alloc.AllocatorClone
@@ -38,8 +39,8 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmAtomicStoreU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmRegisterResourceCleaner
 import io.github.kotlinmania.rustlang.core.intrinsics.kmSpinLoopHint
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU32
-import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU64
 import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
@@ -75,6 +76,7 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.fromPtr
 import io.github.kotlinmania.rustlang.core.sync.atomic.load
 import io.github.kotlinmania.rustlang.core.sync.atomic.store
 import io.github.kotlinmania.rustlang.core.sync.atomic.tryUpdate
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A soft limit on the amount of references that may be made to an `Arc`.
@@ -87,7 +89,7 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.tryUpdate
  *
  * See comment in `Arc.clone`.
  */
-public val MAX_REFCOUNT: Int = Int.MAX_VALUE / 2
+public val MAX_REFCOUNT: Usize = Usize.MAX shr 1
 
 public fun panicArcOverflow(): Nothing {
     error("Arc counter overflow")
@@ -265,8 +267,8 @@ public fun panicArcOverflow(): Nothing {
  * counting in general.
  */
 internal const val ARC_HEADER_BYTES: Int = 16
-private const val ARC_DANGLING_ADDR: Long = Int.MAX_VALUE.toLong()
-private val ARC_HEADER_LAYOUT: Layout = Layout.fromSizeAlignUnchecked(ARC_HEADER_BYTES, 8)
+private val ARC_DANGLING_ADDR: Long = Usize.MAX.toLong()
+private val ARC_HEADER_LAYOUT: Layout = Layout.fromSizeAlignUnchecked(ARC_HEADER_BYTES.toUsize(), 8.toUsize())
 
 private fun arcOrderingFromCmpInt(cmp: Int): Ordering =
     when {
@@ -294,7 +296,7 @@ private fun <T> safeArcValueLayout(typeLayout: TypeLayout<T>): Layout =
     if (typeLayout !is UnresolvedTypeLayout) {
         Layout.new(typeLayoutT = typeLayout)
     } else {
-        Layout.fromSizeAlignUnchecked(0, 1)
+        Layout.fromSizeAlignUnchecked(Usize.ZERO, Usize.ONE)
     }
 
 @Suppress("UNCHECKED_CAST")
@@ -308,10 +310,10 @@ private fun <T> kmCloneValue(value: T): T =
 internal class ArcSlotEntry<T>(
     val baseAddr: Long,
     val allocLayout: Layout,
-    val dataOffset: Int,
+    val dataOffset: Usize,
     val inner: ArcInner<T>,
     var typeLayout: TypeLayout<T>,
-    var sliceLen: Int? = null,
+    var sliceLen: Usize? = null,
     val isStatic: Boolean = false,
 ) {
     fun dataAddr(): Long = baseAddr + dataOffset.toLong()
@@ -350,7 +352,7 @@ internal object ArcInnerSlotTable {
         baseAddr: Long,
         newData: T,
         newTypeLayout: TypeLayout<T>? = null,
-        sliceLen: Int? = null,
+        sliceLen: Usize? = null,
     ): ArcSlotEntry<T>? =
         withLock {
             val old = slots[baseAddr] ?: return@withLock null
@@ -423,7 +425,7 @@ private fun <T> dropValueIfNeeded(value: T) {
 internal fun <A : Allocator> releaseWeakRef(baseAddr: Long, alloc: A) {
     if (baseAddr == 0L || baseAddr == ARC_DANGLING_ADDR) return
     val entry = ArcInnerSlotTable.get<Any?>(baseAddr) ?: return
-    if (entry.inner.weak.fetchSub(1, Release) == 1) {
+    if (entry.inner.weak.fetchSub(Usize.ONE, Release) == Usize.ONE) {
         entry.inner.weak.load(Acquire)
         check(!entry.isStatic) {
             "Arc/Weaks backed by a static should never be deallocated. Likely decrement_strong_count or from_raw were called too many times."
@@ -437,7 +439,7 @@ internal fun <A : Allocator> releaseWeakRef(baseAddr: Long, alloc: A) {
 internal fun <A : Allocator> releaseStrongRef(baseAddr: Long, alloc: A) {
     if (baseAddr == 0L || baseAddr == ARC_DANGLING_ADDR) return
     val entry = ArcInnerSlotTable.get<Any?>(baseAddr) ?: return
-    if (entry.inner.strong.fetchSub(1, Release) != 1) {
+    if (entry.inner.strong.fetchSub(Usize.ONE, Release) != Usize.ONE) {
         return
     }
     entry.inner.strong.load(Acquire)
@@ -472,13 +474,13 @@ internal fun <A : Allocator> releaseUniqueUninitRef(baseAddr: Long, alloc: A, fa
 
 internal fun <T, A : Allocator> allocateArcInnerEntry(
     alloc: A,
-    valueLayout: Layout = Layout.fromSizeAlignUnchecked(0, 1),
+    valueLayout: Layout = Layout.fromSizeAlignUnchecked(Usize.ZERO, Usize.ONE),
     zeroed: Boolean = false,
     strongInit: Int = 1,
     weakInit: Int = 1,
     dataInit: () -> T,
     typeLayout: TypeLayout<T> = UnresolvedTypeLayout(),
-    sliceLen: Int? = null,
+    sliceLen: Usize? = null,
 ): Result<ArcSlotEntry<T>, AllocError> {
     val totalLayout = arcinnerLayoutForValueLayout(valueLayout)
     val memResult = if (zeroed) alloc.allocateZeroed(totalLayout) else alloc.allocate(totalLayout)
@@ -489,8 +491,8 @@ internal fun <T, A : Allocator> allocateArcInnerEntry(
         }
     val baseAddr = nonNull.asPtr().rawAddress
     val dataOff = dataOffsetAlignment(valueLayout.alignment())
-    kmStoreU64(baseAddr, strongInit.toULong())
-    kmStoreU64(baseAddr + 8L, weakInit.toULong())
+    PrimitiveLayouts.USIZE.writeNative(baseAddr, Usize(strongInit.toUInt().toULong()))
+    PrimitiveLayouts.USIZE.writeNative(baseAddr + 8L, Usize(weakInit.toUInt().toULong()))
     val value =
         try {
             dataInit()
@@ -521,15 +523,15 @@ internal fun <T, A : Allocator> allocateArcInnerEntry(
 private fun <T> allocatePinnedStaticArcEntry(data: T, fixedBaseAddr: Long? = null): Long {
     val addr =
         fixedBaseAddr ?: kmAlloc(32L, 16L).also {
-            kmStoreU64(it, 1uL)
-            kmStoreU64(it + 8L, 1uL)
+            PrimitiveLayouts.USIZE.writeNative(it, Usize.ONE)
+            PrimitiveLayouts.USIZE.writeNative(it + 8L, Usize.ONE)
             kmStoreU32(it + 16L, 0u)
         }
     val entry =
         ArcSlotEntry(
             baseAddr = addr,
             allocLayout = ARC_HEADER_LAYOUT,
-            dataOffset = ARC_HEADER_BYTES,
+            dataOffset = ARC_HEADER_BYTES.toUsize(),
             inner =
                 ArcInner(
                     strong = AtomicUsize.fromPtr(MutPtr(addr)),
@@ -636,8 +638,8 @@ public open class Arc<T, A : Allocator> internal constructor(
      * ```
      */
     public override fun clone(): Arc<T, A> {
-        val oldSize = this.inner().strong.fetchAdd(1, Relaxed)
-        if (oldSize > MAX_REFCOUNT || oldSize < 0) {
+        val oldSize = this.inner().strong.fetchAdd(Usize.ONE, Relaxed)
+        if (oldSize > MAX_REFCOUNT) {
             kmAbort()
         }
         return Arc.fromInnerIn(this.ptr, kmCloneAlloc(this.alloc))
@@ -682,7 +684,7 @@ public open class Arc<T, A : Allocator> internal constructor(
         this.disarmCleaner()
         val baseAddr = this.ptr.asPtr().rawAddress
         val entry = ArcInnerSlotTable.get<T>(baseAddr) ?: return
-        if (entry.inner.strong.fetchSub(1, Release) != 1) {
+        if (entry.inner.strong.fetchSub(Usize.ONE, Release) != Usize.ONE) {
             return
         }
         entry.inner.strong.load(Acquire)
@@ -900,7 +902,7 @@ public open class Arc<T, A : Allocator> internal constructor(
                 is Result.Err<*, *> -> {
                     val layout =
                         if (typeLayoutT !is UnresolvedTypeLayout) {
-                            arcinnerLayoutForValueLayout(Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt()))
+                            arcinnerLayoutForValueLayout(Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toUsize(), typeLayoutT.alignBytes.toUsize()))
                         } else {
                             ARC_HEADER_LAYOUT
                         }
@@ -998,7 +1000,7 @@ public open class Arc<T, A : Allocator> internal constructor(
             val entryResult =
                 allocateArcInnerEntry<MaybeUninit<T>, A>(
                     alloc = alloc,
-                    valueLayout = Layout.fromSizeAlignUnchecked(0, 1),
+                    valueLayout = Layout.fromSizeAlignUnchecked(Usize.ZERO, Usize.ONE),
                     zeroed = false,
                     strongInit = 0,
                     weakInit = 1,
@@ -1021,8 +1023,8 @@ public open class Arc<T, A : Allocator> internal constructor(
                     throw t
                 }
             ArcInnerSlotTable.replaceData(baseAddr, data)
-            val prevValue = entry.inner.strong.fetchAdd(1, Release)
-            check(prevValue == 0)
+            val prevValue = entry.inner.strong.fetchAdd(Usize.ONE, Release)
+            check(prevValue == Usize.ZERO)
             return Arc.fromInnerIn(initPtr, alloc)
         }
 
@@ -1073,9 +1075,9 @@ public open class Arc<T, A : Allocator> internal constructor(
         ): Result<Arc<T, A>, AllocError> {
             val valueLayout =
                 if (typeLayoutT !is UnresolvedTypeLayout) {
-                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toUsize(), typeLayoutT.alignBytes.toUsize())
                 } else {
-                    Layout.fromSizeAlignUnchecked(0, 1)
+                    Layout.fromSizeAlignUnchecked(Usize.ZERO, Usize.ONE)
                 }
             val entryResult =
                 allocateArcInnerEntry(
@@ -1121,9 +1123,9 @@ public open class Arc<T, A : Allocator> internal constructor(
         public fun <T, A : Allocator> tryNewUninitIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Arc<MaybeUninit<T>, A>, AllocError> {
             val valueLayout =
                 if (typeLayoutT !is UnresolvedTypeLayout) {
-                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toUsize(), typeLayoutT.alignBytes.toUsize())
                 } else {
-                    Layout.fromSizeAlignUnchecked(0, 1)
+                    Layout.fromSizeAlignUnchecked(Usize.ZERO, Usize.ONE)
                 }
             val entryResult =
                 allocateArcInnerEntry<MaybeUninit<T>, A>(
@@ -1169,9 +1171,9 @@ public open class Arc<T, A : Allocator> internal constructor(
         public fun <T, A : Allocator> tryNewZeroedIn(alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Result<Arc<MaybeUninit<T>, A>, AllocError> {
             val valueLayout =
                 if (typeLayoutT !is UnresolvedTypeLayout) {
-                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toUsize(), typeLayoutT.alignBytes.toUsize())
                 } else {
-                    Layout.fromSizeAlignUnchecked(0, 1)
+                    Layout.fromSizeAlignUnchecked(Usize.ZERO, Usize.ONE)
                 }
             val entryResult =
                 allocateArcInnerEntry<MaybeUninit<T>, A>(
@@ -1228,7 +1230,7 @@ public open class Arc<T, A : Allocator> internal constructor(
                 ArcInnerSlotTable.get<T>(baseAddr)
                     ?: error("Arc points to unregistered or freed allocation at 0x${baseAddr.toString(16)}")
             if (entry.inner.strong
-                    .compareExchange(1, 0, Acquire, Relaxed)
+                    .compareExchange(Usize.ONE, Usize.ZERO, Acquire, Relaxed)
                     .isErr()
             ) {
                 return Result.Err(thisRef)
@@ -1344,7 +1346,7 @@ public open class Arc<T, A : Allocator> internal constructor(
         public fun <T, A : Allocator> intoInner(thisRef: Arc<T, A>): T? {
             val baseAddr = thisRef.ptr.asPtr().rawAddress
             val entry = ArcInnerSlotTable.get<T>(baseAddr) ?: return null
-            if (entry.inner.strong.fetchSub(1, Release) != 1) {
+            if (entry.inner.strong.fetchSub(Usize.ONE, Release) != Usize.ONE) {
                 thisRef.disarmCleaner()
                 return null
             }
@@ -1674,15 +1676,15 @@ public open class Arc<T, A : Allocator> internal constructor(
         public fun <T, A : AllocatorClone> downgrade(thisRef: Arc<T, A>): Weak<T, A> {
             var cur = thisRef.inner().weak.load(Relaxed)
             while (true) {
-                if (cur == Int.MAX_VALUE) {
+                if (cur == Usize.MAX) {
                     kmSpinLoopHint()
                     cur = thisRef.inner().weak.load(Relaxed)
                     continue
                 }
-                if (cur > MAX_REFCOUNT || cur < 0) {
+                if (cur > MAX_REFCOUNT) {
                     panicArcOverflow()
                 }
-                when (val matchVal = thisRef.inner().weak.compareExchangeWeak(cur, cur + 1, Acquire, Relaxed)) {
+                when (val matchVal = thisRef.inner().weak.compareExchangeWeak(cur, cur + Usize.ONE, Acquire, Relaxed)) {
                     is Result.Ok<*, *> -> {
                         check(!isDangling((thisRef.ptr.asPtr()).asConstPtr()))
                         return Weak(ptr = thisRef.ptr, alloc = kmCloneAlloc(thisRef.alloc))
@@ -1713,14 +1715,14 @@ public open class Arc<T, A : Allocator> internal constructor(
          * check(1 == Arc.weakCount(five))
          * ```
          */
-        public fun <T, A : Allocator> weakCount(thisRef: Arc<T, A>): Int {
+        public fun <T, A : Allocator> weakCount(thisRef: Arc<T, A>): Usize {
             val cnt = thisRef.inner().weak.load(Relaxed)
             // If the weak count is currently locked, the value of the
             // count was 0 just before taking the lock.
-            return if (cnt == Int.MAX_VALUE) {
-                0
+            return if (cnt == Usize.MAX) {
+                Usize.ZERO
             } else {
-                cnt - 1
+                cnt - Usize.ONE
             }
         }
 
@@ -1743,7 +1745,11 @@ public open class Arc<T, A : Allocator> internal constructor(
          * check(2 == Arc.strongCount(five))
          * ```
          */
-        public fun <T, A : Allocator> strongCount(thisRef: Arc<T, A>): Int = thisRef.inner().strong.load(Relaxed)
+        public fun <T, A : Allocator> strongCount(thisRef: Arc<T, A>): Usize =
+            thisRef
+                .inner()
+                .strong
+                .load(Relaxed)
 
         /**
          * Increments the strong reference count on the `Arc<T>` associated with the
@@ -1852,7 +1858,7 @@ public open class Arc<T, A : Allocator> internal constructor(
             val layout = src.allocState.layout
             val typeLayout = src.typeLayout
             val (bptr, alloc) = Box.intoRawWithAllocator(src)
-            if (layout.size() > 0 && bptr.rawAddress != 0L) {
+            if (layout.size() > Usize.ZERO && bptr.rawAddress != 0L) {
                 alloc.deallocate(NonNull.newUnchecked(bptr), layout)
             }
             return Arc.newIn(value, alloc, typeLayout)
@@ -1912,7 +1918,7 @@ public open class Arc<T, A : Allocator> internal constructor(
                 ArcInnerSlotTable.get<T>(baseAddr)
                     ?: error("Arc points to unregistered or freed allocation at 0x${baseAddr.toString(16)}")
             if (existingEntry.inner.strong
-                    .compareExchange(1, 0, Acquire, Relaxed)
+                    .compareExchange(Usize.ONE, Usize.ZERO, Acquire, Relaxed)
                     .isErr()
             ) {
                 val clonedAlloc = kmCloneAlloc(thisRef.alloc)
@@ -1921,7 +1927,7 @@ public open class Arc<T, A : Allocator> internal constructor(
                     if (existingEntry.allocLayout.size() > existingEntry.dataOffset) {
                         Layout.fromSizeAlignUnchecked(existingEntry.allocLayout.size() - existingEntry.dataOffset, existingEntry.allocLayout.align())
                     } else {
-                        Layout.fromSizeAlignUnchecked(0, 1)
+                        Layout.fromSizeAlignUnchecked(Usize.ZERO, Usize.ONE)
                     }
                 val newEntryResult =
                     allocateArcInnerEntry(
@@ -1940,13 +1946,13 @@ public open class Arc<T, A : Allocator> internal constructor(
                         is Result.Err<*, *> -> handleAllocError(arcinnerLayoutForValueLayout(valueLayout))
                     }
                 thisRef.rebindHandle(NonNull.newUnchecked(MutPtr(newEntry.baseAddr)), clonedAlloc, releaseOldAsWeak = false)
-            } else if (existingEntry.inner.weak.load(Relaxed) != 1) {
+            } else if (existingEntry.inner.weak.load(Relaxed) != Usize.ONE) {
                 val movedValue = existingEntry.inner.data
                 val valueLayout =
                     if (existingEntry.allocLayout.size() > existingEntry.dataOffset) {
                         Layout.fromSizeAlignUnchecked(existingEntry.allocLayout.size() - existingEntry.dataOffset, existingEntry.allocLayout.align())
                     } else {
-                        Layout.fromSizeAlignUnchecked(0, 1)
+                        Layout.fromSizeAlignUnchecked(Usize.ZERO, Usize.ONE)
                     }
                 val newEntry =
                     try {
@@ -1969,12 +1975,12 @@ public open class Arc<T, A : Allocator> internal constructor(
                             }
                         Pair(e, clonedAlloc)
                     } catch (t: Throwable) {
-                        existingEntry.inner.strong.store(1, Release)
+                        existingEntry.inner.strong.store(Usize.ONE, Release)
                         throw t
                     }
                 thisRef.rebindHandle(NonNull.newUnchecked(MutPtr(newEntry.first.baseAddr)), newEntry.second, releaseOldAsWeak = true)
             } else {
-                existingEntry.inner.strong.store(1, Release)
+                existingEntry.inner.strong.store(Usize.ONE, Release)
             }
             return Arc.getMutUnchecked(thisRef)
         }
@@ -2174,11 +2180,11 @@ public open class Arc<T, A : Allocator> internal constructor(
             if (thisRef
                     .inner()
                     .weak
-                    .compareExchange(1, Int.MAX_VALUE, Acquire, Relaxed)
+                    .compareExchange(Usize.ONE, Usize.MAX, Acquire, Relaxed)
                     .isOk()
             ) {
-                val unique = thisRef.inner().strong.load(Acquire) == 1
-                thisRef.inner().weak.store(1, Release)
+                val unique = thisRef.inner().strong.load(Acquire) == Usize.ONE
+                thisRef.inner().weak.store(Usize.ONE, Release)
                 unique
             } else {
                 false
@@ -2383,14 +2389,14 @@ public open class Weak<T, A : Allocator> internal constructor(
      * ```
      */
     public open fun upgrade(): Arc<T, A>? {
-        fun checkedIncrement(n: Int): Int? {
-            if (n == 0) {
+        fun checkedIncrement(n: Usize): Usize? {
+            if (n == Usize.ZERO) {
                 return null
             }
-            if (n > MAX_REFCOUNT || n < 0) {
+            if (n > MAX_REFCOUNT) {
                 panicArcOverflow()
             }
-            return n + 1
+            return n + Usize.ONE
         }
         return if ((this.inner() ?: return null).strong.tryUpdate(Acquire, Relaxed, ::checkedIncrement).isOk()) {
             Arc.fromInnerIn(this.ptr, kmCloneAlloc(this.alloc))
@@ -2404,10 +2410,10 @@ public open class Weak<T, A : Allocator> internal constructor(
      *
      * If `self` was created using [Weak.new], this will return 0.
      */
-    public open fun strongCount(): Int =
+    public open fun strongCount(): Usize =
         when (val matchVal = this.inner()) {
             null -> {
-                0
+                Usize.ZERO
             }
             else -> {
                 val inner = matchVal
@@ -2428,19 +2434,19 @@ public open class Weak<T, A : Allocator> internal constructor(
      * either direction when other threads are manipulating any `Arc`s or
      * `Weak`s pointing to the same allocation.
      */
-    public open fun weakCount(): Int =
+    public open fun weakCount(): Usize =
         when (val matchVal = this.inner()) {
             null -> {
-                0
+                Usize.ZERO
             }
             else -> {
                 val inner = matchVal
                 val weak = inner.weak.load(Acquire)
                 val strong = inner.strong.load(Relaxed)
-                if (strong == 0) {
-                    0
+                if (strong == Usize.ZERO) {
+                    Usize.ZERO
                 } else {
-                    weak - 1
+                    weak - Usize.ONE
                 }
             }
         }
@@ -2511,8 +2517,8 @@ public open class Weak<T, A : Allocator> internal constructor(
     public override fun clone(): Weak<T, A> {
         val inner = this.inner()
         if (inner != null) {
-            val oldSize = inner.weak.fetchAdd(1, Relaxed)
-            if (oldSize > MAX_REFCOUNT || oldSize < 0) {
+            val oldSize = inner.weak.fetchAdd(Usize.ONE, Relaxed)
+            if (oldSize > MAX_REFCOUNT) {
                 kmAbort()
             }
         }
@@ -2578,7 +2584,7 @@ public open class Weak<T, A : Allocator> internal constructor(
          * }
          * ```
          */
-        public fun <T, A : Allocator> newIn(alloc: A): Weak<T, A> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize(Int.MAX_VALUE)), alloc = alloc)
+        public fun <T, A : Allocator> newIn(alloc: A): Weak<T, A> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize(Usize.MAX)), alloc = alloc)
 
         /**
          * Converts a raw pointer previously created by [intoRaw] back into `Weak<T>` in the provided
@@ -2864,7 +2870,7 @@ public fun <T> Arc.Companion.tryNewZeroed(typeLayoutT: TypeLayout<T> = Unresolve
  * check(values1 == listOf(1, 2, 3))
  * ```
  */
-public fun <T> Arc.Companion.newUninitSlice(len: Int): Arc<List<MaybeUninit<T>>, Global> =
+public fun <T> Arc.Companion.newUninitSlice(len: Usize): Arc<List<MaybeUninit<T>>, Global> =
     Arc.newUninitSliceIn(len, Global())
 
 /**
@@ -2884,7 +2890,7 @@ public fun <T> Arc.Companion.newUninitSlice(len: Int): Arc<List<MaybeUninit<T>>,
  *
  * [zeroed]: mem.MaybeUninit.zeroed
  */
-public fun <T> Arc.Companion.newZeroedSlice(len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<List<MaybeUninit<T>>, Global> =
+public fun <T> Arc.Companion.newZeroedSlice(len: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<List<MaybeUninit<T>>, Global> =
     Arc.newZeroedSliceIn(len, Global(), typeLayoutT = typeLayoutT)
 
 /**
@@ -2912,12 +2918,12 @@ public fun <T> Arc.Companion.newZeroedSlice(len: Int, typeLayoutT: TypeLayout<T>
  * ```
  */
 public fun <T, A : Allocator> Arc.Companion.newUninitSliceIn(
-    len: Int,
+    len: Usize,
     alloc: A,
     typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
 ): Arc<List<MaybeUninit<T>>, A> {
     val ptr = Arc.allocateForSliceIn<T, A>(len, alloc, typeLayoutT = typeLayoutT)
-    val initial: MutableList<MaybeUninit<T>> = MutableList(len) { MaybeUninit.uninit(NativeHandleTypeLayout("T")) }
+    val initial: MutableList<MaybeUninit<T>> = MutableList(len.toIndex()) { MaybeUninit.uninit(NativeHandleTypeLayout("T")) }
     ArcInnerSlotTable.replaceData(ptr.rawAddress, initial, UnresolvedTypeLayout(), sliceLen = len)
     return Arc.fromPtrIn(ptr, alloc)
 }
@@ -2945,7 +2951,7 @@ public fun <T, A : Allocator> Arc.Companion.newUninitSliceIn(
  * [zeroed]: mem.MaybeUninit.zeroed
  */
 public fun <T, A : Allocator> Arc.Companion.newZeroedSliceIn(
-    len: Int,
+    len: Usize,
     alloc: A,
     typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(),
 ): Arc<List<MaybeUninit<T>>, A> {
@@ -2957,7 +2963,7 @@ public fun <T, A : Allocator> Arc.Companion.newZeroedSliceIn(
             zeroed = true,
             strongInit = 1,
             weakInit = 1,
-            dataInit = { MutableList(len) { MaybeUninit.uninit(NativeHandleTypeLayout("T")) } },
+            dataInit = { MutableList(len.toIndex()) { MaybeUninit.uninit(NativeHandleTypeLayout("T")) } },
             sliceLen = len,
         )
     val entry =
@@ -2987,8 +2993,8 @@ public fun <T, A : Allocator> Arc.Companion.newZeroedSliceIn(
  * }
  * ```
  */
-public fun <T, A : Allocator> Arc<List<T>, A>.intoArray(n: Int = 0): Result<Arc<List<T>, A>, Arc<List<T>, A>> =
-    if (this.deref().size == n) {
+public fun <T, A : Allocator> Arc<List<T>, A>.intoArray(n: Usize = Usize.ZERO): Result<Arc<List<T>, A>, Arc<List<T>, A>> =
+    if (this.deref().size.toUsize() == n) {
         val (ptr, alloc) = Arc.intoInnerWithAllocator(this)
         val me = Arc.fromInnerIn<List<T>, A>(ptr, alloc)
         Result.Ok(me)
@@ -3039,7 +3045,7 @@ public fun <T, A : Allocator> Arc<List<MaybeUninit<T>>, A>.assumeInit(): Arc<Lis
             entry.inner.data
                 .map { it.assumeInit() }
                 .toMutableList()
-        ArcInnerSlotTable.replaceData(baseAddr, initialized, sliceLen = initialized.size)
+        ArcInnerSlotTable.replaceData(baseAddr, initialized, sliceLen = initialized.size.toUsize())
     }
     val (ptr, alloc) = Arc.intoInnerWithAllocator(this)
     return Arc.fromInnerIn(ptr, alloc)
@@ -3271,14 +3277,14 @@ public fun <T> Arc.Companion.decrementStrongCount(ptr: ConstPtr) {
  * }
  * ```
  */
-public fun <T> Arc.Companion.strongCountFromRaw(ptr: ConstPtr): Int {
-    if (isDangling(ptr)) return 0
+public fun <T> Arc.Companion.strongCountFromRaw(ptr: ConstPtr): Usize {
+    if (isDangling(ptr)) return Usize.ZERO
     val baseAddr = ArcInnerSlotTable.resolveBaseAddr(ptr)
     return ArcInnerSlotTable
         .get<T>(baseAddr)
         ?.inner
         ?.strong
-        ?.load(Relaxed) ?: 0
+        ?.load(Relaxed) ?: Usize.ZERO
 }
 
 /**
@@ -3315,8 +3321,8 @@ public fun <T> Arc.Companion.tryAllocateForLayout(valueLayout: Layout, allocate:
 public fun <T> Arc.Companion.initializeArcinner(ptr: NonNull, valueLayout: Layout, memToArcinner: (MutPtr) -> MutPtr): MutPtr {
     val innerPtr = memToArcinner(ptr.asPtr())
     val baseAddr = innerPtr.rawAddress
-    kmStoreU64(baseAddr, 1uL)
-    kmStoreU64(baseAddr + 8L, 1uL)
+    PrimitiveLayouts.USIZE.writeNative(baseAddr, Usize.ONE)
+    PrimitiveLayouts.USIZE.writeNative(baseAddr + 8L, Usize.ONE)
     val totalLayout = arcinnerLayoutForValueLayout(valueLayout)
     val dataOff = dataOffsetAlignment(valueLayout.alignment())
     val entry =
@@ -3339,7 +3345,7 @@ public fun <T> Arc.Companion.initializeArcinner(ptr: NonNull, valueLayout: Layou
 /**
  * Allocates an `ArcInner<[T]>` with the given length.
  */
-public fun <T> Arc.Companion.allocateForSlice(len: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr =
+public fun <T> Arc.Companion.allocateForSlice(len: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr =
     Arc.allocateForSliceIn(len, Global(), typeLayoutT = typeLayoutT)
 
 /**
@@ -3349,9 +3355,9 @@ public fun <T> Arc.Companion.allocateForSlice(len: Int, typeLayoutT: TypeLayout<
  * bind `T: TrivialClone`.
  */
 public fun <T> Arc.Companion.copyFromSlice(v: List<T>): Arc<List<T>, Global> {
-    val ptr = Arc.allocateForSlice<T>(v.size)
+    val ptr = Arc.allocateForSlice<T>(v.size.toUsize())
     val copied = v.toList()
-    ArcInnerSlotTable.replaceData(ptr.rawAddress, copied, sliceLen = copied.size)
+    ArcInnerSlotTable.replaceData(ptr.rawAddress, copied, sliceLen = copied.size.toUsize())
     return Arc.fromPtr(ptr)
 }
 
@@ -3360,22 +3366,22 @@ public fun <T> Arc.Companion.copyFromSlice(v: List<T>): Arc<List<T>, Global> {
  *
  * Behavior is undefined should the size be wrong.
  */
-public fun <T> Arc.Companion.fromIterExact(iter: Iterator<T>, len: Int): Arc<List<T>, Global> {
-    val items = ArrayList<T>(len)
+public fun <T> Arc.Companion.fromIterExact(iter: Iterator<T>, len: Usize): Arc<List<T>, Global> {
+    val items = ArrayList<T>(len.toIndex())
     for (item in iter) {
-        if (items.size >= len) break
+        if (items.size.toUsize() >= len) break
         items.add(item)
     }
-    val ptr = Arc.allocateForSlice<T>(items.size)
+    val ptr = Arc.allocateForSlice<T>(items.size.toUsize())
     val copied = items.toList()
-    ArcInnerSlotTable.replaceData(ptr.rawAddress, copied, sliceLen = copied.size)
+    ArcInnerSlotTable.replaceData(ptr.rawAddress, copied, sliceLen = copied.size.toUsize())
     return Arc.fromPtr(ptr)
 }
 
 /**
  * Allocates an `ArcInner<[T]>` with the given length.
  */
-public fun <T, A : Allocator> Arc.Companion.allocateForSliceIn(len: Int, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr {
+public fun <T, A : Allocator> Arc.Companion.allocateForSliceIn(len: Usize, alloc: A, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr {
     val elemLayout = Layout.array<T>(len, typeLayoutT = typeLayoutT).unwrap()
     val ptr = Arc.allocateForLayout(elemLayout, { layout -> alloc.allocate(layout) }, { mem -> mutPtrFromRustCast(mem.cast().castSlice(len)) })
     ArcInnerSlotTable.replaceData<List<T>>(ptr.rawAddress, emptyList(), sliceLen = len)
@@ -3481,7 +3487,7 @@ public fun <A : Allocator, T> Arc<RustAny, A>.downcastUnchecked(): Arc<T, A> {
  * check(empty.upgrade() == null)
  * ```
  */
-public fun <T> Weak.Companion.new(): Weak<T, Global> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize(Int.MAX_VALUE)), alloc = Global())
+public fun <T> Weak.Companion.new(): Weak<T, Global> = Weak(ptr = NonNull.withoutProvenance(NonZeroUsize(Usize.MAX)), alloc = Global())
 
 /**
  * Helper type to allow accessing the reference counts without
@@ -3637,8 +3643,8 @@ public val MAX_STATIC_INNER_SLICE_ALIGNMENT: Int = 16
 
 private val STATIC_INNER_SLICE_ADDR: Long =
     kmAlloc(32L, 16L).also { addr ->
-        kmStoreU64(addr, 1uL)
-        kmStoreU64(addr + 8L, 1uL)
+        PrimitiveLayouts.USIZE.writeNative(addr, Usize.ONE)
+        PrimitiveLayouts.USIZE.writeNative(addr + 8L, Usize.ONE)
         kmStoreU32(addr + 16L, 0u)
     }
 
@@ -3682,7 +3688,7 @@ public fun defaultArcCStr(): Arc<CStr, Global> {
  * This may or may not share an allocation with other Arcs.
  */
 public fun <T> defaultArcTSlice(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Arc<List<T>, Global> {
-    if (typeLayoutT is UnresolvedTypeLayout || alignOf<T>(typeLayoutT = typeLayoutT) <= MAX_STATIC_INNER_SLICE_ALIGNMENT) {
+    if (typeLayoutT is UnresolvedTypeLayout || alignOf<T>(typeLayoutT = typeLayoutT) <= MAX_STATIC_INNER_SLICE_ALIGNMENT.toUsize()) {
         val staticPtr = NonNull.newUnchecked(MutPtr(STATIC_EMPTY_SLICE_ADDR))
         val thisRef = Arc.fromInner<List<T>>(staticPtr)
         thisRef.disarmCleaner()
@@ -3726,7 +3732,7 @@ public fun <T> fromArcT(t: T): Arc<T, Global> = Arc.new(t)
  * check(listOf(1, 2, 3) == shared)
  * ```
  */
-public fun <T> fromArcTSlice(v: List<T>, n: Int = 0): Arc<List<T>, Global> = Arc.copyFromSlice(v)
+public fun <T> fromArcTSlice(v: List<T>, n: Usize = Usize.ZERO): Arc<List<T>, Global> = Arc.copyFromSlice(v)
 
 /**
  * Allocates a reference-counted slice and fills it by cloning `v`s items.
@@ -3785,12 +3791,12 @@ public fun <T, A : AllocatorNightly> fromArcTSliceA(v: Vec<T, A>): Arc<List<T>, 
     val elemLayout = v.elemLayout
     val parts = v.intoRawPartsWithAllocator()
     val vecPtr = parts[0] as MutPtr
-    val len = parts[1] as Int
-    val cap = parts[2] as Int
+    val len = parts[1] as Usize
+    val cap = parts[2] as Usize
     val alloc = parts[3] as A
     val rcPtr = Arc.allocateForSliceIn<T, A>(len, alloc)
-    ArcInnerSlotTable.replaceData(rcPtr.rawAddress, items, sliceLen = items.size)
-    Vec.fromRawPartsIn<T, A>(vecPtr, 0, cap, kmCloneAlloc(alloc), elemLayout).drop()
+    ArcInnerSlotTable.replaceData(rcPtr.rawAddress, items, sliceLen = items.size.toUsize())
+    Vec.fromRawPartsIn<T, A>(vecPtr, Usize.ZERO, cap, kmCloneAlloc(alloc), elemLayout).drop()
     return Arc.fromPtrIn(rcPtr, alloc)
 }
 
@@ -3835,8 +3841,8 @@ public fun fromArcUByteSlice(rc: Arc<String, Global>): Arc<List<UByte>, Global> 
     return Arc.fromInnerIn(ptr, alloc)
 }
 
-public fun <T, A : Allocator> tryFromArcTArraynA(boxedSlice: Arc<List<T>, A>, n: Int = 0): Result<Arc<List<T>, A>, Arc<List<T>, A>> =
-    if (boxedSlice.deref().size == n) {
+public fun <T, A : Allocator> tryFromArcTArraynA(boxedSlice: Arc<List<T>, A>, n: Usize = Usize.ZERO): Result<Arc<List<T>, A>, Arc<List<T>, A>> =
+    if (boxedSlice.deref().size.toUsize() == n) {
         val (ptr, alloc) = Arc.intoInnerWithAllocator(boxedSlice)
         Result.Ok(Arc.fromInnerIn(ptr, alloc))
     } else {
@@ -3898,7 +3904,7 @@ public fun <T, I : Iterator<T>> I.toArcSliceT(): Arc<List<T>, Global> = this.toA
  * The pointer must point to (and have valid metadata for) a previously
  * valid instance of T, but the T is allowed to be dropped.
  */
-public fun dataOffset(ptr: ConstPtr): Int {
+public fun dataOffset(ptr: ConstPtr): Usize {
     // Align the unsized value to the end of the ArcInner.
     // Because ArcInner is repr(C), it will always be the last field in memory.
     // SAFETY: since the only unsized types possible are slices, trait objects,
@@ -3908,7 +3914,7 @@ public fun dataOffset(ptr: ConstPtr): Int {
     return dataOffsetAlignment(Alignment.ofValRaw(ptr))
 }
 
-public fun dataOffsetAlignment(alignment: Alignment): Int = ARC_HEADER_LAYOUT.size() + ARC_HEADER_LAYOUT.paddingNeededFor(alignment)
+public fun dataOffsetAlignment(alignment: Alignment): Usize = ARC_HEADER_LAYOUT.size() + ARC_HEADER_LAYOUT.paddingNeededFor(alignment)
 
 /**
  * A unique owning pointer to an [ArcInner] **that does not imply the contents are initialized,**
@@ -3977,7 +3983,7 @@ public open class UniqueArcUninit<T, A : Allocator> internal constructor(
             .get<Any?>(baseAddr)
             ?.inner
             ?.strong
-            ?.store(1, Release)
+            ?.store(Usize.ONE, Release)
         return Arc.fromPtrIn(ptr, alloc)
     }
 
@@ -4360,7 +4366,7 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
                 is Result.Err<*, *> -> {
                     val layout =
                         if (typeLayoutT !is UnresolvedTypeLayout) {
-                            arcinnerLayoutForValueLayout(Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt()))
+                            arcinnerLayoutForValueLayout(Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toUsize(), typeLayoutT.alignBytes.toUsize()))
                         } else {
                             ARC_HEADER_LAYOUT
                         }
@@ -4381,9 +4387,9 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
         ): Result<UniqueArc<T, A>, AllocError> {
             val valueLayout =
                 if (typeLayoutT !is UnresolvedTypeLayout) {
-                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toInt(), typeLayoutT.alignBytes.toInt())
+                    Layout.fromSizeAlignUnchecked(typeLayoutT.sizeBytes.toUsize(), typeLayoutT.alignBytes.toUsize())
                 } else {
-                    Layout.fromSizeAlignUnchecked(0, 1)
+                    Layout.fromSizeAlignUnchecked(Usize.ZERO, Usize.ONE)
                 }
             val entryResult =
                 allocateArcInnerEntry(
@@ -4458,7 +4464,7 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
             val slot = ArcInnerSlotTable.get<T>(baseAddr)
             if (slot != null &&
                 hasMatchingConcreteArcLayout(typeLayoutT, typeLayoutU) &&
-                UniqueArc.weakCount(thisRef) == 0
+                UniqueArc.weakCount(thisRef) == Usize.ZERO
             ) {
                 val (ptr, alloc) = UniqueArc.intoInnerWithAllocator(thisRef)
                 val mapped = f(slot.inner.data)
@@ -4503,7 +4509,7 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
             val slot = ArcInnerSlotTable.get<T>(baseAddr)
             if (slot != null &&
                 hasMatchingConcreteArcLayout(typeLayoutT, typeLayoutOutput) &&
-                UniqueArc.weakCount(thisRef) == 0
+                UniqueArc.weakCount(thisRef) == Usize.ZERO
             ) {
                 val (ptr, alloc) = UniqueArc.intoInnerWithAllocator(thisRef)
                 val mapped: Output =
@@ -4551,11 +4557,11 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
             val ptr = thisRef.ptr
             val alloc = thisRef.alloc
             thisRef.disarmCleaner()
-            thisRef.inner().strong.store(1, Release)
+            thisRef.inner().strong.store(Usize.ONE, Release)
             return Arc.fromInnerIn(ptr, alloc)
         }
 
-        public fun <T, A : Allocator> weakCount(thisRef: UniqueArc<T, A>): Int = thisRef.inner().weak.load(Acquire) - 1
+        public fun <T, A : Allocator> weakCount(thisRef: UniqueArc<T, A>): Usize = thisRef.inner().weak.load(Acquire) - Usize.ONE
 
         public fun <T, A : Allocator> asPtr(thisRef: UniqueArc<T, A>): ConstPtr {
             val baseAddr = thisRef.ptr.asPtr().rawAddress
@@ -4579,8 +4585,8 @@ public open class UniqueArc<T, A : Allocator> internal constructor(
          * to a [Arc] using [UniqueArc.intoArc].
          */
         public fun <T, A : Allocator> downgrade(thisRef: UniqueArc<T, A>): Weak<T, A> {
-            val oldSize = thisRef.inner().weak.fetchAdd(1, Relaxed)
-            if (oldSize > MAX_REFCOUNT || oldSize < 0) {
+            val oldSize = thisRef.inner().weak.fetchAdd(Usize.ONE, Relaxed)
+            if (oldSize > MAX_REFCOUNT) {
                 kmAbort()
             }
             return Weak(ptr = thisRef.ptr, alloc = kmCloneAlloc(thisRef.alloc))

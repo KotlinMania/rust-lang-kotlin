@@ -1,11 +1,10 @@
 // port-lint: source iter/traits/exact_size.rs
 package io.github.kotlinmania.rustlang.core.iter.traits.exactsize
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.panicking.AssertKind
 import io.github.kotlinmania.rustlang.core.panicking.assertFailed
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 /**
  * An iterator that knows its exact length.
@@ -95,7 +94,7 @@ public interface ExactSizeIterator<T : ExactSizeIterator<T, Item>, Item> : Itera
      * check(4 == range.len())
      * ```
      */
-    public fun len(): Int {
+    public fun len(): Usize {
         val (lower, upper) = this.sizeHint()
         when (val matchVal = Pair(upper, lower)) {
             else -> {
@@ -131,5 +130,5 @@ public interface ExactSizeIterator<T : ExactSizeIterator<T, Item>, Item> : Itera
      * }
      * ```
      */
-    public fun isEmpty(): Boolean = this.len() == 0
+    public fun isEmpty(): Boolean = this.len() == Usize.ZERO
 }

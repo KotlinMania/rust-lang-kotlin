@@ -3,6 +3,7 @@
 package io.github.kotlinmania.rustlang.core.error
 
 import io.github.kotlinmania.rustlang.core.RustTypeId
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
@@ -923,11 +924,11 @@ public open class Source(
         return current
     }
 
-    public open fun sizeHint(): Pair<Int, Int?> =
+    public open fun sizeHint(): Pair<Usize, Usize?> =
         if (this.current != null) {
-            Pair(1, null)
+            Pair(Usize.ONE, null)
         } else {
-            Pair(0, 0)
+            Pair(Usize.ZERO, Usize.ZERO)
         }
 
     public companion object

@@ -3,7 +3,9 @@
 package io.github.kotlinmania.rustlang.core.num.nichetypes
 
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.charCmp
 import io.github.kotlinmania.rustlang.core.cmp.cmp
@@ -72,9 +74,9 @@ public open class Nanoseconds internal constructor(
     }
 }
 
-public val HALF_USIZE: Int = Int.MAX_VALUE shr 1
+public val HALF_USIZE: Usize = Usize.MAX shr 1
 
-public val HALF_USIZE_MINUS_ONE: Int = HALF_USIZE - 1
+public val HALF_USIZE_MINUS_ONE: Usize = HALF_USIZE - Usize.ONE
 
 public open class NonZeroU8Inner internal constructor(
     public var value: UByte,
@@ -607,10 +609,10 @@ public open class NonZeroI128Inner internal constructor(
 }
 
 public open class UsizeNoHighBit internal constructor(
-    public var value: Int,
-    public val fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64,
+    public var value: Usize,
+    public val fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE,
 ) : StructuralPartialEq {
-    public var field0: Int
+    public var field0: Usize
         get() = value
         set(v) {
             value = v
@@ -621,7 +623,7 @@ public open class UsizeNoHighBit internal constructor(
 
     public open fun clone(): UsizeNoHighBit = UsizeNoHighBit(value, fieldLayout)
 
-    public open fun asInner(): Int = value
+    public open fun asInner(): Usize = value
 
     public open fun eq(other: UsizeNoHighBit): Boolean = this.asInner() == other.asInner()
 
@@ -638,14 +640,14 @@ public open class UsizeNoHighBit internal constructor(
         }
 
     public companion object {
-        public operator fun invoke(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64): UsizeNoHighBit =
+        public operator fun invoke(value: Usize, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): UsizeNoHighBit =
             UsizeNoHighBit(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64): UsizeNoHighBit =
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): UsizeNoHighBit =
             UsizeNoHighBit(fieldLayout.readNative(fieldStorage.rawAddress), fieldLayout)
 
-        public fun new(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64): UsizeNoHighBit? =
-            if (value in 0..HALF_USIZE) UsizeNoHighBit(value, fieldLayout) else null
+        public fun new(value: Usize, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): UsizeNoHighBit? =
+            if (value <= HALF_USIZE) UsizeNoHighBit(value, fieldLayout) else null
 
         /**
          * Constructs an instance of this type from the underlying integer
@@ -655,15 +657,15 @@ public open class UsizeNoHighBit internal constructor(
          * Immediate language UB if `val` is not within the valid range for this
          * type, as it violates the validity invariant.
          */
-        public fun newUnchecked(value: Int): UsizeNoHighBit = UsizeNoHighBit(value, PrimitiveLayouts.USIZE64)
+        public fun newUnchecked(value: Usize): UsizeNoHighBit = UsizeNoHighBit(value, PrimitiveLayouts.USIZE)
     }
 }
 
 public open class UsizeNoHighBitMinusOne internal constructor(
-    public var value: Int,
-    public val fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64,
+    public var value: Usize,
+    public val fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE,
 ) : StructuralPartialEq {
-    public var field0: Int
+    public var field0: Usize
         get() = value
         set(v) {
             value = v
@@ -674,7 +676,7 @@ public open class UsizeNoHighBitMinusOne internal constructor(
 
     public open fun clone(): UsizeNoHighBitMinusOne = UsizeNoHighBitMinusOne(value, fieldLayout)
 
-    public open fun asInner(): Int = value
+    public open fun asInner(): Usize = value
 
     public open fun eq(other: UsizeNoHighBitMinusOne): Boolean = this.asInner() == other.asInner()
 
@@ -691,14 +693,14 @@ public open class UsizeNoHighBitMinusOne internal constructor(
         }
 
     public companion object {
-        public operator fun invoke(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64): UsizeNoHighBitMinusOne =
+        public operator fun invoke(value: Usize, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): UsizeNoHighBitMinusOne =
             UsizeNoHighBitMinusOne(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64): UsizeNoHighBitMinusOne =
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): UsizeNoHighBitMinusOne =
             UsizeNoHighBitMinusOne(fieldLayout.readNative(fieldStorage.rawAddress), fieldLayout)
 
-        public fun new(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64): UsizeNoHighBitMinusOne? =
-            if (value in 0..HALF_USIZE_MINUS_ONE) UsizeNoHighBitMinusOne(value, fieldLayout) else null
+        public fun new(value: Usize, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): UsizeNoHighBitMinusOne? =
+            if (value <= HALF_USIZE_MINUS_ONE) UsizeNoHighBitMinusOne(value, fieldLayout) else null
 
         /**
          * Constructs an instance of this type from the underlying integer
@@ -708,15 +710,15 @@ public open class UsizeNoHighBitMinusOne internal constructor(
          * Immediate language UB if `val` is not within the valid range for this
          * type, as it violates the validity invariant.
          */
-        public fun newUnchecked(value: Int): UsizeNoHighBitMinusOne = UsizeNoHighBitMinusOne(value, PrimitiveLayouts.USIZE64)
+        public fun newUnchecked(value: Usize): UsizeNoHighBitMinusOne = UsizeNoHighBitMinusOne(value, PrimitiveLayouts.USIZE)
     }
 }
 
 public open class NonZeroUsizeInner internal constructor(
-    public var value: Int,
-    public val fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64,
+    public var value: Usize,
+    public val fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE,
 ) : StructuralPartialEq {
-    public var field0: Int
+    public var field0: Usize
         get() = value
         set(v) {
             value = v
@@ -727,7 +729,7 @@ public open class NonZeroUsizeInner internal constructor(
 
     public open fun clone(): NonZeroUsizeInner = NonZeroUsizeInner(value, fieldLayout)
 
-    public open fun asInner(): Int = value
+    public open fun asInner(): Usize = value
 
     public open fun eq(other: NonZeroUsizeInner): Boolean = this.asInner() == other.asInner()
 
@@ -744,14 +746,14 @@ public open class NonZeroUsizeInner internal constructor(
         }
 
     public companion object {
-        public operator fun invoke(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64): NonZeroUsizeInner =
+        public operator fun invoke(value: Usize, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): NonZeroUsizeInner =
             NonZeroUsizeInner(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64): NonZeroUsizeInner =
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): NonZeroUsizeInner =
             NonZeroUsizeInner(fieldLayout.readNative(fieldStorage.rawAddress), fieldLayout)
 
-        public fun new(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.USIZE64): NonZeroUsizeInner? =
-            if (value >= 1) NonZeroUsizeInner(value, fieldLayout) else null
+        public fun new(value: Usize, fieldLayout: TypeLayout<Usize> = PrimitiveLayouts.USIZE): NonZeroUsizeInner? =
+            if (value >= Usize.ONE) NonZeroUsizeInner(value, fieldLayout) else null
 
         /**
          * Constructs an instance of this type from the underlying integer
@@ -761,15 +763,15 @@ public open class NonZeroUsizeInner internal constructor(
          * Immediate language UB if `val` is not within the valid range for this
          * type, as it violates the validity invariant.
          */
-        public fun newUnchecked(value: Int): NonZeroUsizeInner = NonZeroUsizeInner(value, PrimitiveLayouts.USIZE64)
+        public fun newUnchecked(value: Usize): NonZeroUsizeInner = NonZeroUsizeInner(value, PrimitiveLayouts.USIZE)
     }
 }
 
 public open class NonZeroIsizeInner internal constructor(
-    public var value: Int,
-    public val fieldLayout: TypeLayout<Int> = PrimitiveLayouts.ISIZE32,
+    public var value: Isize,
+    public val fieldLayout: TypeLayout<Isize> = PrimitiveLayouts.ISIZE,
 ) : StructuralPartialEq {
-    public var field0: Int
+    public var field0: Isize
         get() = value
         set(v) {
             value = v
@@ -780,7 +782,7 @@ public open class NonZeroIsizeInner internal constructor(
 
     public open fun clone(): NonZeroIsizeInner = NonZeroIsizeInner(value, fieldLayout)
 
-    public open fun asInner(): Int = value
+    public open fun asInner(): Isize = value
 
     public open fun eq(other: NonZeroIsizeInner): Boolean = this.asInner() == other.asInner()
 
@@ -797,14 +799,14 @@ public open class NonZeroIsizeInner internal constructor(
         }
 
     public companion object {
-        public operator fun invoke(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.ISIZE32): NonZeroIsizeInner =
+        public operator fun invoke(value: Isize, fieldLayout: TypeLayout<Isize> = PrimitiveLayouts.ISIZE): NonZeroIsizeInner =
             NonZeroIsizeInner(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.ISIZE32): NonZeroIsizeInner =
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Isize> = PrimitiveLayouts.ISIZE): NonZeroIsizeInner =
             NonZeroIsizeInner(fieldLayout.readNative(fieldStorage.rawAddress), fieldLayout)
 
-        public fun new(value: Int, fieldLayout: TypeLayout<Int> = PrimitiveLayouts.ISIZE32): NonZeroIsizeInner? =
-            if (value != 0) NonZeroIsizeInner(value, fieldLayout) else null
+        public fun new(value: Isize, fieldLayout: TypeLayout<Isize> = PrimitiveLayouts.ISIZE): NonZeroIsizeInner? =
+            if (value != Isize.ZERO) NonZeroIsizeInner(value, fieldLayout) else null
 
         /**
          * Constructs an instance of this type from the underlying integer
@@ -814,7 +816,7 @@ public open class NonZeroIsizeInner internal constructor(
          * Immediate language UB if `val` is not within the valid range for this
          * type, as it violates the validity invariant.
          */
-        public fun newUnchecked(value: Int): NonZeroIsizeInner = NonZeroIsizeInner(value, PrimitiveLayouts.ISIZE32)
+        public fun newUnchecked(value: Isize): NonZeroIsizeInner = NonZeroIsizeInner(value, PrimitiveLayouts.ISIZE)
     }
 }
 

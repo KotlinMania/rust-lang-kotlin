@@ -2,6 +2,8 @@
 // port-lint: source ptr/mut_ptr.rs
 package io.github.kotlinmania.rustlang.core.ptr.mutptr
 
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater
@@ -14,11 +16,7 @@ import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
-import io.github.kotlinmania.rustlang.core.num.checkedMul
 import io.github.kotlinmania.rustlang.core.num.isPowerOfTwo
-import io.github.kotlinmania.rustlang.core.num.overflowingAdd
-import io.github.kotlinmania.rustlang.core.num.overflowingAddSigned
-import io.github.kotlinmania.rustlang.core.num.wrappingNeg
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.alignOffset
@@ -27,7 +25,6 @@ import io.github.kotlinmania.rustlang.core.ptr.constptr.addr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.asRef
 import io.github.kotlinmania.rustlang.core.ptr.constptr.asUninitRef
 import io.github.kotlinmania.rustlang.core.ptr.constptr.asUninitSlice
-import io.github.kotlinmania.rustlang.core.ptr.constptr.byteOffset
 import io.github.kotlinmania.rustlang.core.ptr.constptr.byteOffsetFromUnsigned
 import io.github.kotlinmania.rustlang.core.ptr.constptr.castSlice
 import io.github.kotlinmania.rustlang.core.ptr.constptr.guaranteedEq
@@ -60,6 +57,8 @@ import io.github.kotlinmania.rustlang.core.ptr.writeUnaligned
 import io.github.kotlinmania.rustlang.core.ptr.writeVolatile
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toIsize
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * # Examples
@@ -189,7 +188,7 @@ public fun MutPtr.castConst(): ConstPtr = ConstPtr(this.rawAddress, this.rawMeta
 /**
  * [withoutProvenance]: withoutProvenanceMut
  */
-public fun MutPtr.addr(): Int = this.rawAddress.toInt()
+public fun MutPtr.addr(): Usize = this.rawAddress.toUsize()
 
 /**
  * Exposes the ["provenance"][ptr#provenance] part of the pointer for future use in
@@ -215,7 +214,7 @@ public fun MutPtr.addr(): Int = this.rawAddress.toInt()
  *
  * [withExposedProvenanceMut]: withExposedProvenanceMut
  */
-public fun MutPtr.exposeProvenance(): Int = MutPtr((this).rawAddress).rawAddress.toInt()
+public fun MutPtr.exposeProvenance(): Usize = this.rawAddress.toUsize()
 
 /**
  * Creates a new pointer with the given address and the [provenance][ptr#provenance] of
@@ -230,15 +229,7 @@ public fun MutPtr.exposeProvenance(): Int = MutPtr((this).rawAddress).rawAddress
  *
  * This is a [Strict Provenance][ptr#strict-provenance] API.
  */
-public fun MutPtr.withAddr(addr: Int): MutPtr {
-    // This should probably be an intrinsic to avoid doing any sort of arithmetic, but
-    // meanwhile, we can implement it with `wrappingOffset`, which preserves the pointer's
-    // provenance.
-    val selfAddr = (this).rawAddress.toInt()
-    val destAddr = addr
-    val offset = destAddr - selfAddr
-    return MutPtr((this).rawAddress + ((offset).toLong()))
-}
+public fun MutPtr.withAddr(addr: Usize): MutPtr = MutPtr(addr.toLong(), this.rawMeta)
 
 /**
  * Creates a new pointer by mapping `self`s address to a new one, preserving the original
@@ -248,7 +239,7 @@ public fun MutPtr.withAddr(addr: Int): MutPtr {
  *
  * This is a [Strict Provenance][ptr#strict-provenance] API.
  */
-public fun MutPtr.mapAddr(f: (Int) -> Int): MutPtr = MutPtr((f((this).rawAddress.toInt())).toLong())
+public fun MutPtr.mapAddr(f: (Usize) -> Usize): MutPtr = this.withAddr(f(this.addr()))
 
 /**
  * Decompose a (possibly wide) pointer into its data pointer and metadata components.
@@ -402,15 +393,7 @@ public fun <T> MutPtr.asUninitRef(typeLayoutT: TypeLayout<T>): MaybeUninit<T>? {
  * }
  * ```
  */
-public fun <T> MutPtr.offset(count: Int, typeLayoutT: TypeLayout<T>): MutPtr {
-    fun runtimeOffsetNowrap(thisRef: ConstPtr, count1: Int, size: Int): Boolean {
-        // We can use constEvalSelect here because this is only for UB checks.
-        return run {
-            val byteOffset = count1.checkedMul(size) ?: return false
-            val (_, overflow) = (thisRef).rawAddress.toInt().overflowingAddSigned(byteOffset)
-            !overflow
-        }
-    }
+public fun <T> MutPtr.offset(count: Isize, typeLayoutT: TypeLayout<T>): MutPtr {
     // SAFETY: the caller must uphold the safety contract for `offset`.
     // The obtained pointer is valid for writes since the caller must
     // guarantee that it points to the same allocation as `self`.
@@ -432,9 +415,9 @@ public fun <T> MutPtr.offset(count: Int, typeLayoutT: TypeLayout<T>): MutPtr {
  *
  * See [offset][pointer.offset] for documentation and safety requirements.
  */
-public fun MutPtr.byteOffset(count: Int): MutPtr {
+public fun MutPtr.byteOffset(count: Isize): MutPtr {
     // SAFETY: the caller must uphold the safety contract for `offset`.
-    return MutPtr((MutPtr((this).rawAddress)).rawAddress + ((count).toLong() * (PrimitiveLayouts.U8).strideBytes)).withMetadataOf((this).asConstPtr())
+    return MutPtr(this.rawAddress + (count.toLong() * PrimitiveLayouts.U8.strideBytes), this.rawMeta)
 }
 
 /**
@@ -493,7 +476,7 @@ public fun MutPtr.byteOffset(count: Int): MutPtr {
  * }
  * ```
  */
-public fun <T> MutPtr.wrappingOffset(count: Int, typeLayoutT: TypeLayout<T>): MutPtr {
+public fun <T> MutPtr.wrappingOffset(count: Isize, typeLayoutT: TypeLayout<T>): MutPtr {
     // SAFETY: the `arithOffset` intrinsic has no prerequisites to be called.
     return MutPtr(this.rawAddress + count.toLong() * typeLayoutT.strideBytes, this.rawMeta)
 }
@@ -510,7 +493,7 @@ public fun <T> MutPtr.wrappingOffset(count: Int, typeLayoutT: TypeLayout<T>): Mu
  * For non-`Sized` pointees this operation changes only the data pointer,
  * leaving the metadata untouched.
  */
-public fun MutPtr.wrappingByteOffset(count: Int): MutPtr = MutPtr((MutPtr((this).rawAddress)).rawAddress + ((count).toLong() * (PrimitiveLayouts.U8).strideBytes)).withMetadataOf((this).asConstPtr())
+public fun MutPtr.wrappingByteOffset(count: Isize): MutPtr = MutPtr(this.rawAddress + (count.toLong() * PrimitiveLayouts.U8.strideBytes), this.rawMeta)
 
 /**
  * Masks out bits of the pointer according to a mask.
@@ -551,7 +534,7 @@ public fun MutPtr.wrappingByteOffset(count: Int): MutPtr = MutPtr((MutPtr((this)
  * }
  * ```
  */
-public fun MutPtr.mask(mask: Int): MutPtr = MutPtr((ConstPtr(MutPtr((this).rawAddress).rawAddress and (mask).toLong())).rawAddress).withMetadataOf((this).asConstPtr())
+public fun MutPtr.mask(mask: Usize): MutPtr = MutPtr(this.rawAddress and mask.toLong(), this.rawMeta)
 
 /**
  * Returns `None` if the pointer is null, or else returns a unique reference to
@@ -821,9 +804,9 @@ public fun MutPtr.guaranteedNe(other: MutPtr): Boolean? = ConstPtr(this.rawAddre
  * }
  * ```
  */
-public fun <T> MutPtr.offsetFrom(origin: ConstPtr, typeLayoutT: TypeLayout<T>): Int {
+public fun <T> MutPtr.offsetFrom(origin: ConstPtr, typeLayoutT: TypeLayout<T>): Isize {
     // SAFETY: the caller must uphold the safety contract for `offsetFrom`.
-    return ((((ConstPtr(this.rawAddress, this.rawMeta))).rawAddress - (origin).rawAddress) / (typeLayoutT).strideBytes).toInt()
+    return ConstPtr(this.rawAddress, this.rawMeta).offsetFrom(origin, typeLayoutT)
 }
 
 // even without panics, this helps for Miri backtraces
@@ -842,9 +825,9 @@ public fun <T> MutPtr.offsetFrom(origin: ConstPtr, typeLayoutT: TypeLayout<T>): 
  *
  * See [`offsetFrom`][pointer.offsetFrom] for documentation and safety requirements.
  */
-public fun MutPtr.byteOffsetFrom(origin: ConstPtr): Int {
+public fun MutPtr.byteOffsetFrom(origin: ConstPtr): Isize {
     // SAFETY: the caller must uphold the safety contract for `offsetFrom`.
-    return (((MutPtr((this).rawAddress)).rawAddress - (ConstPtr((origin).rawAddress)).rawAddress) / (PrimitiveLayouts.U8).strideBytes).toInt()
+    return ((this.rawAddress - origin.rawAddress) / PrimitiveLayouts.U8.strideBytes).toIsize()
 }
 
 /**
@@ -909,7 +892,7 @@ public fun MutPtr.byteOffsetFrom(origin: ConstPtr): Int {
  * // ptr1.offsetFrom(ptr2)
  * ```
  */
-public fun <T> MutPtr.offsetFromUnsigned(origin: ConstPtr, typeLayoutT: TypeLayout<T>): Int {
+public fun <T> MutPtr.offsetFromUnsigned(origin: ConstPtr, typeLayoutT: TypeLayout<T>): Usize {
     // SAFETY: the caller must uphold the safety contract for `offsetFromUnsigned`.
     return ConstPtr(this.rawAddress, this.rawMeta).offsetFromUnsigned(origin, typeLayoutT)
 }
@@ -929,9 +912,9 @@ public fun <T> MutPtr.offsetFromUnsigned(origin: ConstPtr, typeLayoutT: TypeLayo
  *
  * See [`offsetFromUnsigned`][pointer.offsetFromUnsigned] for documentation and safety requirements.
  */
-public fun MutPtr.byteOffsetFromUnsigned(origin: MutPtr): Int {
+public fun MutPtr.byteOffsetFromUnsigned(origin: MutPtr): Usize {
     // SAFETY: the caller must uphold the safety contract for `byteOffsetFromUnsigned`.
-    return (ConstPtr(this.rawAddress, this.rawMeta)).byteOffsetFromUnsigned((origin).asConstPtr())
+    return ConstPtr(this.rawAddress, this.rawMeta).byteOffsetFromUnsigned(origin.asConstPtr())
 }
 
 /**
@@ -953,19 +936,12 @@ public fun MutPtr.byteOffsetFromUnsigned(origin: MutPtr): Int {
  * }
  * ```
  */
-public fun <T> MutPtr.add(count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr {
-    fun runtimeAddNowrap(thisRef: ConstPtr, count1: Int, size: Int): Boolean {
-        return run {
-            val byteOffset = count1.checkedMul(size) ?: return false
-            val (_, overflow) = (thisRef).rawAddress.toInt().overflowingAdd(byteOffset)
-            byteOffset <= (Int.MAX_VALUE) && !overflow
-        }
-    }
+public fun <T> MutPtr.add(count: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr {
     // SAFETY: the caller must uphold the safety contract for `offset`.
     return MutPtr(this.rawAddress + count.toLong() * typeLayoutT.strideBytes, this.rawMeta)
 }
 
-public fun MutPtr.add(count: Int): MutPtr = MutPtr(this.rawAddress + count.toLong(), this.rawMeta)
+public fun MutPtr.add(count: Usize): MutPtr = MutPtr(this.rawAddress + count.toLong(), this.rawMeta)
 
 /**
  * Adds an unsigned offset in bytes to a pointer.
@@ -982,9 +958,9 @@ public fun MutPtr.add(count: Int): MutPtr = MutPtr(this.rawAddress + count.toLon
  *
  * See [`add`][pointer.add] for documentation and safety requirements.
  */
-public fun MutPtr.byteAdd(count: Int): MutPtr {
+public fun MutPtr.byteAdd(count: Usize): MutPtr {
     // SAFETY: the caller must uphold the safety contract for `add`.
-    return MutPtr((MutPtr((this).rawAddress)).rawAddress + ((count).toLong() * (PrimitiveLayouts.U8).strideBytes)).withMetadataOf((this).asConstPtr())
+    return MutPtr(this.rawAddress + (count.toLong() * PrimitiveLayouts.U8.strideBytes), this.rawMeta)
 }
 
 /**
@@ -1006,23 +982,14 @@ public fun MutPtr.byteAdd(count: Int): MutPtr {
  * }
  * ```
  */
-public fun <T> MutPtr.sub(count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr {
-    fun runtimeSubNowrap(thisRef: ConstPtr, count1: Int, size: Int): Boolean {
-        return run {
-            val byteOffset = count1.checkedMul(size) ?: return false
-            byteOffset <= (Int.MAX_VALUE) && (thisRef).rawAddress.toInt() >= byteOffset
-        }
-    }
-    return if (((typeLayoutT).sizeBytes == 0L)) {
+public fun <T> MutPtr.sub(count: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr =
+    if (typeLayoutT.sizeBytes == 0L) {
         // Pointer arithmetic does nothing when the pointee is a ZST.
         this
     } else {
         // SAFETY: the caller must uphold the safety contract for `offset`.
-        // Because the pointee is *not* a ZST, that means that `count` is
-        // at most `Long.MAX`, and thus the negation cannot overflow.
-        MutPtr(this.rawAddress + (0 - count).toLong() * typeLayoutT.strideBytes, this.rawMeta)
+        MutPtr(this.rawAddress - count.toLong() * typeLayoutT.strideBytes, this.rawMeta)
     }
-}
 
 /**
  * Subtracts an unsigned offset in bytes from a pointer.
@@ -1039,9 +1006,9 @@ public fun <T> MutPtr.sub(count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTyp
  *
  * See [`sub`][pointer.sub] for documentation and safety requirements.
  */
-public fun MutPtr.byteSub(count: Int): MutPtr {
+public fun MutPtr.byteSub(count: Usize): MutPtr {
     // SAFETY: the caller must uphold the safety contract for `sub`.
-    return MutPtr((MutPtr((this).rawAddress)).rawAddress - ((count).toLong() * (PrimitiveLayouts.U8).strideBytes)).withMetadataOf((this).asConstPtr())
+    return MutPtr(this.rawAddress - (count.toLong() * PrimitiveLayouts.U8.strideBytes), this.rawMeta)
 }
 
 /**
@@ -1099,7 +1066,7 @@ public fun MutPtr.byteSub(count: Int): MutPtr {
  * }
  * ```
  */
-public fun <T> MutPtr.wrappingAdd(count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr = MutPtr((this).rawAddress + ((count).toLong() * (typeLayoutT).strideBytes))
+public fun <T> MutPtr.wrappingAdd(count: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr = MutPtr(this.rawAddress + (count.toLong() * typeLayoutT.strideBytes), this.rawMeta)
 
 /**
  * Adds an unsigned offset in bytes to a pointer using wrapping arithmetic.
@@ -1112,7 +1079,7 @@ public fun <T> MutPtr.wrappingAdd(count: Int, typeLayoutT: TypeLayout<T> = Unres
  * For non-`Sized` pointees this operation changes only the data pointer,
  * leaving the metadata untouched.
  */
-public fun MutPtr.wrappingByteAdd(count: Int): MutPtr = MutPtr((MutPtr((this).rawAddress)).rawAddress + ((count).toLong() * (PrimitiveLayouts.U8).strideBytes)).withMetadataOf((this).asConstPtr())
+public fun MutPtr.wrappingByteAdd(count: Usize): MutPtr = MutPtr(this.rawAddress + (count.toLong() * PrimitiveLayouts.U8.strideBytes), this.rawMeta)
 
 /**
  * Subtracts an unsigned offset from a pointer using wrapping arithmetic.
@@ -1170,7 +1137,7 @@ public fun MutPtr.wrappingByteAdd(count: Int): MutPtr = MutPtr((MutPtr((this).ra
  * }
  * ```
  */
-public fun <T> MutPtr.wrappingSub(count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr = MutPtr((this).rawAddress + (((count).wrappingNeg()).toLong() * (typeLayoutT).strideBytes))
+public fun <T> MutPtr.wrappingSub(count: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutPtr = MutPtr(this.rawAddress - (count.toLong() * typeLayoutT.strideBytes), this.rawMeta)
 
 /**
  * Subtracts an unsigned offset in bytes from a pointer using wrapping arithmetic.
@@ -1183,7 +1150,7 @@ public fun <T> MutPtr.wrappingSub(count: Int, typeLayoutT: TypeLayout<T> = Unres
  * For non-`Sized` pointees this operation changes only the data pointer,
  * leaving the metadata untouched.
  */
-public fun MutPtr.wrappingByteSub(count: Int): MutPtr = MutPtr((MutPtr((this).rawAddress)).rawAddress - ((count).toLong() * (PrimitiveLayouts.U8).strideBytes)).withMetadataOf((this).asConstPtr())
+public fun MutPtr.wrappingByteSub(count: Usize): MutPtr = MutPtr(this.rawAddress - (count.toLong() * PrimitiveLayouts.U8.strideBytes), this.rawMeta)
 
 /**
  * Reads the value from `self` without moving it. This leaves the
@@ -1240,7 +1207,7 @@ public fun <T> MutPtr.readUnaligned(typeLayoutT: TypeLayout<T>): T {
  *
  * See [ptr.copy] for safety concerns and examples.
  */
-public fun <T> MutPtr.copyTo(dest: MutPtr, count: Int, typeLayoutT: TypeLayout<T>) {
+public fun <T> MutPtr.copyTo(dest: MutPtr, count: Usize, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `copy`.
     io.github.kotlinmania.rustlang.core.ptr
         .copy(ConstPtr(this.rawAddress, this.rawMeta), dest, count, typeLayoutT)
@@ -1256,7 +1223,7 @@ public fun <T> MutPtr.copyTo(dest: MutPtr, count: Int, typeLayoutT: TypeLayout<T
  *
  * See [ptr.copyNonoverlapping] for safety concerns and examples.
  */
-public fun <T> MutPtr.copyToNonoverlapping(dest: MutPtr, count: Int, typeLayoutT: TypeLayout<T>) {
+public fun <T> MutPtr.copyToNonoverlapping(dest: MutPtr, count: Usize, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `copyNonoverlapping`.
     copyNonoverlapping(ConstPtr(this.rawAddress, this.rawMeta), dest, count, typeLayoutT)
 }
@@ -1271,7 +1238,7 @@ public fun <T> MutPtr.copyToNonoverlapping(dest: MutPtr, count: Int, typeLayoutT
  *
  * See [ptr.copy] for safety concerns and examples.
  */
-public fun <T> MutPtr.copyFrom(src: ConstPtr, count: Int, typeLayoutT: TypeLayout<T>) {
+public fun <T> MutPtr.copyFrom(src: ConstPtr, count: Usize, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `copy`.
     io.github.kotlinmania.rustlang.core.ptr
         .copy(src, this, count, typeLayoutT = typeLayoutT)
@@ -1287,7 +1254,7 @@ public fun <T> MutPtr.copyFrom(src: ConstPtr, count: Int, typeLayoutT: TypeLayou
  *
  * See [ptr.copyNonoverlapping] for safety concerns and examples.
  */
-public fun <T> MutPtr.copyFromNonoverlapping(src: ConstPtr, count: Int, typeLayoutT: TypeLayout<T>) {
+public fun <T> MutPtr.copyFromNonoverlapping(src: ConstPtr, count: Usize, typeLayoutT: TypeLayout<T>) {
     // SAFETY: the caller must uphold the safety contract for `copyNonoverlapping`.
     copyNonoverlapping(src, this, count, typeLayoutT = typeLayoutT)
 }
@@ -1325,7 +1292,7 @@ public fun <T> MutPtr.write(value: T, typeLayoutT: TypeLayout<T> = UnresolvedTyp
  *
  * See [ptr.writeBytes] for safety concerns and examples.
  */
-public fun <T> MutPtr.writeBytes(value: UByte, count: Int, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
+public fun <T> MutPtr.writeBytes(value: UByte, count: Usize, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()) {
     // SAFETY: the caller must uphold the safety contract for `writeBytes`.
     writeBytes(this, value, count, typeLayoutT)
 }
@@ -1434,7 +1401,7 @@ public fun MutPtr.swap(with: MutPtr) {
  * }
  * ```
  */
-public fun <T> MutPtr.alignOffset(align: Int, typeLayoutT: TypeLayout<T>): Int {
+public fun <T> MutPtr.alignOffset(align: Usize, typeLayoutT: TypeLayout<T>): Usize {
     if (!align.isPowerOfTwo()) {
         error("align_offset: align is not a power-of-two")
     }
@@ -1507,11 +1474,11 @@ public fun <T> MutPtr.isAligned(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayou
  * }
  * ```
  */
-public fun MutPtr.isAlignedTo(align: Int): Boolean {
+public fun MutPtr.isAlignedTo(align: Usize): Boolean {
     if (!align.isPowerOfTwo()) {
         error("is_aligned_to: align is not a power-of-two")
     }
-    return (this).rawAddress.toInt() and (align - 1) == 0
+    return (this.addr() and (align - Usize.ONE)) == Usize.ZERO
 }
 
 /**
@@ -1559,7 +1526,7 @@ public fun MutPtr.castUninit(): MutPtr = this
  * }
  * ```
  */
-public fun MutPtr.castSlice(len: Int): MutPtr = sliceFromRawPartsMut<Unit>(this, len)
+public fun MutPtr.castSlice(len: Usize): MutPtr = sliceFromRawPartsMut<Unit>(this, len)
 
 /**
  * Casts from a maybe-uninitialized type to its initialized version.
@@ -1587,7 +1554,7 @@ public fun MutPtr.castInit(): MutPtr = this
  * check(slice.len() == 3)
  * ```
  */
-public fun MutPtr.len(): Int = metadata(ConstPtr(this.rawAddress, this.rawMeta))
+public fun MutPtr.len(): Usize = metadata(ConstPtr(this.rawAddress, this.rawMeta))
 
 /**
  * Returns `true` if the raw slice has a length of 0.
@@ -1602,14 +1569,14 @@ public fun MutPtr.len(): Int = metadata(ConstPtr(this.rawAddress, this.rawMeta))
  * check(!slice.isEmpty())
  * ```
  */
-public fun MutPtr.isEmpty(): Boolean = this.len() == 0
+public fun MutPtr.isEmpty(): Boolean = this.len() == Usize.ZERO
 
 /**
  * Gets a raw, mutable pointer to the underlying array.
  *
  * If `N` is not exactly equal to the length of `self`, then this method returns `None`.
  */
-public fun MutPtr.asMutArray(n: Int = 0): MutPtr? =
+public fun MutPtr.asMutArray(n: Usize = Usize.ZERO): MutPtr? =
     if (this.len() == n) {
         val me = mutPtrFromRustCast(this.asMutPtr())
         me
@@ -1661,7 +1628,7 @@ public fun MutPtr.asMutArray(n: Int = 0): MutPtr? =
  * }
  * ```
  */
-public fun <T> MutPtr.splitAtMut(mid: Int, typeLayoutT: TypeLayout<T>): Pair<MutPtr, MutPtr> {
+public fun <T> MutPtr.splitAtMut(mid: Usize, typeLayoutT: TypeLayout<T>): Pair<MutPtr, MutPtr> {
     check(mid <= this.len())
     // SAFETY: The assert above is only a safety-net as long as `self.len()` is correct
     // The actual safety requirements of this function are the same as for `splitAtMutUnchecked`
@@ -1709,7 +1676,7 @@ public fun <T> MutPtr.splitAtMut(mid: Int, typeLayoutT: TypeLayout<T>): Pair<Mut
  * }
  * ```
  */
-public fun <T> MutPtr.splitAtMutUnchecked(mid: Int, typeLayoutT: TypeLayout<T>): Pair<MutPtr, MutPtr> {
+public fun <T> MutPtr.splitAtMutUnchecked(mid: Usize, typeLayoutT: TypeLayout<T>): Pair<MutPtr, MutPtr> {
     val len = this.len()
     val ptr = this.asMutPtr()
     // SAFETY: Caller must pass a valid pointer and an index that is in-bounds.
@@ -1835,7 +1802,7 @@ public fun <T> MutPtr.asUninitSliceMut(): List<MaybeUninit<T>>? =
 /**
  * Casts from a pointer-to-`T` to a pointer-to-`[T; N]`.
  */
-public fun MutPtr.castArray(n: Int = 0): MutPtr = MutPtr((this).rawAddress)
+public fun MutPtr.castArray(n: Usize = Usize.ZERO): MutPtr = MutPtr((this).rawAddress)
 
 /**
  * Returns a raw pointer to the array's buffer.
@@ -1855,7 +1822,7 @@ public fun MutPtr.castArray(n: Int = 0): MutPtr = MutPtr((this).rawAddress)
  * }
  * ```
  */
-public fun MutPtr.asMutPtr(n: Int = 0): MutPtr = MutPtr(this.rawAddress, this.rawMeta)
+public fun MutPtr.asMutPtr(n: Usize = Usize.ZERO): MutPtr = MutPtr(this.rawAddress, this.rawMeta)
 
 /**
  * Returns a raw pointer to a mutable slice containing the entire array.
@@ -1876,7 +1843,7 @@ public fun MutPtr.asMutPtr(n: Int = 0): MutPtr = MutPtr(this.rawAddress, this.ra
  * }
  * ```
  */
-public fun MutPtr.asMutSlice(n: Int = 0): MutPtr = this
+public fun MutPtr.asMutSlice(n: Usize = Usize.ZERO): MutPtr = this
 
 /**
  * For thin pointers, equality is by address, as produced by the [`mut.T.addr`](pointer.addr) method.

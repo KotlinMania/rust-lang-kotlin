@@ -37,6 +37,7 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.offset
 import io.github.kotlinmania.rustlang.core.ptr.readUnaligned
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toIsize
 
 // Utilities for dynamic typing or type reflection.
 //
@@ -566,7 +567,7 @@ public open class TypeId internal constructor(
                 this.data
                     .asPtr()
                     .cast()
-                    .offset(1, PrimitiveLayouts.U64),
+                    .offset(1.toIsize(), PrimitiveLayouts.U64),
                 typeLayoutT = PrimitiveLayouts.U64,
             )
         state = 31 * state + (data).hashCode()
@@ -583,20 +584,20 @@ public open class TypeId internal constructor(
         public fun typeLayout(): TypeLayout<TypeId> =
             object : TypeLayout<TypeId> {
                 override val alignBytes: Long = 8L
-                override val sizeBytes: Long = alignUpBytes(((16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L))).toLong() * (PrimitiveLayouts.constPtrLayout(64)).strideBytes), 8L)
+                override val sizeBytes: Long = alignUpBytes(((16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)).toInt()).toLong() * (PrimitiveLayouts.constPtrLayout(64)).strideBytes), 8L)
                 override fun readNative(addr: Long): TypeId =
                     TypeId(
-                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).readNative(addr),
+                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)).toInt())).readNative(addr),
                     )
                 override fun writeNative(addr: Long, value: TypeId) {
-                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).writeNative(addr, value.data)
+                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)).toInt())).writeNative(addr, value.data)
                 }
                 override fun readBytes(buf: ByteArray, offset: Int): TypeId =
                     TypeId(
-                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).readBytes(buf, offset),
+                        (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)).toInt())).readBytes(buf, offset),
                     )
                 override fun writeBytes(buf: ByteArray, offset: Int, value: TypeId) {
-                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)))).writeBytes(buf, offset, value.data)
+                    (fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64), 16 / sizeOf<ConstPtr>(typeLayoutT = PrimitiveLayouts.constPtrLayout(64L)).toInt())).writeBytes(buf, offset, value.data)
                 }
             }
 

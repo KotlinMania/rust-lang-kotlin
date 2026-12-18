@@ -1,6 +1,7 @@
 // port-lint: tests std/tests/sync/once_lock.rs
 package io.github.kotlinmania.rustlang.std.sync
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicUsize
@@ -24,7 +25,7 @@ private class OnceLockDropper(
     private val counter: AtomicUsize,
 ) : Drop {
     override fun drop() {
-        counter.fetchAdd(1, Ordering.SeqCst)
+        counter.fetchAdd(Usize.ONE, Ordering.SeqCst)
     }
 }
 
@@ -54,12 +55,12 @@ class OnceLockTest {
 
     @Test
     fun syncOnceCellDrop() {
-        val dropCnt = AtomicUsize.new(0)
+        val dropCnt = AtomicUsize.new(Usize.ZERO)
         val x = OnceLock.new<OnceLockDropper>()
         x.getOrInit { OnceLockDropper(dropCnt) }
-        assertEquals(0, dropCnt.load(Ordering.SeqCst))
+        assertEquals(Usize.ZERO, dropCnt.load(Ordering.SeqCst))
         x.drop()
-        assertEquals(1, dropCnt.load(Ordering.SeqCst))
+        assertEquals(Usize.ONE, dropCnt.load(Ordering.SeqCst))
     }
 
     @Test

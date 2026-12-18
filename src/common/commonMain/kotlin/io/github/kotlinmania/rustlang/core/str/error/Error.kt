@@ -2,7 +2,9 @@
 // port-lint: source str/error.rs
 package io.github.kotlinmania.rustlang.core.str.error
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Defines utf8 error type.
 
@@ -51,10 +53,10 @@ import io.github.kotlinmania.rustlang.core.result.Result
  * ```
  */
 public open class Utf8Error(
-    validUpTo: Int,
+    validUpTo: Usize,
     errorLen: UByte?,
 ) {
-    internal var validUpTo: Int = validUpTo
+    internal var validUpTo: Usize = validUpTo
     internal var errorLen: UByte? = errorLen
 
     public open fun clone(): Utf8Error = Utf8Error(validUpTo, errorLen)
@@ -81,7 +83,7 @@ public open class Utf8Error(
      * check(1 == error.validUpTo())
      * ```
      */
-    public open fun validUpTo(): Int = this.validUpTo
+    public open fun validUpTo(): Usize = this.validUpTo
 
     /**
      * Provides more information about the failure:
@@ -100,13 +102,13 @@ public open class Utf8Error(
      *
      * [U+FFFD]: ../../std/char/constant.REPLACEMENT_CHARACTER.html
      */
-    public open fun errorLen(): Int? {
+    public open fun errorLen(): Usize? {
         // Note(const-Note): This should become `map` again, once it's `const`
         return when (val matchVal = this.errorLen) {
             null -> null
             else -> {
                 val len = matchVal
-                len.toInt()
+                len.toUsize()
             }
         }
     }
@@ -131,7 +133,7 @@ public open class Utf8Error(
     override fun equals(other: Any?): Boolean =
         other is Utf8Error && validUpTo == other.validUpTo && errorLen == other.errorLen
 
-    override fun hashCode(): Int = 31 * validUpTo + (errorLen?.hashCode() ?: 0)
+    override fun hashCode(): Int = 31 * validUpTo.hashCode() + (errorLen?.hashCode() ?: 0)
 
     override fun toString(): String = "Utf8Error(validUpTo=$validUpTo, errorLen=$errorLen)"
 

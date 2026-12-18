@@ -3,6 +3,7 @@
 
 package io.github.kotlinmania.rustlang.core.net.parser
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.char.methods.toDigit
 import io.github.kotlinmania.rustlang.core.convert.num.tryFrom
 import io.github.kotlinmania.rustlang.core.error.Error
@@ -17,6 +18,7 @@ import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedMul
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitFirst
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.core.num.checkedAdd as coreNumCheckedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedMul as coreNumCheckedMul
 
@@ -125,10 +127,10 @@ public open class Parser(
      * the separator character will only be read on index > 0 (see
      * readIpv4Addr for an example)
      */
-    public open fun <T> readSeparator(sep: Char, index: Int, inner: (Parser) -> T?): T? {
+    public open fun <T> readSeparator(sep: Char, index: Usize, inner: (Parser) -> T?): T? {
         return this.readAtomically(
             closure1@{ p ->
-                if (index > 0) {
+                if (index > Usize.ZERO) {
                     (p.readGivenChar(sep) ?: return@closure1 null)
                 }
                 inner(p)
@@ -208,7 +210,7 @@ public open class Parser(
                 val groups = MutableList(4) { 0u.toUByte() }
                 for (i in groups.indices) {
                     groups[i] = (
-                        p.readSeparator('.', i, { p1 ->
+                        p.readSeparator('.', i.toUsize(), { p1 ->
                             // Disallow octal number in IP string.
                             // https://tools.ietf.org/html/rfc6943#section-3.1.1
                             p1.readRadixMaxDigits(10u, 3u, false, { wArg0 -> UByte.tryFrom(wArg0) })
@@ -237,7 +239,7 @@ public open class Parser(
                 // Try to read a trailing embedded IPv4 address. There must be
                 // at least two groups left.
                 if (i < limit - 1) {
-                    val ipv4 = p.readSeparator(':', i, { p1 -> p1.readIpv4Addr() })
+                    val ipv4 = p.readSeparator(':', i.toUsize(), { p1 -> p1.readIpv4Addr() })
                     if (ipv4 != null) {
                         val v4Addr = ipv4
                         val sliceVal = v4Addr.octets()
@@ -258,7 +260,7 @@ public open class Parser(
                         return Pair(i + 2, true)
                     }
                 }
-                val group = p.readSeparator(':', i, { p1 -> p1.readRadixMaxDigits(16u, 4u, true, { wArg0 -> UShort.tryFrom(wArg0) }) })
+                val group = p.readSeparator(':', i.toUsize(), { p1 -> p1.readRadixMaxDigits(16u, 4u, true, { wArg0 -> UShort.tryFrom(wArg0) }) })
                 when (group) {
                     null -> {
                         return Pair(i, false)

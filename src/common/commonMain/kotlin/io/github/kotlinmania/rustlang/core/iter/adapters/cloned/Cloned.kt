@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/cloned.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.cloned
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
@@ -35,13 +36,13 @@ internal fun <T : Clone<T>, Acc, R> cloneTryFold(f: (Acc, T) -> R): (Acc, T) -> 
 
 public fun <I, T> Cloned<I>.next(): T? where I : Iterator<I, T>, T : Clone<T> = this.it.next()
 
-public fun <I, T> Cloned<I>.sizeHint(): Pair<Int, Int?> where I : Iterator<I, T>, T : Clone<T> = this.it.sizeHint()
+public fun <I, T> Cloned<I>.sizeHint(): Pair<Usize, Usize?> where I : Iterator<I, T>, T : Clone<T> = this.it.sizeHint()
 
 public fun <Residual, I, T, B, R> Cloned<I>.tryFold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where I : Iterator<I, T>, T : Clone<T>, R : Try<R, B, Residual> = this.it.tryFold(init, cloneTryFold(f), fromOutputRFn, fromResidualRFn)
 
 public fun <I, T, Acc> Cloned<I>.fold(init: Acc, f: (Acc, T) -> Acc): Acc where I : Iterator<I, T>, T : Clone<T> = this.it.map({ it.clone() }).fold(init, f)
 
-public fun <I, T> Cloned<I>.iteratorGetUnchecked(idx: Int): T where I : Iterator<I, T>, T : Clone<T> {
+public fun <I, T> Cloned<I>.iteratorGetUnchecked(idx: Usize): T where I : Iterator<I, T>, T : Clone<T> {
     // SAFETY: the caller must uphold the contract for
     // `Iterator.__iterator_get_unchecked`.
     return tryGetUnchecked(this.it, idx).clone()
@@ -52,7 +53,7 @@ public class ClonedIteratorAdapter<I, T>(
 ) : Iterator<ClonedIteratorAdapter<I, T>, T> where I : Iterator<I, T>, T : Clone<T> {
     public override fun next(): T? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <I, T> Cloned<I>.asIterator(): ClonedIteratorAdapter<I, T> where I : Iterator<I, T>, T : Clone<T> = ClonedIteratorAdapter<I, T>(this)
@@ -68,14 +69,14 @@ public class ClonedDoubleEndedIteratorAdapter<I, T>(
 ) : DoubleEndedIterator<ClonedDoubleEndedIteratorAdapter<I, T>, T> where I : DoubleEndedIterator<I, T>, T : Clone<T> {
     public override fun next(): T? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): T? = this.value.nextBack()
 }
 
 public fun <I, T> Cloned<I>.asDoubleEndedIterator(): ClonedDoubleEndedIteratorAdapter<I, T> where I : DoubleEndedIterator<I, T>, T : Clone<T> = ClonedDoubleEndedIteratorAdapter<I, T>(this)
 
-public fun <I, T> Cloned<I>.len(): Int where I : ExactSizeIterator<I, T>, T : Clone<T> = this.it.len()
+public fun <I, T> Cloned<I>.len(): Usize where I : ExactSizeIterator<I, T>, T : Clone<T> = this.it.len()
 
 public fun <I, T> Cloned<I>.isEmpty(): Boolean where I : ExactSizeIterator<I, T>, T : Clone<T> = this.it.isEmpty()
 

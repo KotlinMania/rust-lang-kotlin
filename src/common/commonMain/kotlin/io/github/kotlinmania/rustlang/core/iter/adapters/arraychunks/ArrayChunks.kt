@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/array_chunks.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.arraychunks
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.array.fromFn
 import io.github.kotlinmania.rustlang.core.array.iter.IntoIter
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
@@ -37,7 +38,7 @@ public open class ArrayChunks<I : Iterator<I, Item>, Item> internal constructor(
     public var remainder: IntoIter<Item>? = remainderCtorArg
         internal set
 
-    public val n: Int = 0
+    public val n: Usize = Usize.ZERO
 
     override fun iterator(): kotlin.collections.Iterator<List<Item>> =
         object : AbstractIterator<List<Item>>() {
@@ -76,12 +77,12 @@ public open class ArrayChunks<I : Iterator<I, Item>, Item> internal constructor(
 
     public override fun next(): List<Item>? = this.tryForEach({ ControlFlow.Break(it) }, fromOutputRFn = { wArg0: Unit -> ControlFlow.fromOutput<List<Item>, Unit>(wArg0) }, fromResidualRFn = { wArg0: ControlFlow<List<Item>, Nothing> -> ControlFlow.fromResidual<List<Item>, Unit>(wArg0) }).breakValue()
 
-    public override fun sizeHint(): Pair<Int, Int?> {
+    public override fun sizeHint(): Pair<Usize, Usize?> {
         val (lower, upper) = this.iter.sizeHint()
         return Pair(lower / n, upper?.let({ n1 -> n1 / n }))
     }
 
-    public override fun count(): Int = this.iter.count() / n
+    public override fun count(): Usize = this.iter.count() / n
 
     public override fun <Residual, B, R> tryFold(init: B, f: (B, List<Item>) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> {
         var acc = init
@@ -127,16 +128,16 @@ public open class ArrayChunks<I : Iterator<I, Item>, Item> internal constructor(
                 remainderCtorArg = remainder,
             )
 
-        public fun <Item, I> new(iter: I, n: Int = 0): ArrayChunks<I, Item> where I : Iterator<I, Item> {
-            check(n != 0) { "chunk size must be non-zero" }
+        public fun <Item, I> new(iter: I, n: Usize = Usize.ZERO): ArrayChunks<I, Item> where I : Iterator<I, Item> {
+            check(n != Usize.ZERO) { "chunk size must be non-zero" }
             return ArrayChunks(iter = iter, remainder = null)
         }
     }
 }
 
-public fun <Item, I> ArrayChunks<I, Item>.nextBack(n: Int = 0): List<Item>? where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> = this.tryRfold(Unit, { _, x -> ControlFlow.Break(x) }, fromOutputRFn = { wArg0: Unit -> ControlFlow.fromOutput<List<Item>, Unit>(wArg0) }, fromResidualRFn = { wArg0: ControlFlow<List<Item>, Nothing> -> ControlFlow.fromResidual<List<Item>, Unit>(wArg0) }).breakValue()
+public fun <Item, I> ArrayChunks<I, Item>.nextBack(n: Usize = Usize.ZERO): List<Item>? where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> = this.tryRfold(Unit, { _, x -> ControlFlow.Break(x) }, fromOutputRFn = { wArg0: Unit -> ControlFlow.fromOutput<List<Item>, Unit>(wArg0) }, fromResidualRFn = { wArg0: ControlFlow<List<Item>, Nothing> -> ControlFlow.fromResidual<List<Item>, Unit>(wArg0) }).breakValue()
 
-public fun <Item, Residual, I, B, R> ArrayChunks<I, Item>.tryRfold(init: B, f: (B, List<Item>) -> R, n: Int = 0, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item>, R : Try<R, B, Residual> {
+public fun <Item, Residual, I, B, R> ArrayChunks<I, Item>.tryRfold(init: B, f: (B, List<Item>) -> R, n: Usize = Usize.ZERO, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item>, R : Try<R, B, Residual> {
     // We are iterating from the back we need to first handle the remainder.
     this.nextBackRemainder()
     var acc = init
@@ -156,12 +157,12 @@ public fun <Item, Residual, I, B, R> ArrayChunks<I, Item>.tryRfold(init: B, f: (
     return fromOutputRFn(acc)
 }
 
-public fun <Item, I, Aaa> ArrayChunks<I, Item>.rfold(init: Aaa, fold: (Aaa, List<Item>) -> Aaa, n: Int = 0): Aaa where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> = this.tryRfold(init, NeverShortCircuit.wrapMut2(fold), fromOutputRFn = { wArg0: Aaa -> NeverShortCircuit.fromOutput(wArg0) }, fromResidualRFn = { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<Aaa>(wArg0) }).value
+public fun <Item, I, Aaa> ArrayChunks<I, Item>.rfold(init: Aaa, fold: (Aaa, List<Item>) -> Aaa, n: Usize = Usize.ZERO): Aaa where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> = this.tryRfold(init, NeverShortCircuit.wrapMut2(fold), fromOutputRFn = { wArg0: Aaa -> NeverShortCircuit.fromOutput(wArg0) }, fromResidualRFn = { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<Aaa>(wArg0) }).value
 
 /**
  * Updates `self.remainder` such that `self.iter.len` is divisible by `N`.
  */
-public fun <Item, I> ArrayChunks<I, Item>.nextBackRemainder(n: Int = 0) where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
+public fun <Item, I> ArrayChunks<I, Item>.nextBackRemainder(n: Usize = Usize.ZERO) where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
     // Make sure to not override `self.remainder` with an empty array
     // when `nextBack` is called after `ArrayChunks` exhaustion.
     if (this.remainder != null) {
@@ -185,18 +186,18 @@ public fun <Item, I> ArrayChunks<I, Item>.nextBackRemainder(n: Int = 0) where I 
     this.remainder = remainder
 }
 
-public fun <Item, I> ArrayChunks<I, Item>.len(n: Int = 0): Int where I : ExactSizeIterator<I, Item> = this.iter.len() / n
+public fun <Item, I> ArrayChunks<I, Item>.len(n: Usize = Usize.ZERO): Usize where I : ExactSizeIterator<I, Item> = this.iter.len() / n
 
-public fun <Item, I> ArrayChunks<I, Item>.isEmpty(n: Int = 0): Boolean where I : ExactSizeIterator<I, Item> = this.iter.len() < n
+public fun <Item, I> ArrayChunks<I, Item>.isEmpty(n: Usize = Usize.ZERO): Boolean where I : ExactSizeIterator<I, Item> = this.iter.len() < n
 
 public interface SpecFold<T : SpecFold<T, Item>, Item> : Iterator<T, Item> {
     public override fun <B> fold(init: B, f: (B, Item) -> B): B
 }
 
-public fun <Item, I, B> ArrayChunks<I, Item>.fold(init: B, f: (B, List<Item>) -> B, n: Int = 0): B where I : Iterator<I, Item>, I : TrustedRandomAccessNoCoerce {
+public fun <Item, I, B> ArrayChunks<I, Item>.fold(init: B, f: (B, List<Item>) -> B, n: Usize = Usize.ZERO): B where I : Iterator<I, Item>, I : TrustedRandomAccessNoCoerce {
     var accum = init
     val innerLen = this.iter.size()
-    var i = 0
+    var i = Usize.ZERO
     // Use a while loop because (0..len).stepBy(N) doesn't optimize well.
     while (innerLen - i >= n) {
         val chunk =
@@ -216,7 +217,7 @@ public fun <Item, I, B> ArrayChunks<I, Item>.fold(init: B, f: (B, List<Item>) ->
     return accum
 }
 
-public fun <Source, Item, I> ArrayChunks<I, Item>.asInner(n: Int = 0): Source where I : SourceIter<Source>, I : Iterator<I, Item> {
+public fun <Source, Item, I> ArrayChunks<I, Item>.asInner(n: Usize = Usize.ZERO): Source where I : SourceIter<Source>, I : Iterator<I, Item> {
     // SAFETY: unchecked function forwarding to unchecked function with the same requirements
     return this.iter.asInner()
 }

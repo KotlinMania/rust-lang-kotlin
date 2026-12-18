@@ -1,10 +1,12 @@
 // port-lint: source iter/sources/once_with.rs
 package io.github.kotlinmania.rustlang.core.iter.sources.oncewith
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Creates an iterator that lazily generates a value exactly once by invoking
@@ -91,9 +93,9 @@ public fun <A> (OnceWith<() -> A>).next(): A? {
     return f()
 }
 
-public fun <A> (OnceWith<() -> A>).sizeHint(): Pair<Int, Int?> =
+public fun <A> (OnceWith<() -> A>).sizeHint(): Pair<Usize, Usize?> =
     run {
-        val n = ArrayDeque(listOfNotNull(this.make)).size
+        val n = ArrayDeque(listOfNotNull(this.make)).size.toUsize()
         Pair(n, n)
     }
 
@@ -102,7 +104,7 @@ public class OnceWithIteratorAdapter<A>(
 ) : Iterator<OnceWithIteratorAdapter<A>, A> {
     public override fun next(): A? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <A> (OnceWith<() -> A>).asIterator(): OnceWithIteratorAdapter<A> = OnceWithIteratorAdapter<A>(this)
@@ -114,11 +116,11 @@ public class OnceWithDoubleEndedIteratorAdapter<A>(
 ) : DoubleEndedIterator<OnceWithDoubleEndedIteratorAdapter<A>, A> {
     public override fun next(): A? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): A? = this.value.nextBack()
 }
 
 public fun <A> (OnceWith<() -> A>).asDoubleEndedIterator(): OnceWithDoubleEndedIteratorAdapter<A> = OnceWithDoubleEndedIteratorAdapter<A>(this)
 
-public fun <A> (OnceWith<() -> A>).len(): Int = ArrayDeque(listOfNotNull(this.make)).size
+public fun <A> (OnceWith<() -> A>).len(): Usize = ArrayDeque(listOfNotNull(this.make)).size.toUsize()

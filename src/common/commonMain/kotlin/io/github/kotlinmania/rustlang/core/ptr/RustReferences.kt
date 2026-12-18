@@ -1,12 +1,15 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.ptr
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonMemcpy
 import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonMemset
 import io.github.kotlinmania.rustlang.core.mem.StructLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView
+import io.github.kotlinmania.rustlang.core.slice.iter.Iter
+import io.github.kotlinmania.rustlang.core.slice.iter.IterMut
 
 /**
  * Shared typed reference (`&T`) into native/linear memory.
@@ -76,39 +79,35 @@ public open class MutRef<T>(
  */
 public open class SliceRef<T>(
     public val rawAddress: Long,
-    public val len: Int,
+    public val len: Usize,
     public val elementLayout: TypeLayout<T>,
 ) {
-    init {
-        require(len >= 0) { "SliceRef len must be >= 0, got $len" }
-    }
-
     public val byteLength: Long
         get() = len.toLong() * elementLayout.strideBytes
 
-    public fun isEmpty(): Boolean = len == 0
+    public fun isEmpty(): Boolean = len == Usize.ZERO
 
     public fun asPtr(): ConstPtr = ConstPtr(rawAddress, len.toLong())
 
-    public operator fun get(index: Int): T {
-        if (index < 0 || index >= len) {
+    public operator fun get(index: Usize): T {
+        if (index >= len) {
             throw IndexOutOfBoundsException("Index $index out of bounds for length $len")
         }
         return elementLayout.readNative(rawAddress + index.toLong() * elementLayout.strideBytes)
     }
 
-    public fun refAt(index: Int): Ref<T> {
-        if (index < 0 || index >= len) {
+    public fun refAt(index: Usize): Ref<T> {
+        if (index >= len) {
             throw IndexOutOfBoundsException("Index $index out of bounds for length $len")
         }
         return Ref(rawAddress + index.toLong() * elementLayout.strideBytes, elementLayout)
     }
 
     public fun subslice(
-        fromIndex: Int,
-        toIndex: Int,
+        fromIndex: Usize,
+        toIndex: Usize,
     ): SliceRef<T> {
-        if (fromIndex < 0 || toIndex > len || fromIndex > toIndex) {
+        if (toIndex > len || fromIndex > toIndex) {
             throw IndexOutOfBoundsException("Slice subslice($fromIndex, $toIndex) out of bounds for length $len")
         }
         val offsetAddr = rawAddress + fromIndex.toLong() * elementLayout.strideBytes
@@ -116,6 +115,8 @@ public open class SliceRef<T>(
     }
 
     public fun toList(): List<T> = linearSliceView(ConstPtr(rawAddress, len.toLong()), len, elementLayout)
+
+    public fun iter(): Iter<T> = Iter.new(this.toList())
 }
 
 /**
@@ -123,7 +124,7 @@ public open class SliceRef<T>(
  */
 public open class SliceMut<T>(
     rawAddress: Long,
-    len: Int,
+    len: Usize,
     elementLayout: TypeLayout<T>,
 ) : SliceRef<T>(rawAddress, len, elementLayout) {
     public fun asMutPtr(): MutPtr = MutPtr(rawAddress, len.toLong())
@@ -131,27 +132,27 @@ public open class SliceMut<T>(
     public fun asSliceRef(): SliceRef<T> = SliceRef(rawAddress, len, elementLayout)
 
     public operator fun set(
-        index: Int,
+        index: Usize,
         value: T,
     ) {
-        if (index < 0 || index >= len) {
+        if (index >= len) {
             throw IndexOutOfBoundsException("Index $index out of bounds for length $len")
         }
         elementLayout.writeNative(rawAddress + index.toLong() * elementLayout.strideBytes, value)
     }
 
-    public fun mutRefAt(index: Int): MutRef<T> {
-        if (index < 0 || index >= len) {
+    public fun mutRefAt(index: Usize): MutRef<T> {
+        if (index >= len) {
             throw IndexOutOfBoundsException("Index $index out of bounds for length $len")
         }
         return MutRef(rawAddress + index.toLong() * elementLayout.strideBytes, elementLayout)
     }
 
     public fun subsliceMut(
-        fromIndex: Int,
-        toIndex: Int,
+        fromIndex: Usize,
+        toIndex: Usize,
     ): SliceMut<T> {
-        if (fromIndex < 0 || toIndex > len || fromIndex > toIndex) {
+        if (toIndex > len || fromIndex > toIndex) {
             throw IndexOutOfBoundsException("Slice subsliceMut($fromIndex, $toIndex) out of bounds for length $len")
         }
         val offsetAddr = rawAddress + fromIndex.toLong() * elementLayout.strideBytes
@@ -174,4 +175,6 @@ public open class SliceMut<T>(
     }
 
     public fun toMutableList(): MutableList<T> = linearMutSliceView(MutPtr(rawAddress, len.toLong()), len, elementLayout)
+
+    public fun iterMut(): IterMut<T> = IterMut.new(this.toMutableList())
 }

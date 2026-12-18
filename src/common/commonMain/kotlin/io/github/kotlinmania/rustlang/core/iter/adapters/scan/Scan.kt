@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/scan.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.scan
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
@@ -46,9 +47,9 @@ public fun <Item, B, I, St> (Scan<I, St, (St, Item) -> B?>).next(): B? where I :
     return (this.f)(this.state, a)
 }
 
-public fun <Item, B, I, St> (Scan<I, St, (St, Item) -> B?>).sizeHint(): Pair<Int, Int?> where I : Iterator<I, Item> {
+public fun <Item, B, I, St> (Scan<I, St, (St, Item) -> B?>).sizeHint(): Pair<Usize, Usize?> where I : Iterator<I, Item> {
     val (_, upper) = this.iter.sizeHint()
-    return Pair(0, upper)
+    return Pair(Usize.ZERO, upper)
     // can't know a lower bound, due to the scan function
 }
 
@@ -75,7 +76,7 @@ public class ScanIteratorAdapter<Item, B, I, St>(
 ) : Iterator<ScanIteratorAdapter<Item, B, I, St>, B> where I : Iterator<I, Item> {
     public override fun next(): B? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, B, I, St> (Scan<I, St, (St, Item) -> B?>).asIterator(): ScanIteratorAdapter<Item, B, I, St> where I : Iterator<I, Item> = ScanIteratorAdapter<Item, B, I, St>(this)

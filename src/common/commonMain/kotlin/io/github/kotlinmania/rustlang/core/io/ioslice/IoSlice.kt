@@ -1,11 +1,11 @@
 // port-lint: source io/io_slice.rs
 package io.github.kotlinmania.rustlang.core.io.ioslice
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.Error
-import io.github.kotlinmania.rustlang.core.mem.get
-import io.github.kotlinmania.rustlang.core.mem.take
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A buffer type used with `Read.readVectored`.
@@ -51,7 +51,7 @@ public open class IoSliceMut(
      * check(buf.deref() == List(5) { 1 }.asRef())
      * ```
      */
-    public open fun advance(n: Int) {
+    public open fun advance(n: Usize) {
         this.value.advance(n)
     }
 
@@ -121,14 +121,13 @@ public open class IoSliceMut(
          * check(bufs[1].deref() == List(8) { 3 }.asRef())
          * ```
          */
-        public fun advanceSlices(bufs: MutableList<IoSliceMut>, n: Int) {
-            var bufs1 = bufs
+        public fun advanceSlices(bufs: MutableList<IoSliceMut>, n: Usize) {
             // Number of buffers to remove.
             var remove = 0
             // Remaining length before reaching n.
             var left = n
-            for (buf in ArrayDeque(bufs1)) {
-                when (val matchVal = left.checkedSub(buf.deref().size)) {
+            for (buf in bufs) {
+                when (val matchVal = left.checkedSub(buf.deref().size.toUsize())) {
                     null -> {
                         break
                     }
@@ -139,11 +138,13 @@ public open class IoSliceMut(
                     }
                 }
             }
-            bufs1 = take(bufs1, { mutableListOf() })[remove until take(bufs1, { mutableListOf() }).size]
-            if (bufs1.isEmpty()) {
-                check(left == 0) { "advancing io slices beyond their length" }
+            if (remove > 0) {
+                bufs.subList(0, remove).clear()
+            }
+            if (bufs.isEmpty()) {
+                check(left == Usize.ZERO) { "advancing io slices beyond their length" }
             } else {
-                bufs1[0].advance(left)
+                bufs[0].advance(left)
             }
         }
     }
@@ -195,7 +196,7 @@ public open class IoSlice(
      * check(buf.deref() == List(5) { 1 }.asRef())
      * ```
      */
-    public open fun advance(n: Int) {
+    public open fun advance(n: Usize) {
         this.value.advance(n)
     }
 
@@ -268,8 +269,7 @@ public open class IoSlice(
          * check(bufs[1].deref() == List(8) { 3 }.asRef())
          * ```
          */
-        public fun advanceSlices(bufs: MutableList<IoSlice>, n: Int) {
-            var bufs1 = bufs
+        public fun advanceSlices(bufs: MutableList<IoSlice>, n: Usize) {
             // Number of buffers to remove.
             var remove = 0
             // Remaining length before reaching n. This prevents overflow
@@ -277,8 +277,8 @@ public open class IoSlice(
             // accumulated. Those slice may be aliased and, if they are large
             // enough, their added length may overflow a `Int`.
             var left = n
-            for (buf in ArrayDeque(bufs1)) {
-                when (val matchVal = left.checkedSub(buf.deref().size)) {
+            for (buf in bufs) {
+                when (val matchVal = left.checkedSub(buf.deref().size.toUsize())) {
                     null -> {
                         break
                     }
@@ -289,11 +289,13 @@ public open class IoSlice(
                     }
                 }
             }
-            bufs1 = take(bufs1, { mutableListOf() })[remove until take(bufs1, { mutableListOf() }).size]
-            if (bufs1.isEmpty()) {
-                check(left == 0) { "advancing io slices beyond their length" }
+            if (remove > 0) {
+                bufs.subList(0, remove).clear()
+            }
+            if (bufs.isEmpty()) {
+                check(left == Usize.ZERO) { "advancing io slices beyond their length" }
             } else {
-                bufs1[0].advance(left)
+                bufs[0].advance(left)
             }
         }
     }

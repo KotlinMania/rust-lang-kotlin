@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/take.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.take
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
@@ -17,7 +18,6 @@ import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.saturatingSub
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
@@ -43,38 +43,38 @@ import io.github.kotlinmania.rustlang.core.str.len
  */
 public open class Take<I>(
     public var iter: I,
-    public var n: Int,
+    public var n: Usize,
 ) {
     public open fun clone(): Take<I> = Take(iter, n)
 
     public companion object {
-        public fun <I> new(iter: I, n: Int): Take<I> = Take(iter = iter, n = n)
+        public fun <I> new(iter: I, n: Usize): Take<I> = Take(iter = iter, n = n)
     }
 }
 
 public fun <Item, I> Take<I>.next(): Item? where I : Iterator<I, Item> =
-    if (this.n != 0) {
-        this.n -= 1
+    if (this.n != Usize.ZERO) {
+        this.n -= Usize.ONE
         this.iter.next()
     } else {
         null
     }
 
-public fun <Item, I> Take<I>.nth(n: Int): Item? where I : Iterator<I, Item> =
+public fun <Item, I> Take<I>.nth(n: Usize): Item? where I : Iterator<I, Item> =
     if (this.n > n) {
-        this.n -= n + 1
+        this.n -= n + Usize.ONE
         this.iter.nth(n)
     } else {
-        if (this.n > 0) {
-            this.iter.nth(this.n - 1)
-            this.n = 0
+        if (this.n > Usize.ZERO) {
+            this.iter.nth(this.n - Usize.ONE)
+            this.n = Usize.ZERO
         }
         null
     }
 
-public fun <Item, I> Take<I>.count(): Int where I : Iterator<I, Item> {
-    if (this.n == 0) {
-        return 0
+public fun <Item, I> Take<I>.count(): Usize where I : Iterator<I, Item> {
+    if (this.n == Usize.ZERO) {
+        return Usize.ZERO
     }
     // Advancing consumes the same elements `next` would have yielded,
     // while benefiting from the inner iterator's `advanceBy` fast path.
@@ -92,9 +92,9 @@ public fun <Item, I> Take<I>.count(): Int where I : Iterator<I, Item> {
     }
 }
 
-public fun <Item, I> Take<I>.sizeHint(): Pair<Int, Int?> where I : Iterator<I, Item> {
-    if (this.n == 0) {
-        return Pair(0, 0)
+public fun <Item, I> Take<I>.sizeHint(): Pair<Usize, Usize?> where I : Iterator<I, Item> {
+    if (this.n == Usize.ZERO) {
+        return Pair(Usize.ZERO, Usize.ZERO)
     }
     val (lower, upper) = this.iter.sizeHint()
     val lower1 = min(lower, this.n)
@@ -110,26 +110,26 @@ public fun <Item, I> Take<I>.sizeHint(): Pair<Int, Int?> where I : Iterator<I, I
 }
 
 public fun <Item, Residual, I, Acc, R> Take<I>.tryFold(init: Acc, fold: (Acc, Item) -> R, branchRFn: (R) -> ControlFlow<Residual, Acc>, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : Iterator<I, Item>, R : Try<R, Acc, Residual> {
-    fun <Residual, T, Acc, R : Try<R, Acc, Residual>> check(n: RustMutableReference<Int>, fold1: (Acc, T) -> R, innerBranchRFn: (R) -> ControlFlow<Residual, Acc>, innerFromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> {
+    fun <Residual, T, Acc, R : Try<R, Acc, Residual>> check(n: RustMutableReference<Usize>, fold1: (Acc, T) -> R, innerBranchRFn: (R) -> ControlFlow<Residual, Acc>, innerFromResidualRFn: (Residual) -> R): (Acc, T) -> ControlFlow<R, Acc> {
         val n1 = n
         return { acc, x ->
             (n1).let { targetPlace ->
                 var currentValue = targetPlace.read()
-                currentValue -= (1)
+                currentValue -= Usize.ONE
                 targetPlace.write(currentValue)
             }
             val r = fold1(acc, x)
-            if ((n1).read() == 0) {
+            if ((n1).read() == Usize.ZERO) {
                 ControlFlow.Break(r)
             } else {
                 ControlFlow.fromTry(r, innerBranchRFn, innerFromResidualRFn)
             }
         }
     }
-    return if (this.n == 0) {
+    return if (this.n == Usize.ZERO) {
         fromOutputRFn(init)
     } else {
-        val n = RustMutableReference(allocateNativeCell(this.n, PrimitiveLayouts.USIZE32), PrimitiveLayouts.USIZE32)
+        val n = RustMutableReference(allocateNativeCell(this.n, PrimitiveLayouts.USIZE), PrimitiveLayouts.USIZE)
         this.iter.tryFold(init, check(n, fold, branchRFn, fromResidualRFn), { wArg0: Acc -> ControlFlow.fromOutput<R, Acc>(wArg0) }, { wArg0: ControlFlow<R, Nothing> -> ControlFlow.fromResidual<R, Acc>(wArg0) }).intoTry(fromOutputRFn)
     }
 }
@@ -140,14 +140,14 @@ public fun <Item, I> Take<I>.forEach(f: (Item) -> Unit) where I : Iterator<I, It
     this.specForEach(f)
 }
 
-public fun <Item, I> Take<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : Iterator<I, Item> {
-    val min = this.n.min(n)
+public fun <Item, I> Take<I>.advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : Iterator<I, Item> {
+    val min = min(this.n, n)
     val rem1 =
         run {
             val matchVal = this.iter.advanceBy(min)
             when (matchVal) {
                 is Result.Ok<*, *> -> {
-                    0
+                    Usize.ZERO
                 }
                 is Result.Err<*, *> -> {
                     val rem = matchVal.errValue()
@@ -158,9 +158,9 @@ public fun <Item, I> Take<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZer
     val advanced = min - rem1
     this.n -= advanced
     return run {
-        val optRecv0 = NonZero.new<NonZeroUsizeInner, Int>(n - advanced)
-        val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-        if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault0
+        val optRecv0 = NonZero.new<NonZeroUsizeInner, Usize>(n - advanced)
+        val optDefault0 = Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+        if (optRecv0 != null) optRecv0.let({ Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(it) }) else optDefault0
     }
 }
 
@@ -169,7 +169,7 @@ public class TakeIteratorAdapter<Item, I>(
 ) : Iterator<TakeIteratorAdapter<Item, I>, Item> where I : Iterator<I, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, I> Take<I>.asIterator(): TakeIteratorAdapter<Item, I> where I : Iterator<I, Item> = TakeIteratorAdapter<Item, I>(this)
@@ -180,34 +180,34 @@ public fun <Source, I> Take<I>.asInner(): Source where I : SourceIter<Source> {
 }
 
 public fun <Item, I> Take<I>.nextBack(): Item? where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> =
-    if (this.n == 0) {
+    if (this.n == Usize.ZERO) {
         null
     } else {
         val n = this.n
-        this.n -= 1
+        this.n -= Usize.ONE
         this.iter.nthBack(this.iter.len().saturatingSub(n))
     }
 
-public fun <Item, I> Take<I>.nthBack(n: Int): Item? where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
+public fun <Item, I> Take<I>.nthBack(n: Usize): Item? where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
     val len = this.iter.len()
     return if (this.n > n) {
         val m = len.saturatingSub(this.n) + n
-        this.n -= n + 1
+        this.n -= n + Usize.ONE
         this.iter.nthBack(m)
     } else {
-        if (len > 0) {
-            this.iter.nthBack(len - 1)
+        if (len > Usize.ZERO) {
+            this.iter.nthBack(len - Usize.ONE)
         }
         null
     }
 }
 
 public fun <Item, Residual, I, Acc, R> Take<I>.tryRfold(init: Acc, fold: (Acc, Item) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item>, R : Try<R, Acc, Residual> =
-    if (this.n == 0) {
+    if (this.n == Usize.ZERO) {
         fromOutputRFn(init)
     } else {
         val len = this.iter.len()
-        if (len > this.n && this.iter.nthBack(len - this.n - 1) == null) {
+        if (len > this.n && this.iter.nthBack(len - this.n - Usize.ONE) == null) {
             fromOutputRFn(init)
         } else {
             this.iter.tryRfold(init, fold, fromOutputRFn, fromResidualRFn)
@@ -215,31 +215,31 @@ public fun <Item, Residual, I, Acc, R> Take<I>.tryRfold(init: Acc, fold: (Acc, I
     }
 
 public fun <Item, I, Acc> Take<I>.rfold(init: Acc, fold: (Acc, Item) -> Acc): Acc where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> =
-    if (this.n == 0) {
+    if (this.n == Usize.ZERO) {
         init
     } else {
         val len = this.iter.len()
-        if (len > this.n && this.iter.nthBack(len - this.n - 1) == null) {
+        if (len > this.n && this.iter.nthBack(len - this.n - Usize.ONE) == null) {
             init
         } else {
             this.iter.rfold(init, fold)
         }
     }
 
-public fun <Item, I> Take<I>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
+public fun <Item, I> Take<I>.advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
     // The amount by which the inner iterator needs to be shortened for it to be
     // at most as long as the take() amount.
     val trimInner = this.iter.len().saturatingSub(this.n)
     // The amount we need to advance inner to fulfill the caller's request.
-    // take(), advanceBy() and len() all can be at most Int, so we don't have to worry
-    // about having to advance more than usize.Max here.
+    // take(), advanceBy() and len() all can be at most Usize, so we don't have to worry
+    // about having to advance more than Usize.MAX here.
     val advanceBy = trimInner.saturatingAdd(n)
     val remainder =
         run {
             val matchVal = this.iter.advanceBackBy(advanceBy)
             when (matchVal) {
                 is Result.Ok<*, *> -> {
-                    0
+                    Usize.ZERO
                 }
                 is Result.Err<*, *> -> {
                     val rem = matchVal.errValue()
@@ -251,9 +251,9 @@ public fun <Item, I> Take<I>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, No
     val advancedBy = advancedByInner - trimInner
     this.n -= advancedBy
     return run {
-        val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n - advancedBy)
-        val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-        if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1
+        val optRecv1 = NonZero.new<NonZeroUsizeInner, Usize>(n - advancedBy)
+        val optDefault1 = Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+        if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(it) }) else optDefault1
     }
 }
 
@@ -262,7 +262,7 @@ public class TakeDoubleEndedIteratorAdapter<Item, I>(
 ) : DoubleEndedIterator<TakeDoubleEndedIteratorAdapter<Item, I>, Item> where I : DoubleEndedIterator<I, Item>, I : ExactSizeIterator<I, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): Item? = this.value.nextBack()
 }
@@ -287,14 +287,14 @@ public fun <Item, I : Iterator<I, Item>> Take<I>.specForEach(f: (Item) -> Unit) 
     // The default implementation would use a unit accumulator, so we can
     // avoid a stateful closure by folding over the remaining number
     // of items we wish to return instead.
-    fun <Item> check(action: (Item) -> Unit): (Int, Item) -> Int? =
+    fun <Item> check(action: (Item) -> Unit): (Usize, Item) -> Usize? =
         { more, x ->
             action(x)
-            more.checkedSub(1)
+            more.checkedSub(Usize.ONE)
         }
     val remaining = this.n
-    if (remaining > 0) {
-        this.iter.tryFold(remaining - 1, { wAcc, wItem -> check(f)(wAcc, wItem)?.let { Option.Some(it) } ?: Option.None() }, { wArg0: Int -> Option.fromOutput(wArg0) }, { wArg0: Option<Nothing> -> Option.fromResidual<Int>(wArg0) })
+    if (remaining > Usize.ZERO) {
+        this.iter.tryFold(remaining - Usize.ONE, { wAcc, wItem -> check(f)(wAcc, wItem)?.let { Option.Some(it) } ?: Option.None() }, { wArg0: Usize -> Option.fromOutput(wArg0) }, { wArg0: Option<Nothing> -> Option.fromResidual<Usize>(wArg0) })
     }
 }
 
@@ -310,7 +310,7 @@ public fun <T : Clone<T>> Take<Repeat<T>>.nextBack(): T? =
     }
 
 @kotlin.jvm.JvmName("TakeNthBackOverload2")
-public fun <T : Clone<T>> Take<Repeat<T>>.nthBack(n: Int): T? =
+public fun <T : Clone<T>> Take<Repeat<T>>.nthBack(n: Usize): T? =
     run {
         val adapted3 = Take(this.iter.asIterator(), this.n)
         try {
@@ -342,7 +342,7 @@ public fun <T : Clone<T>, Acc> Take<Repeat<T>>.rfold(init: Acc, fold: (Acc, T) -
     }
 
 @kotlin.jvm.JvmName("TakeAdvanceBackByOverload2")
-public fun <T : Clone<T>> Take<Repeat<T>>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> =
+public fun <T : Clone<T>> Take<Repeat<T>>.advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> =
     run {
         val adapted6 = Take(this.iter.asIterator(), this.n)
         try {
@@ -356,7 +356,7 @@ public fun <T : Clone<T>> Take<Repeat<T>>.advanceBackBy(n: Int): Result<Unit, No
 // One must fight that temptation since such implementation wouldn’t be correct
 // because we have no way to return value of nth invocation of repeater followed
 // by n-1st without remembering all results.
-public fun <T : Clone<T>> Take<Repeat<T>>.len(): Int = this.n
+public fun <T : Clone<T>> Take<Repeat<T>>.len(): Usize = this.n
 
 @kotlin.jvm.JvmName("TakeLenOverload2")
-public fun <A> (Take<RepeatWith<() -> A>>).len(): Int = this.n
+public fun <A> (Take<RepeatWith<() -> A>>).len(): Usize = this.n

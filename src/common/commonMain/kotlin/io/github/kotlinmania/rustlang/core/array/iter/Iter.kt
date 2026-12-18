@@ -1,6 +1,7 @@
 // port-lint: source array/iter.rs
 package io.github.kotlinmania.rustlang.core.array.iter
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.array.iter.iterinner.PolymorphicIter
 import io.github.kotlinmania.rustlang.core.array.iter.iterinner.advanceBackBy
 import io.github.kotlinmania.rustlang.core.array.iter.iterinner.advanceBy
@@ -30,7 +31,6 @@ import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.needsDrop
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ops.indexrange.IndexRange
 import io.github.kotlinmania.rustlang.core.ops.range.Range
@@ -38,6 +38,7 @@ import io.github.kotlinmania.rustlang.core.ops.trytrait.Try
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.ptr.read
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Defines the `IntoIter` owned iterator for arrays.
 
@@ -62,7 +63,7 @@ public open class IntoIter<T> internal constructor(
     public var inner: ManuallyDrop<InnerSized<T>> = innerCtorArg
         internal set
 
-    public val n: Int = 0
+    public val n: Usize = Usize.ZERO
 
     override fun iterator(): kotlin.collections.Iterator<T> =
         object : AbstractIterator<T>() {
@@ -99,21 +100,21 @@ public open class IntoIter<T> internal constructor(
 
     public override fun next(): T? = this.unsizeMut().next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.unsize().sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.unsize().sizeHint()
 
     public override fun <Acc> fold(init: Acc, f: (Acc, T) -> Acc): Acc = this.unsizeMut().fold(init, f)
 
     public override fun <Residual, B, R> tryFold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> = this.unsizeMut().tryFold(init, f, fromOutputRFn, fromResidualRFn)
 
-    public override fun count(): Int = this.len()
+    public override fun count(): Usize = this.len()
 
     public override fun last(): T? = this.nextBack()
 
-    public override fun advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.unsizeMut().advanceBy(n)
+    public override fun advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> = this.unsizeMut().advanceBy(n)
 
-    public override fun iteratorGetUnchecked(idx: Int): T {
+    public override fun iteratorGetUnchecked(idx: Usize): T {
         // SAFETY: The caller must provide an idx that is in bound of the remainder.
-        val elemRef = this.asMutSlice()[idx]
+        val elemRef = this.asMutSlice()[idx.toIndex()]
         // SAFETY: We only implement `TrustedRandomAccessNoCoerce` for types
         // which are actually `Copy`, so cannot have multiple-drop issues.
         return read<T>(NonNull.from(elemRef).asPtr().asConstPtr())
@@ -125,7 +126,7 @@ public open class IntoIter<T> internal constructor(
 
     public override fun <Residual, B, R> tryRfold(init: B, f: (B, T) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> = this.unsizeMut().tryRfold(init, f, fromOutputRFn, fromResidualRFn)
 
-    public override fun advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.unsizeMut().advanceBackBy(n)
+    public override fun advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> = this.unsizeMut().advanceBackBy(n)
 
     // Even though all the Drop logic could be completely handled by
     // PolymorphicIter, this impl still serves two purposes:
@@ -141,9 +142,9 @@ public open class IntoIter<T> internal constructor(
         }
     }
 
-    public override fun len(): Int = this.inner.deref().len()
+    public override fun len(): Usize = this.inner.deref().len()
 
-    public override fun isEmpty(): Boolean = this.inner.deref().len() == 0
+    public override fun isEmpty(): Boolean = this.inner.deref().len() == Usize.ZERO
 
     // The iterator indeed reports the correct length. The number of "alive"
     // elements (that will still be yielded) is the length of the range `alive`.
@@ -163,7 +164,7 @@ public open class IntoIter<T> internal constructor(
         /**
          * Creates a new iterator over the given `array`.
          */
-        public fun <T> new(array: List<T>, n: Int = array.size): IntoIter<T> = array.intoIterFromTArrayn(n)
+        public fun <T> new(array: List<T>, n: Usize = array.size.toUsize()): IntoIter<T> = array.intoIterFromTArrayn(n)
 
         /**
          * Creates an iterator over the elements in a partially-initialized buffer.
@@ -219,7 +220,7 @@ public open class IntoIter<T> internal constructor(
          * }
          * ```
          */
-        public fun <T> newUnchecked(buffer: MutableList<MaybeUninit<T>>, initialized: Range<Int>, n: Int = buffer.size): IntoIter<T> {
+        public fun <T> newUnchecked(buffer: MutableList<MaybeUninit<T>>, initialized: Range<Usize>, n: Usize = buffer.size.toUsize()): IntoIter<T> {
             // SAFETY: one of our safety conditions is that the range is canonical.
             val alive = IndexRange.newUnchecked(initialized.start, initialized.end)
             // SAFETY: one of our safety condition is that these items are initialized.
@@ -287,7 +288,7 @@ public open class IntoIter<T> internal constructor(
          * ```
          */
         public fun <T> empty(
-            n: Int = 0,
+            n: Usize = Usize.ZERO,
             typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
         ): IntoIter<T> {
             val inner = PolymorphicIter.empty<T>(n, typeLayoutT)
@@ -298,7 +299,7 @@ public open class IntoIter<T> internal constructor(
             get() = false
 
         public fun <T> default(
-            n: Int = 0,
+            n: Usize = Usize.ZERO,
             typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
         ): IntoIter<T> = IntoIter.empty<T>(n, typeLayoutT)
     }
@@ -321,11 +322,11 @@ public open class IntoIter<T> internal constructor(
  * [array]: prim@array
  */
 public fun <T> List<T>.intoIterFromTArrayn(
-    n: Int = this.size,
+    n: Usize = this.size.toUsize(),
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): IntoIter<T> {
-    val count = minOf(n, this.size)
-    val data: MutableList<MaybeUninit<T>> = MutableList(count) { idx -> MaybeUninit.new(this[idx], typeLayoutT) }
+    val count = minOf(n, this.size.toUsize())
+    val data: MutableList<MaybeUninit<T>> = MutableList(count.toIndex()) { idx -> MaybeUninit.new(this[idx], typeLayoutT) }
     val inner = PolymorphicIter.newUnchecked(IndexRange.zeroTo(count), data, count)
     return IntoIter(inner = ManuallyDrop.new(inner))
 }

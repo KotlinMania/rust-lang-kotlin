@@ -4,7 +4,9 @@ package io.github.kotlinmania.rustlang.core.convert.num
 import io.github.kotlinmania.rustlang.core.F128
 import io.github.kotlinmania.rustlang.core.F16
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.max
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDoubleToU128Unchecked
@@ -32,6 +34,7 @@ import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroU8Inner
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Implement `From<Boolean>` for integers
 //
@@ -3510,7 +3513,7 @@ public fun fromNonZeroULong(small: NonZero<UByte, NonZeroU8Inner>): NonZero<ULon
 
 public fun fromNonZeroU128(small: NonZero<UByte, NonZeroU8Inner>): NonZero<U128, NonZeroU128Inner> = NonZero.newUnchecked<NonZeroU128Inner, U128>(U128.fromUByte(small.get()))
 
-public fun fromNonZeroInt(small: NonZero<UByte, NonZeroU8Inner>): NonZero<Int, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Int>(small.get().toInt())
+public fun fromNonZeroUsize(small: NonZero<UByte, NonZeroU8Inner>): NonZero<Usize, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Usize>(small.get().toUsize())
 
 public fun fromNonZeroShort(small: NonZero<Byte, NonZeroI8Inner>): NonZero<Short, NonZeroI16Inner> = NonZero.newUnchecked<NonZeroI16Inner, Short>(small.get().toShort())
 
@@ -3553,11 +3556,11 @@ public fun tryFromNonZeroU128(value: U128): Result<NonZero<U128, NonZeroU128Inne
         if (optRecv4 != null) Result.Ok<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(optRecv4) else Result.Err<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(optErr4)
     }
 
-public fun tryFromNonZeroInt(value: Int): Result<NonZero<Int, NonZeroUsizeInner>, TryFromIntError> =
+public fun tryFromNonZeroUsize(value: Usize): Result<NonZero<Usize, NonZeroUsizeInner>, TryFromIntError> =
     run {
-        val optRecv5 = NonZero.new<NonZeroUsizeInner, Int>(value)
+        val optRecv5 = NonZero.new<NonZeroUsizeInner, Usize>(value)
         val optErr5 = TryFromIntError(IntErrorKind.Zero)
-        if (optRecv5 != null) Result.Ok<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(optRecv5) else Result.Err<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(optErr5)
+        if (optRecv5 != null) Result.Ok<NonZero<Usize, NonZeroUsizeInner>, TryFromIntError>(optRecv5) else Result.Err<NonZero<Usize, NonZeroUsizeInner>, TryFromIntError>(optErr5)
     }
 
 public fun tryFromNonZeroByte(value: Byte): Result<NonZero<Byte, NonZeroI8Inner>, TryFromIntError> =
@@ -3610,16 +3613,10 @@ public fun tryFromNonZeroUShort(value: NonZero<UInt, NonZeroU32Inner>): Result<N
     )
 }
 
-public fun tryFromNonZeroInt(value: NonZero<UInt, NonZeroU32Inner>): Result<NonZero<Int, NonZeroUsizeInner>, TryFromIntError> {
-    return Result.Ok<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(
-        NonZero.newUnchecked<NonZeroUsizeInner, Int>(
-            when (val tryResult = Int.tryFrom(value.get())) {
-                is Result.Ok<*, *> -> tryResult.okValue()
-                is Result.Err<*, *> -> return Result.Err<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(tryResult.errValue())
-            },
-        ),
+public fun tryFromNonZeroUsize(value: NonZero<UInt, NonZeroU32Inner>): Result<NonZero<Usize, NonZeroUsizeInner>, TryFromIntError> =
+    Result.Ok<NonZero<Usize, NonZeroUsizeInner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroUsizeInner, Usize>(value.get().toUsize()),
     )
-}
 
 public fun tryFromNonZeroUInt(value: NonZero<ULong, NonZeroU64Inner>): Result<NonZero<UInt, NonZeroU32Inner>, TryFromIntError> {
     return Result.Ok<NonZero<UInt, NonZeroU32Inner>, TryFromIntError>(
@@ -3643,16 +3640,10 @@ public fun tryFromNonZeroULong(value: NonZero<U128, NonZeroU128Inner>): Result<N
     )
 }
 
-public fun tryFromNonZeroU128(value: NonZero<Int, NonZeroUsizeInner>): Result<NonZero<U128, NonZeroU128Inner>, TryFromIntError> {
-    return Result.Ok<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(
-        NonZero.newUnchecked<NonZeroU128Inner, U128>(
-            when (val tryResult = U128.tryFrom(value.get())) {
-                is Result.Ok<*, *> -> tryResult.okValue()
-                is Result.Err<*, *> -> return Result.Err<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(tryResult.errValue())
-            },
-        ),
+public fun tryFromNonZeroU128(value: NonZero<Usize, NonZeroUsizeInner>): Result<NonZero<U128, NonZeroU128Inner>, TryFromIntError> =
+    Result.Ok<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroU128Inner, U128>(U128.fromULong(value.get().toULong())),
     )
-}
 
 public fun tryFromNonZeroByte(value: NonZero<Short, NonZeroI16Inner>): Result<NonZero<Byte, NonZeroI8Inner>, TryFromIntError> {
     return Result.Ok<NonZero<Byte, NonZeroI8Inner>, TryFromIntError>(
@@ -3687,16 +3678,10 @@ public fun tryFromNonZeroLong(value: NonZero<I128, NonZeroI128Inner>): Result<No
     )
 }
 
-public fun tryFromNonZeroI128(value: NonZero<Int, NonZeroIsizeInner>): Result<NonZero<I128, NonZeroI128Inner>, TryFromIntError> {
-    return Result.Ok<NonZero<I128, NonZeroI128Inner>, TryFromIntError>(
-        NonZero.newUnchecked<NonZeroI128Inner, I128>(
-            when (val tryResult = I128.tryFrom(value.get())) {
-                is Result.Ok<*, *> -> tryResult.okValue()
-                is Result.Err<*, *> -> return Result.Err<NonZero<I128, NonZeroI128Inner>, TryFromIntError>(tryResult.errValue())
-            },
-        ),
+public fun tryFromNonZeroI128(value: NonZero<Isize, NonZeroIsizeInner>): Result<NonZero<I128, NonZeroI128Inner>, TryFromIntError> =
+    Result.Ok<NonZero<I128, NonZeroI128Inner>, TryFromIntError>(
+        NonZero.newUnchecked<NonZeroI128Inner, I128>(I128.fromLong(value.get().toLong())),
     )
-}
 
 /**
  * Conversion between integers, wrapping around or saturating at the target type's boundaries.

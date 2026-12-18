@@ -7,6 +7,7 @@ import io.github.kotlinmania.rustlang.alloc.io.read.Read
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.new
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.min
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedBuf
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedCursor
@@ -26,13 +27,14 @@ import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.read
 import io.github.kotlinmania.rustlang.core.slice.len
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
-public fun Empty.read(buf: MutableList<UByte>): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+public fun Empty.read(buf: MutableList<UByte>): Result<Usize> = RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
 
 public fun Empty.readBuf(cursor: BorrowedCursor<UByte>): Result<Unit> = RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
 
-public fun Empty.readVectored(bufs: MutableList<IoSliceMut>): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+public fun Empty.readVectored(bufs: MutableList<IoSliceMut>): Result<Usize> = RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
 
 public fun Empty.isReadVectored(): Boolean {
     // Do not force `Chain<Empty, T>` or `Chain<T, Empty>` to use vectored
@@ -48,31 +50,31 @@ public fun Empty.readExact(buf: MutableList<UByte>): Result<Unit> =
     }
 
 public fun Empty.readBufExact(cursor: BorrowedCursor<UByte>): Result<Unit> =
-    if (cursor.capacity() != 0) {
+    if (cursor.capacity() != Usize.ZERO) {
         RustResult.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.READ_EXACT_EOF)
     } else {
         RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
     }
 
-public fun Empty.readToEnd(buf: Vec<UByte, Global>): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+public fun Empty.readToEnd(buf: Vec<UByte, Global>): Result<Usize> = RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
 
-public fun Empty.readToString(buf: RustAllocString): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+public fun Empty.readToString(buf: RustAllocString): Result<Usize> = RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
 
 public fun Empty.fillBuf(): Result<List<UByte>> = RustResult.Ok<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(listOf())
 
-public fun Empty.consume(n: Int) {}
+public fun Empty.consume(n: Usize) {}
 
 public fun Empty.hasDataLeft(): Result<Boolean> = RustResult.Ok<Boolean, io.github.kotlinmania.rustlang.core.io.error.Error>(false)
 
-public fun Empty.readUntil(byte: UByte, buf: Vec<UByte, Global>): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+public fun Empty.readUntil(byte: UByte, buf: Vec<UByte, Global>): Result<Usize> = RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
 
-public fun Empty.skipUntil(byte: UByte): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+public fun Empty.skipUntil(byte: UByte): Result<Usize> = RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
 
-public fun Empty.readLine(buf: RustAllocString): Result<Int> = RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+public fun Empty.readLine(buf: RustAllocString): Result<Usize> = RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
 
-public fun Repeat.read(buf: MutableList<UByte>): Result<Int> {
+public fun Repeat.read(buf: MutableList<UByte>): Result<Usize> {
     buf.fill(this.byte)
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size)
+    return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size.toUsize())
 }
 
 public fun Repeat.readExact(buf: MutableList<UByte>): Result<Unit> {
@@ -96,40 +98,40 @@ public fun Repeat.readBufExact(buf: BorrowedCursor<UByte>): Result<Unit> = this.
 /**
  * This function is not supported by `io.Repeat`, because there's no end of its data
  */
-public fun Repeat.readToEnd(arg0: Vec<UByte, Global>): Result<Int> = RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.from(ErrorKind.OutOfMemory))
+public fun Repeat.readToEnd(arg0: Vec<UByte, Global>): Result<Usize> = RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.from(ErrorKind.OutOfMemory))
 
 /**
  * This function is not supported by `io.Repeat`, because there's no end of its data
  */
-public fun Repeat.readToString(arg0: RustAllocString): Result<Int> = RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.from(ErrorKind.OutOfMemory))
+public fun Repeat.readToString(arg0: RustAllocString): Result<Usize> = RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.from(ErrorKind.OutOfMemory))
 
-public fun Repeat.readVectored(bufs: MutableList<IoSliceMut>): Result<Int> {
-    var nwritten = 0
+public fun Repeat.readVectored(bufs: MutableList<IoSliceMut>): Result<Usize> {
+    var nwritten = Usize.ZERO
     for (buf in bufs) {
         nwritten +=
             when (val tryResult = this.read(buf.derefMut())) {
                 is RustResult.Ok -> tryResult.okValue()
-                is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
     }
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(nwritten)
+    return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(nwritten)
 }
 
 public fun Repeat.isReadVectored(): Boolean = true
 
-public fun <T : Read<T>, U : Read<U>> Chain<T, U>.read(buf: MutableList<UByte>): Result<Int> {
+public fun <T : Read<T>, U : Read<U>> Chain<T, U>.read(buf: MutableList<UByte>): Result<Usize> {
     if (!this.doneFirst) {
         run {
             val matchVal =
                 when (val tryResult = this.first.read(buf)) {
                     is RustResult.Ok -> tryResult.okValue()
-                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                    is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
                 }
             when {
-                matchVal == 0 && !buf.isEmpty() -> this.doneFirst = true
+                matchVal == Usize.ZERO && !buf.isEmpty() -> this.doneFirst = true
                 else -> {
                     val n = matchVal
-                    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
+                    return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
                 }
             }
         }
@@ -137,19 +139,19 @@ public fun <T : Read<T>, U : Read<U>> Chain<T, U>.read(buf: MutableList<UByte>):
     return this.second.read(buf)
 }
 
-public fun <T : Read<T>, U : Read<U>> Chain<T, U>.readVectored(bufs: MutableList<IoSliceMut>): Result<Int> {
+public fun <T : Read<T>, U : Read<U>> Chain<T, U>.readVectored(bufs: MutableList<IoSliceMut>): Result<Usize> {
     if (!this.doneFirst) {
         run {
             val matchVal =
                 when (val tryResult = this.first.readVectored(bufs)) {
                     is RustResult.Ok -> tryResult.okValue()
-                    is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                    is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
                 }
             when {
-                matchVal == 0 && bufs.any({ b -> !b.deref().isEmpty() }) -> this.doneFirst = true
+                matchVal == Usize.ZERO && bufs.any({ b -> !b.deref().isEmpty() }) -> this.doneFirst = true
                 else -> {
                     val n = matchVal
-                    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
+                    return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
                 }
             }
         }
@@ -159,28 +161,28 @@ public fun <T : Read<T>, U : Read<U>> Chain<T, U>.readVectored(bufs: MutableList
 
 public fun <T : Read<T>, U : Read<U>> Chain<T, U>.isReadVectored(): Boolean = this.first.isReadVectored() || this.second.isReadVectored()
 
-public fun <T : Read<T>, U : Read<U>> Chain<T, U>.readToEnd(buf: Vec<UByte, Global>): Result<Int> {
-    var read = 0
+public fun <T : Read<T>, U : Read<U>> Chain<T, U>.readToEnd(buf: Vec<UByte, Global>): Result<Usize> {
+    var read = Usize.ZERO
     if (!this.doneFirst) {
         read +=
             when (val tryResult = this.first.readToEnd(buf)) {
                 is RustResult.Ok -> tryResult.okValue()
-                is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
         this.doneFirst = true
     }
     read +=
         when (val tryResult = this.second.readToEnd(buf)) {
             is RustResult.Ok -> tryResult.okValue()
-            is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(read)
+    return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(read)
 }
 
 // We don't override `readToString` here because an UTF-8 sequence could
 // be split between the two parts of the chain
 public fun <T : Read<T>, U : Read<U>> Chain<T, U>.readBuf(buf: BorrowedCursor<UByte>): Result<Unit> {
-    if (buf.capacity() == 0) {
+    if (buf.capacity() == Usize.ZERO) {
         return RustResult.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
     }
     if (!this.doneFirst) {
@@ -218,7 +220,7 @@ public fun <T : BufRead<T>, U : BufRead<U>> Chain<T, U>.fillBuf(): Result<List<U
     return this.second.fillBuf()
 }
 
-public fun <T : BufRead<T>, U : BufRead<U>> Chain<T, U>.consume(amt: Int) {
+public fun <T : BufRead<T>, U : BufRead<U>> Chain<T, U>.consume(amt: Usize) {
     if (!this.doneFirst) {
         this.first.consume(amt)
     } else {
@@ -226,20 +228,20 @@ public fun <T : BufRead<T>, U : BufRead<U>> Chain<T, U>.consume(amt: Int) {
     }
 }
 
-public fun <T : BufRead<T>, U : BufRead<U>> Chain<T, U>.readUntil(byte: UByte, buf: Vec<UByte, Global>): Result<Int> {
-    var read = 0
+public fun <T : BufRead<T>, U : BufRead<U>> Chain<T, U>.readUntil(byte: UByte, buf: Vec<UByte, Global>): Result<Usize> {
+    var read = Usize.ZERO
     if (!this.doneFirst) {
         val n =
             when (val tryResult = this.first.readUntil(byte, buf)) {
                 is RustResult.Ok -> tryResult.okValue()
-                is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
         read += n
         run {
             val matchVal = buf.deref().lastOrNull()
             when {
-                matchVal != null && matchVal == byte && n != 0 -> {
-                    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(read)
+                matchVal != null && matchVal == byte && n != Usize.ZERO -> {
+                    return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(read)
                 }
                 else -> this.doneFirst = true
             }
@@ -248,25 +250,25 @@ public fun <T : BufRead<T>, U : BufRead<U>> Chain<T, U>.readUntil(byte: UByte, b
     read +=
         when (val tryResult = this.second.readUntil(byte, buf)) {
             is RustResult.Ok -> tryResult.okValue()
-            is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(read)
+    return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(read)
 }
 
-public fun <T : Read<T>> Take<T>.read(buf: MutableList<UByte>): Result<Int> {
+public fun <T : Read<T>> Take<T>.read(buf: MutableList<UByte>): Result<Usize> {
     // Don't call into inner reader at all at EOF because it may still block
     if (this.limit == 0uL) {
-        return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+        return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
     }
     val max = min(buf.size.toULong(), this.limit).toInt()
     val n =
         when (val tryResult = this.inner.read(buf.subList(0, max))) {
             is RustResult.Ok -> tryResult.okValue()
-            is RustResult.Err -> return RustResult.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            is RustResult.Err -> return RustResult.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
     check(n.toULong() <= this.limit) { "number of read bytes exceeds limit" }
     this.limit -= n.toULong()
-    return RustResult.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
+    return RustResult.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(n)
 }
 
 public fun <T : Read<T>> Take<T>.readBuf(buf: BorrowedCursor<UByte>): Result<Unit> {
@@ -330,9 +332,9 @@ public fun <T : BufRead<T>> Take<T>.fillBuf(): Result<List<UByte>> {
     return RustResult.Ok<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(buf[0 until cap])
 }
 
-public fun <T : BufRead<T>> Take<T>.consume(amt: Int) {
+public fun <T : BufRead<T>> Take<T>.consume(amt: Usize) {
     // Don't let callers reset the limit by passing an overlarge value
-    val amt1 = min(amt.toULong(), this.limit).toInt()
+    val amt1 = min(amt.toULong(), this.limit).toUsize()
     this.limit -= amt1.toULong()
     this.inner.consume(amt1)
 }
@@ -355,7 +357,7 @@ public open class Bytes<R>(
 // the inline annotation can result in worse code generation. See #116785.
 public fun <R : Read<R>> Bytes<R>.next(): Result<UByte>? = this.inner.specReadByte()
 
-public fun <R : Read<R>> Bytes<R>.sizeHint(): Pair<Int, Int?> = Pair(this.inner.lowerBound(), this.inner.upperBound())
+public fun <R : Read<R>> Bytes<R>.sizeHint(): Pair<Usize, Usize?> = Pair(this.inner.lowerBound(), this.inner.upperBound())
 
 /**
  * For the specialization of `Bytes.next`.
@@ -375,9 +377,9 @@ internal fun <R : Read<R>> inlinedSlowReadByte(reader: R): Result<UByte>? {
     val byte by localStorageL377C4
     while (true) {
         return run {
-            val matchVal = reader.read(linearMutSliceView(localStorageL377C4.asMutPtr(), 1, localStorageL377C4.layout))
+            val matchVal = reader.read(linearMutSliceView(localStorageL377C4.asMutPtr(), 1u.toUsize(), localStorageL377C4.layout))
             when {
-                matchVal is RustResult.Ok && matchVal.okValue() == 0 -> null
+                matchVal is RustResult.Ok && matchVal.okValue() == Usize.ZERO -> null
                 matchVal is RustResult.Ok -> RustResult.Ok<UByte, io.github.kotlinmania.rustlang.core.io.error.Error>(byte)
                 matchVal is RustResult.Err && matchVal.errValue().isInterrupted() -> {
                     continue
@@ -419,9 +421,9 @@ public fun <B : BufRead<B>> Split<B>.next(): Result<Vec<UByte, Global>>? {
     return run {
         val matchVal = this.buf.readUntil(this.delim, buf)
         when {
-            matchVal is RustResult.Ok && matchVal.okValue() == 0 -> null
+            matchVal is RustResult.Ok && matchVal.okValue() == Usize.ZERO -> null
             matchVal is RustResult.Ok -> {
-                if (buf.get(buf.len() - 1) == this.delim) {
+                if (buf.get(buf.len() - Usize.ONE) == this.delim) {
                     buf.pop()
                 }
                 RustResult.Ok<Vec<UByte, Global>, io.github.kotlinmania.rustlang.core.io.error.Error>(buf)
@@ -456,7 +458,7 @@ public fun <B : BufRead<B>> Lines<B>.next(): Result<RustAllocString>? {
     return run {
         val matchVal = this.buf.readLine(buf)
         when {
-            matchVal is RustResult.Ok && matchVal.okValue() == 0 -> null
+            matchVal is RustResult.Ok && matchVal.okValue() == Usize.ZERO -> null
             matchVal is RustResult.Ok -> {
                 if (buf.asStr().endsWith('\n')) {
                     buf.pop()

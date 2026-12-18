@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/map_while.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.mapwhile
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
@@ -45,9 +46,9 @@ public fun <Item, B, I : Iterator<I, Item>> (MapWhile<I, (Item) -> B?>).next(): 
     return (this.predicate)(x)
 }
 
-public fun <Item, B, I : Iterator<I, Item>> (MapWhile<I, (Item) -> B?>).sizeHint(): Pair<Int, Int?> {
+public fun <Item, B, I : Iterator<I, Item>> (MapWhile<I, (Item) -> B?>).sizeHint(): Pair<Usize, Usize?> {
     val (_, upper) = this.iter.sizeHint()
-    return Pair(0, upper)
+    return Pair(Usize.ZERO, upper)
     // can't know a lower bound, due to the predicate
 }
 
@@ -74,7 +75,7 @@ public class MapWhileIteratorAdapter<Item, B, I : Iterator<I, Item>>(
 ) : Iterator<MapWhileIteratorAdapter<Item, B, I>, B> {
     public override fun next(): B? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, B, I : Iterator<I, Item>> (MapWhile<I, (Item) -> B?>).asIterator(): MapWhileIteratorAdapter<Item, B, I> = MapWhileIteratorAdapter<Item, B, I>(this)

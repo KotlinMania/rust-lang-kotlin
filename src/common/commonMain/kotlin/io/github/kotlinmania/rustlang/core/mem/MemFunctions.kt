@@ -1,6 +1,7 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.mem
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.intrinsics.KmForgettableResource
 import io.github.kotlinmania.rustlang.core.intrinsics.discriminantValue
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAllocZeroed
@@ -13,6 +14,7 @@ import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.read
 import io.github.kotlinmania.rustlang.core.ptr.readUnaligned
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Takes ownership and "forgets" about the value **without running its destructor**.
@@ -295,7 +297,7 @@ public fun <T> forgetUnsized(t: T) {}
  * [const.T]: primitive@pointer
  * [Box.T]: ../../std/boxed/struct.Holder.html
  */
-public fun <T> sizeOf(typeLayoutT: TypeLayout<T>): Int {
+public fun <T> sizeOf(typeLayoutT: TypeLayout<T>): Usize {
     // By making this a constant, we also guarantee that the constant can be successfully evaluated
     // in any program execution that actually executes `sizeOf`. Which is relevant because the
     // constant can fail to evaluate if the type is too big. Someone might do something cursed where
@@ -303,7 +305,7 @@ public fun <T> sizeOf(typeLayoutT: TypeLayout<T>): Int {
     // sizeOf on the type to ensure it exists, so if we fully DCE'd sizeOf calls that would be
     // considered unsound... but by making this a constant, it participates in the usual "required
     // consts" system, and we are safe.
-    return (typeLayoutT).sizeBytes.toInt()
+    return (typeLayoutT).sizeBytes.toUsize()
 }
 
 /**
@@ -330,9 +332,9 @@ public fun <T> sizeOf(typeLayoutT: TypeLayout<T>): Int {
  *
  * [sizeOf.T]: sizeOf
  */
-public fun <T> sizeOfVal(value: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int {
+public fun <T> sizeOfVal(value: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Usize {
     // SAFETY: `val` is a reference, so it's a valid raw pointer
-    return (typeLayoutT).sizeBytes.toInt()
+    return (typeLayoutT).sizeBytes.toUsize()
 }
 
 // NOTE: the reason this is safe is that if an overflow were to occur already with size 0,
@@ -388,9 +390,9 @@ public fun <T> sizeOfVal(value: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLa
  * }
  * ```
  */
-public fun <T> sizeOfValRaw(value: ConstPtr, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int {
+public fun <T> sizeOfValRaw(value: ConstPtr, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Usize {
     // SAFETY: the caller must provide a valid raw pointer
-    return (if (value.rawMeta > 0L) (value.rawMeta * (typeLayoutT).sizeBytes).toInt() else (typeLayoutT).sizeBytes.toInt())
+    return (if (value.rawMeta > 0L) (value.rawMeta * (typeLayoutT).sizeBytes).toUsize() else (typeLayoutT).sizeBytes.toUsize())
 }
 
 /**
@@ -410,7 +412,7 @@ public fun <T> sizeOfValRaw(value: ConstPtr, typeLayoutT: TypeLayout<T> = Unreso
  * check(4 == mem.minAlignOf<Int>())
  * ```
  */
-public fun <T> minAlignOf(typeLayoutT: TypeLayout<T>): Int = (typeLayoutT).alignBytes.toInt()
+public fun <T> minAlignOf(typeLayoutT: TypeLayout<T>): Usize = (typeLayoutT).alignBytes.toUsize()
 
 /**
  * Returns the [ABI]-required minimum alignment of the type of the value that `val` points to in
@@ -428,9 +430,9 @@ public fun <T> minAlignOf(typeLayoutT: TypeLayout<T>): Int = (typeLayoutT).align
  * check(4 == mem.minAlignOfVal(5))
  * ```
  */
-public fun <T> minAlignOfVal(value: T, typeLayoutT: TypeLayout<T>): Int {
+public fun <T> minAlignOfVal(value: T, typeLayoutT: TypeLayout<T>): Usize {
     // SAFETY: val is a reference, so it's a valid raw pointer
-    return (typeLayoutT).alignBytes.toInt()
+    return (typeLayoutT).alignBytes.toUsize()
 }
 
 /**
@@ -453,7 +455,7 @@ public fun <T> minAlignOfVal(value: T, typeLayoutT: TypeLayout<T>): Int {
  *
  * [type-layout]: ../../reference/type-layout.html#r-layout.primitive
  */
-public fun <T> alignOf(typeLayoutT: TypeLayout<T>): Int = (typeLayoutT).alignBytes.toInt()
+public fun <T> alignOf(typeLayoutT: TypeLayout<T>): Usize = (typeLayoutT).alignBytes.toUsize()
 
 /**
  * Returns the [ABI]-required minimum alignment of the type of the value that `val` points to, in
@@ -486,9 +488,9 @@ public fun <T> alignOf(typeLayoutT: TypeLayout<T>): Int = (typeLayoutT).alignByt
  *
  * [type-layout]: ../../reference/type-layout.html#r-layout.primitive
  */
-public fun <T> alignOfVal(value: T, typeLayoutT: TypeLayout<T>): Int {
+public fun <T> alignOfVal(value: T, typeLayoutT: TypeLayout<T>): Usize {
     // SAFETY: val is a reference, so it's a valid raw pointer
-    return (typeLayoutT).alignBytes.toInt()
+    return (typeLayoutT).alignBytes.toUsize()
 }
 
 // NOTE: the reason this is safe is that if an overflow were to occur already with size 0,
@@ -544,9 +546,9 @@ public fun <T> alignOfVal(value: T, typeLayoutT: TypeLayout<T>): Int {
  *
  * [type-layout]: ../../reference/type-layout.html#r-layout.primitive
  */
-public fun <T> alignOfValRaw(value: ConstPtr, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int {
+public fun <T> alignOfValRaw(value: ConstPtr, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Usize {
     // SAFETY: the caller must provide a valid raw pointer
-    return (typeLayoutT).alignBytes.toInt()
+    return (typeLayoutT).alignBytes.toUsize()
 }
 
 /**
@@ -1272,7 +1274,7 @@ public fun <T> discriminant(v: T): Discriminant<T> {
  * check(mem.variantCount<Result<Nothing>>() == 2)
  * ```
  */
-public fun <T> variantCount(): Int = 1
+public fun <T> variantCount(): Usize = Usize.ONE
 
 // typeName() called only at run time
 

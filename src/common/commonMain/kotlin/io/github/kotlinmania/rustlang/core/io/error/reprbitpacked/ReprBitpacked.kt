@@ -1,12 +1,12 @@
 // port-lint: source io/error/repr_bitpacked.rs
 package io.github.kotlinmania.rustlang.core.io.error.reprbitpacked
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.hint.unreachableUnchecked
 import io.github.kotlinmania.rustlang.core.io.error.Custom
 import io.github.kotlinmania.rustlang.core.io.error.CustomOwner
 import io.github.kotlinmania.rustlang.core.io.error.ErrorData
 import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
-import io.github.kotlinmania.rustlang.core.io.error.RawOsError
 import io.github.kotlinmania.rustlang.core.io.error.SimpleMessage
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
@@ -20,6 +20,7 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.cast
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.wrappingAdd
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.wrappingByteSub
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // This is a densely packed error representation which is used on targets with
 // 64-bit pointers.
@@ -126,15 +127,15 @@ import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 // the time.
 
 // The 2 least-significant bits are used as tag.
-public val TAG_MASK: Int = 0x3
+public val TAG_MASK: Usize = 0x3.toUsize()
 
-public val TAG_SIMPLE_MESSAGE: Int = 0x0
+public val TAG_SIMPLE_MESSAGE: Usize = 0x0.toUsize()
 
-public val TAG_CUSTOM: Int = 0x1
+public val TAG_CUSTOM: Usize = 0x1.toUsize()
 
-public val TAG_OS: Int = 0x2
+public val TAG_OS: Usize = 0x2.toUsize()
 
-public val TAG_SIMPLE: Int = 0x3
+public val TAG_SIMPLE: Usize = 0x3.toUsize()
 
 /**
  * The internal representation.
@@ -200,7 +201,7 @@ public open class Repr internal constructor(
         public fun newCustom(b: CustomOwner): Repr {
             val p = b.intoRaw().asPtr().cast()
             if (false) {
-                when (val matchVal = Pair(p.addr() and TAG_MASK, 0)) {
+                when (val matchVal = Pair(p.addr() and TAG_MASK, Usize.ZERO)) {
                     else -> {
                         val leftVal = matchVal.first
                         val rightVal = matchVal.second
@@ -243,8 +244,8 @@ public open class Repr internal constructor(
             return res
         }
 
-        public fun newOs(code: RawOsError): Repr {
-            val utagged = ((code) shl 32) or TAG_OS
+        public fun newOs(code: Int): Repr {
+            val utagged = ((code.toUInt().toULong() shl 32) or TAG_OS.toULong()).toUsize()
             // SAFETY: `TAG_OS` is not zero, so the result of the `|` is not 0.
             val utagged1 = NonZeroUsize.newUnchecked(utagged)
             val res = Repr(NonNull.withoutProvenance(utagged1), Unit)
@@ -263,7 +264,7 @@ public open class Repr internal constructor(
         }
 
         public fun newSimple(kind: ErrorKind): Repr {
-            val utagged = ((kind.toInt()) shl 32) or TAG_SIMPLE
+            val utagged = ((kind.toInt().toUInt().toULong() shl 32) or TAG_SIMPLE.toULong()).toUsize()
             // SAFETY: `TAG_SIMPLE` is not zero, so the result of the `|` is not 0.
             val utagged1 = NonZeroUsize.newUnchecked(utagged)
             val res = Repr(NonNull.withoutProvenance(utagged1), Unit)

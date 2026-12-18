@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/fuse.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.fuse
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
 import io.github.kotlinmania.rustlang.core.iter.adapters.zip.tryGetUnchecked
@@ -10,7 +11,6 @@ import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.iter.traits.marker.TrustedFused
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Break
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Continue
@@ -49,9 +49,9 @@ public fun <I> Fuse<I>.asTrustedFused(): TrustedFused where I : TrustedFused = F
 // to avoid exposing default fns outside this trait.
 public fun <Item, I> Fuse<I>.next(): Item? where I : Iterator<I, Item> = this.nextI()
 
-public fun <Item, I> Fuse<I>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : Iterator<I, Item> = this.advanceByI(n)
+public fun <Item, I> Fuse<I>.advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : Iterator<I, Item> = this.advanceByI(n)
 
-public fun <Item, I> Fuse<I>.nth(n: Int): Item? where I : Iterator<I, Item> = this.nthI(n)
+public fun <Item, I> Fuse<I>.nth(n: Usize): Item? where I : Iterator<I, Item> = this.nthI(n)
 
 public fun <Item, I> Fuse<I>.last(): Item? where I : Iterator<I, Item> =
     when (val matchVal = this.iter) {
@@ -62,18 +62,18 @@ public fun <Item, I> Fuse<I>.last(): Item? where I : Iterator<I, Item> =
         }
     }
 
-public fun <Item, I> Fuse<I>.count(): Int where I : Iterator<I, Item> =
+public fun <Item, I> Fuse<I>.count(): Usize where I : Iterator<I, Item> =
     when (val matchVal = this.iter) {
-        null -> 0
+        null -> Usize.ZERO
         else -> {
             val iter = matchVal
             iter.count()
         }
     }
 
-public fun <Item, I> Fuse<I>.sizeHint(): Pair<Int, Int?> where I : Iterator<I, Item> =
+public fun <Item, I> Fuse<I>.sizeHint(): Pair<Usize, Usize?> where I : Iterator<I, Item> =
     when (val matchVal = this.iter) {
-        null -> Pair(0, 0)
+        null -> Pair(Usize.ZERO, Usize.ZERO)
         else -> {
             val iter = matchVal
             iter.sizeHint()
@@ -96,7 +96,7 @@ public fun <Item, I, Acc> Fuse<I>.fold(acc: Acc, fold: (Acc, Item) -> Acc): Acc 
 
 public fun <Item, I> Fuse<I>.find(predicate: (Item) -> Boolean): Item? where I : Iterator<I, Item> = this.findI(predicate)
 
-public fun <Item, I> Fuse<I>.iteratorGetUnchecked(idx: Int): Item where I : Iterator<I, Item> =
+public fun <Item, I> Fuse<I>.iteratorGetUnchecked(idx: Usize): Item where I : Iterator<I, Item> =
     when (val matchVal = this.iter) {
         // SAFETY: the caller asserts there is an item at `i`, so we're not exhausted.
         null -> error("Entered Rust intrinsics::unreachable")
@@ -113,16 +113,16 @@ public class FuseIteratorAdapter<Item, I>(
 ) : Iterator<FuseIteratorAdapter<Item, I>, Item> where I : Iterator<I, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, I> Fuse<I>.asIterator(): FuseIteratorAdapter<Item, I> where I : Iterator<I, Item> = FuseIteratorAdapter<Item, I>(this)
 
 public fun <Item, I> Fuse<I>.nextBack(): Item? where I : DoubleEndedIterator<I, Item> = this.nextBackI()
 
-public fun <Item, I> Fuse<I>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, Item> = this.advanceBackByI(n)
+public fun <Item, I> Fuse<I>.advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : DoubleEndedIterator<I, Item> = this.advanceBackByI(n)
 
-public fun <Item, I> Fuse<I>.nthBack(n: Int): Item? where I : DoubleEndedIterator<I, Item> = this.nthBackI(n)
+public fun <Item, I> Fuse<I>.nthBack(n: Usize): Item? where I : DoubleEndedIterator<I, Item> = this.nthBackI(n)
 
 public fun <Item, Residual, I, Acc, R> Fuse<I>.tryRfold(acc: Acc, fold: (Acc, Item) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : DoubleEndedIterator<I, Item>, R : Try<R, Acc, Residual> = this.tryRfoldI(acc, fold, fromOutputRFn, fromResidualRFn)
 
@@ -145,16 +145,16 @@ public class FuseDoubleEndedIteratorAdapter<Item, I>(
 ) : DoubleEndedIterator<FuseDoubleEndedIteratorAdapter<Item, I>, Item> where I : DoubleEndedIterator<I, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): Item? = this.value.nextBack()
 }
 
 public fun <Item, I> Fuse<I>.asDoubleEndedIterator(): FuseDoubleEndedIteratorAdapter<Item, I> where I : DoubleEndedIterator<I, Item> = FuseDoubleEndedIteratorAdapter<Item, I>(this)
 
-public fun <Item, I> Fuse<I>.len(): Int where I : ExactSizeIterator<I, Item> =
+public fun <Item, I> Fuse<I>.len(): Usize where I : ExactSizeIterator<I, Item> =
     when (val matchVal = this.iter) {
-        null -> 0
+        null -> Usize.ZERO
         else -> {
             val iter = matchVal
             iter.len()
@@ -224,9 +224,9 @@ public fun <I : Default<I>> defaultFuseI(defaultIFn: () -> I): Fuse<I> = Fuse(it
 public interface FuseImpl<I, Item> {
     public fun next(): Item?
 
-    public fun advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>>
+    public fun advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>>
 
-    public fun nth(n: Int): Item?
+    public fun nth(n: Usize): Item?
 
     public fun <Residual, Acc, R> tryFold(acc: Acc, fold: (Acc, Item) -> R): R where R : Try<R, Acc, Residual>
 
@@ -234,9 +234,9 @@ public interface FuseImpl<I, Item> {
 
     public fun nextBack(): Item?
 
-    public fun advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>>
+    public fun advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>>
 
-    public fun nthBack(n: Int): Item?
+    public fun nthBack(n: Usize): Item?
 
     public fun <Residual, Acc, R> tryRfold(acc: Acc, fold: (Acc, Item) -> R): R where R : Try<R, Acc, Residual>
 
@@ -248,13 +248,13 @@ public interface FuseImpl<I, Item> {
  */
 public fun <Item, I> Fuse<I>.nextI(): Item? where I : Iterator<I, Item> = andThenOrClear(this.iter, { it.next() })
 
-public fun <Item, I> Fuse<I>.advanceByI(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : Iterator<I, Item> {
+public fun <Item, I> Fuse<I>.advanceByI(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : Iterator<I, Item> {
     val iter =
-        this.iter ?: return when (val matchVal = NonZero.new<NonZeroUsizeInner, Int>(n)) {
-            null -> Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        this.iter ?: return when (val matchVal = NonZero.new<NonZeroUsizeInner, Usize>(n)) {
+            null -> Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
             else -> {
                 val n1 = matchVal
-                Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(n1)
+                Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(n1)
             }
         }
     val res = iter.advanceBy(n)
@@ -264,7 +264,7 @@ public fun <Item, I> Fuse<I>.advanceByI(n: Int): Result<Unit, NonZero<Int, NonZe
     return res
 }
 
-public fun <Item, I> Fuse<I>.nthI(n: Int): Item? where I : Iterator<I, Item> = andThenOrClear(this.iter, { iter -> iter.nth(n) })
+public fun <Item, I> Fuse<I>.nthI(n: Usize): Item? where I : Iterator<I, Item> = andThenOrClear(this.iter, { iter -> iter.nth(n) })
 
 public fun <Item, Residual, I, Acc, R> Fuse<I>.tryFoldI(acc: Acc, fold: (Acc, Item) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : Iterator<I, Item>, R : Try<R, Acc, Residual> {
     var acc1 = acc
@@ -287,13 +287,13 @@ public fun <Item, I> Fuse<I>.findI(predicate: (Item) -> Boolean): Item? where I 
 
 public fun <Item, I> Fuse<I>.nextBackI(): Item? where I : Iterator<I, Item>, I : DoubleEndedIterator<I, Item> = andThenOrClear(this.iter, { iter -> iter.nextBack() })
 
-public fun <Item, I> Fuse<I>.advanceBackByI(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where I : Iterator<I, Item>, I : DoubleEndedIterator<I, Item> {
+public fun <Item, I> Fuse<I>.advanceBackByI(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where I : Iterator<I, Item>, I : DoubleEndedIterator<I, Item> {
     val iter =
-        this.iter ?: return when (val matchVal = NonZero.new<NonZeroUsizeInner, Int>(n)) {
-            null -> Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        this.iter ?: return when (val matchVal = NonZero.new<NonZeroUsizeInner, Usize>(n)) {
+            null -> Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
             else -> {
                 val n1 = matchVal
-                Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(n1)
+                Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(n1)
             }
         }
     val res = iter.advanceBackBy(n)
@@ -303,7 +303,7 @@ public fun <Item, I> Fuse<I>.advanceBackByI(n: Int): Result<Unit, NonZero<Int, N
     return res
 }
 
-public fun <Item, I> Fuse<I>.nthBackI(n: Int): Item? where I : Iterator<I, Item>, I : DoubleEndedIterator<I, Item> = andThenOrClear(this.iter, { iter -> iter.nthBack(n) })
+public fun <Item, I> Fuse<I>.nthBackI(n: Usize): Item? where I : Iterator<I, Item>, I : DoubleEndedIterator<I, Item> = andThenOrClear(this.iter, { iter -> iter.nthBack(n) })
 
 public fun <Item, Residual, I, Acc, R> Fuse<I>.tryRfoldI(acc: Acc, fold: (Acc, Item) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where I : Iterator<I, Item>, R : Try<R, Acc, Residual>, I : DoubleEndedIterator<I, Item> {
     var acc1 = acc

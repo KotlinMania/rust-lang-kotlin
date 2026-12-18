@@ -1,6 +1,7 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.fmt
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.result.Result
 
 public fun write(output: Any, args: Arguments): Result<Unit, Error> {
@@ -12,9 +13,9 @@ public fun write(output: Any, args: Arguments): Result<Unit, Error> {
 
 public fun format(args: Arguments): String = args.toString()
 
-public fun StringBuilder.width(): Int? = null
+public fun StringBuilder.width(): Usize? = null
 
-public fun StringBuilder.precision(): Int? = null
+public fun StringBuilder.precision(): Usize? = null
 
 public fun Appendable.writeFmt(args: Arguments): Result<Unit, Error> = write(this, args)
 

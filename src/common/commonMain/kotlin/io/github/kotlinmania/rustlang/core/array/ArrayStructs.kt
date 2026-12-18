@@ -1,5 +1,6 @@
 package io.github.kotlinmania.rustlang.core.array
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.convert.From
 import io.github.kotlinmania.rustlang.core.convert.Infallible
 import io.github.kotlinmania.rustlang.core.error.Error
@@ -12,6 +13,7 @@ import io.github.kotlinmania.rustlang.core.num.uncheckedAdd
 import io.github.kotlinmania.rustlang.core.num.uncheckedSub
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * The error type returned when a conversion from a slice to an array fails.
@@ -84,7 +86,7 @@ public open class Guard<T>(
     /**
      * The number of items that have been initialized so far.
      */
-    public var initialized: Int,
+    public var initialized: Usize,
 ) : Drop,
     AutoCloseable {
     override fun close() {
@@ -103,18 +105,18 @@ public open class Guard<T>(
         // invoke this method more than N times, then writes will be in-bounds
         // and slots will not be initialized more than once.
         run {
-            this.arrayMut[this.initialized].write(item)
-            this.initialized = this.initialized.uncheckedAdd(1)
+            this.arrayMut[this.initialized.toIndex()].write(item)
+            this.initialized = this.initialized.uncheckedAdd(Usize.ONE)
         }
     }
 
     public override fun drop() {
         if (false) {
-            check(this.initialized <= this.arrayMut.size)
+            check(this.initialized <= this.arrayMut.size.toUsize())
         }
         // SAFETY: this slice will contain only initialized objects.
         run {
-            this.arrayMut.subList(0, this.initialized).assumeInitDrop()
+            this.arrayMut.subList(0, this.initialized.toIndex()).assumeInitDrop()
         }
     }
 
@@ -140,7 +142,7 @@ public open class GuardBack<T>(
     /**
      * The number of items that have been initialized so far.
      */
-    public var initialized: Int,
+    public var initialized: Usize,
 ) : Drop,
     AutoCloseable {
     override fun close() {
@@ -159,21 +161,24 @@ public open class GuardBack<T>(
         // invoke this method more than N times, then writes will be in-bounds
         // and slots will not be initialized more than once.
         run {
-            val offset = this.initialized.uncheckedAdd(1)
-            val index = this.arrayMut.size.uncheckedSub(offset)
-            this.arrayMut[index].write(item)
+            val offset = this.initialized.uncheckedAdd(Usize.ONE)
+            val index =
+                this.arrayMut.size
+                    .toUsize()
+                    .uncheckedSub(offset)
+            this.arrayMut[index.toIndex()].write(item)
             this.initialized = offset
         }
     }
 
     public override fun drop() {
         if (false) {
-            check(this.initialized <= this.arrayMut.size)
+            check(this.initialized <= this.arrayMut.size.toUsize())
         }
-        val len = this.arrayMut.size
+        val len = this.arrayMut.size.toUsize()
         // SAFETY: this slice will contain only initialized objects.
         run {
-            this.arrayMut.subList(len - this.initialized, len).assumeInitDrop()
+            this.arrayMut.subList((len - this.initialized).toIndex(), len.toIndex()).assumeInitDrop()
         }
     }
 

@@ -5,9 +5,11 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmAlloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmDealloc
 import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonMemset
 import io.github.kotlinmania.rustlang.core.intrinsics.kmStoreU8
+import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutRef
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 internal data class KmStackOverflowBlock(
     val addr: Long,
@@ -63,7 +65,7 @@ public class KmStackFrame internal constructor(
         for (i in 0 until count) {
             layout.writeNative(ptr.rawAddress + i.toLong() * stride, init(i))
         }
-        return SliceMut(ptr.rawAddress, count, layout)
+        return SliceMut(ptr.rawAddress, count.toUsize(), layout)
     }
 
     public fun allocBytes(bytes: ByteArray): SliceMut<UByte> {
@@ -71,8 +73,12 @@ public class KmStackFrame internal constructor(
         for (i in bytes.indices) {
             kmStoreU8(ptr.rawAddress + i.toLong(), bytes[i].toUByte())
         }
-        return SliceMut(ptr.rawAddress, bytes.size, PrimitiveLayouts.U8)
+        return SliceMut(ptr.rawAddress, bytes.size.toUsize(), PrimitiveLayouts.U8)
     }
+
+    public fun allocMutPtr(value: Any?): MutPtr = stackMutPtrFromRustCast(this, value)
+
+    public fun allocPtr(value: Any?): ConstPtr = allocMutPtr(value).asConstPtr()
 }
 
 /**

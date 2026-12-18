@@ -51,9 +51,12 @@ struct RustLangExportTests {
         let half = CorePkg.F16.Companion.shared.fromFloat(value: 1.5)
         #expect(half.toFloat() == 1.5)
 
-        let layout = AllocLayoutPkg.Layout.Companion.shared.fromSizeAlignUnchecked(size: 32, align: 16)
-        #expect(layout.size() == 32)
-        #expect(layout.align() == 16)
+        let layout = AllocLayoutPkg.Layout.Companion.shared.fromSizeAlignUnchecked(
+            size: CorePkg.toUsize(UInt32(32)),
+            align: CorePkg.toUsize(UInt32(16))
+        )
+        #expect(layout.size() == CorePkg.toUsize(UInt32(32)))
+        #expect(layout.align() == CorePkg.toUsize(UInt32(16)))
 
         let atomic = AtomicPkg.AtomicU64.Companion.shared.new(v: 100)
         defer { Intrinsics.kmDealloc(ptr: atomic.fieldStorage.rawAddress, size: 8, align: 8) }
@@ -64,7 +67,7 @@ struct RustLangExportTests {
         let rustStr = StringPkg.RustAllocString(vec: [])
         rustStr.pushStr(string: "swift-core")
         rustStr.pushStr(string: "-alloc")
-        #expect(rustStr.len() == 16)
+        #expect(rustStr.len() == CorePkg.toUsize(UInt32(16)))
         #expect(rustStr.asStr() == "swift-core-alloc")
         #expect(rustStr.isEmpty() == false)
     }
@@ -72,8 +75,10 @@ struct RustLangExportTests {
     @Test("Concrete ConstPtr, MutPtr, AtomicPtr, CString, and FFI memory functions export cleanly to Swift")
     func testConcretePointersAndFfiSurface() throws {
         typealias Intrinsics = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.intrinsics
+        typealias CorePkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core
         typealias PtrPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.ptr
         typealias FfiPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.ffi
+        typealias FfiPrimPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.ffi.primitives
         typealias FfiCstrPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.ffi.cstr
         typealias AllocFfiCstrPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.alloc.ffi.cstr
         typealias AtomicPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.sync.atomic
@@ -82,8 +87,8 @@ struct RustLangExportTests {
         let cstr = AllocFfiCstrPkg.CString.Companion.shared.fromVecWithNulUnchecked(v: nulBytes)
         let ptr: PtrPkg.ConstPtr = cstr.asPtr()
         #expect(ptr.rawAddress != 0)
-        #expect(FfiCstrPkg.strlen(ptr: ptr).value == 13)
-        #expect(FfiCstrPkg.CStr.Companion.shared.fromPtr(ptr: ptr).countBytes() == 13)
+        #expect(FfiCstrPkg.strlen(ptr: ptr).value == CorePkg.toUsize(UInt32(13)))
+        #expect(FfiCstrPkg.CStr.Companion.shared.fromPtr(ptr: ptr).countBytes() == CorePkg.toUsize(UInt32(13)))
 
         let bufA = PtrPkg.MutPtr(rawAddress: Intrinsics.kmAlloc(size: 8, align: 8), rawMeta: 0)
         let bufB = PtrPkg.MutPtr(rawAddress: Intrinsics.kmAlloc(size: 8, align: 8), rawMeta: 0)
@@ -91,9 +96,10 @@ struct RustLangExportTests {
             Intrinsics.kmDealloc(ptr: bufA.rawAddress, size: 8, align: 8)
             Intrinsics.kmDealloc(ptr: bufB.rawAddress, size: 8, align: 8)
         }
-        _ = FfiPkg.memset(s: bufA, c: 0x5A, n: 8)
-        _ = FfiPkg.memcpy(dest: bufB, src: PtrPkg.ConstPtr(rawAddress: bufA.rawAddress, rawMeta: bufA.rawMeta), n: 8)
-        #expect(FfiPkg.memcmp(s1: PtrPkg.ConstPtr(rawAddress: bufA.rawAddress, rawMeta: 0), s2: PtrPkg.ConstPtr(rawAddress: bufB.rawAddress, rawMeta: 0), n: 8) == 0)
+        let n8 = CorePkg.toUsize(UInt32(8))
+        _ = FfiPkg.memset(s: bufA, c: FfiPrimPkg.toCInt(Int32(0x5A)), n: n8)
+        _ = FfiPkg.memcpy(dest: bufB, src: PtrPkg.ConstPtr(rawAddress: bufA.rawAddress, rawMeta: bufA.rawMeta), n: n8)
+        #expect(FfiPkg.memcmp(s1: PtrPkg.ConstPtr(rawAddress: bufA.rawAddress, rawMeta: 0), s2: PtrPkg.ConstPtr(rawAddress: bufB.rawAddress, rawMeta: 0), n: n8).toInt() == 0)
 
         let atomicPtr = AtomicPkg.AtomicPtr.Companion.shared.new(p: bufA)
         defer { Intrinsics.kmDealloc(ptr: atomicPtr.fieldStorage.rawAddress, size: 8, align: 8) }
@@ -142,6 +148,7 @@ struct RustLangExportTests {
 
     @Test("std time, thread, Once, Barrier, and WaitTimeoutResult exports bridge to Swift")
     func testStdSyncTimeAndThreadExports() throws {
+        typealias CorePkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core
         typealias TimeCore = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.time
         typealias TimeStd = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.time
         typealias SyncPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.sync
@@ -172,7 +179,7 @@ struct RustLangExportTests {
         #expect(calls == 1)
         #expect(once.isCompleted() == true)
 
-        let barrier = BarrierPkg.Barrier.Companion.shared.new(n: 1)
+        let barrier = BarrierPkg.Barrier.Companion.shared.new(n: CorePkg.Usize.Companion.shared.ONE)
         #expect(barrier.wait().isLeader() == true)
 
         let tid1 = ThreadIdPkg.ThreadId.Companion.shared.new()
@@ -205,5 +212,57 @@ struct RustLangExportTests {
         ])
         #expect(summedDur.asSecs() == 2)
         #expect(summedDur.subsecMillis() == 500)
+    }
+
+    @Test("Usize, Isize, C scalar value classes, and PrimitiveLayouts cross Swift Export as distinct types")
+    func testUsizeIsizeAndCTypesExport() throws {
+        typealias CorePkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core
+        typealias MemPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.mem
+        typealias FfiPrimPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.ffi.primitives
+
+        let one = CorePkg.toUsize(UInt32(1))
+        let shifted = one.shl(bitCount: 32)
+        #expect(shifted.toULong() == 4_294_967_296)
+        #expect(CorePkg.Usize.Companion.shared.MAX.toULong() == UInt64.max)
+
+        let neg = CorePkg.toIsize(Int32(-7))
+        #expect(neg.toLong() == -7)
+        #expect(CorePkg.Isize.Companion.shared.BITS == 64)
+
+        #expect(FfiPrimPkg.CLong.Companion.shared.BITS == 64)
+        #expect(FfiPrimPkg.CChar.Companion.shared.MIN.toInt() == -128)
+        #expect(MemPkg.PrimitiveLayouts.shared.USIZE.sizeBytes == MemPkg.PrimitiveLayouts.shared.CONST_PTR.sizeBytes)
+        #expect(MemPkg.PrimitiveLayouts.shared.C_LONG.sizeBytes == 8)
+
+        typealias AlignPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.mem.alignment
+        typealias AllocLayoutPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.alloc.layout
+        typealias PtrPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.ptr
+        #expect(AlignPkg.Alignment.Companion.shared.new(align: CorePkg.toUsize(UInt32(16)))?.asUsize() == CorePkg.toUsize(UInt32(16)))
+        #expect(AllocLayoutPkg.Layout.Companion.shared.fromSizeAlign(size: CorePkg.toUsize(UInt32(24)), align: CorePkg.toUsize(UInt32(8))).isOk() == true)
+
+        let rawPtr = PtrPkg.withoutProvenance(addr: CorePkg.toUsize(UInt32(0x1000)))
+        #expect(PtrPkg.constptr.addr(PtrPkg.constptr.byteAdd(rawPtr, count: CorePkg.toUsize(UInt32(16)))) == CorePkg.toUsize(UInt32(0x1010)))
+        let reversedRange = CorePkg.UsizeRange(start: CorePkg.toUsize(UInt32(1)), endInclusive: CorePkg.toUsize(UInt32(4))).reversed()
+        #expect(reversedRange.first.toULong() == 4)
+        #expect(reversedRange.last.toULong() == 1)
+
+        typealias NumPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.num
+        typealias CharPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.char
+        typealias StrErrPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.str.error
+        #expect(CorePkg.toUsize(UInt32(42)).toCount() == 42)
+        #expect(CorePkg.Usize.Companion.shared.MAX.toCount() == Int32.max)
+        #expect(NumPkg.pow(CorePkg.toUsize(UInt32(2)), exp: 10) == CorePkg.toUsize(UInt32(1024)))
+        #expect(CharPkg.RustChar.Companion.shared.fromU32(i: 0x20AC)!.lenUtf8() == CorePkg.toUsize(UInt32(3)))
+        #expect(StrErrPkg.Utf8Error(validUpTo: CorePkg.toUsize(UInt32(2)), errorLen: 1).validUpTo() == CorePkg.toUsize(UInt32(2)))
+
+        typealias AsciiPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.ascii
+        let esc = AsciiPkg.escapeDefault(c: 9)
+        #expect(esc.len() == CorePkg.toUsize(UInt32(2)))
+        #expect(esc.count() == CorePkg.toUsize(UInt32(2)))
+
+        let esc2 = AsciiPkg.escapeDefault(c: 9)
+        #expect(esc2.next() == 92)
+        #expect(esc2.nextBack() == 116)
+        #expect(esc2.len() == CorePkg.Usize.Companion.shared.ZERO)
     }
 }

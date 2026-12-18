@@ -1,6 +1,7 @@
 // port-lint: source sync/barrier.rs
 package io.github.kotlinmania.rustlang.std.sync.barrier
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.result.Result
@@ -35,7 +36,7 @@ import io.github.kotlinmania.rustlang.std.sync.nonpoison.mutex.Mutex
 public open class Barrier internal constructor(
     lockCtorArg: Mutex<BarrierState>,
     public var cvar: Condvar,
-    public var numThreads: Int,
+    public var numThreads: Usize,
 ) {
     public var lock: Mutex<BarrierState> = lockCtorArg
         internal set
@@ -83,13 +84,13 @@ public open class Barrier internal constructor(
         return try {
             val state = lock.value
             val localGen = state.generationId
-            state.count += 1
+            state.count += Usize.ONE
             if (state.count < this.numThreads) {
                 this.cvar.waitWhile(lock, { s -> localGen == s.generationId })
                 BarrierWaitResult(false)
             } else {
-                state.count = 0
-                state.generationId = state.generationId.wrappingAdd(1)
+                state.count = Usize.ZERO
+                state.generationId = state.generationId.wrappingAdd(Usize.ONE)
                 this.cvar.notifyAll()
                 BarrierWaitResult(true)
             }
@@ -102,7 +103,7 @@ public open class Barrier internal constructor(
         public operator fun invoke(
             lock: Mutex<BarrierState>,
             cvar: Condvar,
-            numThreads: Int,
+            numThreads: Usize,
         ): Barrier =
             Barrier(
                 lockCtorArg = lock,
@@ -126,14 +127,14 @@ public open class Barrier internal constructor(
          * val barrier = Barrier.new(10)
          * ```
          */
-        public fun new(n: Int): Barrier = Barrier(lock = Mutex.new(BarrierState(count = 0, generationId = 0)), cvar = Condvar.new(), numThreads = n)
+        public fun new(n: Usize): Barrier = Barrier(lock = Mutex.new(BarrierState(count = Usize.ZERO, generationId = Usize.ZERO)), cvar = Condvar.new(), numThreads = n)
     }
 }
 
 // The inner state of a double barrier
 public open class BarrierState(
-    public var count: Int,
-    public var generationId: Int,
+    public var count: Usize,
+    public var generationId: Usize,
 ) {
     public companion object
 }

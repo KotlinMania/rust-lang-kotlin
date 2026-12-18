@@ -1,6 +1,7 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.slice
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.intrinsics.kmCopy
 import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonIsAscii
@@ -17,53 +18,54 @@ import io.github.kotlinmania.rustlang.core.ptr.Ref
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public fun <T> SliceRef<T>.firstRef(): Ref<T>? =
-    if (len == 0) null else refAt(0)
+    if (len == Usize.ZERO) null else refAt(Usize.ZERO)
 
 public fun <T> SliceMut<T>.firstMutRef(): MutRef<T>? =
-    if (len == 0) null else mutRefAt(0)
+    if (len == Usize.ZERO) null else mutRefAt(Usize.ZERO)
 
 public fun <T> SliceRef<T>.lastRef(): Ref<T>? =
-    if (len == 0) null else refAt(len - 1)
+    if (len == Usize.ZERO) null else refAt(len - Usize.ONE)
 
 public fun <T> SliceMut<T>.lastMutRef(): MutRef<T>? =
-    if (len == 0) null else mutRefAt(len - 1)
+    if (len == Usize.ZERO) null else mutRefAt(len - Usize.ONE)
 
-public fun <T> SliceRef<T>.getRef(index: Int): Ref<T>? =
-    if (index in 0 until len) refAt(index) else null
+public fun <T> SliceRef<T>.getRef(index: Usize): Ref<T>? =
+    if (index < len) refAt(index) else null
 
-public fun <T> SliceMut<T>.getMutRef(index: Int): MutRef<T>? =
-    if (index in 0 until len) mutRefAt(index) else null
+public fun <T> SliceMut<T>.getMutRef(index: Usize): MutRef<T>? =
+    if (index < len) mutRefAt(index) else null
 
 public fun <T> SliceRef<T>.splitFirst(): Pair<Ref<T>, SliceRef<T>>? =
-    if (len == 0) null else Pair(refAt(0), subslice(1, len))
+    if (len == Usize.ZERO) null else Pair(refAt(Usize.ZERO), subslice(Usize.ONE, len))
 
 public fun <T> SliceMut<T>.splitFirstMut(): Pair<MutRef<T>, SliceMut<T>>? =
-    if (len == 0) null else Pair(mutRefAt(0), subsliceMut(1, len))
+    if (len == Usize.ZERO) null else Pair(mutRefAt(Usize.ZERO), subsliceMut(Usize.ONE, len))
 
 public fun <T> SliceRef<T>.splitLast(): Pair<Ref<T>, SliceRef<T>>? =
-    if (len == 0) null else Pair(refAt(len - 1), subslice(0, len - 1))
+    if (len == Usize.ZERO) null else Pair(refAt(len - Usize.ONE), subslice(Usize.ZERO, len - Usize.ONE))
 
 public fun <T> SliceMut<T>.splitLastMut(): Pair<MutRef<T>, SliceMut<T>>? =
-    if (len == 0) null else Pair(mutRefAt(len - 1), subsliceMut(0, len - 1))
+    if (len == Usize.ZERO) null else Pair(mutRefAt(len - Usize.ONE), subsliceMut(Usize.ZERO, len - Usize.ONE))
 
-public fun <T> SliceRef<T>.splitAt(mid: Int): Pair<SliceRef<T>, SliceRef<T>> {
-    require(mid in 0..len) { "splitAt mid $mid out of bounds for length $len" }
-    return Pair(subslice(0, mid), subslice(mid, len))
+public fun <T> SliceRef<T>.splitAt(mid: Usize): Pair<SliceRef<T>, SliceRef<T>> {
+    require(mid <= len) { "splitAt mid $mid out of bounds for length $len" }
+    return Pair(subslice(Usize.ZERO, mid), subslice(mid, len))
 }
 
-public fun <T> SliceMut<T>.splitAtMut(mid: Int): Pair<SliceMut<T>, SliceMut<T>> {
-    require(mid in 0..len) { "splitAtMut mid $mid out of bounds for length $len" }
-    return Pair(subsliceMut(0, mid), subsliceMut(mid, len))
+public fun <T> SliceMut<T>.splitAtMut(mid: Usize): Pair<SliceMut<T>, SliceMut<T>> {
+    require(mid <= len) { "splitAtMut mid $mid out of bounds for length $len" }
+    return Pair(subsliceMut(Usize.ZERO, mid), subsliceMut(mid, len))
 }
 
 public fun <T> SliceMut<T>.swap(
-    a: Int,
-    b: Int,
+    a: Usize,
+    b: Usize,
 ) {
-    if (a < 0 || a >= len) throw IndexOutOfBoundsException("swap index $a out of bounds for length $len")
-    if (b < 0 || b >= len) throw IndexOutOfBoundsException("swap index $b out of bounds for length $len")
+    if (a >= len) throw IndexOutOfBoundsException("swap index $a out of bounds for length $len")
+    if (b >= len) throw IndexOutOfBoundsException("swap index $b out of bounds for length $len")
     if (a == b) return
     val stride = elementLayout.strideBytes
     val size = elementLayout.sizeBytes
@@ -79,39 +81,40 @@ public fun <T> SliceMut<T>.swap(
 }
 
 public fun <T> SliceMut<T>.reverse() {
-    var lo = 0
-    var hi = len - 1
+    if (len <= Usize.ONE) return
+    var lo = Usize.ZERO
+    var hi = len - Usize.ONE
     while (lo < hi) {
         swap(lo, hi)
-        lo += 1
-        hi -= 1
+        lo += Usize.ONE
+        hi -= Usize.ONE
     }
 }
 
-public fun <T> SliceMut<T>.rotateLeft(mid: Int) {
-    require(mid in 0..len) { "rotateLeft mid $mid out of bounds for length $len" }
-    if (mid == 0 || mid == len) return
-    subsliceMut(0, mid).reverse()
+public fun <T> SliceMut<T>.rotateLeft(mid: Usize) {
+    require(mid <= len) { "rotateLeft mid $mid out of bounds for length $len" }
+    if (mid == Usize.ZERO || mid == len) return
+    subsliceMut(Usize.ZERO, mid).reverse()
     subsliceMut(mid, len).reverse()
     reverse()
 }
 
-public fun <T> SliceMut<T>.rotateRight(k: Int) {
-    require(k in 0..len) { "rotateRight k $k out of bounds for length $len" }
-    if (k == 0 || k == len) return
+public fun <T> SliceMut<T>.rotateRight(k: Usize) {
+    require(k <= len) { "rotateRight k $k out of bounds for length $len" }
+    if (k == Usize.ZERO || k == len) return
     rotateLeft(len - k)
 }
 
 public fun <T> SliceMut<T>.copyWithin(
-    srcStart: Int,
-    srcEnd: Int,
-    dest: Int,
+    srcStart: Usize,
+    srcEnd: Usize,
+    dest: Usize,
 ) {
-    require(srcStart in 0..srcEnd && srcEnd <= len) {
+    require(srcStart <= srcEnd && srcEnd <= len) {
         "copyWithin src range $srcStart..<$srcEnd out of bounds for length $len"
     }
     val count = srcEnd - srcStart
-    require(dest >= 0 && dest <= len - count) {
+    require(dest <= len - count) {
         "copyWithin dest $dest with count $count out of bounds for length $len"
     }
     val stride = elementLayout.strideBytes
@@ -126,7 +129,7 @@ public fun <T> SliceMut<T>.copyWithin(
 }
 
 public fun <T> SliceMut<T>.fill(value: T) {
-    if (len == 0) return
+    if (len == Usize.ZERO) return
     if (value is UByte && elementLayout.sizeBytes == 1L && elementLayout.strideBytes == 1L) {
         kmNeonMemset(rawAddress, value, len.toLong())
         return
@@ -136,15 +139,21 @@ public fun <T> SliceMut<T>.fill(value: T) {
         return
     }
     val stride = elementLayout.strideBytes
-    for (i in 0 until len) {
-        elementLayout.writeNative(rawAddress + i.toLong() * stride, value)
+    var i = 0L
+    val n = len.toLong()
+    while (i < n) {
+        elementLayout.writeNative(rawAddress + i * stride, value)
+        i += 1L
     }
 }
 
 public fun <T> SliceMut<T>.fillWith(f: () -> T) {
     val stride = elementLayout.strideBytes
-    for (i in 0 until len) {
-        elementLayout.writeNative(rawAddress + i.toLong() * stride, f())
+    var i = 0L
+    val n = len.toLong()
+    while (i < n) {
+        elementLayout.writeNative(rawAddress + i * stride, f())
+        i += 1L
     }
 }
 
@@ -163,25 +172,25 @@ public fun SliceRef<UByte>.stripPrefixBytes(prefix: SliceRef<UByte>): SliceRef<U
     if (startsWithBytes(prefix)) subslice(prefix.len, len) else null
 
 public fun SliceRef<UByte>.stripSuffixBytes(suffix: SliceRef<UByte>): SliceRef<UByte>? =
-    if (endsWithBytes(suffix)) subslice(0, len - suffix.len) else null
+    if (endsWithBytes(suffix)) subslice(Usize.ZERO, len - suffix.len) else null
 
-public fun SliceRef<UByte>.findByte(needle: UByte): Int? {
-    if (len <= 0) return null
+public fun SliceRef<UByte>.findByte(needle: UByte): Usize? {
+    if (len == Usize.ZERO) return null
     val pos = kmNeonMemchr(rawAddress, needle, len.toLong())
-    return if (pos < 0L) null else pos.toInt()
+    return if (pos < 0L) null else pos.toUsize()
 }
 
 public fun SliceRef<UByte>.isAsciiBytes(): Boolean =
     kmNeonIsAscii(rawAddress, len.toLong())
 
-public fun <T> SliceRef<T>.binarySearchBy(f: (T) -> Ordering): Result<Int, Int> {
+public fun <T> SliceRef<T>.binarySearchBy(f: (T) -> Ordering): Result<Usize, Usize> {
     var size = len
-    var left = 0
+    var left = Usize.ZERO
     var right = size
     while (left < right) {
-        val mid = left + size / 2
+        val mid = left + (size shr 1)
         when (f(this[mid])) {
-            Ordering.Less -> left = mid + 1
+            Ordering.Less -> left = mid + Usize.ONE
             Ordering.Greater -> right = mid
             Ordering.Equal -> return Result.Ok(mid)
         }
@@ -190,7 +199,7 @@ public fun <T> SliceRef<T>.binarySearchBy(f: (T) -> Ordering): Result<Int, Int> 
     return Result.Err(left)
 }
 
-public fun <T> SliceRef<T>.partitionPoint(pred: (T) -> Boolean): Int =
+public fun <T> SliceRef<T>.partitionPoint(pred: (T) -> Boolean): Usize =
     when (
         val res =
             binarySearchBy { x ->
@@ -210,24 +219,24 @@ public fun <T, U> SliceRef<T>.alignTo(targetLayout: TypeLayout<U>): Triple<Slice
     val tSize = elementLayout.strideBytes
     val uSize = targetLayout.strideBytes
     val uAlign = maxOf(1L, targetLayout.alignBytes)
-    if (tSize == 0L || uSize == 0L || len == 0) {
-        return Triple(this, SliceRef(rawAddress, 0, targetLayout), SliceRef(rawAddress + byteLength, 0, elementLayout))
+    if (tSize == 0L || uSize == 0L || len == Usize.ZERO) {
+        return Triple(this, SliceRef(rawAddress, Usize.ZERO, targetLayout), SliceRef(rawAddress + byteLength, Usize.ZERO, elementLayout))
     }
     val totalBytes = byteLength
     val rem = (rawAddress.toULong() % uAlign.toULong()).toLong()
     val byteOffset = if (rem == 0L) 0L else (uAlign - rem)
     if (byteOffset > totalBytes || (byteOffset % tSize) != 0L) {
-        return Triple(this, SliceRef(rawAddress, 0, targetLayout), SliceRef(rawAddress + totalBytes, 0, elementLayout))
+        return Triple(this, SliceRef(rawAddress, Usize.ZERO, targetLayout), SliceRef(rawAddress + totalBytes, Usize.ZERO, elementLayout))
     }
-    val prefixElems = (byteOffset / tSize).toInt()
+    val prefixElems = (byteOffset.toULong() / tSize.toULong()).toUsize()
     val remainingBytes = totalBytes - byteOffset
-    val middleElems = (remainingBytes / uSize).toInt()
+    val middleElems = (remainingBytes.toULong() / uSize.toULong()).toUsize()
     val middleBytes = middleElems.toLong() * uSize
     val suffixBytes = remainingBytes - middleBytes
     if ((suffixBytes % tSize) != 0L) {
-        return Triple(this, SliceRef(rawAddress, 0, targetLayout), SliceRef(rawAddress + totalBytes, 0, elementLayout))
+        return Triple(this, SliceRef(rawAddress, Usize.ZERO, targetLayout), SliceRef(rawAddress + totalBytes, Usize.ZERO, elementLayout))
     }
-    val suffixElems = (suffixBytes / tSize).toInt()
+    val suffixElems = (suffixBytes.toULong() / tSize.toULong()).toUsize()
     val middleAddr = rawAddress + byteOffset
     val suffixAddr = middleAddr + middleBytes
     return Triple(
@@ -252,24 +261,24 @@ public fun <T, U> SliceMut<T>.alignToMut(targetLayout: TypeLayout<U>): Triple<Sl
 /**
  * Computes the element index of [element] inside this slice via exact pointer subtraction.
  */
-public fun <T> SliceRef<T>.elementOffset(element: Ref<T>): Int? {
+public fun <T> SliceRef<T>.elementOffset(element: Ref<T>): Usize? {
     val stride = elementLayout.strideBytes
     require(stride > 0L) { "elements are zero-sized" }
     val diff = element.rawAddress - rawAddress
     if (diff < 0L || (diff % stride) != 0L) return null
-    val index = diff / stride
-    return if (index < len.toLong()) index.toInt() else null
+    val index = diff.toULong() / stride.toULong()
+    return if (index < len.toULong()) index.toUsize() else null
 }
 
 /**
  * Computes the element index range of [subslice] within this slice via exact pointer subtraction.
  */
-public fun <T> SliceRef<T>.subsliceRange(subslice: SliceRef<T>): Range<Int>? {
+public fun <T> SliceRef<T>.subsliceRange(subslice: SliceRef<T>): Range<Usize>? {
     val stride = elementLayout.strideBytes
     require(stride > 0L) { "elements are zero-sized" }
     val diff = subslice.rawAddress - rawAddress
     if (diff < 0L || (diff % stride) != 0L) return null
-    val start = (diff / stride).toInt()
-    val end = start + subslice.len
-    return if (start <= len && end <= len) Range(start = start, end = end) else null
+    val start = (diff.toULong() / stride.toULong()).toUsize()
+    if (start > len || subslice.len > len - start) return null
+    return Range(start = start, end = start + subslice.len)
 }

@@ -166,12 +166,12 @@ public class U128(
     }
 
     public fun writeLeSlice(dst: SliceMut<UByte>) {
-        require(dst.len >= 16) { "U128.writeLeSlice requires >= 16 bytes, got ${dst.len}" }
+        require(dst.len >= 16u.toUsize()) { "U128.writeLeSlice requires >= 16 bytes, got ${dst.len}" }
         kmNeonStore128(dst.rawAddress, low, high)
     }
 
     public fun writeBeSlice(dst: SliceMut<UByte>) {
-        require(dst.len >= 16) { "U128.writeBeSlice requires >= 16 bytes, got ${dst.len}" }
+        require(dst.len >= 16u.toUsize()) { "U128.writeBeSlice requires >= 16 bytes, got ${dst.len}" }
         val base = dst.rawAddress
         for (i in 0 until 8) {
             kmStoreU8(base + i.toLong(), (high shr ((7 - i) * 8)).toUByte())
@@ -259,13 +259,13 @@ public class U128(
         }
 
         public fun fromLeSlice(bytes: SliceRef<UByte>): U128 {
-            require(bytes.len >= 16) { "U128.fromLeSlice requires >= 16 bytes, got ${bytes.len}" }
+            require(bytes.len >= 16u.toUsize()) { "U128.fromLeSlice requires >= 16 bytes, got ${bytes.len}" }
             val v = kmNeonLoad128(bytes.rawAddress)
             return U128(v.hi, v.lo)
         }
 
         public fun fromBeSlice(bytes: SliceRef<UByte>): U128 {
-            require(bytes.len >= 16) { "U128.fromBeSlice requires >= 16 bytes, got ${bytes.len}" }
+            require(bytes.len >= 16u.toUsize()) { "U128.fromBeSlice requires >= 16 bytes, got ${bytes.len}" }
             val base = bytes.rawAddress
             var hi = 0uL
             var lo = 0uL

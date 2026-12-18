@@ -15,7 +15,6 @@ import io.github.kotlinmania.rustlang.core.fmt.precision
 import io.github.kotlinmania.rustlang.core.fmt.width
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
 import io.github.kotlinmania.rustlang.core.net.displaybuffer.DisplayBuffer
 import io.github.kotlinmania.rustlang.core.num.fromBeUShort
@@ -29,6 +28,7 @@ import io.github.kotlinmania.rustlang.core.ops.bit.bitandAssign
 import io.github.kotlinmania.rustlang.core.ops.bit.bitorAssign
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitFirst
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * An IP address, either IPv4 or IPv6.
@@ -1055,7 +1055,7 @@ public open class Ipv4Addr(
             }
         } else {
             val LONGEST_IPV4_ADDR: String = "255.255.255.255"
-            val buf = DisplayBuffer.buffer(LONGEST_IPV4_ADDR.length)
+            val buf = DisplayBuffer.buffer(LONGEST_IPV4_ADDR.length.toUsize())
             val buf1 = DisplayBuffer.new(buf)
             buf1.writeFmt("${octets[0]}.${octets[1]}.${octets[2]}.${octets[3]}").unwrap()
             run {
@@ -2099,7 +2099,7 @@ public open class Ipv6Addr(
             }
         } else {
             val LONGEST_IPV6_ADDR: String = "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
-            val buf = DisplayBuffer.buffer(LONGEST_IPV6_ADDR.length)
+            val buf = DisplayBuffer.buffer(LONGEST_IPV6_ADDR.length.toUsize())
             val buf1 = DisplayBuffer.new(buf)
             buf1.writeFmt("$this").unwrap()
             run {
@@ -2215,7 +2215,7 @@ public open class Ipv6Addr(
          */
         public fun new(a: UShort, b: UShort, c: UShort, d: UShort, e: UShort, f: UShort, g: UShort, h: UShort): Ipv6Addr {
             val addr16 = ushortArrayOf(a.toBe(), b.toBe(), c.toBe(), d.toBe(), e.toBe(), f.toBe(), g.toBe(), h.toBe())
-            return Ipv6Addr(octets = transmuteWithLayouts<UShortArray, UByteArray>(addr16, UnresolvedTypeLayout<UShortArray>(), PrimitiveArrayLayouts.uByteArray((16).toInt())))
+            return Ipv6Addr(octets = transmuteWithLayouts<UShortArray, UByteArray>(addr16, PrimitiveArrayLayouts.uShortArray(8), PrimitiveArrayLayouts.uByteArray((16).toInt())))
         }
 
         /**

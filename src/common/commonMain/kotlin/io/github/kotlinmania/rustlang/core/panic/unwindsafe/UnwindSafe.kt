@@ -1,6 +1,7 @@
 // port-lint: source panic/unwind_safe.rs
 package io.github.kotlinmania.rustlang.core.panic.unwindsafe
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.asynciter.asynciter.AsyncIterator
 import io.github.kotlinmania.rustlang.core.asynciter.asynciter.pollNext
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
@@ -242,4 +243,4 @@ public fun <Item, S : AsyncIterator<Item>> Pin<AssertUnwindSafe<S>>.pollNext(cx:
     return this.mapUncheckedMut({ x -> x.value }).pollNext(cx)
 }
 
-public fun <Item, S : AsyncIterator<Item>> AssertUnwindSafe<S>.sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+public fun <Item, S : AsyncIterator<Item>> AssertUnwindSafe<S>.sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()

@@ -3,12 +3,14 @@ package io.github.kotlinmania.rustlang.std.ffi
 
 import io.github.kotlinmania.rustlang.alloc.alloc.Global
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.borrow.Borrow
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.fromUtf8Lossy
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Borrowed reference to an OS string.
@@ -25,7 +27,7 @@ public open class OsStr internal constructor(
     /**
      * Returns the length of this [OsStr] in bytes.
      */
-    public open fun len(): Int = bytes.size
+    public open fun len(): Usize = bytes.size.toUsize()
 
     /**
      * Returns `true` if this [OsStr] has a length of zero.
@@ -137,7 +139,7 @@ public open class OsString private constructor(
         /**
          * Constructs an [OsString] with at least the specified capacity.
          */
-        public fun withCapacity(capacity: Int): OsString = OsString(ArrayList(capacity.coerceAtLeast(0)))
+        public fun withCapacity(capacity: Usize): OsString = OsString(ArrayList(capacity.toCount()))
 
         /**
          * Converts a Kotlin [String] into an [OsString].

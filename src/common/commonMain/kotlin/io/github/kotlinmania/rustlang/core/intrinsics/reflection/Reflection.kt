@@ -3,6 +3,7 @@
 package io.github.kotlinmania.rustlang.core.intrinsics.reflection
 
 import io.github.kotlinmania.rustlang.core.RustTypeId
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.any.TypeId
 import io.github.kotlinmania.rustlang.core.mem.typeinfo.Type
 import io.github.kotlinmania.rustlang.core.mem.typeinfo.TypeKind
@@ -23,7 +24,7 @@ public fun typeIdVtable(id: TypeId, traitId: TypeId): DynMetadata<ConstPtr>? = n
 /**
  * Gets the size of the type represented by [id], or `null` if unknown/unsized.
  */
-public fun typeIdSizeOf(id: TypeId): Int? = null
+public fun typeIdSizeOf(id: TypeId): Usize? = null
 
 /**
  * Computes structural reflection information for a [TypeId].

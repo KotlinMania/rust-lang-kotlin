@@ -1,6 +1,7 @@
 // port-lint: source thread/builder.rs
 package io.github.kotlinmania.rustlang.std.thread.builder
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.io.error.Result
 import io.github.kotlinmania.rustlang.std.sys.os.stdOsSpawnThread
 import io.github.kotlinmania.rustlang.std.thread.id.ThreadId
@@ -13,7 +14,7 @@ import io.github.kotlinmania.rustlang.core.result.Result as RustResult
  */
 public open class Builder internal constructor(
     private var threadName: String? = null,
-    private var threadStackSize: Int? = null,
+    private var threadStackSize: Usize? = null,
 ) {
     /**
      * Names the thread-to-be. Currently the name is used for identification only in panic messages.
@@ -26,7 +27,7 @@ public open class Builder internal constructor(
     /**
      * Sets the size of the stack (in bytes) for the new thread.
      */
-    public open fun stackSize(size: Int): Builder {
+    public open fun stackSize(size: Usize): Builder {
         threadStackSize = size
         return this
     }
@@ -37,7 +38,7 @@ public open class Builder internal constructor(
     public open fun <T> spawn(f: () -> T): Result<JoinHandle<T>> {
         val id = ThreadId.new()
         val info = Thread(id, threadName)
-        return when (val res = stdOsSpawnThread(threadName, threadStackSize, f)) {
+        return when (val res = stdOsSpawnThread(threadName, threadStackSize?.toCount(), f)) {
             is RustResult.Ok<*, *> -> RustResult.Ok(JoinHandle(res.okValue(), info))
             is RustResult.Err<*, *> -> RustResult.Err(res.errValue())
         }

@@ -4,11 +4,13 @@ package io.github.kotlinmania.rustlang.alloc.rawvec
 import io.github.kotlinmania.rustlang.alloc.alloc.handleAllocError
 import io.github.kotlinmania.rustlang.alloc.collections.TryReserveError
 import io.github.kotlinmania.rustlang.alloc.collections.TryReserveErrorKind
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.num.nichetypes.UsizeNoHighBit
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // One central function responsible for reporting capacity overflows. This'll
 // ensure that the code generation related to these panics is minimal as there's
@@ -26,7 +28,7 @@ internal fun <T> requireResolvedElemLayout(typeLayoutT: TypeLayout<T>): TypeLayo
 
 internal fun <T> runtimeLayoutFor(typeLayoutT: TypeLayout<T>): Layout {
     val resolved = requireResolvedElemLayout(typeLayoutT)
-    return Layout.fromSizeAlignUnchecked(resolved.strideBytes.toInt(), resolved.alignBytes.toInt())
+    return Layout.fromSizeAlignUnchecked(resolved.strideBytes.toUsize(), resolved.alignBytes.toUsize())
 }
 
 /**
@@ -34,7 +36,7 @@ internal fun <T> runtimeLayoutFor(typeLayoutT: TypeLayout<T>): Layout {
  *
  * # Safety: cap must be <= `Long.MAX`.
  */
-public fun <T> newCap(cap: Int, typeLayoutT: TypeLayout<T>): Cap {
+public fun <T> newCap(cap: Usize, typeLayoutT: TypeLayout<T>): Cap {
     val resolved = requireResolvedElemLayout(typeLayoutT)
     // SAFETY: Upheld by caller.
     return if (resolved.sizeBytes == 0L) {
@@ -49,13 +51,13 @@ public fun <T> newCap(cap: Int, typeLayoutT: TypeLayout<T>): Cap {
 // to round up a request of less than 8 bytes to at least 8 bytes.
 // - 4 if elements are moderate-sized (<= 1 KiB).
 // - 1 otherwise, to avoid wasting too much space for very short Vecs.
-public fun minNonZeroCap(size: Int): Int =
-    if (size == 1) {
-        8
-    } else if (size <= 1024) {
-        4
+public fun minNonZeroCap(size: Usize): Usize =
+    if (size == Usize.ONE) {
+        8.toUsize()
+    } else if (size <= 1024.toUsize()) {
+        4.toUsize()
     } else {
-        1
+        Usize.ONE
     }
 
 // Central function for reserve error handling.
@@ -68,7 +70,7 @@ public fun handleError(e: TryReserveError): Nothing =
         }
     }
 
-public fun layoutArray(cap: Int, elemLayout: Layout): Result<Layout, TryReserveError> {
+public fun layoutArray(cap: Usize, elemLayout: Layout): Result<Layout, TryReserveError> {
     // This is only used with `elemLayout`s which are those of real rust types,
     // which lets us use the much-simpler `repeatPacked`.
     check(elemLayout.size() == elemLayout.padToAlign().size())

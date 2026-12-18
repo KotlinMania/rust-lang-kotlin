@@ -1,5 +1,6 @@
 package io.github.kotlinmania.rustlang.core.iter.adapters
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Break
@@ -27,12 +28,12 @@ public open class GenericShunt<I, R>(
 
 public fun <Item, Output, I, R> GenericShunt<I, R>.next(): Output? where I : Iterator<I, Item>, Item : Try<Item, Output, R> = this.tryForEach({ ControlFlow.Break(it) }, { wArg0 -> wArg0.branch() }, { wArg0: Unit -> ControlFlow.fromOutput<Output, Unit>(wArg0) }, { wArg0: ControlFlow<Output, Nothing> -> ControlFlow.fromResidual<Output, Unit>(wArg0) }).breakValue()
 
-public fun <Item, Output, I, R> GenericShunt<I, R>.sizeHint(): Pair<Int, Int?> where I : Iterator<I, Item>, Item : Try<Item, Output, R> =
+public fun <Item, Output, I, R> GenericShunt<I, R>.sizeHint(): Pair<Usize, Usize?> where I : Iterator<I, Item>, Item : Try<Item, Output, R> =
     if (this.residual != null) {
-        Pair(0, 0)
+        Pair(Usize.ZERO, Usize.ZERO)
     } else {
         val (_, upper) = this.iter.sizeHint()
-        Pair(0, upper)
+        Pair(Usize.ZERO, upper)
     }
 
 public fun <Item, Output, Residual, I, R, B, T> GenericShunt<I, R>.tryFold(init: B, f: (B, Output) -> T, branchTFn: (T) -> ControlFlow<Residual, B>, fromOutputTFn: (B) -> T, fromResidualTFn: (Residual) -> T): T where I : Iterator<I, Item>, T : Try<T, B, Residual>, Item : Try<Item, Output, R> =
@@ -106,7 +107,7 @@ public class GenericShuntIteratorAdapter<Item, Output, I, R>(
 ) : Iterator<GenericShuntIteratorAdapter<Item, Output, I, R>, Output> where I : Iterator<I, Item>, Item : Try<Item, Output, R> {
     public override fun next(): Output? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, Output, I, R> GenericShunt<I, R>.asIterator(): GenericShuntIteratorAdapter<Item, Output, I, R> where I : Iterator<I, Item>, Item : Try<Item, Output, R> = GenericShuntIteratorAdapter<Item, Output, I, R>(this)

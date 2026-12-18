@@ -2,6 +2,8 @@
 // port-lint: source ptr/non_null.rs
 package io.github.kotlinmania.rustlang.core.ptr.nonnull
 
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.TrivialClone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.cmp
@@ -21,7 +23,6 @@ import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.num.isPowerOfTwo
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.uncheckedNeg
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutRef
@@ -82,20 +83,20 @@ public open class NonNull(
         return MaybeUninit.fromMutPtr(asPtr(), typeLayoutT)
     }
 
-    public open fun castArray(n: Int = 0): NonNull = this.cast()
+    public open fun castArray(n: Usize = Usize.ZERO): NonNull = this.cast()
 
     public open fun toRawParts(): Pair<NonNull, Metadata> = Pair(this.cast(), metadata(this.asPtr()))
 
-    public open fun addr(): NonZero<Int, NonZeroUsizeInner> =
-        NonZero.newUnchecked<NonZeroUsizeInner, Int>(this.asPtr().addr())
+    public open fun addr(): NonZero<Usize, NonZeroUsizeInner> =
+        NonZero.newUnchecked<NonZeroUsizeInner, Usize>(this.asPtr().addr())
 
-    public open fun exposeProvenance(): NonZero<Int, NonZeroUsizeInner> =
-        NonZero.newUnchecked<NonZeroUsizeInner, Int>(this.asPtr().exposeProvenance())
+    public open fun exposeProvenance(): NonZero<Usize, NonZeroUsizeInner> =
+        NonZero.newUnchecked<NonZeroUsizeInner, Usize>(this.asPtr().exposeProvenance())
 
-    public open fun withAddr(addr: NonZero<Int, NonZeroUsizeInner>): NonNull =
+    public open fun withAddr(addr: NonZero<Usize, NonZeroUsizeInner>): NonNull =
         NonNull.newUnchecked(mutPtrFromRustCast(this.asPtr().withAddr(addr.get())))
 
-    public open fun mapAddr(f: (NonZero<Int, NonZeroUsizeInner>) -> NonZero<Int, NonZeroUsizeInner>): NonNull =
+    public open fun mapAddr(f: (NonZero<Usize, NonZeroUsizeInner>) -> NonZero<Usize, NonZeroUsizeInner>): NonNull =
         this.withAddr(f(this.addr()))
 
     /**
@@ -129,7 +130,7 @@ public open class NonNull(
      * Zero-copy typed [SliceRef] with explicit element length [len].
      */
     public open fun <T> asSliceRef(
-        len: Int,
+        len: Usize,
         typeLayoutT: TypeLayout<T>,
     ): SliceRef<T> {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.asSliceRef requires a concrete TypeLayout" }
@@ -146,7 +147,7 @@ public open class NonNull(
      * Zero-copy typed [SliceMut] with explicit element length [len].
      */
     public open fun <T> asSliceMut(
-        len: Int,
+        len: Usize,
         typeLayoutT: TypeLayout<T>,
     ): SliceMut<T> {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.asSliceMut requires a concrete TypeLayout" }
@@ -175,53 +176,53 @@ public open class NonNull(
     }
 
     public open fun <T> offset(
-        count: Int,
+        count: Isize,
         typeLayoutT: TypeLayout<T>,
     ): NonNull {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.offset requires a concrete TypeLayout" }
         return NonNull(ConstPtr(rawAddress + count.toLong() * typeLayoutT.strideBytes, rawMeta))
     }
 
-    public open fun offset(count: Int): NonNull =
+    public open fun offset(count: Isize): NonNull =
         NonNull(ConstPtr(rawAddress + count.toLong(), rawMeta))
 
-    public open fun byteOffset(count: Int): NonNull {
+    public open fun byteOffset(count: Isize): NonNull {
         val p = this.asPtr().byteOffset(count)
         return NonNull(ConstPtr(p.rawAddress, p.rawMeta))
     }
 
     public open fun <T> add(
-        count: Int,
+        count: Usize,
         typeLayoutT: TypeLayout<T>,
     ): NonNull {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.add requires a concrete TypeLayout" }
         return NonNull(ConstPtr(rawAddress + count.toLong() * typeLayoutT.strideBytes, rawMeta))
     }
 
-    public open fun add(count: Int): NonNull =
+    public open fun add(count: Usize): NonNull =
         NonNull(ConstPtr(rawAddress + count.toLong(), rawMeta))
 
-    public open fun byteAdd(count: Int): NonNull {
+    public open fun byteAdd(count: Usize): NonNull {
         val p = this.asPtr().byteAdd(count)
         return NonNull(ConstPtr(p.rawAddress, p.rawMeta))
     }
 
     public open fun <T> sub(
-        count: Int,
+        count: Usize,
         typeLayoutT: TypeLayout<T>,
     ): NonNull {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.sub requires a concrete TypeLayout" }
         return if (typeLayoutT.sizeBytes == 0L) {
             this
         } else {
-            this.offset(count.uncheckedNeg(), typeLayoutT)
+            NonNull(ConstPtr(rawAddress - count.toLong() * typeLayoutT.strideBytes, rawMeta))
         }
     }
 
-    public open fun sub(count: Int): NonNull =
-        this.offset(count.uncheckedNeg())
+    public open fun sub(count: Usize): NonNull =
+        NonNull(ConstPtr(rawAddress - count.toLong(), rawMeta))
 
-    public open fun byteSub(count: Int): NonNull {
+    public open fun byteSub(count: Usize): NonNull {
         val p = this.asPtr().byteSub(count)
         return NonNull(ConstPtr(p.rawAddress, p.rawMeta))
     }
@@ -229,23 +230,23 @@ public open class NonNull(
     public open fun <T> offsetFrom(
         origin: NonNull,
         typeLayoutT: TypeLayout<T>,
-    ): Int {
+    ): Isize {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.offsetFrom requires a concrete TypeLayout" }
         return this.asPtr().offsetFrom(origin.asPtr().castConst(), typeLayoutT)
     }
 
-    public open fun byteOffsetFrom(origin: NonNull): Int =
+    public open fun byteOffsetFrom(origin: NonNull): Isize =
         this.asPtr().byteOffsetFrom(origin.asPtr().castConst())
 
     public open fun <T> offsetFromUnsigned(
         subtracted: NonNull,
         typeLayoutT: TypeLayout<T>,
-    ): Int {
+    ): Usize {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.offsetFromUnsigned requires a concrete TypeLayout" }
         return this.asPtr().offsetFromUnsigned(subtracted.asPtr().castConst(), typeLayoutT)
     }
 
-    public open fun byteOffsetFromUnsigned(origin: NonNull): Int =
+    public open fun byteOffsetFromUnsigned(origin: NonNull): Usize =
         this.asPtr().castConst().byteOffsetFromUnsigned(origin.asPtr().castConst())
 
     public open fun <T> read(typeLayoutT: TypeLayout<T>): T {
@@ -268,7 +269,7 @@ public open class NonNull(
 
     public open fun <T> copyTo(
         dest: NonNull,
-        count: Int,
+        count: Usize,
         typeLayoutT: TypeLayout<T>,
     ) {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.copyTo requires a concrete TypeLayout" }
@@ -280,7 +281,7 @@ public open class NonNull(
 
     public open fun <T> copyToNonoverlapping(
         dest: NonNull,
-        count: Int,
+        count: Usize,
         typeLayoutT: TypeLayout<T>,
     ) {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.copyToNonoverlapping requires a concrete TypeLayout" }
@@ -292,7 +293,7 @@ public open class NonNull(
 
     public open fun <T> copyFrom(
         src: NonNull,
-        count: Int,
+        count: Usize,
         typeLayoutT: TypeLayout<T>,
     ) {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.copyFrom requires a concrete TypeLayout" }
@@ -304,7 +305,7 @@ public open class NonNull(
 
     public open fun <T> copyFromNonoverlapping(
         src: NonNull,
-        count: Int,
+        count: Usize,
         typeLayoutT: TypeLayout<T>,
     ) {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.copyFromNonoverlapping requires a concrete TypeLayout" }
@@ -334,7 +335,7 @@ public open class NonNull(
 
     public open fun <T> writeBytes(
         value: UByte,
-        count: Int,
+        count: Usize,
         typeLayoutT: TypeLayout<T>,
     ) {
         require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.writeBytes requires a concrete TypeLayout" }
@@ -380,7 +381,7 @@ public open class NonNull(
             .swap(this.asPtr(), with.asPtr(), typeLayoutT)
     }
 
-    public open fun alignOffset(align: Int): Int {
+    public open fun alignOffset(align: Usize): Usize {
         if (!align.isPowerOfTwo()) {
             error("align_offset: align is not a power-of-two")
         }
@@ -390,11 +391,11 @@ public open class NonNull(
 
     public open fun isAligned(): Boolean = this.asPtr().isAligned<UByte>(PrimitiveLayouts.U8)
 
-    public open fun isAlignedTo(align: Int): Boolean = this.asPtr().isAlignedTo(align)
+    public open fun isAlignedTo(align: Usize): Boolean = this.asPtr().isAlignedTo(align)
 
     public open fun castUninit(): NonNull = this.cast()
 
-    public open fun castSlice(len: Int): NonNull = NonNull.sliceFromRawParts(this, len)
+    public open fun castSlice(len: Usize): NonNull = NonNull.sliceFromRawParts(this, len)
 
     public override fun clone(): NonNull = NonNull(this.pointer)
 
@@ -428,19 +429,19 @@ public open class NonNull(
     public companion object {
         public fun typeLayout(): TypeLayout<NonNull> =
             object : TypeLayout<NonNull> {
-                override val alignBytes: Long = 8L
-                override val sizeBytes: Long = 8L
+                override val alignBytes: Long = PrimitiveLayouts.CONST_PTR.alignBytes
+                override val sizeBytes: Long = PrimitiveLayouts.CONST_PTR.sizeBytes
 
                 override fun readNative(addr: Long): NonNull =
                     NonNull(
-                        (PrimitiveLayouts.constPtrLayout(64)).readNative(addr),
+                        PrimitiveLayouts.CONST_PTR.readNative(addr),
                     )
 
                 override fun writeNative(
                     addr: Long,
                     value: NonNull,
                 ) {
-                    (PrimitiveLayouts.constPtrLayout(64)).writeNative(addr, value.pointer)
+                    PrimitiveLayouts.CONST_PTR.writeNative(addr, value.pointer)
                 }
 
                 override fun readBytes(
@@ -448,7 +449,7 @@ public open class NonNull(
                     offset: Int,
                 ): NonNull =
                     NonNull(
-                        (PrimitiveLayouts.constPtrLayout(64)).readBytes(buf, offset),
+                        PrimitiveLayouts.CONST_PTR.readBytes(buf, offset),
                     )
 
                 override fun writeBytes(
@@ -456,12 +457,12 @@ public open class NonNull(
                     offset: Int,
                     value: NonNull,
                 ) {
-                    (PrimitiveLayouts.constPtrLayout(64)).writeBytes(buf, offset, value.pointer)
+                    PrimitiveLayouts.CONST_PTR.writeBytes(buf, offset, value.pointer)
                 }
             }
 
-        public fun withoutProvenance(addr: NonZero<Int, NonZeroUsizeInner>): NonNull =
-            NonNull(ConstPtr(addr.get().toLong()))
+        public fun withoutProvenance(addr: NonZero<Usize, NonZeroUsizeInner>): NonNull =
+            NonNull(ConstPtr(addr.get().toULong().toLong()))
 
         public fun <T> dangling(typeLayoutT: TypeLayout<T>): NonNull {
             require(typeLayoutT !is UnresolvedTypeLayout<*>) { "NonNull.dangling requires a concrete TypeLayout" }
@@ -471,7 +472,7 @@ public open class NonNull(
 
         public fun dangling(): NonNull = NonNull.dangling<UByte>(PrimitiveLayouts.U8)
 
-        public fun withExposedProvenance(addr: NonZero<Int, NonZeroUsizeInner>): NonNull {
+        public fun withExposedProvenance(addr: NonZero<Usize, NonZeroUsizeInner>): NonNull {
             val ptr = withExposedProvenanceMut(addr.get())
             return NonNull.newUnchecked(ptr)
         }
@@ -533,12 +534,12 @@ public fun NonNull.castInit(): NonNull = this.cast()
 
 public fun NonNull.Companion.sliceFromRawParts(
     data: NonNull,
-    len: Int,
+    len: Usize,
 ): NonNull = NonNull.newUnchecked(data.asPtr().castSlice(len))
 
-public fun NonNull.len(): Int = this.asPtr().len()
+public fun NonNull.len(): Usize = this.asPtr().len()
 
-public fun NonNull.isEmpty(): Boolean = this.len() == 0
+public fun NonNull.isEmpty(): Boolean = this.len() == Usize.ZERO
 
 public fun NonNull.asNonNullPtr(): NonNull = this.cast()
 

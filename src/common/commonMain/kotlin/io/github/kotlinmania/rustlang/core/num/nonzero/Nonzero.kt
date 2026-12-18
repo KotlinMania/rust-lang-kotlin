@@ -3,7 +3,9 @@
 package io.github.kotlinmania.rustlang.core.num.nonzero
 
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.TrivialClone
 import io.github.kotlinmania.rustlang.core.clone.UseCloned
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
@@ -56,7 +58,7 @@ import io.github.kotlinmania.rustlang.core.num.rotateLeft
 import io.github.kotlinmania.rustlang.core.num.rotateRight
 import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixByte
 import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixI128
-import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixInt
+import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixIsize
 import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixLong
 import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixShort
 import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixU128
@@ -64,6 +66,7 @@ import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixUByte
 import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixUInt
 import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixULong
 import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixUShort
+import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixUsize
 import io.github.kotlinmania.rustlang.core.num.saturatingAbs
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.saturatingMul
@@ -79,6 +82,7 @@ import io.github.kotlinmania.rustlang.core.num.wrappingAbs
 import io.github.kotlinmania.rustlang.core.num.wrappingNeg
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
+import kotlin.jvm.JvmName
 
 private fun isZeroPrimitive(v: Any?): Boolean =
     when (v) {
@@ -90,6 +94,8 @@ private fun isZeroPrimitive(v: Any?): Boolean =
         is UInt -> v == 0u
         is Long -> v == 0L
         is ULong -> v == 0uL
+        is Usize -> v == Usize.ZERO
+        is Isize -> v == Isize.ZERO
         is Char -> v == '\u0000'
         is U128 -> v == U128.ZERO
         is I128 -> v == I128.ZERO
@@ -107,6 +113,8 @@ internal fun bitwiseOrPrimitive(a: Any?, b: Any?): Any? =
         a is UInt && b is UInt -> a or b
         a is Long && b is Long -> a or b
         a is ULong && b is ULong -> a or b
+        a is Usize && b is Usize -> a or b
+        a is Isize && b is Isize -> a or b
         a is U128 && b is U128 -> a or b
         a is I128 && b is I128 -> a or b
         else -> error("Unsupported bitwise OR operand types")
@@ -392,7 +400,7 @@ public open class NonZero<T, NonZeroInner> internal constructor(
         /**
          * Implementation of `TryFrom<[T; N]> for [NonZero<T>; N]`.
          */
-        public fun <NonZeroInner, T> fromArray(n: List<T>, len: Int = 0): List<NonZero<T, NonZeroInner>>? = fromSlice(n)
+        public fun <NonZeroInner, T> fromArray(n: List<T>, len: Usize = Usize.ZERO): List<NonZero<T, NonZeroInner>>? = fromSlice(n)
     }
 }
 
@@ -469,7 +477,9 @@ public fun tryFromNonZeroULong(zeroable: ULong): Result<NonZero<ULong, NonZeroU6
 
 public fun tryFromNonZeroU128(zeroable: U128): Result<NonZero<U128, NonZeroU128Inner>, TryFromIntError> = (NonZero.fromRef<NonZeroU128Inner, U128>(zeroable)?.let { Result.Ok<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(it) } ?: Result.Err<NonZero<U128, NonZeroU128Inner>, TryFromIntError>(TryFromIntError(IntErrorKind.Zero)))
 
-public fun tryFromNonZeroInt(zeroable: Int): Result<NonZero<Int, NonZeroUsizeInner>, TryFromIntError> = (NonZero.fromRef<NonZeroUsizeInner, Int>(zeroable)?.let { Result.Ok<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(it) } ?: Result.Err<NonZero<Int, NonZeroUsizeInner>, TryFromIntError>(TryFromIntError(IntErrorKind.Zero)))
+public fun tryFromNonZeroUsize(zeroable: Usize): Result<NonZero<Usize, NonZeroUsizeInner>, TryFromIntError> = (NonZero.fromRef<NonZeroUsizeInner, Usize>(zeroable)?.let { Result.Ok<NonZero<Usize, NonZeroUsizeInner>, TryFromIntError>(it) } ?: Result.Err<NonZero<Usize, NonZeroUsizeInner>, TryFromIntError>(TryFromIntError(IntErrorKind.Zero)))
+
+public fun tryFromNonZeroIsize(zeroable: Isize): Result<NonZero<Isize, NonZeroIsizeInner>, TryFromIntError> = (NonZero.fromRef<NonZeroIsizeInner, Isize>(zeroable)?.let { Result.Ok<NonZero<Isize, NonZeroIsizeInner>, TryFromIntError>(it) } ?: Result.Err<NonZero<Isize, NonZeroIsizeInner>, TryFromIntError>(TryFromIntError(IntErrorKind.Zero)))
 
 public fun tryFromNonZeroByte(zeroable: Byte): Result<NonZero<Byte, NonZeroI8Inner>, TryFromIntError> = (NonZero.fromRef<NonZeroI8Inner, Byte>(zeroable)?.let { Result.Ok<NonZero<Byte, NonZeroI8Inner>, TryFromIntError>(it) } ?: Result.Err<NonZero<Byte, NonZeroI8Inner>, TryFromIntError>(TryFromIntError(IntErrorKind.Zero)))
 
@@ -483,7 +493,7 @@ public fun tryFromNonZeroChar(zeroable: Char): Result<NonZero<Char, NonZeroCharI
 
 public fun <NonZeroInner, T> tryFromNonZeroTSlice(zeroable: List<T>): Result<List<NonZero<T, NonZeroInner>>, TryFromIntError> = (NonZero.fromSlice<NonZeroInner, T>(zeroable)?.let { Result.Ok<List<NonZero<T, NonZeroInner>>, TryFromIntError>(it) } ?: Result.Err<List<NonZero<T, NonZeroInner>>, TryFromIntError>(TryFromIntError(IntErrorKind.Zero)))
 
-public fun <NonZeroInner, T> tryFromNonZeroTArrayn(zeroable: List<T>, n: Int = 0): Result<List<NonZero<T, NonZeroInner>>, TryFromIntError> = (NonZero.fromArray<NonZeroInner, T>(zeroable, n)?.let { Result.Ok<List<NonZero<T, NonZeroInner>>, TryFromIntError>(it) } ?: Result.Err<List<NonZero<T, NonZeroInner>>, TryFromIntError>(TryFromIntError(IntErrorKind.Zero)))
+public fun <NonZeroInner, T> tryFromNonZeroTArrayn(zeroable: List<T>, n: Usize = Usize.ZERO): Result<List<NonZero<T, NonZeroInner>>, TryFromIntError> = (NonZero.fromArray<NonZeroInner, T>(zeroable, n)?.let { Result.Ok<List<NonZero<T, NonZeroInner>>, TryFromIntError>(it) } ?: Result.Err<List<NonZero<T, NonZeroInner>>, TryFromIntError>(TryFromIntError(IntErrorKind.Zero)))
 
 /**
  * Implementation of `From<[NonZero<T>; N]> for [T; N]`.
@@ -2247,13 +2257,22 @@ public fun U128.remAssign(other: NonZero<U128, NonZeroU128Inner>) {
  * ```
  */
 public class NonZeroUsize(
-    innerValue: Int,
-) : NonZero<Int, NonZeroUsizeInner>(innerValue) {
+    innerValue: Usize,
+) : NonZero<Usize, NonZeroUsizeInner>(innerValue) {
     public constructor(value: NonZeroUsizeInner) : this(value.asInner())
     public companion object {
-        public fun new(n: Int): NonZeroUsize? = if (n == 0) null else NonZeroUsize(n)
+        public val BITS: UInt
+            get() = Usize.BITS
 
-        public fun newUnchecked(n: Int): NonZeroUsize = NonZeroUsize(n)
+        public val MIN: NonZeroUsize
+            get() = NonZeroUsize(Usize.ONE)
+
+        public val MAX: NonZeroUsize
+            get() = NonZeroUsize(Usize.MAX)
+
+        public fun new(n: Usize): NonZeroUsize? = if (n == Usize.ZERO) null else NonZeroUsize(n)
+
+        public fun newUnchecked(n: Usize): NonZeroUsize = NonZeroUsize(n)
     }
 }
 
@@ -2265,7 +2284,8 @@ public class NonZeroUsize(
  * ```kotlin
  * ```
  */
-public val BITS5: UInt = 32u
+public val BITS5: UInt
+    get() = Usize.BITS
 
 /**
  * The smallest value that can be represented by this non-zero
@@ -2276,7 +2296,8 @@ public val BITS5: UInt = 32u
  * ```kotlin
  * ```
  */
-public val MIN5: NonZero<Int, NonZeroUsizeInner> = (NonZero.new<NonZeroUsizeInner, Int>(1))!!
+public val MIN5: NonZero<Usize, NonZeroUsizeInner>
+    get() = NonZeroUsize(Usize.ONE)
 
 /**
  * The largest value that can be represented by this non-zero
@@ -2287,7 +2308,8 @@ public val MIN5: NonZero<Int, NonZeroUsizeInner> = (NonZero.new<NonZeroUsizeInne
  * ```kotlin
  * ```
  */
-public val MAX5: NonZero<Int, NonZeroUsizeInner> = (NonZero.new<NonZeroUsizeInner, Int>(Int.MAX_VALUE))!!
+public val MAX5: NonZero<Usize, NonZeroUsizeInner>
+    get() = NonZeroUsize(Usize.MAX)
 
 /**
  * Adds an unsigned integer to a non-zero value.
@@ -2301,14 +2323,15 @@ public val MAX5: NonZero<Int, NonZeroUsizeInner> = (NonZero.new<NonZeroUsizeInne
  * check(null == max.checkedAdd(1))
  * ```
  */
-public fun NonZero<Int, NonZeroUsizeInner>.checkedAdd(other: Int): NonZero<Int, NonZeroUsizeInner>? =
+@JvmName("nonZeroUsizeCheckedAdd")
+public fun NonZero<Usize, NonZeroUsizeInner>.checkedAdd(other: Usize): NonZero<Usize, NonZeroUsizeInner>? =
     when (val matchVal = this.get().checkedAdd(other)) {
         null -> {
             null
         }
         else -> {
             val result = matchVal
-            NonZero.newUnchecked<NonZeroUsizeInner, Int>(result)
+            NonZero.newUnchecked<NonZeroUsizeInner, Usize>(result)
         }
     }
 
@@ -2341,7 +2364,8 @@ public fun NonZero<Int, NonZeroUsizeInner>.checkedAdd(other: Int): NonZero<Int, 
  * }
  * ```
  */
-public fun NonZero<Int, NonZeroUsizeInner>.strictAdd(other: Int): NonZero<Int, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Int>(this.get().strictAdd(other))
+@JvmName("nonZeroUsizeStrictAdd")
+public fun NonZero<Usize, NonZeroUsizeInner>.strictAdd(other: Usize): NonZero<Usize, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Usize>(this.get().strictAdd(other))
 
 /**
  * Adds an unsigned integer to a non-zero value.
@@ -2353,7 +2377,8 @@ public fun NonZero<Int, NonZeroUsizeInner>.strictAdd(other: Int): NonZero<Int, N
  * check(max == max.saturatingAdd(1))
  * ```
  */
-public fun NonZero<Int, NonZeroUsizeInner>.saturatingAdd(other: Int): NonZero<Int, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Int>(this.get().saturatingAdd(other))
+@JvmName("nonZeroUsizeSaturatingAdd")
+public fun NonZero<Usize, NonZeroUsizeInner>.saturatingAdd(other: Usize): NonZero<Usize, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Usize>(this.get().saturatingAdd(other))
 
 /**
  * Adds an unsigned integer to a non-zero value,
@@ -2377,7 +2402,8 @@ public fun NonZero<Int, NonZeroUsizeInner>.saturatingAdd(other: Int): NonZero<In
  *
  * [checkedAdd]: Self.checkedAdd
  */
-public fun NonZero<Int, NonZeroUsizeInner>.uncheckedAdd(other: Int): NonZero<Int, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Int>(this.get().uncheckedAdd(other))
+@JvmName("nonZeroUsizeUncheckedAdd")
+public fun NonZero<Usize, NonZeroUsizeInner>.uncheckedAdd(other: Usize): NonZero<Usize, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Usize>(this.get().uncheckedAdd(other))
 
 /**
  * Parses a non-zero integer from a string slice with decimal digits.
@@ -2400,7 +2426,7 @@ public fun NonZero<Int, NonZeroUsizeInner>.uncheckedAdd(other: Int): NonZero<Int
  * import std.num.NonZero; import std.String.FromStr;
  * ```
  */
-public fun fromStrNonZeroInt(src: String): Result<NonZero<Int, NonZeroUsizeInner>, ParseIntError> = parseNonZeroResult(rustFromStrRadixInt(src, 10u))
+public fun fromStrNonZeroUsize(src: String): Result<NonZero<Usize, NonZeroUsizeInner>, ParseIntError> = parseNonZeroResult(rustFromStrRadixUsize(src, 10u))
 
 /**
  * Same as `self / other.get()`, but because `other` is a `NonZero<_>`,
@@ -2409,7 +2435,8 @@ public fun fromStrNonZeroInt(src: String): Result<NonZero<Int, NonZeroUsizeInner
  * This operation rounds towards zero, truncating any fractional
  * part of the exact result, and cannot panic.
  */
-public operator fun Int.div(other: NonZero<Int, NonZeroUsizeInner>): Int = ((this) / (other.get()))
+@JvmName("usizeDivNonZeroUsize")
+public operator fun Usize.div(other: NonZero<Usize, NonZeroUsizeInner>): Usize = ((this) / (other.get()))
 
 /**
  * Same as `self /= other.get()`, but because `other` is a `NonZero<_>`,
@@ -2418,7 +2445,8 @@ public operator fun Int.div(other: NonZero<Int, NonZeroUsizeInner>): Int = ((thi
  * This operation rounds towards zero, truncating any fractional
  * part of the exact result, and cannot panic.
  */
-public fun Int.divAssign(other: NonZero<Int, NonZeroUsizeInner>) {
+@JvmName("usizeDivAssignNonZeroUsize")
+public fun Usize.divAssign(other: NonZero<Usize, NonZeroUsizeInner>) {
     var selfMut = this
     selfMut = selfMut / other
 }
@@ -2426,12 +2454,14 @@ public fun Int.divAssign(other: NonZero<Int, NonZeroUsizeInner>) {
 /**
  * This operation satisfies `n % d == n - (n / d) * d`, and cannot panic.
  */
-public operator fun Int.rem(other: NonZero<Int, NonZeroUsizeInner>): Int = ((this) % (other.get()))
+@JvmName("usizeRemNonZeroUsize")
+public operator fun Usize.rem(other: NonZero<Usize, NonZeroUsizeInner>): Usize = ((this) % (other.get()))
 
 /**
  * This operation satisfies `n % d == n - (n / d) * d`, and cannot panic.
  */
-public fun Int.remAssign(other: NonZero<Int, NonZeroUsizeInner>) {
+@JvmName("usizeRemAssignNonZeroUsize")
+public fun Usize.remAssign(other: NonZero<Usize, NonZeroUsizeInner>) {
     var selfMut = this
     selfMut = selfMut % other
 }
@@ -3198,13 +3228,22 @@ public fun fromStrNonZeroI128(src: String): Result<NonZero<I128, NonZeroI128Inne
  * ```
  */
 public class NonZeroIsize(
-    innerValue: Int,
-) : NonZero<Int, NonZeroIsizeInner>(innerValue) {
+    innerValue: Isize,
+) : NonZero<Isize, NonZeroIsizeInner>(innerValue) {
     public constructor(value: NonZeroIsizeInner) : this(value.asInner())
     public companion object {
-        public fun new(n: Int): NonZeroIsize? = if (n == 0) null else NonZeroIsize(n)
+        public val BITS: UInt
+            get() = Isize.BITS
 
-        public fun newUnchecked(n: Int): NonZeroIsize = NonZeroIsize(n)
+        public val MIN: NonZeroIsize
+            get() = NonZeroIsize(Isize.MIN)
+
+        public val MAX: NonZeroIsize
+            get() = NonZeroIsize(Isize.MAX)
+
+        public fun new(n: Isize): NonZeroIsize? = if (n == Isize.ZERO) null else NonZeroIsize(n)
+
+        public fun newUnchecked(n: Isize): NonZeroIsize = NonZeroIsize(n)
     }
 }
 
@@ -3216,7 +3255,8 @@ public class NonZeroIsize(
  * ```kotlin
  * ```
  */
-public val BITS11: UInt = 32u
+public val BITS11: UInt
+    get() = Isize.BITS
 
 /**
  * The smallest value that can be represented by this non-zero
@@ -3231,7 +3271,8 @@ public val BITS11: UInt = 32u
  * ```kotlin
  * ```
  */
-public val MIN11: NonZero<Int, NonZeroIsizeInner> = (NonZero.new<NonZeroIsizeInner, Int>(Int.MIN_VALUE))!!
+public val MIN11: NonZero<Isize, NonZeroIsizeInner>
+    get() = NonZeroIsize(Isize.MIN)
 
 /**
  * The largest value that can be represented by this non-zero
@@ -3246,4 +3287,7 @@ public val MIN11: NonZero<Int, NonZeroIsizeInner> = (NonZero.new<NonZeroIsizeInn
  * ```kotlin
  * ```
  */
-public val MAX11: NonZero<Int, NonZeroIsizeInner> = (NonZero.new<NonZeroIsizeInner, Int>(Int.MAX_VALUE))!!
+public val MAX11: NonZero<Isize, NonZeroIsizeInner>
+    get() = NonZeroIsize(Isize.MAX)
+
+public fun fromStrNonZeroIsize(src: String): Result<NonZero<Isize, NonZeroIsizeInner>, ParseIntError> = parseNonZeroResult(rustFromStrRadixIsize(src, 10u))

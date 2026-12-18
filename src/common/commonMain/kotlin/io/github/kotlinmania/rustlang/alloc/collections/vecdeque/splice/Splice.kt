@@ -4,9 +4,11 @@ package io.github.kotlinmania.rustlang.alloc.collections.vecdeque.splice
 import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.VecDeque
 import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.drain.Drain
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.mem.drop
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A splicing iterator for `VecDeque`.
@@ -46,7 +48,7 @@ public open class Splice<I : Iterator<Item>, A : Allocator, Item> internal const
 
     public open fun next(): Item? = this.drain.next()
 
-    public open fun sizeHint(): Pair<Int, Int?> = this.drain.sizeHint()
+    public open fun sizeHint(): Pair<Usize, Usize?> = this.drain.sizeHint()
 
     public open fun nextBack(): Item? = this.drain.nextBack()
 
@@ -61,7 +63,7 @@ public open class Splice<I : Iterator<Item>, A : Allocator, Item> internal const
         // #elements behind the drain
         // ignore-tidy-undocumented-unchecked
         run {
-            if (tailLen == 0) {
+            if (tailLen == Usize.ZERO) {
                 this.drain.dequeRef.extend(Iterable { this.replaceWith })
                 return
             }
@@ -71,8 +73,8 @@ public open class Splice<I : Iterator<Item>, A : Allocator, Item> internal const
             }
             // There may be more elements. Use the lower bound as an estimate.
             // Note: Is the upper bound a better guess? Or something else?
-            val (lowerBound, _) = Pair(0, null)
-            if (lowerBound > 0) {
+            val (lowerBound, _) = Pair(Usize.ZERO, null)
+            if (lowerBound > Usize.ZERO) {
                 this.drain.moveTail(lowerBound)
                 if (!this.drain.fill(this.replaceWith)) {
                     return
@@ -84,7 +86,7 @@ public open class Splice<I : Iterator<Item>, A : Allocator, Item> internal const
             val collected = ArrayDeque(Vec.from(this.replaceWith.asSequence().toList(), elemLayout).asSlice())
             // Now we have an exact count.
             if (collected.size > 0) {
-                this.drain.moveTail(collected.size)
+                this.drain.moveTail(collected.size.toUsize())
                 val filled =
                     this.drain.fill(
                         run {
@@ -134,7 +136,8 @@ public fun <T, A : Allocator, I : Iterator<T>> Drain<T, A>.fill(replaceWith: I):
     val deque = this.dequeRef
     val rangeStart = deque.len
     val rangeEnd = rangeStart + this.drainLen
-    for (idx in rangeStart until rangeEnd) {
+    var idx = rangeStart
+    while (idx < rangeEnd) {
         when (val matchVal = if (replaceWith.hasNext()) replaceWith.next() else null) {
             null -> {
                 return false
@@ -144,8 +147,9 @@ public fun <T, A : Allocator, I : Iterator<T>> Drain<T, A>.fill(replaceWith: I):
                 val index = deque.toWrappedIndex(idx)
                 // ignore-tidy-undocumented-unchecked
                 deque.bufferWrite(index, newItem)
-                deque.len += 1
-                this.drainLen -= 1
+                deque.len += Usize.ONE
+                this.drainLen -= Usize.ONE
+                idx += Usize.ONE
             }
         }
     }
@@ -159,7 +163,7 @@ public fun <T, A : Allocator, I : Iterator<T>> Drain<T, A>.fill(replaceWith: I):
  *
  * self.deque must be valid.
  */
-public fun <T, A : Allocator> Drain<T, A>.moveTail(additional: Int) {
+public fun <T, A : Allocator> Drain<T, A>.moveTail(additional: Usize) {
     // SAFETY: Upheld by caller.
     val deque = this.dequeRef
     // `Drain.new` modifies the deque's len (so does `Drain.fill` here)

@@ -18,6 +18,7 @@ import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.new
 import io.github.kotlinmania.rustlang.alloc.vec.tryExtendFromSliceOfBytes
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.io.borrowedbuf.BorrowedCursor
@@ -33,6 +34,7 @@ import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Note(#74481): Hard-links required to link from `alloc` to `std`
 
@@ -185,7 +187,7 @@ public open class BufReader<R>(
      * return Result.Ok<Unit, Error>(Unit)
      * ```
      */
-    public open fun capacity(): Int = this.buf.capacity()
+    public open fun capacity(): Usize = this.buf.capacity()
 
     /**
      * Unwraps this `BufReader<R>`, returning the underlying reader.
@@ -290,7 +292,7 @@ public open class BufReader<R>(
          * return Result.Ok<Unit, Error>(Unit)
          * ```
          */
-        public fun <R : Read<R>> withCapacity(capacity: Int, inner: R): BufReader<R> = BufReader(inner = inner, buf = Buffer.withCapacity(capacity))
+        public fun <R : Read<R>> withCapacity(capacity: Usize, inner: R): BufReader<R> = BufReader(inner = inner, buf = Buffer.withCapacity(capacity))
     }
 }
 
@@ -329,10 +331,15 @@ public open class BufReader<R>(
  * }
  * ```
  */
-public fun <R : Read<R>> BufReader<R>.peek(n: Int): io.github.kotlinmania.rustlang.core.io.error.Result<List<UByte>> {
+public fun <R : Read<R>> BufReader<R>.peek(n: Usize): io.github.kotlinmania.rustlang.core.io.error.Result<List<UByte>> {
     check(n <= this.capacity())
-    while (n > this.buf.buffer().size) {
-        if (this.buf.pos() > 0) {
+    while (n >
+        this.buf
+            .buffer()
+            .size
+            .toUsize()
+    ) {
+        if (this.buf.pos() > Usize.ZERO) {
             this.buf.backshift()
         }
         val new =
@@ -340,13 +347,13 @@ public fun <R : Read<R>> BufReader<R>.peek(n: Int): io.github.kotlinmania.rustla
                 is Result.Ok -> tryResult.okValue()
                 is Result.Err -> return Result.Err<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
-        if (new == 0) {
+        if (new == Usize.ZERO) {
             // end of file, no more bytes to read
             return Result.Ok<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(this.buf.buffer())
         }
-        check(this.buf.pos() == 0)
+        check(this.buf.pos() == Usize.ZERO)
     }
-    return Result.Ok<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(((this.buf.buffer()).subList(0, n)))
+    return Result.Ok<List<UByte>, io.github.kotlinmania.rustlang.core.io.error.Error>(((this.buf.buffer()).subList(0, n.toCount())))
 }
 
 /**
@@ -361,7 +368,7 @@ public fun <R : Seek> BufReader<R>.seekRelative(offset: Long): io.github.kotlinm
         when (pos.checkedSub((-offset).toULong())) {
             null -> {}
             else -> {
-                this.buf.unconsume((-offset).toInt())
+                this.buf.unconsume((-offset).toULong().toUsize())
                 return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
             }
         }
@@ -371,7 +378,7 @@ public fun <R : Seek> BufReader<R>.seekRelative(offset: Long): io.github.kotlinm
             else -> {
                 val newPos = matchVal1
                 if (newPos <= this.buf.filled().toULong()) {
-                    this.buf.consume(offset.toInt())
+                    this.buf.consume(offset.toULong().toUsize())
                     return Result.Ok<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Unit)
                 }
             }
@@ -382,7 +389,7 @@ public fun <R : Seek> BufReader<R>.seekRelative(offset: Long): io.github.kotlinm
 
 public fun <R : Read<R>> BufReader<R>.specReadByte(): io.github.kotlinmania.rustlang.core.io.error.Result<UByte>? {
     var byte = 0u.toUByte()
-    if (this.buf.consumeWith(1, { claimed -> byte = claimed[0] })) {
+    if (this.buf.consumeWith(Usize.ONE, { claimed -> byte = claimed[0] })) {
         return Result.Ok<UByte, io.github.kotlinmania.rustlang.core.io.error.Error>(byte)
     }
     // Fallback case, only reached once per buffer refill.
@@ -397,18 +404,18 @@ public class BufReaderSpecReadByteAdapter<R : Read<R>>(
 
 public fun <R : Read<R>> BufReader<R>.asSpecReadByte(): SpecReadByte = BufReaderSpecReadByteAdapter<R>(this)
 
-public fun <R : Read<R>> BufReader<R>.read(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
+public fun <R : Read<R>> BufReader<R>.read(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
     // If we don't have any buffered data and we're doing a massive read
     // (larger than our internal buffer), bypass our internal buffer
     // entirely.
-    if (this.buf.pos() == this.buf.filled() && buf.size >= this.capacity()) {
+    if (this.buf.pos() == this.buf.filled() && buf.size.toUsize() >= this.capacity()) {
         this.discardBuffer()
         return this.inner.read(buf)
     }
     var rem =
         when (val tryResult = this.fillBuf()) {
             is Result.Ok -> tryResult.okValue()
-            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
     val nread =
         kotlin.run {
@@ -427,11 +434,11 @@ public fun <R : Read<R>> BufReader<R>.read(buf: MutableList<UByte>): io.github.k
                 ).read(buf)
             ; when (tryResult) {
                 is Result.Ok -> tryResult.okValue()
-                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
         }
     this.consume(nread)
-    return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(nread)
+    return Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(nread)
 }
 
 public fun <R : Read<R>> BufReader<R>.readBuf(cursor: BorrowedCursor<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
@@ -478,7 +485,7 @@ public fun <R : Read<R>> BufReader<R>.readBuf(cursor: BorrowedCursor<UByte>): io
 // generation for the common path where the buffer has enough bytes to fill the passed-in
 // buffer.
 public fun <R : Read<R>> BufReader<R>.readExact(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
-    if (this.buf.consumeWith(buf.size, { claimed ->
+    if (this.buf.consumeWith(buf.size.toUsize(), { claimed ->
             run {
                 val dstTmp1 = buf
                 val srcTmp1 = claimed
@@ -498,8 +505,8 @@ public fun <R : Read<R>> BufReader<R>.readBufExact(cursor: BorrowedCursor<UByte>
     return defaultReadBufExact(this.asRead(), cursor)
 }
 
-public fun <R : Read<R>> BufReader<R>.readVectored(bufs: MutableList<IoSliceMut>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
-    val totalLen = bufs.map({ b -> b.deref().size }).sum()
+public fun <R : Read<R>> BufReader<R>.readVectored(bufs: MutableList<IoSliceMut>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
+    val totalLen = bufs.map({ b -> b.deref().size }).sum().toUsize()
     if (this.buf.pos() == this.buf.filled() && totalLen >= this.capacity()) {
         this.discardBuffer()
         return this.inner.readVectored(bufs)
@@ -507,7 +514,7 @@ public fun <R : Read<R>> BufReader<R>.readVectored(bufs: MutableList<IoSliceMut>
     var rem =
         when (val tryResult = this.fillBuf()) {
             is Result.Ok -> tryResult.okValue()
-            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
     val nread =
         kotlin.run {
@@ -526,41 +533,41 @@ public fun <R : Read<R>> BufReader<R>.readVectored(bufs: MutableList<IoSliceMut>
                 ).readVectored(bufs)
             ; when (tryResult) {
                 is Result.Ok -> tryResult.okValue()
-                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
         }
     this.consume(nread)
-    return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(nread)
+    return Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(nread)
 }
 
 public fun <R : Read<R>> BufReader<R>.isReadVectored(): Boolean = this.inner.isReadVectored()
 
 // The inner reader might have an optimized `readToEnd`. Drain our buffer and then
 // delegate to the inner implementation.
-public fun <R : Read<R>> BufReader<R>.readToEnd(buf: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
+public fun <R : Read<R>> BufReader<R>.readToEnd(buf: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
     val innerBuf = this.buffer()
-    when (val tryResult = buf.tryReserve(innerBuf.size)) {
+    when (val tryResult = buf.tryReserve(innerBuf.size.toUsize())) {
         is Result.Ok -> tryResult.okValue()
-        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+        is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
     }
     when (val tryResult = buf.tryExtendFromSliceOfBytes(innerBuf)) {
         is Result.Ok -> tryResult.okValue()
-        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+        is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
     }
-    val nread = innerBuf.size
+    val nread = innerBuf.size.toUsize()
     this.discardBuffer()
-    return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(
+    return Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(
         nread +
             when (val tryResult = this.inner.readToEnd(buf)) {
                 is Result.Ok -> tryResult.okValue()
-                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             },
     )
 }
 
 // The inner reader might have an optimized `readToEnd`. Drain our buffer and then
 // delegate to the inner implementation.
-public fun <R : Read<R>> BufReader<R>.readToString(buf: RustAllocString): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
+public fun <R : Read<R>> BufReader<R>.readToString(buf: RustAllocString): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
     // In the general `else` case below we must read bytes into a side buffer, check
     // that they are valid UTF-8, and then append them to `buf`. This requires a
     // potentially large memcpy.
@@ -585,25 +592,25 @@ public fun <R : Read<R>> BufReader<R>.readToString(buf: RustAllocString): io.git
         val bytes = Vec.new<UByte>(PrimitiveLayouts.U8)
         when (val tryResult = this.readToEnd(bytes)) {
             is Result.Ok -> tryResult.okValue()
-            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+            is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
         }
         val string =
             when (val tryResult = fromUtf8(bytes.deref()).mapErr({ io.github.kotlinmania.rustlang.core.io.error.Error.INVALID_UTF8 })) {
                 is Result.Ok -> tryResult.okValue()
-                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
         when (val tryResult = buf.tryPushStr(string)) {
             is Result.Ok -> tryResult.okValue()
-            is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
+            is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(fromError(tryResult.errValue()))
         }
-        Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(string.len())
+        Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(string.len())
     }
 }
 
 internal class BufReaderReadAdapter<R : Read<R>>(
     private val value: BufReader<R>,
 ) : Read<BufReaderReadAdapter<R>> {
-    public override fun read(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> = this.value.read(buf)
+    public override fun read(buf: MutableList<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> = this.value.read(buf)
 
     public override fun readBuf(buf: BorrowedCursor<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> = this.value.readBuf(buf)
 
@@ -611,20 +618,20 @@ internal class BufReaderReadAdapter<R : Read<R>>(
 
     public override fun readBufExact(cursor: BorrowedCursor<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> = this.value.readBufExact(cursor)
 
-    public override fun readVectored(bufs: MutableList<IoSliceMut>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> = this.value.readVectored(bufs)
+    public override fun readVectored(bufs: MutableList<IoSliceMut>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> = this.value.readVectored(bufs)
 
     public override fun isReadVectored(): Boolean = this.value.isReadVectored()
 
-    public override fun readToEnd(buf: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> = this.value.readToEnd(buf)
+    public override fun readToEnd(buf: Vec<UByte, Global>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> = this.value.readToEnd(buf)
 
-    public override fun readToString(buf: RustAllocString): io.github.kotlinmania.rustlang.core.io.error.Result<Int> = this.value.readToString(buf)
+    public override fun readToString(buf: RustAllocString): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> = this.value.readToString(buf)
 }
 
 internal fun <R : Read<R>> BufReader<R>.asRead(): BufReaderReadAdapter<R> = BufReaderReadAdapter<R>(this)
 
 public fun <R : Read<R>> BufReader<R>.fillBuf(): io.github.kotlinmania.rustlang.core.io.error.Result<List<UByte>> = this.buf.fillBuf(this.inner)
 
-public fun <R : Read<R>> BufReader<R>.consume(amt: Int) {
+public fun <R : Read<R>> BufReader<R>.consume(amt: Usize) {
     this.buf.consume(amt)
 }
 
@@ -753,6 +760,13 @@ public fun <R : Seek> BufReader<R>.streamPosition(): io.github.kotlinmania.rustl
  */
 public fun <R : Seek> BufReader<R>.seekRelativeSeek(offset: Long): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> = this.seekRelative(offset)
 
-public fun <T> BufReader<T>.lowerBound(): Int = this.getRef().lowerBound() + this.buffer().size
+public fun <T> BufReader<T>.lowerBound(): Usize = this.getRef().lowerBound() + this.buffer().size.toUsize()
 
-public fun <T> BufReader<T>.upperBound(): Int? = this.getRef().upperBound()?.let({ up -> this.buffer().size.checkedAdd(up) })
+public fun <T> BufReader<T>.upperBound(): Usize? =
+    this.getRef().upperBound()?.let({ up ->
+        this
+            .buffer()
+            .size
+            .toUsize()
+            .checkedAdd(up)
+    })

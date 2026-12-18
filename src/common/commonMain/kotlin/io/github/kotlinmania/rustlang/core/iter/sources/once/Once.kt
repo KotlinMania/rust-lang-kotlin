@@ -1,11 +1,14 @@
 // port-lint: source iter/sources/once.rs
 package io.github.kotlinmania.rustlang.core.iter.sources.once
 
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.exactsize.ExactSizeIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.iter.traits.marker.FusedIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.marker.TrustedLen
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Creates an iterator that yields an element exactly once.
@@ -67,6 +70,7 @@ public open class Once<T>(
     ExactSizeIterator<Once<T>, T>,
     TrustedLen,
     FusedIterator,
+    Clone<Once<T>>,
     Iterable<T> {
     override fun iterator(): kotlin.collections.Iterator<T> =
         object : AbstractIterator<T>() {
@@ -78,19 +82,19 @@ public open class Once<T>(
             }
         }
 
-    public open fun clone(): Once<T> = Once(inner)
+    public override fun clone(): Once<T> = Once(ArrayDeque(inner))
 
     public override fun next(): T? = this.inner.removeFirstOrNull()
 
-    public override fun sizeHint(): Pair<Int, Int?> =
+    public override fun sizeHint(): Pair<Usize, Usize?> =
         run {
-            val n = this.inner.size
+            val n = this.inner.size.toUsize()
             Pair(n, n)
         }
 
     public override fun nextBack(): T? = this.inner.removeLastOrNull()
 
-    public override fun len(): Int = this.inner.size
+    public override fun len(): Usize = this.inner.size.toUsize()
 
     public companion object
 }

@@ -1,6 +1,7 @@
 // port-lint: source io/io_slice/repr_generic.rs
 package io.github.kotlinmania.rustlang.core.io.ioslice.reprgeneric
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.replace
 import io.github.kotlinmania.rustlang.core.slice.splitAt
 import io.github.kotlinmania.rustlang.core.slice.splitAtMut
@@ -16,7 +17,7 @@ public open class IoSlice(
 
     public open fun clone(): IoSlice = IoSlice(value)
 
-    public open fun advance(n: Int) {
+    public open fun advance(n: Usize) {
         // Note(const-Note): Use `self.0[n ..]` once const.
         val (_, remaining) = this.value.splitAt(n)
         this.value = remaining
@@ -38,7 +39,7 @@ public open class IoSliceMut(
             value = v
         }
 
-    public open fun advance(n: Int) {
+    public open fun advance(n: Usize) {
         // Note(const-Note): Use `mem.take` once const.
         val slice = replace(this.value, listOf())
         val (_, remaining) = slice.splitAtMut(n)

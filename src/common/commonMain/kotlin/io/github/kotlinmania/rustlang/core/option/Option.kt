@@ -2,6 +2,7 @@
 // port-lint: source option.rs
 package io.github.kotlinmania.rustlang.core.option
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.convert.Into
 import io.github.kotlinmania.rustlang.core.hint.unreachableUnchecked
@@ -770,10 +771,10 @@ public sealed class Option<T> :
      */
     // asPinRef / asPinMut moved to Pin<Option<T>> extensions.
 
-    public open fun len(): Int =
+    public open fun len(): Usize =
         when (this) {
-            is Some<*> -> 1
-            is None<*> -> 0
+            is Some<*> -> Usize.ONE
+            is None<*> -> Usize.ZERO
         }
 
     /**
@@ -2175,7 +2176,7 @@ public fun <T> Option<Option<T>>.flattenMut(): Option<T> =
  * }
  * ```
  */
-public fun <T> List<Option<T>>.transpose(n: Int = 0): Option<List<T>> {
+public fun <T> List<Option<T>>.transpose(n: Usize = Usize.ZERO): Option<List<T>> {
     val out = mutableListOf<T>()
     for (o in this) {
         when (o) {

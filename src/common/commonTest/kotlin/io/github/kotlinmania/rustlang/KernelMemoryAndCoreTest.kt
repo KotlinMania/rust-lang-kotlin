@@ -14,6 +14,7 @@ import io.github.kotlinmania.rustlang.alloc.vec.new
 import io.github.kotlinmania.rustlang.core.F16
 import io.github.kotlinmania.rustlang.core.I128
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
 import io.github.kotlinmania.rustlang.core.cell.Cell
 import io.github.kotlinmania.rustlang.core.cell.RefCell
@@ -91,6 +92,7 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.load
 import io.github.kotlinmania.rustlang.core.sync.atomic.new
 import io.github.kotlinmania.rustlang.core.sync.atomic.store
 import io.github.kotlinmania.rustlang.core.sync.atomic.swap
+import io.github.kotlinmania.rustlang.core.toUsize
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -101,22 +103,22 @@ import io.github.kotlinmania.rustlang.core.cmp.Ordering as CmpOrdering
 import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering as AtomicOrdering
 
 private class KernelRangeBounds(
-    private val start: Int,
-    private val end: Int,
-) : RangeBounds<Int> {
-    override fun startBound(): Bound<Int> = Bound.Included(start)
+    private val start: Usize,
+    private val end: Usize,
+) : RangeBounds<Usize> {
+    override fun startBound(): Bound<Usize> = Bound.Included(start)
 
-    override fun endBound(): Bound<Int> = Bound.Excluded(end)
+    override fun endBound(): Bound<Usize> = Bound.Excluded(end)
 }
 
 private class KernelOneSidedEnd(
-    private val end: Int,
-) : OneSidedRange<Int> {
-    override fun startBound(): Bound<Int> = Bound.Unbounded()
+    private val end: Usize,
+) : OneSidedRange<Usize> {
+    override fun startBound(): Bound<Usize> = Bound.Unbounded()
 
-    override fun endBound(): Bound<Int> = Bound.Excluded(end)
+    override fun endBound(): Bound<Usize> = Bound.Excluded(end)
 
-    override fun bound(): Pair<OneSidedRangeBound, Int> = Pair(OneSidedRangeBound.End, end)
+    override fun bound(): Pair<OneSidedRangeBound, Usize> = Pair(OneSidedRangeBound.End, end)
 }
 
 class KernelMemoryAndCoreTest {
@@ -129,15 +131,15 @@ class KernelMemoryAndCoreTest {
         try {
             val base = MutPtr(addr)
             base.write(11, typeLayoutT = PrimitiveLayouts.I32)
-            base.add(1, typeLayoutT = PrimitiveLayouts.I32).write(22, typeLayoutT = PrimitiveLayouts.I32)
-            base.byteAdd(elemBytes.toInt() * 2).write(33, typeLayoutT = PrimitiveLayouts.I32)
-            base.add(3, typeLayoutT = PrimitiveLayouts.I32).write(44, typeLayoutT = PrimitiveLayouts.I32)
+            base.add(Usize.ONE, typeLayoutT = PrimitiveLayouts.I32).write(22, typeLayoutT = PrimitiveLayouts.I32)
+            base.byteAdd((elemBytes * 2L).toUsize()).write(33, typeLayoutT = PrimitiveLayouts.I32)
+            base.add(3.toUsize(), typeLayoutT = PrimitiveLayouts.I32).write(44, typeLayoutT = PrimitiveLayouts.I32)
 
             assertEquals(11, base.read(typeLayoutT = PrimitiveLayouts.I32))
-            assertEquals(33, base.add(2, typeLayoutT = PrimitiveLayouts.I32).read(typeLayoutT = PrimitiveLayouts.I32))
+            assertEquals(33, base.add(2.toUsize(), typeLayoutT = PrimitiveLayouts.I32).read(typeLayoutT = PrimitiveLayouts.I32))
             assertEquals(44, PrimitiveLayouts.I32.readNative(addr + elemBytes * 3L))
 
-            val view = linearSliceView(ConstPtr(addr), 4, PrimitiveLayouts.I32)
+            val view = linearSliceView(ConstPtr(addr), 4.toUsize(), PrimitiveLayouts.I32)
             assertEquals(listOf(11, 22, 33, 44), view.toList())
         } finally {
             kmDealloc(addr, totalBytes, PrimitiveLayouts.I32.alignBytes)
@@ -146,27 +148,27 @@ class KernelMemoryAndCoreTest {
 
     @Test
     fun layoutAndAlignmentSemantics() {
-        val okResult = Layout.fromSizeAlign(16, 8)
+        val okResult = Layout.fromSizeAlign(16.toUsize(), 8.toUsize())
         assertTrue(okResult.isOk())
         val layout = okResult.unwrap()
-        assertEquals(16, layout.size())
-        assertEquals(8, layout.align())
-        assertEquals(8, layout.alignment().asUsize())
+        assertEquals(16.toUsize(), layout.size())
+        assertEquals(8.toUsize(), layout.align())
+        assertEquals(8.toUsize(), layout.alignment().asUsize())
 
-        val unchecked = Layout.fromSizeAlignUnchecked(12, 4)
-        assertEquals(12, unchecked.size())
-        assertEquals(4, unchecked.align())
+        val unchecked = Layout.fromSizeAlignUnchecked(12.toUsize(), 4.toUsize())
+        assertEquals(12.toUsize(), unchecked.size())
+        assertEquals(4.toUsize(), unchecked.align())
 
-        val badAlign = Layout.fromSizeAlign(8, 3)
+        val badAlign = Layout.fromSizeAlign(8.toUsize(), 3.toUsize())
         assertTrue(badAlign.isErr())
 
-        val align16 = Alignment.new(16)
+        val align16 = Alignment.new(16.toUsize())
         assertNotNull(align16)
-        assertEquals(16, align16.asUsize())
+        assertEquals(16.toUsize(), align16.asUsize())
         assertEquals(4u, align16.log2())
-        assertEquals(1, Alignment.MIN.asUsize())
-        assertNull(Alignment.new(3))
-        assertNull(Alignment.new(0))
+        assertEquals(Usize.ONE, Alignment.MIN.asUsize())
+        assertNull(Alignment.new(3.toUsize()))
+        assertNull(Alignment.new(Usize.ZERO))
     }
 
     @Test
@@ -175,12 +177,12 @@ class KernelMemoryAndCoreTest {
         val dangling = NonNull.dangling()
         assertTrue(dangling.rawAddress != 0L)
 
-        val nz64 = NonZero.new<NonZeroUsizeInner, Int>(64)
+        val nz64 = NonZero.new<NonZeroUsizeInner, Usize>(64.toUsize())
         assertNotNull(nz64)
         val withoutProv = NonNull.withoutProvenance(nz64)
         assertEquals(64L, withoutProv.rawAddress)
-        assertEquals(72L, withoutProv.byteAdd(8).rawAddress)
-        assertEquals(60L, withoutProv.byteAdd(8).byteSub(12).rawAddress)
+        assertEquals(72L, withoutProv.byteAdd(8.toUsize()).rawAddress)
+        assertEquals(60L, withoutProv.byteAdd(8.toUsize()).byteSub(12.toUsize()).rawAddress)
 
         val addr = kmAlloc(8L, 8L)
         try {
@@ -223,7 +225,7 @@ class KernelMemoryAndCoreTest {
     fun charAndUtf8SliceConversions() {
         val ch = RustChar.fromU32('€'.code.toUInt())
         assertNotNull(ch)
-        assertEquals(3, ch.lenUtf8())
+        assertEquals(3.toUsize(), ch.lenUtf8())
         assertFalse(ch.isAscii())
         val buf = mutableListOf<UByte>(0u, 0u, 0u)
         val encoded = ch.encodeUtf8(buf)
@@ -256,22 +258,22 @@ class KernelMemoryAndCoreTest {
         assertEquals(50, sl.first)
         assertEquals(listOf(10, 20, 30, 40), sl.second)
 
-        assertEquals<List<Int>?>(listOf(20, 30), nums.getMut(1..2))
-        nums.copyWithin(KernelRangeBounds(0, 2), 3)
+        assertEquals<List<Int>?>(listOf(20, 30), nums.getMut(1.toUsize()..2.toUsize()))
+        nums.copyWithin(KernelRangeBounds(Usize.ZERO, 2.toUsize()), 3.toUsize())
         assertEquals(listOf(10, 20, 30, 10, 20), nums)
 
-        val chunks = listOf(1, 2, 3, 4, 5).asChunksMut(2)
+        val chunks = listOf(1, 2, 3, 4, 5).asChunksMut(2.toUsize())
         assertEquals(2, chunks.first.size)
         assertEquals(listOf(5), chunks.second)
 
-        val splitPrefix = listOf('a', 'b', 'c', 'd').splitOff(KernelOneSidedEnd(2))
+        val splitPrefix = listOf('a', 'b', 'c', 'd').splitOff(KernelOneSidedEnd(2.toUsize()))
         assertEquals(listOf('a', 'b'), splitPrefix)
 
         // Buffer >= 16 bytes exercises memchr/memrchr 4-byte aligned word scanning path.
         val haystack = "alpha-beta-gamma-omega-needle-z".encodeToByteArray().map { it.toUByte() }
         val target = 'e'.code.toUByte()
-        assertEquals(7, memchr(target, haystack))
-        assertEquals(28, memrchr(target, haystack))
+        assertEquals(7.toUsize(), memchr(target, haystack))
+        assertEquals(28.toUsize(), memrchr(target, haystack))
         assertNull(memchr('Q'.code.toUByte(), haystack))
     }
 
@@ -331,9 +333,9 @@ class KernelMemoryAndCoreTest {
         assertNotNull(nzB)
         assertEquals(4u, NonZeroU32(nzA.get()).min(NonZeroU32(nzB.get())).get())
 
-        val nzUsize = NonZero.new<NonZeroUsizeInner, Int>(12)
+        val nzUsize = NonZero.new<NonZeroUsizeInner, Usize>(12.toUsize())
         assertNotNull(nzUsize)
-        assertEquals(12, NonZeroUsize(nzUsize.get()).get())
+        assertEquals(12.toUsize(), NonZeroUsize(nzUsize.get()).get())
 
         forget("dropped-value")
     }
@@ -425,7 +427,7 @@ class KernelMemoryAndCoreTest {
         try {
             val ptrCStr = CStr.fromPtr(cstr1.asPtr())
             assertEquals("hello", ptrCStr.toStr().unwrap())
-            assertEquals(5, ptrCStr.countBytes())
+            assertEquals(5.toUsize(), ptrCStr.countBytes())
         } finally {
             cstr1.drop()
         }
@@ -471,22 +473,22 @@ class KernelMemoryAndCoreTest {
 
         val rawVec = RawVec.newIn(Global(), typeLayoutT = PrimitiveLayouts.I32)
         try {
-            rawVec.reserve(0, 8, typeLayoutT = PrimitiveLayouts.I32)
-            assertTrue(rawVec.capacity(typeLayoutT = PrimitiveLayouts.I32) >= 8)
+            rawVec.reserve(0.toUsize(), 8.toUsize(), typeLayoutT = PrimitiveLayouts.I32)
+            assertTrue(rawVec.capacity(typeLayoutT = PrimitiveLayouts.I32) >= 8.toUsize())
         } finally {
             rawVec.drop(PrimitiveLayouts.I32)
         }
 
         val vec = Vec.new(typeLayoutT = PrimitiveLayouts.I32)
         try {
-            vec.reserve(4)
+            vec.reserve(4.toUsize())
             vec.push(10)
             vec.push(20)
             vec.push(30)
-            vec.extendFromWithin(0..1)
+            vec.extendFromWithin(0.toUsize()..1.toUsize())
             assertEquals(listOf(10, 20, 30, 10, 20), vec.asSlice())
             assertEquals(20, vec.pop())
-            assertEquals(4, vec.len())
+            assertEquals(4.toUsize(), vec.len())
         } finally {
             vec.drop()
         }
@@ -496,12 +498,12 @@ class KernelMemoryAndCoreTest {
             allocStr.pushStr("-rust")
             allocStr.push('!')
             assertEquals("hi-rust!", allocStr.asStr())
-            assertEquals(8, allocStr.len())
+            assertEquals(8.toUsize(), allocStr.len())
             assertFalse(allocStr.isEmpty())
             assertEquals(RustChar('!'.code.toUInt()), allocStr.pop())
             allocStr.retain { ch -> ch.toChar() != '-' }
             assertEquals("hirust", allocStr.asStr())
-            allocStr.truncate(2)
+            allocStr.truncate(2.toUsize())
             assertEquals(listOf(0x68u.toUByte(), 0x69u.toUByte()), allocStr.asBytes())
         } finally {
             allocStr.drop()

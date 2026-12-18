@@ -14,7 +14,6 @@ import io.github.kotlinmania.rustlang.core.sync.atomic.load
 import io.github.kotlinmania.rustlang.core.sync.atomic.new
 import io.github.kotlinmania.rustlang.core.sync.atomic.tryUpdate
 import io.github.kotlinmania.rustlang.std.sys.sync.futex.Futex
-import io.github.kotlinmania.rustlang.std.sys.sync.futex.Primitive
 import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWait
 import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWake
 import io.github.kotlinmania.rustlang.std.sys.sync.futex.futexWakeAll
@@ -194,7 +193,7 @@ public open class RwLock(
      * If both are waiting, this will wake up only one writer, but will fall
      * back to waking up readers if there was no writer to wake up.
      */
-    public open fun wakeWriterOrReaders(state: Primitive) {
+    public open fun wakeWriterOrReaders(state: UInt) {
         var state1 = state
         check(isUnlocked(state1))
         // The readers waiting bit might be turned on at any point now,
@@ -263,7 +262,7 @@ public open class RwLock(
     /**
      * Spin for a while, but stop directly at the given condition.
      */
-    public open fun spinUntil(f: (Primitive) -> Boolean): Primitive {
+    public open fun spinUntil(f: (UInt) -> Boolean): UInt {
         var spin = 100
         // Chosen by fair dice roll.
         while (true) {
@@ -276,12 +275,12 @@ public open class RwLock(
         }
     }
 
-    public open fun spinWrite(): Primitive {
+    public open fun spinWrite(): UInt {
         // Stop spinning when it's unlocked or when there's waiting writers, to keep things somewhat fair.
         return this.spinUntil({ state -> isUnlocked(state) || hasWritersWaiting(state) })
     }
 
-    public open fun spinRead(): Primitive {
+    public open fun spinRead(): UInt {
         // Stop spinning when it's unlocked or read locked, or when there's waiting threads.
         return this.spinUntil({ state ->
             !isWriteLocked(state) || hasReadersWaiting(state) || hasWritersWaiting(state)
@@ -293,30 +292,30 @@ public open class RwLock(
     }
 }
 
-public val READ_LOCKED: Primitive = 1u
+public val READ_LOCKED: UInt = 1u
 
-public val MASK: Primitive = (1u shl 30) - 1u
+public val MASK: UInt = (1u shl 30) - 1u
 
-public val WRITE_LOCKED: Primitive = MASK
+public val WRITE_LOCKED: UInt = MASK
 
 // READ_LOCKED - WRITE_LOCKED
-public val MAX_READERS: Primitive = MASK - 1u
+public val MAX_READERS: UInt = MASK - 1u
 
-public val READERS_WAITING: Primitive = 1u shl 30
+public val READERS_WAITING: UInt = 1u shl 30
 
-public val WRITERS_WAITING: Primitive = 1u shl 31
+public val WRITERS_WAITING: UInt = 1u shl 31
 
-public val DOWNGRADE: Primitive = (READ_LOCKED - WRITE_LOCKED)
+public val DOWNGRADE: UInt = (READ_LOCKED - WRITE_LOCKED)
 
-public fun isUnlocked(state: Primitive): Boolean = (state and MASK) == 0u
+public fun isUnlocked(state: UInt): Boolean = (state and MASK) == 0u
 
-public fun isWriteLocked(state: Primitive): Boolean = (state and MASK) == WRITE_LOCKED
+public fun isWriteLocked(state: UInt): Boolean = (state and MASK) == WRITE_LOCKED
 
-public fun hasReadersWaiting(state: Primitive): Boolean = (state and READERS_WAITING) != 0u
+public fun hasReadersWaiting(state: UInt): Boolean = (state and READERS_WAITING) != 0u
 
-public fun hasWritersWaiting(state: Primitive): Boolean = (state and WRITERS_WAITING) != 0u
+public fun hasWritersWaiting(state: UInt): Boolean = (state and WRITERS_WAITING) != 0u
 
-public fun isReadLockable(state: Primitive): Boolean {
+public fun isReadLockable(state: UInt): Boolean {
     // This also returns false if the counter could overflow if we tried to read lock it.
     //
     // We don't allow read-locking if there's readers waiting, even if the lock is unlocked
@@ -326,7 +325,7 @@ public fun isReadLockable(state: Primitive): Boolean {
     return (state and MASK) < MAX_READERS && !hasReadersWaiting(state) && !hasWritersWaiting(state)
 }
 
-public fun isReadLockableAfterWakeup(state: Primitive): Boolean {
+public fun isReadLockableAfterWakeup(state: UInt): Boolean {
     // We make a special case for checking if we can read-lock _after_ a reader thread that went to
     // sleep has been woken up by a call to `downgrade`.
     //
@@ -340,4 +339,4 @@ public fun isReadLockableAfterWakeup(state: Primitive): Boolean {
     return (state and MASK) < MAX_READERS && !hasReadersWaiting(state) && !isWriteLocked(state) && !isUnlocked(state)
 }
 
-public fun hasReachedMaxReaders(state: Primitive): Boolean = (state and MASK) == MAX_READERS
+public fun hasReachedMaxReaders(state: UInt): Boolean = (state and MASK) == MAX_READERS

@@ -2,6 +2,7 @@
 // port-lint: source result.rs
 package io.github.kotlinmania.rustlang.core.result
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.rustlang.core.convert.Into
 import io.github.kotlinmania.rustlang.core.hint.unreachableUnchecked
@@ -1863,12 +1864,12 @@ public open class Iter<T>(
 
     public open fun next(): T? = this.inner.also { this.inner = null }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<Usize, Usize?> {
         val n =
             if (this.inner != null) {
-                1
+                Usize.ONE
             } else {
-                0
+                Usize.ZERO
             }
         return Pair(n, n)
     }
@@ -1900,12 +1901,12 @@ public open class IterMut<T>(
 
     public open fun next(): T? = this.inner.also { this.inner = null }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<Usize, Usize?> {
         val n =
             if (this.inner != null) {
-                1
+                Usize.ONE
             } else {
-                0
+                Usize.ZERO
             }
         return Pair(n, n)
     }
@@ -1942,12 +1943,12 @@ public open class IntoIter<T>(
 
     public open fun next(): T? = this.inner.also { this.inner = null }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<Usize, Usize?> {
         val n =
             if (this.inner != null) {
-                1
+                Usize.ONE
             } else {
-                0
+                Usize.ZERO
             }
         return Pair(n, n)
     }

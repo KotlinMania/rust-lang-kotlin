@@ -2,6 +2,7 @@
 // port-lint: source ptr/metadata.rs
 package io.github.kotlinmania.rustlang.core.ptr.metadata
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.layout.Layout
 import io.github.kotlinmania.rustlang.core.clone.TrivialClone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
@@ -9,12 +10,14 @@ import io.github.kotlinmania.rustlang.core.cmp.cmp
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.intrinsics.aggregateRawPtr
 import io.github.kotlinmania.rustlang.core.intrinsics.ptrMetadata
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
-public typealias Metadata = Int
+public typealias Metadata = Usize
 
 /**
  * Provides the pointer metadata type of any pointed-to type.
@@ -102,9 +105,9 @@ public interface Thin : Pointee<Unit>
  * }
  * ```
  */
-public fun metadata(ptr: ConstPtr): Metadata = ptrMetadata(ptr).toInt()
+public fun metadata(ptr: ConstPtr): Metadata = ptrMetadata(ptr).toUsize()
 
-public fun metadata(ptr: MutPtr): Metadata = ptrMetadata(ptr).toInt()
+public fun metadata(ptr: MutPtr): Metadata = ptrMetadata(ptr).toUsize()
 
 /**
  * Forms a (possibly-wide) raw pointer from a data pointer and metadata.
@@ -116,7 +119,7 @@ public fun metadata(ptr: MutPtr): Metadata = ptrMetadata(ptr).toInt()
  * If you are attempting to deconstruct a DST in a generic context to be reconstructed later,
  * a thin pointer can always be obtained by casting `* const T` to `* const()`.
  */
-public fun fromRawParts(dataPointer: ConstPtr, metadata: Metadata): ConstPtr = aggregateRawPtr(dataPointer, metadata)
+public fun fromRawParts(dataPointer: ConstPtr, metadata: Metadata): ConstPtr = aggregateRawPtr(dataPointer, metadata.toLong())
 
 /**
  * Performs the same functionality as [fromRawParts], except that a
@@ -124,13 +127,13 @@ public fun fromRawParts(dataPointer: ConstPtr, metadata: Metadata): ConstPtr = a
  *
  * See the documentation of [fromRawParts] for more details.
  */
-public fun fromRawPartsMut(dataPointer: MutPtr, metadata: Metadata): MutPtr = aggregateRawPtr(dataPointer, metadata)
+public fun fromRawPartsMut(dataPointer: MutPtr, metadata: Metadata): MutPtr = aggregateRawPtr(dataPointer, metadata.toLong())
 
 public fun <Dyn> fromRawParts(dataPointer: ConstPtr, metadata: DynMetadata<Dyn>): ConstPtr =
-    aggregateRawPtr(dataPointer, metadata.vtablePtr().rawAddress.toInt())
+    aggregateRawPtr(dataPointer, metadata.vtablePtr().rawAddress)
 
 public fun <Dyn> fromRawPartsMut(dataPointer: MutPtr, metadata: DynMetadata<Dyn>): MutPtr =
-    aggregateRawPtr(dataPointer, metadata.vtablePtr().rawAddress.toInt())
+    aggregateRawPtr(dataPointer, metadata.vtablePtr().rawAddress)
 
 /**
  * The metadata for a `Dyn = dynamic SomeTrait` trait object type.
@@ -176,20 +179,20 @@ public open class DynMetadata<Dyn> internal constructor(
     /**
      * Returns the size of the type associated with this vtable.
      */
-    public open fun sizeOf(): Int {
+    public open fun sizeOf(): Usize {
         // Note that "size stored in vtable" is *not* the same as "result of sizeOfValRaw".
         // Consider a reference like `(Int, dynamic Send)`: the vtable will only store the size of the
         // `Send` part!
         // SAFETY: DynMetadata always contains a valid vtable pointer
-        return 8
+        return PrimitiveLayouts.CONST_PTR.sizeBytes.toUsize()
     }
 
     /**
      * Returns the alignment of the type associated with this vtable.
      */
-    public open fun alignOf(): Int {
+    public open fun alignOf(): Usize {
         // SAFETY: DynMetadata always contains a valid vtable pointer
-        return 8
+        return PrimitiveLayouts.CONST_PTR.alignBytes.toUsize()
     }
 
     /**

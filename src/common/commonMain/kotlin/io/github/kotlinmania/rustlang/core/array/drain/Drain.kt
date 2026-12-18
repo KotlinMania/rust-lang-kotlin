@@ -1,19 +1,19 @@
 // port-lint: source array/drain.rs
 package io.github.kotlinmania.rustlang.core.array.drain
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.marker.PhantomData
 import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.conjureZst
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.manuallydrop.ManuallyDrop
-import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
 import io.github.kotlinmania.rustlang.core.num.uncheckedSub
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.dropInPlace
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
+import io.github.kotlinmania.rustlang.core.ptr.mutptr.addr
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.offsetFromUnsigned
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.ptr.withoutProvenanceMut
@@ -33,7 +33,7 @@ import io.github.kotlinmania.rustlang.core.ptr.withoutProvenanceMut
 public fun <T, U> Drain.Companion.new(
     array: ManuallyDrop<List<T>>,
     f: (T) -> U,
-    n: Int = 0,
+    n: Usize = Usize.ZERO,
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): Drain<T, (T) -> U> {
     // dont drop the array, transfers "ownership" to Self
@@ -88,11 +88,7 @@ public open class Drain<T, F> internal constructor(
             if ((this.elemLayout.sizeBytes == 0L)) {
                 linearMutSliceView(
                     this.ptr.asPtr(),
-                    transmuteWithLayouts<MutPtr, Int>(
-                        this.endOrLen,
-                        PrimitiveLayouts.mutPtrLayout(64L),
-                        PrimitiveLayouts.USIZE32,
-                    ),
+                    this.endOrLen.addr(),
                     this.elemLayout,
                 )
             } else {
@@ -128,19 +124,19 @@ public open class Drain<T, F> internal constructor(
 /**
  * This implementation is useless.
  */
-public fun <T, U> (Drain<T, (T) -> U>).callOnce(args: Int): U = this.callMut(args, this.elemLayout)
+public fun <T, U> (Drain<T, (T) -> U>).callOnce(args: Usize): U = this.callMut(args, this.elemLayout)
 
 // Note(const-Note): ideally this would be an unchecked fn `next()`, and to use it you would instead `| _ | unchecked ( drain.next() )`.
 public fun <T, U> (Drain<T, (T) -> U>).callMut(
-    tupleArg0: Int,
+    tupleArg0: Usize,
     typeLayoutT: TypeLayout<T> = this.elemLayout,
 ): U =
     if (((typeLayoutT).sizeBytes == 0L)) {
-        val len = transmuteWithLayouts<MutPtr, Int>(this.endOrLen, PrimitiveLayouts.mutPtrLayout(64L), PrimitiveLayouts.USIZE32)
+        val len = this.endOrLen.addr()
         // SAFETY:
         // The caller guarantees that this is never called more than N times
         // (see `Drain.new`), hence this cannot underflow.
-        this.endOrLen = withoutProvenanceMut(len.uncheckedSub(1))
+        this.endOrLen = withoutProvenanceMut(len.uncheckedSub(Usize.ONE))
         // its UB to call this more than N times, so returning more ZSTs is valid.
         // SAFETY: its a ZST? we conjur.
         (this.f)(conjureZst<T>(typeLayoutT))
@@ -148,7 +144,7 @@ public fun <T, U> (Drain<T, (T) -> U>).callMut(
         // increment before moving; if `f` panics, we drop the rest.
         val p = this.ptr
         // SAFETY: caller guarantees never called more than N times (see `Drain.new`)
-        this.ptr = this.ptr.add(1, typeLayoutT)
+        this.ptr = this.ptr.add(Usize.ONE, typeLayoutT)
         // SAFETY: we are allowed to move this.
         (this.f)(p.read(typeLayoutT))
     }

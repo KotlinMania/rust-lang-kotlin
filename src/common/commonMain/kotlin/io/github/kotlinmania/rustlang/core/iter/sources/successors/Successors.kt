@@ -1,6 +1,7 @@
 // port-lint: source iter/sources/successors.rs
 package io.github.kotlinmania.rustlang.core.iter.sources.successors
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
@@ -62,11 +63,11 @@ public fun <T> (Successors<T, (T) -> T?>).next(): T? {
     return item
 }
 
-public fun <T> (Successors<T, (T) -> T?>).sizeHint(): Pair<Int, Int?> =
+public fun <T> (Successors<T, (T) -> T?>).sizeHint(): Pair<Usize, Usize?> =
     if (this.next != null) {
-        Pair(1, null)
+        Pair(Usize.ONE, null)
     } else {
-        Pair(0, 0)
+        Pair(Usize.ZERO, Usize.ZERO)
     }
 
 public class SuccessorsIteratorAdapter<T>(
@@ -74,7 +75,7 @@ public class SuccessorsIteratorAdapter<T>(
 ) : Iterator<SuccessorsIteratorAdapter<T>, T> {
     public override fun next(): T? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <T> (Successors<T, (T) -> T?>).asIterator(): SuccessorsIteratorAdapter<T> = SuccessorsIteratorAdapter<T>(this)

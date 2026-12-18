@@ -8,7 +8,7 @@ import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.new
 import io.github.kotlinmania.rustlang.alloc.vec.tryWithCapacity
 import io.github.kotlinmania.rustlang.alloc.vec.withCapacity
-import io.github.kotlinmania.rustlang.core.cmp.min
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.fmt
 import io.github.kotlinmania.rustlang.core.io.error.Error
@@ -31,6 +31,7 @@ import io.github.kotlinmania.rustlang.core.ptr.read
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.copyWithin
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Note(#74481): Hard-links required to link from `alloc` to `std`
 
@@ -207,17 +208,17 @@ public open class BufWriter<W : Write<W>> internal constructor(
          */
         open class BufGuard(
             public var buffer: Vec<UByte, Global>,
-            public var written: Int,
+            public var written: Usize,
         ) {
             /**
              * The unwritten part of the buffer
              */
-            public open fun remaining(): List<UByte> = ((this.buffer).asSlice().subList(this.written, (this.buffer).len()))
+            public open fun remaining(): List<UByte> = ((this.buffer).asSlice().subList(this.written.toCount(), (this.buffer).len().toCount()))
 
             /**
              * Flag some bytes as removed from the front of the buffer
              */
-            public open fun consume(amt: Int) {
+            public open fun consume(amt: Usize) {
                 this.written += amt
             }
 
@@ -227,7 +228,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
             public open fun done(): Boolean = this.written >= this.buffer.len()
 
             public open fun drop() {
-                if (this.written > 0) {
+                if (this.written > Usize.ZERO) {
                     // Like `self.buffer.drain(.. self.written)` but more obviously
                     // preserving the spare capacity; see note above.
                     val newLen = this.buffer.len() - this.written
@@ -236,13 +237,13 @@ public open class BufWriter<W : Write<W>> internal constructor(
                     // and that `<[UByte]>.copyWithin` will not do so either.
                     this.buffer.asSlice().copyWithin(
                         run {
-                            val rStart: Int = this.written
-                            object : RangeBounds<Int> {
-                                override fun startBound(): Bound<Int> = Bound.Included(rStart)
-                                override fun endBound(): Bound<Int> = Bound.Unbounded()
+                            val rStart: Usize = this.written
+                            object : RangeBounds<Usize> {
+                                override fun startBound(): Bound<Usize> = Bound.Included(rStart)
+                                override fun endBound(): Bound<Usize> = Bound.Unbounded()
                             }
                         },
-                        0,
+                        Usize.ZERO,
                     )
                     // SAFETY: Assumes `Vec.truncate` will not de-initialize
                     // any elements of `self.buf`s spare capacity,
@@ -250,14 +251,14 @@ public open class BufWriter<W : Write<W>> internal constructor(
                 }
             }
         }
-        fun bufGuardNew(buffer: Vec<UByte, Global>): BufGuard = BufGuard(buffer = buffer, written = 0)
+        fun bufGuardNew(buffer: Vec<UByte, Global>): BufGuard = BufGuard(buffer = buffer, written = Usize.ZERO)
         val guard = bufGuardNew(this.buf)
         while (!guard.done()) {
             this.panicked = true
             val r = this.inner.write(guard.remaining())
             this.panicked = false
             when {
-                r is Result.Ok && r.okValue() == 0 -> {
+                r is Result.Ok && r.okValue() == Usize.ZERO -> {
                     return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(Error.fromStaticMessage(SimpleMessage(kind = ErrorKind.WriteZero, message = "failed to write the buffered data")))
                 }
                 r is Result.Ok -> {
@@ -280,12 +281,12 @@ public open class BufWriter<W : Write<W>> internal constructor(
      * data. Writes as much as possible without exceeding capacity. Returns
      * the number of bytes written.
      */
-    public open fun writeToBuf(buf: List<UByte>): Int {
+    public open fun writeToBuf(buf: List<UByte>): Usize {
         val available = this.spareCapacity()
-        val amtToBuffer = available.min(buf.size)
+        val amtToBuffer = minOf(available, buf.size.toUsize())
         // SAFETY: `amtToBuffer` is <= buffer's spare capacity by construction.
         run {
-            this.writeToBufferUnchecked(((buf).subList(0, amtToBuffer)))
+            this.writeToBufferUnchecked(((buf).subList(0, amtToBuffer.toCount())))
         }
         return amtToBuffer
     }
@@ -368,23 +369,23 @@ public open class BufWriter<W : Write<W>> internal constructor(
      * val withoutFlush = capacity - bufWriter.buffer().len()
      * ```
      */
-    public open fun capacity(): Int = this.buf.capacity()
+    public open fun capacity(): Usize = this.buf.capacity()
 
     // Ensure this function does not get inlined into `write`, so that it
     // remains inlineable and its common path remains as short as possible.
     // If this function ends up being called frequently relative to `write`,
     // it's likely a sign that the client is using an improperly sized buffer
     // or their write patterns are somewhat pathological.
-    public open fun writeCold(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
-        if (buf.size > this.spareCapacity()) {
+    public open fun writeCold(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
+        if (buf.size.toUsize() > this.spareCapacity()) {
             when (val tryResult = this.flushBuf()) {
                 is Result.Ok -> tryResult.okValue()
-                is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
             }
         }
         // Why not len > capacity? To avoid a needless trip through the buffer when the input
         // exactly fills it. We'd just need to flush it to the underlying writer anyway.
-        return if (buf.size >= this.buf.capacity()) {
+        return if (buf.size.toUsize() >= this.buf.capacity()) {
             this.panicked = true
             val r = this.getMut().get().write(buf)
             this.panicked = false
@@ -401,7 +402,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
             run {
                 this.writeToBufferUnchecked(buf)
             }
-            Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size)
+            Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size.toUsize())
         }
     }
 
@@ -415,7 +416,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
         // by calling `self.getMut().writeAll()` directly, which avoids
         // round trips through the buffer in the event of a series of partial
         // writes in some circumstances.
-        if (buf.size > this.spareCapacity()) {
+        if (buf.size.toUsize() > this.spareCapacity()) {
             when (val tryResult = this.flushBuf()) {
                 is Result.Ok -> tryResult.okValue()
                 is Result.Err -> return Result.Err<Unit, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
@@ -423,7 +424,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
         }
         // Why not len > capacity? To avoid a needless trip through the buffer when the input
         // exactly fills it. We'd just need to flush it to the underlying writer anyway.
-        return if (buf.size >= this.buf.capacity()) {
+        return if (buf.size.toUsize() >= this.buf.capacity()) {
             this.panicked = true
             val r = this.getMut().get().writeAll(buf)
             this.panicked = false
@@ -447,9 +448,9 @@ public open class BufWriter<W : Write<W>> internal constructor(
     // SAFETY: Requires `buf.len() <= self.buf.capacity() - self.buf.len()`,
     // i.e., that input buffer length is less than or equal to spare capacity.
     public open fun writeToBufferUnchecked(buf: List<UByte>) {
-        check(buf.size <= this.spareCapacity())
+        check(buf.size.toUsize() <= this.spareCapacity())
         val oldLen = this.buf.len()
-        val bufLen = buf.size
+        val bufLen = buf.size.toUsize()
         val src = buf.asPtr()
         // ignore-tidy-undocumented-unchecked
         run {
@@ -459,17 +460,17 @@ public open class BufWriter<W : Write<W>> internal constructor(
         }
     }
 
-    public open fun spareCapacity(): Int = this.buf.capacity() - this.buf.len()
+    public open fun spareCapacity(): Usize = this.buf.capacity() - this.buf.len()
 
-    public override fun write(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
+    public override fun write(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
         // Use < instead of <= to avoid a needless trip through the buffer in some cases.
         // See `writeCold` for details.
-        return if (buf.size < this.spareCapacity()) {
+        return if (buf.size.toUsize() < this.spareCapacity()) {
             // SAFETY: safe by above conditional.
             run {
                 this.writeToBufferUnchecked(buf)
             }
-            Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size)
+            Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(buf.size.toUsize())
         } else {
             this.writeCold(buf)
         }
@@ -478,7 +479,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
     public override fun writeAll(buf: List<UByte>): io.github.kotlinmania.rustlang.core.io.error.Result<Unit> {
         // Use < instead of <= to avoid a needless trip through the buffer in some cases.
         // See `writeAllCold` for details.
-        return if (buf.size < this.spareCapacity()) {
+        return if (buf.size.toUsize() < this.spareCapacity()) {
             // SAFETY: safe by above conditional.
             run {
                 this.writeToBufferUnchecked(buf)
@@ -489,7 +490,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
         }
     }
 
-    public override fun writeVectored(bufs: List<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Int> {
+    public override fun writeVectored(bufs: List<IoSlice>): io.github.kotlinmania.rustlang.core.io.error.Result<Usize> {
         // Note: Consider applying `@inline` / `@inline(never)` optimizations already applied
         // to `write` and `writeAll`. The performance benefits can be significant. See #79930.
         return if (this.getRef().isWriteVectored()) {
@@ -498,15 +499,15 @@ public open class BufWriter<W : Write<W>> internal constructor(
             // same underlying buffer, as otherwise the buffers wouldn't fit in memory). If the
             // computation overflows, then surely the input cannot fit in our buffer, so we forward
             // to the inner writer's `writeVectored` method to let it handle it appropriately.
-            var saturatedTotalLen: Int = 0
+            var saturatedTotalLen: Usize = Usize.ZERO
             for (buf in bufs) {
-                saturatedTotalLen = saturatedTotalLen.saturatingAdd(buf.deref().size)
+                saturatedTotalLen = saturatedTotalLen.saturatingAdd(buf.deref().size.toUsize())
                 if (saturatedTotalLen > this.spareCapacity() && !this.buf.isEmpty()) {
                     // Flush if the total length of the input exceeds our buffer's spare capacity.
                     // If we would have overflowed, this condition also holds, and we need to flush.
                     when (val tryResult = this.flushBuf()) {
                         is Result.Ok -> tryResult.okValue()
-                        is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                        is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
                     }
                 }
                 if (saturatedTotalLen >= this.buf.capacity()) {
@@ -526,7 +527,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
             run {
                 bufs.forEach({ b -> this.writeToBufferUnchecked(b.deref()) })
             }
-            Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(saturatedTotalLen)
+            Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(saturatedTotalLen)
         } else {
             val iter = ArrayDeque(bufs)
             var totalWritten =
@@ -545,19 +546,19 @@ public open class BufWriter<W : Write<W>> internal constructor(
                         }
                     when (matchVal) {
                         null -> {
-                            return Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(0)
+                            return Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(Usize.ZERO)
                         }
                         else -> {
                             val buf1 = matchVal
                             // This is the first non-empty slice to write, so if it does
                             // not fit in the buffer, we still get to flush and proceed.
-                            if (buf1.deref().size > this.spareCapacity()) {
+                            if (buf1.deref().size.toUsize() > this.spareCapacity()) {
                                 when (val tryResult = this.flushBuf()) {
                                     is Result.Ok -> tryResult.okValue()
-                                    is Result.Err -> return Result.Err<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
+                                    is Result.Err -> return Result.Err<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(tryResult.errValue())
                                 }
                             }
-                            if (buf1.deref().size >= this.buf.capacity()) {
+                            if (buf1.deref().size.toUsize() >= this.buf.capacity()) {
                                 // The slice is at least as large as the buffering capacity,
                                 // so it's better to write it directly, bypassing the buffer.
                                 this.panicked = true
@@ -571,14 +572,14 @@ public open class BufWriter<W : Write<W>> internal constructor(
                                 run {
                                     this.writeToBufferUnchecked(buf1.deref())
                                 }
-                                buf1.deref().size
+                                buf1.deref().size.toUsize()
                             }
                         }
                     }
                 }
-            check(totalWritten != 0)
+            check(totalWritten != Usize.ZERO)
             for (buf2 in iter) {
-                if (buf2.deref().size <= this.spareCapacity()) {
+                if (buf2.deref().size.toUsize() <= this.spareCapacity()) {
                     // SAFETY: safe by above conditional.
                     run {
                         this.writeToBufferUnchecked(buf2.deref())
@@ -586,12 +587,12 @@ public open class BufWriter<W : Write<W>> internal constructor(
                     // This cannot overflow `Int`. If we are here, we've written all of the bytes
                     // so far to our buffer, and we've ensured that we never exceed the buffer's
                     // capacity. Therefore, `totalWritten` <= `self.buf.capacity()` <= `Int.MAX`.
-                    totalWritten += buf2.deref().size
+                    totalWritten += buf2.deref().size.toUsize()
                 } else {
                     break
                 }
             }
-            Result.Ok<Int, io.github.kotlinmania.rustlang.core.io.error.Error>(totalWritten)
+            Result.Ok<Usize, io.github.kotlinmania.rustlang.core.io.error.Error>(totalWritten)
         }
     }
 
@@ -683,7 +684,7 @@ public open class BufWriter<W : Write<W>> internal constructor(
          * var buffer = BufWriter.withCapacity(100, stream)
          * ```
          */
-        public fun <W : Write<W>> withCapacity(capacity: Int, inner: W): BufWriter<W> = BufWriter(inner = inner, buf = Vec.withCapacity(capacity, PrimitiveLayouts.U8), panicked = false)
+        public fun <W : Write<W>> withCapacity(capacity: Usize, inner: W): BufWriter<W> = BufWriter(inner = inner, buf = Vec.withCapacity(capacity, PrimitiveLayouts.U8), panicked = false)
     }
 }
 

@@ -2,6 +2,8 @@
 // port-lint: source mem/alignment.rs
 package io.github.kotlinmania.rustlang.core.mem.alignment
 
+import io.github.kotlinmania.rustlang.core.POINTER_WIDTH
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
@@ -14,16 +16,18 @@ import io.github.kotlinmania.rustlang.core.num.error.TryFromIntError
 import io.github.kotlinmania.rustlang.core.num.isPowerOfTwo
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
+import io.github.kotlinmania.rustlang.core.num.trailingZeros
 import io.github.kotlinmania.rustlang.core.num.uncheckedSub
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.toUsize
 
-private fun alignmentEnumFromUsize(align: Int): AlignmentEnum {
-    require(align != 0 && (align and (align - 1)) == 0) {
+private fun alignmentEnumFromUsize(align: Usize): AlignmentEnum {
+    require(align.isPowerOfTwo()) {
         "Alignment must be a non-zero power of two, got $align"
     }
-    return when (align.countTrailingZeroBits()) {
+    return when (align.trailingZeros().toInt()) {
         0 -> AlignmentEnum.Align1Shl0
         1 -> AlignmentEnum.Align1Shl1
         2 -> AlignmentEnum.Align1Shl2
@@ -55,46 +59,78 @@ private fun alignmentEnumFromUsize(align: Int): AlignmentEnum {
         28 -> AlignmentEnum.Align1Shl28
         29 -> AlignmentEnum.Align1Shl29
         30 -> AlignmentEnum.Align1Shl30
-        else -> AlignmentEnum.Align1Shl31
+        31 -> AlignmentEnum.Align1Shl31
+        32 -> AlignmentEnum.Align1Shl32
+        33 -> AlignmentEnum.Align1Shl33
+        34 -> AlignmentEnum.Align1Shl34
+        35 -> AlignmentEnum.Align1Shl35
+        36 -> AlignmentEnum.Align1Shl36
+        37 -> AlignmentEnum.Align1Shl37
+        38 -> AlignmentEnum.Align1Shl38
+        39 -> AlignmentEnum.Align1Shl39
+        40 -> AlignmentEnum.Align1Shl40
+        41 -> AlignmentEnum.Align1Shl41
+        42 -> AlignmentEnum.Align1Shl42
+        43 -> AlignmentEnum.Align1Shl43
+        44 -> AlignmentEnum.Align1Shl44
+        45 -> AlignmentEnum.Align1Shl45
+        46 -> AlignmentEnum.Align1Shl46
+        47 -> AlignmentEnum.Align1Shl47
+        48 -> AlignmentEnum.Align1Shl48
+        49 -> AlignmentEnum.Align1Shl49
+        50 -> AlignmentEnum.Align1Shl50
+        51 -> AlignmentEnum.Align1Shl51
+        52 -> AlignmentEnum.Align1Shl52
+        53 -> AlignmentEnum.Align1Shl53
+        54 -> AlignmentEnum.Align1Shl54
+        55 -> AlignmentEnum.Align1Shl55
+        56 -> AlignmentEnum.Align1Shl56
+        57 -> AlignmentEnum.Align1Shl57
+        58 -> AlignmentEnum.Align1Shl58
+        59 -> AlignmentEnum.Align1Shl59
+        60 -> AlignmentEnum.Align1Shl60
+        61 -> AlignmentEnum.Align1Shl61
+        62 -> AlignmentEnum.Align1Shl62
+        else -> AlignmentEnum.Align1Shl63
     }
 }
 
 internal val ALIGNMENT_ENUM_LAYOUT: TypeLayout<AlignmentEnum> =
     object : TypeLayout<AlignmentEnum> {
-        override val sizeBytes: Long = PrimitiveLayouts.USIZE64.sizeBytes
-        override val alignBytes: Long = PrimitiveLayouts.USIZE64.alignBytes
+        override val sizeBytes: Long = PrimitiveLayouts.USIZE.sizeBytes
+        override val alignBytes: Long = PrimitiveLayouts.USIZE.alignBytes
 
         override fun readNative(addr: Long): AlignmentEnum =
-            alignmentEnumFromUsize(PrimitiveLayouts.USIZE64.readNative(addr))
+            alignmentEnumFromUsize(PrimitiveLayouts.USIZE.readNative(addr))
 
         override fun writeNative(
             addr: Long,
             value: AlignmentEnum,
         ) {
-            PrimitiveLayouts.USIZE64.writeNative(addr, value.toInt())
+            PrimitiveLayouts.USIZE.writeNative(addr, value.toUsize())
         }
 
         override fun readBytes(
             buf: ByteArray,
             offset: Int,
-        ): AlignmentEnum = alignmentEnumFromUsize(PrimitiveLayouts.USIZE64.readBytes(buf, offset))
+        ): AlignmentEnum = alignmentEnumFromUsize(PrimitiveLayouts.USIZE.readBytes(buf, offset))
 
         override fun writeBytes(
             buf: ByteArray,
             offset: Int,
             value: AlignmentEnum,
         ) {
-            PrimitiveLayouts.USIZE64.writeBytes(buf, offset, value.toInt())
+            PrimitiveLayouts.USIZE.writeBytes(buf, offset, value.toUsize())
         }
 
-        override fun toBitsU64(value: AlignmentEnum): ULong = PrimitiveLayouts.USIZE64.toBitsU64(value.toInt())
+        override fun toBitsU64(value: AlignmentEnum): ULong = PrimitiveLayouts.USIZE.toBitsU64(value.toUsize())
 
         override fun fromBitsU64(bits: ULong): AlignmentEnum =
-            alignmentEnumFromUsize(PrimitiveLayouts.USIZE64.fromBitsU64(bits))
+            alignmentEnumFromUsize(PrimitiveLayouts.USIZE.fromBitsU64(bits))
     }
 
 /**
- * A type storing a `Int` which is a power of two, and thus
+ * A type storing a `Usize` which is a power of two, and thus
  * represents a possible alignment in the Rust abstract machine.
  *
  * Note that particularly large alignments, while representable in this type,
@@ -124,18 +160,18 @@ public open class Alignment internal constructor(
     public open fun clone(): Alignment = Alignment(innerReprTrick, fieldLayout)
 
     /**
-     * Returns the alignment as a [usize].
+     * Returns the alignment as a [Usize].
      */
-    public open fun asUsize(): Int {
+    public open fun asUsize(): Usize {
         // Going through `asNonzeroUsize` helps this be more clearly the inverse of
         // `newUnchecked`, letting MIR optimizations fold it away.
         return this.asNonzeroUsize().get()
     }
 
     /**
-     * Returns the alignment as a <code>[NonZero]<[Int]></code>.
+     * Returns the alignment as a <code>[NonZero]<[Usize]></code>.
      */
-    public open fun asNonzeroUsize(): NonZero<Int, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Int>(this.innerReprTrick.toInt())
+    public open fun asNonzeroUsize(): NonZero<Usize, NonZeroUsizeInner> = NonZero.newUnchecked<NonZeroUsizeInner, Usize>(this.innerReprTrick.toUsize())
 
     /**
      * Returns the base-2 logarithm of the alignment.
@@ -158,8 +194,7 @@ public open class Alignment internal constructor(
         this
             .asNonzeroUsize()
             .get()
-            .countTrailingZeroBits()
-            .toUInt()
+            .trailingZeros()
 
     // Also @unstable(feature = "ptrMask", issue = "98290")
 
@@ -210,9 +245,9 @@ public open class Alignment internal constructor(
      * }
      * ```
      */
-    public open fun mask(): Int {
+    public open fun mask(): Usize {
         // SAFETY: The alignment is always nonzero, and therefore decrementing won't overflow.
-        return (this.asUsize().uncheckedSub(1)).inv()
+        return (this.asUsize().uncheckedSub(Usize.ONE)).inv()
     }
 
     public open fun fmt(f: StringBuilder): Result<Unit, TryFromIntError> =
@@ -251,15 +286,18 @@ public open class Alignment internal constructor(
          * check(Alignment.MIN.asUsize() == 1)
          * ```
          */
-        public val MIN: Alignment = Alignment.new(1)!!
+        public val MIN: Alignment = Alignment(AlignmentEnum.Align1Shl0, ALIGNMENT_ENUM_LAYOUT)
+
+        public val MAX: Alignment
+            get() = Alignment.newUnchecked(Usize.ONE shl (POINTER_WIDTH - 1))
 
         /**
          * Returns the alignment for a type.
          *
          * This provides the same numerical value as [alignOf],
-         * but in an `Alignment` instead of a `Int`.
+         * but in an `Alignment` instead of a `Usize`.
          */
-        public fun <T> of(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Alignment = Alignment.newUnchecked((typeLayoutT).alignBytes.toInt())
+        public fun <T> of(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Alignment = Alignment.newUnchecked((typeLayoutT).alignBytes.toUsize())
 
         /**
          * Returns the [ABI]-required minimum alignment of the type of the value that `val` points to.
@@ -366,7 +404,7 @@ public open class Alignment internal constructor(
          *
          * Note that `0` is not a power of two, nor a valid alignment.
          */
-        public fun new(align: Int): Alignment? =
+        public fun new(align: Usize): Alignment? =
             if (align.isPowerOfTwo()) {
                 // SAFETY: Just checked it only has one bit set
                 Alignment.newUnchecked(align)
@@ -375,16 +413,16 @@ public open class Alignment internal constructor(
             }
 
         /**
-         * Creates an `Alignment` from a power-of-two `Int`.
+         * Creates an `Alignment` from a power-of-two `Usize`.
          *
          * # Safety
          *
          * `align` must be a power of two.
          *
-         * Equivalently, it must be `1<<exp` for some `exp` in `0 .. Int.BITS`.
+         * Equivalently, it must be `1<<exp` for some `exp` in `0 .. Usize.BITS`.
          * It must *not* be zero.
          */
-        public fun newUnchecked(align: Int): Alignment {
+        public fun newUnchecked(align: Usize): Alignment {
             // SAFETY: By precondition, this must be a power of two, and
             // our variants encompass all possible powers of two.
             return Alignment(alignmentEnumFromUsize(align), ALIGNMENT_ENUM_LAYOUT)
@@ -398,9 +436,9 @@ public open class Alignment internal constructor(
                 b
             }
 
-        public fun tryFrom(align: NonZero<Int, NonZeroUsizeInner>): Result<Alignment, TryFromIntError> = Alignment.tryFrom(align.get())
+        public fun tryFrom(align: NonZero<Usize, NonZeroUsizeInner>): Result<Alignment, TryFromIntError> = Alignment.tryFrom(align.get())
 
-        public fun tryFrom(align: Int): Result<Alignment, TryFromIntError> = (Alignment.new(align)?.let { Result.Ok<Alignment, TryFromIntError>(it) } ?: Result.Err<Alignment, TryFromIntError>(TryFromIntError(IntErrorKind.NotAPowerOfTwo)))
+        public fun tryFrom(align: Usize): Result<Alignment, TryFromIntError> = (Alignment.new(align)?.let { Result.Ok<Alignment, TryFromIntError>(it) } ?: Result.Err<Alignment, TryFromIntError>(TryFromIntError(IntErrorKind.NotAPowerOfTwo)))
 
         /**
          * Returns [Alignment.Min], which is valid for any type.
@@ -415,77 +453,77 @@ public fun alignmentCanBeStructurallyMatched(a: Alignment): Boolean =
         else -> false
     }
 
-public fun fromNonZeroInt(align: Alignment): NonZero<Int, NonZeroUsizeInner> = align.asNonzeroUsize()
+public fun fromNonZeroUsize(align: Alignment): NonZero<Usize, NonZeroUsizeInner> = align.asNonzeroUsize()
 
-public fun intFromAlignment(align: Alignment): Int = align.asUsize()
+public fun usizeFromAlignment(align: Alignment): Usize = align.asUsize()
 
 public sealed class AlignmentEnum(
-    public val value: Int,
+    public val value: ULong,
 ) {
-    public data object Align1Shl0 : AlignmentEnum(1 shl 0)
-    public data object Align1Shl1 : AlignmentEnum(1 shl 1)
-    public data object Align1Shl2 : AlignmentEnum(1 shl 2)
-    public data object Align1Shl3 : AlignmentEnum(1 shl 3)
-    public data object Align1Shl4 : AlignmentEnum(1 shl 4)
-    public data object Align1Shl5 : AlignmentEnum(1 shl 5)
-    public data object Align1Shl6 : AlignmentEnum(1 shl 6)
-    public data object Align1Shl7 : AlignmentEnum(1 shl 7)
-    public data object Align1Shl8 : AlignmentEnum(1 shl 8)
-    public data object Align1Shl9 : AlignmentEnum(1 shl 9)
-    public data object Align1Shl10 : AlignmentEnum(1 shl 10)
-    public data object Align1Shl11 : AlignmentEnum(1 shl 11)
-    public data object Align1Shl12 : AlignmentEnum(1 shl 12)
-    public data object Align1Shl13 : AlignmentEnum(1 shl 13)
-    public data object Align1Shl14 : AlignmentEnum(1 shl 14)
-    public data object Align1Shl15 : AlignmentEnum(1 shl 15)
-    public data object Align1Shl16 : AlignmentEnum(1 shl 16)
-    public data object Align1Shl17 : AlignmentEnum(1 shl 17)
-    public data object Align1Shl18 : AlignmentEnum(1 shl 18)
-    public data object Align1Shl19 : AlignmentEnum(1 shl 19)
-    public data object Align1Shl20 : AlignmentEnum(1 shl 20)
-    public data object Align1Shl21 : AlignmentEnum(1 shl 21)
-    public data object Align1Shl22 : AlignmentEnum(1 shl 22)
-    public data object Align1Shl23 : AlignmentEnum(1 shl 23)
-    public data object Align1Shl24 : AlignmentEnum(1 shl 24)
-    public data object Align1Shl25 : AlignmentEnum(1 shl 25)
-    public data object Align1Shl26 : AlignmentEnum(1 shl 26)
-    public data object Align1Shl27 : AlignmentEnum(1 shl 27)
-    public data object Align1Shl28 : AlignmentEnum(1 shl 28)
-    public data object Align1Shl29 : AlignmentEnum(1 shl 29)
-    public data object Align1Shl30 : AlignmentEnum(1 shl 30)
-    public data object Align1Shl31 : AlignmentEnum(1 shl 31)
-    public data object Align1Shl32 : AlignmentEnum(1 shl 32)
-    public data object Align1Shl33 : AlignmentEnum(1 shl 33)
-    public data object Align1Shl34 : AlignmentEnum(1 shl 34)
-    public data object Align1Shl35 : AlignmentEnum(1 shl 35)
-    public data object Align1Shl36 : AlignmentEnum(1 shl 36)
-    public data object Align1Shl37 : AlignmentEnum(1 shl 37)
-    public data object Align1Shl38 : AlignmentEnum(1 shl 38)
-    public data object Align1Shl39 : AlignmentEnum(1 shl 39)
-    public data object Align1Shl40 : AlignmentEnum(1 shl 40)
-    public data object Align1Shl41 : AlignmentEnum(1 shl 41)
-    public data object Align1Shl42 : AlignmentEnum(1 shl 42)
-    public data object Align1Shl43 : AlignmentEnum(1 shl 43)
-    public data object Align1Shl44 : AlignmentEnum(1 shl 44)
-    public data object Align1Shl45 : AlignmentEnum(1 shl 45)
-    public data object Align1Shl46 : AlignmentEnum(1 shl 46)
-    public data object Align1Shl47 : AlignmentEnum(1 shl 47)
-    public data object Align1Shl48 : AlignmentEnum(1 shl 48)
-    public data object Align1Shl49 : AlignmentEnum(1 shl 49)
-    public data object Align1Shl50 : AlignmentEnum(1 shl 50)
-    public data object Align1Shl51 : AlignmentEnum(1 shl 51)
-    public data object Align1Shl52 : AlignmentEnum(1 shl 52)
-    public data object Align1Shl53 : AlignmentEnum(1 shl 53)
-    public data object Align1Shl54 : AlignmentEnum(1 shl 54)
-    public data object Align1Shl55 : AlignmentEnum(1 shl 55)
-    public data object Align1Shl56 : AlignmentEnum(1 shl 56)
-    public data object Align1Shl57 : AlignmentEnum(1 shl 57)
-    public data object Align1Shl58 : AlignmentEnum(1 shl 58)
-    public data object Align1Shl59 : AlignmentEnum(1 shl 59)
-    public data object Align1Shl60 : AlignmentEnum(1 shl 60)
-    public data object Align1Shl61 : AlignmentEnum(1 shl 61)
-    public data object Align1Shl62 : AlignmentEnum(1 shl 62)
-    public data object Align1Shl63 : AlignmentEnum(1 shl 63)
+    public data object Align1Shl0 : AlignmentEnum(1uL shl 0)
+    public data object Align1Shl1 : AlignmentEnum(1uL shl 1)
+    public data object Align1Shl2 : AlignmentEnum(1uL shl 2)
+    public data object Align1Shl3 : AlignmentEnum(1uL shl 3)
+    public data object Align1Shl4 : AlignmentEnum(1uL shl 4)
+    public data object Align1Shl5 : AlignmentEnum(1uL shl 5)
+    public data object Align1Shl6 : AlignmentEnum(1uL shl 6)
+    public data object Align1Shl7 : AlignmentEnum(1uL shl 7)
+    public data object Align1Shl8 : AlignmentEnum(1uL shl 8)
+    public data object Align1Shl9 : AlignmentEnum(1uL shl 9)
+    public data object Align1Shl10 : AlignmentEnum(1uL shl 10)
+    public data object Align1Shl11 : AlignmentEnum(1uL shl 11)
+    public data object Align1Shl12 : AlignmentEnum(1uL shl 12)
+    public data object Align1Shl13 : AlignmentEnum(1uL shl 13)
+    public data object Align1Shl14 : AlignmentEnum(1uL shl 14)
+    public data object Align1Shl15 : AlignmentEnum(1uL shl 15)
+    public data object Align1Shl16 : AlignmentEnum(1uL shl 16)
+    public data object Align1Shl17 : AlignmentEnum(1uL shl 17)
+    public data object Align1Shl18 : AlignmentEnum(1uL shl 18)
+    public data object Align1Shl19 : AlignmentEnum(1uL shl 19)
+    public data object Align1Shl20 : AlignmentEnum(1uL shl 20)
+    public data object Align1Shl21 : AlignmentEnum(1uL shl 21)
+    public data object Align1Shl22 : AlignmentEnum(1uL shl 22)
+    public data object Align1Shl23 : AlignmentEnum(1uL shl 23)
+    public data object Align1Shl24 : AlignmentEnum(1uL shl 24)
+    public data object Align1Shl25 : AlignmentEnum(1uL shl 25)
+    public data object Align1Shl26 : AlignmentEnum(1uL shl 26)
+    public data object Align1Shl27 : AlignmentEnum(1uL shl 27)
+    public data object Align1Shl28 : AlignmentEnum(1uL shl 28)
+    public data object Align1Shl29 : AlignmentEnum(1uL shl 29)
+    public data object Align1Shl30 : AlignmentEnum(1uL shl 30)
+    public data object Align1Shl31 : AlignmentEnum(1uL shl 31)
+    public data object Align1Shl32 : AlignmentEnum(1uL shl 32)
+    public data object Align1Shl33 : AlignmentEnum(1uL shl 33)
+    public data object Align1Shl34 : AlignmentEnum(1uL shl 34)
+    public data object Align1Shl35 : AlignmentEnum(1uL shl 35)
+    public data object Align1Shl36 : AlignmentEnum(1uL shl 36)
+    public data object Align1Shl37 : AlignmentEnum(1uL shl 37)
+    public data object Align1Shl38 : AlignmentEnum(1uL shl 38)
+    public data object Align1Shl39 : AlignmentEnum(1uL shl 39)
+    public data object Align1Shl40 : AlignmentEnum(1uL shl 40)
+    public data object Align1Shl41 : AlignmentEnum(1uL shl 41)
+    public data object Align1Shl42 : AlignmentEnum(1uL shl 42)
+    public data object Align1Shl43 : AlignmentEnum(1uL shl 43)
+    public data object Align1Shl44 : AlignmentEnum(1uL shl 44)
+    public data object Align1Shl45 : AlignmentEnum(1uL shl 45)
+    public data object Align1Shl46 : AlignmentEnum(1uL shl 46)
+    public data object Align1Shl47 : AlignmentEnum(1uL shl 47)
+    public data object Align1Shl48 : AlignmentEnum(1uL shl 48)
+    public data object Align1Shl49 : AlignmentEnum(1uL shl 49)
+    public data object Align1Shl50 : AlignmentEnum(1uL shl 50)
+    public data object Align1Shl51 : AlignmentEnum(1uL shl 51)
+    public data object Align1Shl52 : AlignmentEnum(1uL shl 52)
+    public data object Align1Shl53 : AlignmentEnum(1uL shl 53)
+    public data object Align1Shl54 : AlignmentEnum(1uL shl 54)
+    public data object Align1Shl55 : AlignmentEnum(1uL shl 55)
+    public data object Align1Shl56 : AlignmentEnum(1uL shl 56)
+    public data object Align1Shl57 : AlignmentEnum(1uL shl 57)
+    public data object Align1Shl58 : AlignmentEnum(1uL shl 58)
+    public data object Align1Shl59 : AlignmentEnum(1uL shl 59)
+    public data object Align1Shl60 : AlignmentEnum(1uL shl 60)
+    public data object Align1Shl61 : AlignmentEnum(1uL shl 61)
+    public data object Align1Shl62 : AlignmentEnum(1uL shl 62)
+    public data object Align1Shl63 : AlignmentEnum(1uL shl 63)
 
     public fun rustEquals(other: AlignmentEnum): Boolean = this == other
 
@@ -497,11 +535,13 @@ public sealed class AlignmentEnum(
 
     public fun toUShort(): UShort = value.toUShort()
 
-    public fun toInt(): Int = value
+    public fun toInt(): Int = value.toInt()
 
     public fun toUInt(): UInt = value.toUInt()
 
     public fun toLong(): Long = value.toLong()
 
-    public fun toULong(): ULong = value.toULong()
+    public fun toULong(): ULong = value
+
+    public fun toUsize(): Usize = value.toUsize()
 }

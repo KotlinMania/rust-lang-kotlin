@@ -3,7 +3,9 @@
 package io.github.kotlinmania.rustlang.core.sync.atomic
 
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.cell.UnsafeCell
 import io.github.kotlinmania.rustlang.core.hint.spinLoop
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAtomicFence
@@ -673,7 +675,8 @@ public enum class Ordering {
 /**
  * An [AtomicBool] initialized to `false`.
  */
-public val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool.new(false)
+public val ATOMIC_BOOL_INIT: AtomicBool
+    get() = AtomicBool.new(false)
 
 /**
  * Creates a new `AtomicBool`.
@@ -2455,7 +2458,7 @@ public fun AtomicPtr.update(setOrder: Ordering, fetchOrder: Ordering, f: (MutPtr
  * check(atom.load(Ordering.Relaxed).addr() == 8)
  * ```
  */
-public fun <T> AtomicPtr.fetchPtrAdd(value: Int, order: Ordering, typeLayoutT: TypeLayout<T>): MutPtr = this.fetchByteAdd(value * sizeOf<T>(typeLayoutT = typeLayoutT), order)
+public fun <T> AtomicPtr.fetchPtrAdd(value: Usize, order: Ordering, typeLayoutT: TypeLayout<T>): MutPtr = this.fetchByteAdd(value * sizeOf<T>(typeLayoutT = typeLayoutT).toUsize(), order)
 
 // even without panics, this helps for Miri backtraces
 
@@ -2499,7 +2502,7 @@ public fun <T> AtomicPtr.fetchPtrAdd(value: Int, order: Ordering, typeLayoutT: T
  * check(eq(atom.load(Ordering.Relaxed), array[0]))
  * ```
  */
-public fun <T> AtomicPtr.fetchPtrSub(value: Int, order: Ordering, typeLayoutT: TypeLayout<T>): MutPtr = this.fetchByteSub(value * sizeOf<T>(typeLayoutT = typeLayoutT), order)
+public fun <T> AtomicPtr.fetchPtrSub(value: Usize, order: Ordering, typeLayoutT: TypeLayout<T>): MutPtr = this.fetchByteSub(value * sizeOf<T>(typeLayoutT = typeLayoutT).toUsize(), order)
 
 // even without panics, this helps for Miri backtraces
 
@@ -2533,9 +2536,9 @@ public fun <T> AtomicPtr.fetchPtrSub(value: Int, order: Ordering, typeLayoutT: T
  * check(atom.load(Ordering.Relaxed).addr() == 1)
  * ```
  */
-public fun AtomicPtr.fetchByteAdd(value: Int, order: Ordering): MutPtr {
+public fun AtomicPtr.fetchByteAdd(value: Usize, order: Ordering): MutPtr {
     // SAFETY: data races are prevented by atomic intrinsics.
-    return atomicAdd(this.asPtr(), value, order, typeLayoutT = this.v.value.fieldLayout, typeLayoutU = PrimitiveLayouts.USIZE64)
+    return atomicAdd(this.asPtr(), value, order, typeLayoutT = this.v.value.fieldLayout, typeLayoutU = PrimitiveLayouts.USIZE)
 }
 
 // even without panics, this helps for Miri backtraces
@@ -2569,9 +2572,9 @@ public fun AtomicPtr.fetchByteAdd(value: Int, order: Ordering): MutPtr {
  * check(atom.load(Ordering.Relaxed).addr() == ((addrOf(arr[0]))).rawAddress.toInt())
  * ```
  */
-public fun AtomicPtr.fetchByteSub(value: Int, order: Ordering): MutPtr {
+public fun AtomicPtr.fetchByteSub(value: Usize, order: Ordering): MutPtr {
     // SAFETY: data races are prevented by atomic intrinsics.
-    return atomicSub(this.asPtr(), value, order, typeLayoutT = this.v.value.fieldLayout, typeLayoutU = PrimitiveLayouts.USIZE64)
+    return atomicSub(this.asPtr(), value, order, typeLayoutT = this.v.value.fieldLayout, typeLayoutU = PrimitiveLayouts.USIZE)
 }
 
 // even without panics, this helps for Miri backtraces
@@ -2623,9 +2626,9 @@ public fun AtomicPtr.fetchByteSub(value: Int, order: Ordering): MutPtr {
  * check(tagged.mapAddr({ p -> p and 1.inv() }) == pointer)
  * ```
  */
-public fun AtomicPtr.fetchOr(value: Int, order: Ordering): MutPtr {
+public fun AtomicPtr.fetchOr(value: Usize, order: Ordering): MutPtr {
     // SAFETY: data races are prevented by atomic intrinsics.
-    return atomicOr(this.asPtr(), value, order, typeLayoutT = this.v.value.fieldLayout, typeLayoutU = PrimitiveLayouts.USIZE64)
+    return atomicOr(this.asPtr(), value, order, typeLayoutT = this.v.value.fieldLayout, typeLayoutU = PrimitiveLayouts.USIZE)
 }
 
 // even without panics, this helps for Miri backtraces
@@ -2676,9 +2679,9 @@ public fun AtomicPtr.fetchOr(value: Int, order: Ordering): MutPtr {
  * check(untagged == pointer)
  * ```
  */
-public fun AtomicPtr.fetchAnd(value: Int, order: Ordering): MutPtr {
+public fun AtomicPtr.fetchAnd(value: Usize, order: Ordering): MutPtr {
     // SAFETY: data races are prevented by atomic intrinsics.
-    return atomicAnd(this.asPtr(), value, order, typeLayoutT = this.v.value.fieldLayout, typeLayoutU = PrimitiveLayouts.USIZE64)
+    return atomicAnd(this.asPtr(), value, order, typeLayoutT = this.v.value.fieldLayout, typeLayoutU = PrimitiveLayouts.USIZE)
 }
 
 // even without panics, this helps for Miri backtraces
@@ -2727,9 +2730,9 @@ public fun AtomicPtr.fetchAnd(value: Int, order: Ordering): MutPtr {
  * check(atom.load(Ordering.Relaxed).addr() and 1 == 1)
  * ```
  */
-public fun AtomicPtr.fetchXor(value: Int, order: Ordering): MutPtr {
+public fun AtomicPtr.fetchXor(value: Usize, order: Ordering): MutPtr {
     // SAFETY: data races are prevented by atomic intrinsics.
-    return atomicXor(this.asPtr(), value, order, typeLayoutT = this.v.value.fieldLayout, typeLayoutU = PrimitiveLayouts.USIZE64)
+    return atomicXor(this.asPtr(), value, order, typeLayoutT = this.v.value.fieldLayout, typeLayoutU = PrimitiveLayouts.USIZE)
 }
 
 /**
@@ -10560,22 +10563,22 @@ public fun AtomicU128.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicIsize internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = FIELD_LAYOUT,
-) : Atomic<Int, Align8<Int>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align8<Int>>, fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+    fieldLayout: TypeLayout<UnsafeCell<Align8<Isize>>> = FIELD_LAYOUT,
+) : Atomic<Isize, Align8<Isize>>(fieldStorage, fieldLayout) {
+    internal constructor(v: UnsafeCell<Align8<Isize>>, fieldLayout: TypeLayout<UnsafeCell<Align8<Isize>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
 
     public companion object {
-        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align8<Int>>> =
-            atomicCellLayout(PrimitiveLayouts.ISIZE64, 8L, { ptr, layout -> Align8<Int>(ptr, layout) }, { it.value })
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align8<Isize>>> =
+            atomicCellLayout(PrimitiveLayouts.ISIZE, PrimitiveLayouts.ISIZE.alignBytes, { ptr, layout -> Align8<Isize>(ptr, layout) }, { it.value })
 
         public val TYPE_LAYOUT: TypeLayout<AtomicIsize> =
             TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicIsize(ptr, layout) }, { it.v })
     }
 }
 
-public fun defaultAtomicIsize(): AtomicIsize = AtomicIsize.new(0)
+public fun defaultAtomicIsize(): AtomicIsize = AtomicIsize.new(Isize.ZERO)
 
-public fun fromAtomicIsize(v: Int): AtomicIsize = AtomicIsize.new(v)
+public fun fromAtomicIsize(v: Isize): AtomicIsize = AtomicIsize.new(v)
 
 public fun AtomicIsize.fmt(f: StringBuilder): Result<Unit, Unit> =
     run {
@@ -10590,7 +10593,16 @@ public fun AtomicIsize.fmt(f: StringBuilder): Result<Unit, Unit> =
  *
  * ```kotlin
  */
-public fun AtomicIsize.Companion.new(v: Int): AtomicIsize = transmuteWithLayouts<Int, AtomicIsize>(v, PrimitiveLayouts.ISIZE64, TransparentTypeLayout(TransparentTypeLayout(AlignedTypeLayout(TransparentTypeLayout(PrimitiveLayouts.ISIZE64, { ptr, layout -> Align8<Int>(ptr, layout) }, { it.value }), 8L), { ptr, layout -> UnsafeCell<Align8<Int>>(ptr, layout) }, { it.value }), { ptr, layout -> AtomicIsize(ptr, layout) }, { it.v }))
+public fun AtomicIsize.Companion.new(v: Isize): AtomicIsize =
+    transmuteWithLayouts<Isize, AtomicIsize>(
+        v,
+        PrimitiveLayouts.ISIZE,
+        TransparentTypeLayout(
+            AtomicIsize.FIELD_LAYOUT,
+            { ptr, layout -> AtomicIsize(ptr, layout) },
+            { it.v },
+        ),
+    )
 
 /**
  * Creates a new reference to an atomic integer from a pointer.
@@ -10624,7 +10636,8 @@ public fun AtomicIsize.Companion.new(v: Int): AtomicIsize = transmuteWithLayouts
  * [Memory model for atomic accesses]: self # memory - model - for - atomic - accesses
  * ```
  */
-public fun AtomicIsize.Companion.fromPtr(ptr: MutPtr): AtomicIsize = AtomicIsize(MutPtr(ptr.rawAddress), TransparentTypeLayout(AlignedTypeLayout(TransparentTypeLayout(PrimitiveLayouts.ISIZE64, { cellPtr, layout -> Align8<Int>(cellPtr, layout) }, { it.value }), 8L), { cellPtr, layout -> UnsafeCell<Align8<Int>>(cellPtr, layout) }, { it.value }))
+public fun AtomicIsize.Companion.fromPtr(ptr: MutPtr): AtomicIsize =
+    AtomicIsize(MutPtr(ptr.rawAddress), AtomicIsize.FIELD_LAYOUT)
 
 /**
  * Creates a new pointer to an atomic integer from a pointer.
@@ -10647,7 +10660,7 @@ public fun AtomicIsize.Companion.fromPtrRaw(ptr: MutPtr): ConstPtr = ConstPtr((C
  * assertEq(someVar.load(Ordering.SeqCst), 5);
  * ```kotlin
  */
-public fun AtomicIsize.getMut(): RustMutableReference<Int> = RustMutableReference(MutPtr((this.asPtr()).rawAddress), PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.getMut(): RustMutableReference<Isize> = RustMutableReference(MutPtr((this.asPtr()).rawAddress), PrimitiveLayouts.ISIZE)
 
 /**
  * # Examples
@@ -10658,7 +10671,8 @@ public fun AtomicIsize.getMut(): RustMutableReference<Int> = RustMutableReferenc
  * ```kotlin
  * ```
  */
-public fun AtomicIsize.Companion.fromMut(v: RustMutableReference<Int>): AtomicIsize = AtomicIsize(MutPtr(v.asMutPtr().rawAddress), TransparentTypeLayout(AlignedTypeLayout(TransparentTypeLayout(PrimitiveLayouts.ISIZE64, { ptr, layout -> Align8<Int>(ptr, layout) }, { it.value }), 8L), { ptr, layout -> UnsafeCell<Align8<Int>>(ptr, layout) }, { it.value }))
+public fun AtomicIsize.Companion.fromMut(v: RustMutableReference<Isize>): AtomicIsize =
+    AtomicIsize(MutPtr(v.asMutPtr().rawAddress), AtomicIsize.FIELD_LAYOUT)
 
 /**
  * This is safe because the mutable reference guarantees that no other threads are
@@ -10682,7 +10696,7 @@ public fun AtomicIsize.Companion.fromMut(v: RustMutableReference<Int>): AtomicIs
  * ));
  * ```kotlin
  */
-public fun AtomicIsize.Companion.getMutSlice(thisRef: MutableList<AtomicIsize>): MutableList<Int> = kmAtomicSliceView(thisRef, { it.load(Ordering.Relaxed) }, { a, v -> a.store(v, Ordering.Relaxed) })
+public fun AtomicIsize.Companion.getMutSlice(thisRef: MutableList<AtomicIsize>): MutableList<Isize> = kmAtomicSliceView(thisRef, { it.load(Ordering.Relaxed) }, { a, v -> a.store(v, Ordering.Relaxed) })
 
 /**
  * # Examples
@@ -10698,7 +10712,7 @@ public fun AtomicIsize.Companion.getMutSlice(thisRef: MutableList<AtomicIsize>):
  * )
  * ```kotlin
  */
-public fun AtomicIsize.Companion.fromMutSlice(v: MutableList<Int>): MutableList<AtomicIsize> = kmAtomicSliceFromMut(v) { AtomicIsize.new(it) }
+public fun AtomicIsize.Companion.fromMutSlice(v: MutableList<Isize>): MutableList<AtomicIsize> = kmAtomicSliceFromMut(v) { AtomicIsize.new(it) }
 
 /**
  * Consumes the atomic and returns the contained value.
@@ -10711,7 +10725,7 @@ public fun AtomicIsize.Companion.fromMutSlice(v: MutableList<Int>): MutableList<
  * assertEq(someVar.intoInner(), 5);
  * ```kotlin
  */
-public fun AtomicIsize.intoInner(): Int = this.load(Ordering.Relaxed)
+public fun AtomicIsize.intoInner(): Isize = this.load(Ordering.Relaxed)
 
 /**
  * Loads a value from the atomic integer.
@@ -10728,7 +10742,7 @@ public fun AtomicIsize.intoInner(): Int = this.load(Ordering.Relaxed)
  * assertEq(someVar.load(Ordering.Relaxed), 5);
  * ```kotlin
  */
-public fun AtomicIsize.load(order: Ordering): Int = atomicLoad((this.asPtr()).asConstPtr(), order, false, typeLayoutT = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.load(order: Ordering): Isize = atomicLoad((this.asPtr()).asConstPtr(), order, false, typeLayoutT = PrimitiveLayouts.ISIZE)
 
 /**
  * Perform a volatile load from the atomic integer.
@@ -10754,7 +10768,7 @@ public fun AtomicIsize.load(order: Ordering): Int = atomicLoad((this.asPtr()).as
  *
  * Panics if `order` is [Release] or [AcqRel].
  */
-public fun AtomicIsize.loadVolatile(order: Ordering): Int = atomicLoad((this.asPtr()).asConstPtr(), order, true, typeLayoutT = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.loadVolatile(order: Ordering): Isize = atomicLoad((this.asPtr()).asConstPtr(), order, true, typeLayoutT = PrimitiveLayouts.ISIZE)
 
 /**
  * Stores a value into the atomic integer.
@@ -10772,9 +10786,9 @@ public fun AtomicIsize.loadVolatile(order: Ordering): Int = atomicLoad((this.asP
  * assertEq(someVar.load(Ordering.Relaxed), 10);
  * ```kotlin
  */
-public fun AtomicIsize.store(value: Int, order: Ordering) {
+public fun AtomicIsize.store(value: Isize, order: Ordering) {
     run {
-        atomicStore(this.asPtr(), value, order, false, typeLayoutT = PrimitiveLayouts.ISIZE64)
+        atomicStore(this.asPtr(), value, order, false, typeLayoutT = PrimitiveLayouts.ISIZE)
     }
 }
 
@@ -10799,9 +10813,9 @@ public fun AtomicIsize.store(value: Int, order: Ordering) {
  *
  * Panics if `order` is [Acquire] or [AcqRel].
  */
-public fun AtomicIsize.storeVolatile(value: Int, order: Ordering) {
+public fun AtomicIsize.storeVolatile(value: Isize, order: Ordering) {
     run {
-        atomicStore(this.asPtr(), value, order, true, typeLayoutT = PrimitiveLayouts.ISIZE64)
+        atomicStore(this.asPtr(), value, order, true, typeLayoutT = PrimitiveLayouts.ISIZE)
     }
 }
 
@@ -10820,7 +10834,7 @@ public fun AtomicIsize.storeVolatile(value: Int, order: Ordering) {
  * assertEq(someVar.swap(10, Ordering.Relaxed), 5);
  * ```kotlin
  */
-public fun AtomicIsize.swap(value: Int, order: Ordering): Int = atomicSwap(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.swap(value: Isize, order: Ordering): Isize = atomicSwap(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE)
 
 /**
  * Stores a value into the atomic integer if the current value is the same as
@@ -10869,7 +10883,7 @@ public fun AtomicIsize.swap(value: Int, order: Ordering): Int = atomicSwap(this.
  * assertEq(someVar.load(Ordering.Relaxed), 10);
  * ```kotlin
  */
-public fun AtomicIsize.compareAndSwap(current: Int, new: Int, order: Ordering): Int =
+public fun AtomicIsize.compareAndSwap(current: Isize, new: Isize, order: Ordering): Isize =
     run {
         val matchVal = this.compareExchange(current, new, order, strongestFailureOrdering(order))
         when (matchVal) {
@@ -10930,7 +10944,7 @@ public fun AtomicIsize.compareAndSwap(current: Int, new: Int, order: Ordering): 
  * [compare - and - swap operation]: https:
  * ```
  */
-public fun AtomicIsize.compareExchange(current: Int, new: Int, success: Ordering, failure: Ordering): Result<Int, Int> = atomicCompareExchange(this.asPtr(), current, new, success, failure, typeLayoutT = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.compareExchange(current: Isize, new: Isize, success: Ordering, failure: Ordering): Result<Isize, Isize> = atomicCompareExchange(this.asPtr(), current, new, success, failure, typeLayoutT = PrimitiveLayouts.ISIZE)
 
 /**
  * Stores a value into the atomic integer if the current value is the same as
@@ -10976,7 +10990,7 @@ public fun AtomicIsize.compareExchange(current: Int, new: Int, success: Ordering
  * [compare - and - swap operation]: https:
  * ```
  */
-public fun AtomicIsize.compareExchangeWeak(current: Int, new: Int, success: Ordering, failure: Ordering): Result<Int, Int> = atomicCompareExchangeWeak(this.asPtr(), current, new, success, failure, typeLayoutT = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.compareExchangeWeak(current: Isize, new: Isize, success: Ordering, failure: Ordering): Result<Isize, Isize> = atomicCompareExchangeWeak(this.asPtr(), current, new, success, failure, typeLayoutT = PrimitiveLayouts.ISIZE)
 
 /**
  * Adds to the current value, returning the previous value.
@@ -10996,7 +11010,7 @@ public fun AtomicIsize.compareExchangeWeak(current: Int, new: Int, success: Orde
  * assertEq(foo.load(Ordering.SeqCst), 10);
  * ```kotlin
  */
-public fun AtomicIsize.fetchAdd(value: Int, order: Ordering): Int = atomicAdd(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE64, typeLayoutU = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.fetchAdd(value: Isize, order: Ordering): Isize = atomicAdd(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE, typeLayoutU = PrimitiveLayouts.ISIZE)
 
 /**
  * Subtracts from the current value, returning the previous value.
@@ -11016,7 +11030,7 @@ public fun AtomicIsize.fetchAdd(value: Int, order: Ordering): Int = atomicAdd(th
  * assertEq(foo.load(Ordering.SeqCst), 10);
  * ```kotlin
  */
-public fun AtomicIsize.fetchSub(value: Int, order: Ordering): Int = atomicSub(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE64, typeLayoutU = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.fetchSub(value: Isize, order: Ordering): Isize = atomicSub(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE, typeLayoutU = PrimitiveLayouts.ISIZE)
 
 /**
  * Bitwise "and" with the current value.
@@ -11039,7 +11053,7 @@ public fun AtomicIsize.fetchSub(value: Int, order: Ordering): Int = atomicSub(th
  * assertEq(foo.load(Ordering.SeqCst), 0b100001);
  * ```kotlin
  */
-public fun AtomicIsize.fetchAnd(value: Int, order: Ordering): Int = atomicAnd(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE64, typeLayoutU = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.fetchAnd(value: Isize, order: Ordering): Isize = atomicAnd(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE, typeLayoutU = PrimitiveLayouts.ISIZE)
 
 /**
  * Bitwise "nand" with the current value.
@@ -11062,7 +11076,7 @@ public fun AtomicIsize.fetchAnd(value: Int, order: Ordering): Int = atomicAnd(th
  * assertEq(foo.load(Ordering.SeqCst), !(0x13 & 0x31));
  * ```kotlin
  */
-public fun AtomicIsize.fetchNand(value: Int, order: Ordering): Int = atomicNand(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE64, typeLayoutU = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.fetchNand(value: Isize, order: Ordering): Isize = atomicNand(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE, typeLayoutU = PrimitiveLayouts.ISIZE)
 
 /**
  * Bitwise "or" with the current value.
@@ -11085,7 +11099,7 @@ public fun AtomicIsize.fetchNand(value: Int, order: Ordering): Int = atomicNand(
  * assertEq(foo.load(Ordering.SeqCst), 0b111111);
  * ```kotlin
  */
-public fun AtomicIsize.fetchOr(value: Int, order: Ordering): Int = atomicOr(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE64, typeLayoutU = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.fetchOr(value: Isize, order: Ordering): Isize = atomicOr(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE, typeLayoutU = PrimitiveLayouts.ISIZE)
 
 /**
  * Bitwise "xor" with the current value.
@@ -11108,13 +11122,13 @@ public fun AtomicIsize.fetchOr(value: Int, order: Ordering): Int = atomicOr(this
  * assertEq(foo.load(Ordering.SeqCst), 0b011110);
  * ```kotlin
  */
-public fun AtomicIsize.fetchXor(value: Int, order: Ordering): Int = atomicXor(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE64, typeLayoutU = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.fetchXor(value: Isize, order: Ordering): Isize = atomicXor(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE, typeLayoutU = PrimitiveLayouts.ISIZE)
 
 /**
  * An alias for
  * .
  */
-public fun AtomicIsize.fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int?): Result<Int, Int> = this.tryUpdate(setOrder, fetchOrder, f)
+public fun AtomicIsize.fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Isize) -> Isize?): Result<Isize, Isize> = this.tryUpdate(setOrder, fetchOrder, f)
 
 /**
  * Fetches the value, and applies a function to it that returns an optional
@@ -11157,7 +11171,7 @@ public fun AtomicIsize.fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: 
  * assertEq(x.load(Ordering.SeqCst), 9);
  * ```kotlin
  */
-public fun AtomicIsize.tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int?): Result<Int, Int> {
+public fun AtomicIsize.tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Isize) -> Isize?): Result<Isize, Isize> {
     var prev = this.load(fetchOrder)
     while (true) {
         val matchVal = f(prev)
@@ -11174,7 +11188,7 @@ public fun AtomicIsize.tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (I
             }
         }
     }
-    return Result.Err<Int, Int>(prev)
+    return Result.Err<Isize, Isize>(prev)
 }
 
 /**
@@ -11216,7 +11230,7 @@ public fun AtomicIsize.tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (I
  * assertEq(x.load(Ordering.SeqCst), 9);
  * ```kotlin
  */
-public fun AtomicIsize.update(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int): Int {
+public fun AtomicIsize.update(setOrder: Ordering, fetchOrder: Ordering, f: (Isize) -> Isize): Isize {
     var prev = this.load(fetchOrder)
     while (true) {
         run {
@@ -11257,7 +11271,7 @@ public fun AtomicIsize.update(setOrder: Ordering, fetchOrder: Ordering, f: (Int)
  * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
  * ```
  */
-public fun AtomicIsize.fetchMax(value: Int, order: Ordering): Int = atomicMax(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.fetchMax(value: Isize, order: Ordering): Isize = atomicMax(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE)
 
 /**
  * Minimum with the current value.
@@ -11284,7 +11298,7 @@ public fun AtomicIsize.fetchMax(value: Int, order: Ordering): Int = atomicMax(th
  * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
  * ```
  */
-public fun AtomicIsize.fetchMin(value: Int, order: Ordering): Int = atomicMin(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE64)
+public fun AtomicIsize.fetchMin(value: Isize, order: Ordering): Isize = atomicMin(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.ISIZE)
 
 /**
  * Returns a mutable pointer to the underlying integer.
@@ -11336,22 +11350,22 @@ public fun AtomicIsize.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
  */
 public class AtomicUsize internal constructor(
     fieldStorage: MutPtr,
-    fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = FIELD_LAYOUT,
-) : Atomic<Int, Align8<Int>>(fieldStorage, fieldLayout) {
-    internal constructor(v: UnsafeCell<Align8<Int>>, fieldLayout: TypeLayout<UnsafeCell<Align8<Int>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
+    fieldLayout: TypeLayout<UnsafeCell<Align8<Usize>>> = FIELD_LAYOUT,
+) : Atomic<Usize, Align8<Usize>>(fieldStorage, fieldLayout) {
+    internal constructor(v: UnsafeCell<Align8<Usize>>, fieldLayout: TypeLayout<UnsafeCell<Align8<Usize>>> = FIELD_LAYOUT) : this(allocateNativeCell(v, fieldLayout), fieldLayout)
 
     public companion object {
-        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align8<Int>>> =
-            atomicCellLayout(PrimitiveLayouts.USIZE64, 8L, { ptr, layout -> Align8<Int>(ptr, layout) }, { it.value })
+        public val FIELD_LAYOUT: TypeLayout<UnsafeCell<Align8<Usize>>> =
+            atomicCellLayout(PrimitiveLayouts.USIZE, PrimitiveLayouts.USIZE.alignBytes, { ptr, layout -> Align8<Usize>(ptr, layout) }, { it.value })
 
         public val TYPE_LAYOUT: TypeLayout<AtomicUsize> =
             TransparentTypeLayout(FIELD_LAYOUT, { ptr, layout -> AtomicUsize(ptr, layout) }, { it.v })
     }
 }
 
-public fun defaultAtomicUsize(): AtomicUsize = AtomicUsize.new(0)
+public fun defaultAtomicUsize(): AtomicUsize = AtomicUsize.new(Usize.ZERO)
 
-public fun fromAtomicUsize(v: Int): AtomicUsize = AtomicUsize.new(v)
+public fun fromAtomicUsize(v: Usize): AtomicUsize = AtomicUsize.new(v)
 
 public fun AtomicUsize.fmt(f: StringBuilder): Result<Unit, Unit> =
     run {
@@ -11366,7 +11380,16 @@ public fun AtomicUsize.fmt(f: StringBuilder): Result<Unit, Unit> =
  *
  * ```kotlin
  */
-public fun AtomicUsize.Companion.new(v: Int): AtomicUsize = transmuteWithLayouts<Int, AtomicUsize>(v, PrimitiveLayouts.USIZE64, TransparentTypeLayout(TransparentTypeLayout(AlignedTypeLayout(TransparentTypeLayout(PrimitiveLayouts.USIZE64, { ptr, layout -> Align8<Int>(ptr, layout) }, { it.value }), 8L), { ptr, layout -> UnsafeCell<Align8<Int>>(ptr, layout) }, { it.value }), { ptr, layout -> AtomicUsize(ptr, layout) }, { it.v }))
+public fun AtomicUsize.Companion.new(v: Usize): AtomicUsize =
+    transmuteWithLayouts<Usize, AtomicUsize>(
+        v,
+        PrimitiveLayouts.USIZE,
+        TransparentTypeLayout(
+            AtomicUsize.FIELD_LAYOUT,
+            { ptr, layout -> AtomicUsize(ptr, layout) },
+            { it.v },
+        ),
+    )
 
 /**
  * Creates a new reference to an atomic integer from a pointer.
@@ -11400,7 +11423,8 @@ public fun AtomicUsize.Companion.new(v: Int): AtomicUsize = transmuteWithLayouts
  * [Memory model for atomic accesses]: self # memory - model - for - atomic - accesses
  * ```
  */
-public fun AtomicUsize.Companion.fromPtr(ptr: MutPtr): AtomicUsize = AtomicUsize(MutPtr(ptr.rawAddress), TransparentTypeLayout(AlignedTypeLayout(TransparentTypeLayout(PrimitiveLayouts.USIZE64, { cellPtr, layout -> Align8<Int>(cellPtr, layout) }, { it.value }), 8L), { cellPtr, layout -> UnsafeCell<Align8<Int>>(cellPtr, layout) }, { it.value }))
+public fun AtomicUsize.Companion.fromPtr(ptr: MutPtr): AtomicUsize =
+    AtomicUsize(MutPtr(ptr.rawAddress), AtomicUsize.FIELD_LAYOUT)
 
 /**
  * Creates a new pointer to an atomic integer from a pointer.
@@ -11423,7 +11447,7 @@ public fun AtomicUsize.Companion.fromPtrRaw(ptr: MutPtr): ConstPtr = ConstPtr((C
  * assertEq(someVar.load(Ordering.SeqCst), 5);
  * ```kotlin
  */
-public fun AtomicUsize.getMut(): RustMutableReference<Int> = RustMutableReference(MutPtr((this.asPtr()).rawAddress), PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.getMut(): RustMutableReference<Usize> = RustMutableReference(MutPtr((this.asPtr()).rawAddress), PrimitiveLayouts.USIZE)
 
 /**
  * # Examples
@@ -11434,7 +11458,8 @@ public fun AtomicUsize.getMut(): RustMutableReference<Int> = RustMutableReferenc
  * ```kotlin
  * ```
  */
-public fun AtomicUsize.Companion.fromMut(v: RustMutableReference<Int>): AtomicUsize = AtomicUsize(MutPtr(v.asMutPtr().rawAddress), TransparentTypeLayout(AlignedTypeLayout(TransparentTypeLayout(PrimitiveLayouts.USIZE64, { ptr, layout -> Align8<Int>(ptr, layout) }, { it.value }), 8L), { ptr, layout -> UnsafeCell<Align8<Int>>(ptr, layout) }, { it.value }))
+public fun AtomicUsize.Companion.fromMut(v: RustMutableReference<Usize>): AtomicUsize =
+    AtomicUsize(MutPtr(v.asMutPtr().rawAddress), AtomicUsize.FIELD_LAYOUT)
 
 /**
  * This is safe because the mutable reference guarantees that no other threads are
@@ -11458,7 +11483,7 @@ public fun AtomicUsize.Companion.fromMut(v: RustMutableReference<Int>): AtomicUs
  * ));
  * ```kotlin
  */
-public fun AtomicUsize.Companion.getMutSlice(thisRef: MutableList<AtomicUsize>): MutableList<Int> = kmAtomicSliceView(thisRef, { it.load(Ordering.Relaxed) }, { a, v -> a.store(v, Ordering.Relaxed) })
+public fun AtomicUsize.Companion.getMutSlice(thisRef: MutableList<AtomicUsize>): MutableList<Usize> = kmAtomicSliceView(thisRef, { it.load(Ordering.Relaxed) }, { a, v -> a.store(v, Ordering.Relaxed) })
 
 /**
  * # Examples
@@ -11474,7 +11499,7 @@ public fun AtomicUsize.Companion.getMutSlice(thisRef: MutableList<AtomicUsize>):
  * )
  * ```kotlin
  */
-public fun AtomicUsize.Companion.fromMutSlice(v: MutableList<Int>): MutableList<AtomicUsize> = kmAtomicSliceFromMut(v) { AtomicUsize.new(it) }
+public fun AtomicUsize.Companion.fromMutSlice(v: MutableList<Usize>): MutableList<AtomicUsize> = kmAtomicSliceFromMut(v) { AtomicUsize.new(it) }
 
 /**
  * Consumes the atomic and returns the contained value.
@@ -11487,7 +11512,7 @@ public fun AtomicUsize.Companion.fromMutSlice(v: MutableList<Int>): MutableList<
  * assertEq(someVar.intoInner(), 5);
  * ```kotlin
  */
-public fun AtomicUsize.intoInner(): Int = this.load(Ordering.Relaxed)
+public fun AtomicUsize.intoInner(): Usize = this.load(Ordering.Relaxed)
 
 /**
  * Loads a value from the atomic integer.
@@ -11504,7 +11529,7 @@ public fun AtomicUsize.intoInner(): Int = this.load(Ordering.Relaxed)
  * assertEq(someVar.load(Ordering.Relaxed), 5);
  * ```kotlin
  */
-public fun AtomicUsize.load(order: Ordering): Int = atomicLoad((this.asPtr()).asConstPtr(), order, false, typeLayoutT = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.load(order: Ordering): Usize = atomicLoad((this.asPtr()).asConstPtr(), order, false, typeLayoutT = PrimitiveLayouts.USIZE)
 
 /**
  * Perform a volatile load from the atomic integer.
@@ -11530,7 +11555,7 @@ public fun AtomicUsize.load(order: Ordering): Int = atomicLoad((this.asPtr()).as
  *
  * Panics if `order` is [Release] or [AcqRel].
  */
-public fun AtomicUsize.loadVolatile(order: Ordering): Int = atomicLoad((this.asPtr()).asConstPtr(), order, true, typeLayoutT = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.loadVolatile(order: Ordering): Usize = atomicLoad((this.asPtr()).asConstPtr(), order, true, typeLayoutT = PrimitiveLayouts.USIZE)
 
 /**
  * Stores a value into the atomic integer.
@@ -11548,9 +11573,9 @@ public fun AtomicUsize.loadVolatile(order: Ordering): Int = atomicLoad((this.asP
  * assertEq(someVar.load(Ordering.Relaxed), 10);
  * ```kotlin
  */
-public fun AtomicUsize.store(value: Int, order: Ordering) {
+public fun AtomicUsize.store(value: Usize, order: Ordering) {
     run {
-        atomicStore(this.asPtr(), value, order, false, typeLayoutT = PrimitiveLayouts.USIZE64)
+        atomicStore(this.asPtr(), value, order, false, typeLayoutT = PrimitiveLayouts.USIZE)
     }
 }
 
@@ -11575,9 +11600,9 @@ public fun AtomicUsize.store(value: Int, order: Ordering) {
  *
  * Panics if `order` is [Acquire] or [AcqRel].
  */
-public fun AtomicUsize.storeVolatile(value: Int, order: Ordering) {
+public fun AtomicUsize.storeVolatile(value: Usize, order: Ordering) {
     run {
-        atomicStore(this.asPtr(), value, order, true, typeLayoutT = PrimitiveLayouts.USIZE64)
+        atomicStore(this.asPtr(), value, order, true, typeLayoutT = PrimitiveLayouts.USIZE)
     }
 }
 
@@ -11596,7 +11621,7 @@ public fun AtomicUsize.storeVolatile(value: Int, order: Ordering) {
  * assertEq(someVar.swap(10, Ordering.Relaxed), 5);
  * ```kotlin
  */
-public fun AtomicUsize.swap(value: Int, order: Ordering): Int = atomicSwap(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.swap(value: Usize, order: Ordering): Usize = atomicSwap(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE)
 
 /**
  * Stores a value into the atomic integer if the current value is the same as
@@ -11645,7 +11670,7 @@ public fun AtomicUsize.swap(value: Int, order: Ordering): Int = atomicSwap(this.
  * assertEq(someVar.load(Ordering.Relaxed), 10);
  * ```kotlin
  */
-public fun AtomicUsize.compareAndSwap(current: Int, new: Int, order: Ordering): Int =
+public fun AtomicUsize.compareAndSwap(current: Usize, new: Usize, order: Ordering): Usize =
     run {
         val matchVal = this.compareExchange(current, new, order, strongestFailureOrdering(order))
         when (matchVal) {
@@ -11706,7 +11731,7 @@ public fun AtomicUsize.compareAndSwap(current: Int, new: Int, order: Ordering): 
  * [compare - and - swap operation]: https:
  * ```
  */
-public fun AtomicUsize.compareExchange(current: Int, new: Int, success: Ordering, failure: Ordering): Result<Int, Int> = atomicCompareExchange(this.asPtr(), current, new, success, failure, typeLayoutT = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.compareExchange(current: Usize, new: Usize, success: Ordering, failure: Ordering): Result<Usize, Usize> = atomicCompareExchange(this.asPtr(), current, new, success, failure, typeLayoutT = PrimitiveLayouts.USIZE)
 
 /**
  * Stores a value into the atomic integer if the current value is the same as
@@ -11752,7 +11777,7 @@ public fun AtomicUsize.compareExchange(current: Int, new: Int, success: Ordering
  * [compare - and - swap operation]: https:
  * ```
  */
-public fun AtomicUsize.compareExchangeWeak(current: Int, new: Int, success: Ordering, failure: Ordering): Result<Int, Int> = atomicCompareExchangeWeak(this.asPtr(), current, new, success, failure, typeLayoutT = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.compareExchangeWeak(current: Usize, new: Usize, success: Ordering, failure: Ordering): Result<Usize, Usize> = atomicCompareExchangeWeak(this.asPtr(), current, new, success, failure, typeLayoutT = PrimitiveLayouts.USIZE)
 
 /**
  * Adds to the current value, returning the previous value.
@@ -11772,7 +11797,7 @@ public fun AtomicUsize.compareExchangeWeak(current: Int, new: Int, success: Orde
  * assertEq(foo.load(Ordering.SeqCst), 10);
  * ```kotlin
  */
-public fun AtomicUsize.fetchAdd(value: Int, order: Ordering): Int = atomicAdd(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE64, typeLayoutU = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.fetchAdd(value: Usize, order: Ordering): Usize = atomicAdd(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE, typeLayoutU = PrimitiveLayouts.USIZE)
 
 /**
  * Subtracts from the current value, returning the previous value.
@@ -11792,7 +11817,7 @@ public fun AtomicUsize.fetchAdd(value: Int, order: Ordering): Int = atomicAdd(th
  * assertEq(foo.load(Ordering.SeqCst), 10);
  * ```kotlin
  */
-public fun AtomicUsize.fetchSub(value: Int, order: Ordering): Int = atomicSub(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE64, typeLayoutU = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.fetchSub(value: Usize, order: Ordering): Usize = atomicSub(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE, typeLayoutU = PrimitiveLayouts.USIZE)
 
 /**
  * Bitwise "and" with the current value.
@@ -11815,7 +11840,7 @@ public fun AtomicUsize.fetchSub(value: Int, order: Ordering): Int = atomicSub(th
  * assertEq(foo.load(Ordering.SeqCst), 0b100001);
  * ```kotlin
  */
-public fun AtomicUsize.fetchAnd(value: Int, order: Ordering): Int = atomicAnd(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE64, typeLayoutU = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.fetchAnd(value: Usize, order: Ordering): Usize = atomicAnd(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE, typeLayoutU = PrimitiveLayouts.USIZE)
 
 /**
  * Bitwise "nand" with the current value.
@@ -11838,7 +11863,7 @@ public fun AtomicUsize.fetchAnd(value: Int, order: Ordering): Int = atomicAnd(th
  * assertEq(foo.load(Ordering.SeqCst), !(0x13 & 0x31));
  * ```kotlin
  */
-public fun AtomicUsize.fetchNand(value: Int, order: Ordering): Int = atomicNand(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE64, typeLayoutU = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.fetchNand(value: Usize, order: Ordering): Usize = atomicNand(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE, typeLayoutU = PrimitiveLayouts.USIZE)
 
 /**
  * Bitwise "or" with the current value.
@@ -11861,7 +11886,7 @@ public fun AtomicUsize.fetchNand(value: Int, order: Ordering): Int = atomicNand(
  * assertEq(foo.load(Ordering.SeqCst), 0b111111);
  * ```kotlin
  */
-public fun AtomicUsize.fetchOr(value: Int, order: Ordering): Int = atomicOr(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE64, typeLayoutU = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.fetchOr(value: Usize, order: Ordering): Usize = atomicOr(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE, typeLayoutU = PrimitiveLayouts.USIZE)
 
 /**
  * Bitwise "xor" with the current value.
@@ -11884,13 +11909,13 @@ public fun AtomicUsize.fetchOr(value: Int, order: Ordering): Int = atomicOr(this
  * assertEq(foo.load(Ordering.SeqCst), 0b011110);
  * ```kotlin
  */
-public fun AtomicUsize.fetchXor(value: Int, order: Ordering): Int = atomicXor(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE64, typeLayoutU = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.fetchXor(value: Usize, order: Ordering): Usize = atomicXor(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE, typeLayoutU = PrimitiveLayouts.USIZE)
 
 /**
  * An alias for
  * .
  */
-public fun AtomicUsize.fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int?): Result<Int, Int> = this.tryUpdate(setOrder, fetchOrder, f)
+public fun AtomicUsize.fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Usize) -> Usize?): Result<Usize, Usize> = this.tryUpdate(setOrder, fetchOrder, f)
 
 /**
  * Fetches the value, and applies a function to it that returns an optional
@@ -11933,7 +11958,7 @@ public fun AtomicUsize.fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: 
  * assertEq(x.load(Ordering.SeqCst), 9);
  * ```kotlin
  */
-public fun AtomicUsize.tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int?): Result<Int, Int> {
+public fun AtomicUsize.tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Usize) -> Usize?): Result<Usize, Usize> {
     var prev = this.load(fetchOrder)
     while (true) {
         val matchVal = f(prev)
@@ -11950,7 +11975,7 @@ public fun AtomicUsize.tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (I
             }
         }
     }
-    return Result.Err<Int, Int>(prev)
+    return Result.Err<Usize, Usize>(prev)
 }
 
 /**
@@ -11992,7 +12017,7 @@ public fun AtomicUsize.tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (I
  * assertEq(x.load(Ordering.SeqCst), 9);
  * ```kotlin
  */
-public fun AtomicUsize.update(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int): Int {
+public fun AtomicUsize.update(setOrder: Ordering, fetchOrder: Ordering, f: (Usize) -> Usize): Usize {
     var prev = this.load(fetchOrder)
     while (true) {
         run {
@@ -12033,7 +12058,7 @@ public fun AtomicUsize.update(setOrder: Ordering, fetchOrder: Ordering, f: (Int)
  * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
  * ```
  */
-public fun AtomicUsize.fetchMax(value: Int, order: Ordering): Int = atomicUmax(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.fetchMax(value: Usize, order: Ordering): Usize = atomicUmax(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE)
 
 /**
  * Minimum with the current value.
@@ -12060,7 +12085,7 @@ public fun AtomicUsize.fetchMax(value: Int, order: Ordering): Int = atomicUmax(t
  * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
  * ```
  */
-public fun AtomicUsize.fetchMin(value: Int, order: Ordering): Int = atomicUmin(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE64)
+public fun AtomicUsize.fetchMin(value: Usize, order: Ordering): Usize = atomicUmin(this.asPtr(), value, order, typeLayoutT = PrimitiveLayouts.USIZE)
 
 /**
  * Returns a mutable pointer to the underlying integer.
@@ -12096,12 +12121,14 @@ public fun AtomicUsize.asPtr(): MutPtr = MutPtr(this.fieldStorage.rawAddress)
 /**
  * An [AtomicIsize] initialized to `0`.
  */
-public val ATOMIC_ISIZE_INIT: AtomicIsize = AtomicIsize.new(0)
+public val ATOMIC_ISIZE_INIT: AtomicIsize
+    get() = AtomicIsize.new(Isize.ZERO)
 
 /**
  * An [AtomicUsize] initialized to `0`.
  */
-public val ATOMIC_USIZE_INIT: AtomicUsize = AtomicUsize.new(0)
+public val ATOMIC_USIZE_INIT: AtomicUsize
+    get() = AtomicUsize.new(Usize.ZERO)
 
 public fun strongestFailureOrdering(order: Ordering): Ordering =
     when (order) {

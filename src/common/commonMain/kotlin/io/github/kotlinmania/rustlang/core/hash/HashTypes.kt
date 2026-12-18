@@ -3,10 +3,13 @@
 package io.github.kotlinmania.rustlang.core.hash
 
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.mem.sizeOfVal
+import io.github.kotlinmania.rustlang.core.num.toNeBytes
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.addr
@@ -15,6 +18,7 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.addr
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.toRawParts
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.write
 import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * A hashable type.
@@ -351,17 +355,10 @@ public interface Hasher {
     }
 
     /**
-     * Writes a single `Int` into this hasher.
+     * Writes a single [Usize] into this hasher.
      */
-    public fun writeUsize(i: Int) {
-        this.write(
-            (
-                run {
-                    val rawBits = i.toUInt()
-                    ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte())
-                }
-            ).asList(),
-        )
+    public fun writeUsize(i: Usize) {
+        this.write(i.toNeBytes().asList())
     }
 
     /**
@@ -400,10 +397,10 @@ public interface Hasher {
     }
 
     /**
-     * Writes a single `Long` into this hasher.
+     * Writes a single [Isize] into this hasher.
      */
-    public fun writeIsize(i: Int) {
-        this.writeUsize(i)
+    public fun writeIsize(i: Isize) {
+        this.writeUsize(i.toUsize())
     }
 
     /**
@@ -443,7 +440,7 @@ public interface Hasher {
      * Hash-DoS attacks, then you might consider skipping hashing some or all
      * of the `len` provided in the name of increased performance.
      */
-    public fun writeLengthPrefix(len: Int) {
+    public fun writeLengthPrefix(len: Usize) {
         this.writeUsize(len)
     }
 
@@ -624,8 +621,16 @@ public fun <H : Hasher> hashHashSliceULong(data: List<ULong>, state: H) {
     state.write(linearSliceView(ptr, newlen, PrimitiveLayouts.U8))
 }
 
-public fun <H : Hasher> Int.hash(state: H) {
+public fun <H : Hasher> Usize.hash(state: H) {
     state.writeUsize(this)
+}
+
+public fun <H : Hasher> Int.hash(state: H) {
+    state.writeI32(this)
+}
+
+public fun <H : Hasher> Isize.hash(state: H) {
+    state.writeIsize(this)
 }
 
 public fun <H : Hasher> hashHashSliceInt(data: List<Int>, state: H) {
@@ -885,7 +890,7 @@ public fun <T : Hash<*>, B : Hash<*>, C : Hash<*>, D : Hash<*>, E : Hash<*>, F :
 }
 
 public fun <T : Hash<*>, H : Hasher> List<T>.hashFromTSlice(state: H) {
-    state.writeLengthPrefix(this.size)
+    state.writeLengthPrefix(this.size.toUsize())
     Hash.hashSlice(this, state)
 }
 

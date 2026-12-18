@@ -2,6 +2,7 @@
 // port-lint: source ffi/c_str.rs
 package io.github.kotlinmania.rustlang.alloc.ffi.cstr
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.borrow.Borrow
 import io.github.kotlinmania.rustlang.core.convert.AsRef
 import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
@@ -24,6 +25,7 @@ import io.github.kotlinmania.rustlang.core.slice.memchr.memchr
 import io.github.kotlinmania.rustlang.core.str.error.Utf8Error
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.fromUtf8Lossy
+import io.github.kotlinmania.rustlang.core.toUsize
 
 internal class CStringAllocState(
     var addr: Long,
@@ -413,7 +415,7 @@ public open class CString private constructor(
             // we know there is a NUL byte (and only one) at the end and that the
             // information about the size of the allocation is correct on Rust's
             // side.
-            val cLen = strlen(ConstPtr(ptr.rawAddress)).value
+            val cLen = strlen(ConstPtr(ptr.rawAddress)).value.toIndex()
             val snapshot = List(cLen + 1) { idx -> kmLoadU8(ptr.rawAddress + idx.toLong()) }
             return CString(bytes = snapshot, nativeAddr = ptr.rawAddress, owned = true)
         }
@@ -437,7 +439,7 @@ public open class CString private constructor(
          */
         public fun fromVecWithNulUnchecked(v: List<UByte>): CString {
             val normalized = kmNormalizeUByteList(v)
-            check(memchr(0u.toUByte(), normalized)!! + 1 == normalized.size)
+            check(memchr(0u.toUByte(), normalized)!! + Usize.ONE == normalized.size.toUsize())
             // SAFETY: Upheld by caller.
             return CString(normalized.toList())
         }
@@ -480,9 +482,9 @@ public open class CString private constructor(
             val normalized = kmNormalizeUByteList(v)
             val nulPos = memchr(0u.toUByte(), normalized)
             return when {
-                nulPos != null && nulPos + 1 == normalized.size -> {
+                nulPos != null && nulPos + Usize.ONE == normalized.size.toUsize() -> {
                     // SAFETY: We know there is only one nul byte, at the end
-                    // of the vec.
+                    // of the byte slice.
                     Result.Ok<CString, FromVecWithNulError>(CString.fromVecWithNulUnchecked(normalized))
                 }
                 nulPos != null -> {
@@ -550,7 +552,7 @@ public open class CString private constructor(
  * ```
  */
 public open class NulError(
-    public var field0: Int,
+    public var field0: Usize,
     public var field1: List<UByte>,
 ) {
     public open fun clone(): NulError = NulError(field0, field1)
@@ -570,7 +572,7 @@ public open class NulError(
      * check(nulError1.nulPosition() == 7)
      * ```
      */
-    public open fun nulPosition(): Int = this.field0
+    public open fun nulPosition(): Usize = this.field0
 
     /**
      * Consumes this error, returning the underlying vector of bytes which
@@ -598,7 +600,7 @@ public open class NulError(
 
 public sealed class FromBytesWithNulErrorKind {
     public data class InteriorNul(
-        public var value: Int,
+        public var value: Usize,
     ) : FromBytesWithNulErrorKind()
     public data object NotNulTerminated : FromBytesWithNulErrorKind()
 

@@ -1,5 +1,6 @@
 package io.github.kotlinmania.rustlang.core.array
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.array.drain.Drain
 import io.github.kotlinmania.rustlang.core.array.drain.callMut
 import io.github.kotlinmania.rustlang.core.array.drain.new
@@ -65,6 +66,7 @@ import io.github.kotlinmania.rustlang.core.slice.splitFirstChunk
 import io.github.kotlinmania.rustlang.core.slice.splitFirstChunkMut
 import io.github.kotlinmania.rustlang.core.slice.splitLastChunk
 import io.github.kotlinmania.rustlang.core.slice.splitLastChunkMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * Creates an array of type `[T; N]` by repeatedly cloning a value.
@@ -87,7 +89,7 @@ import io.github.kotlinmania.rustlang.core.slice.splitLastChunkMut
  * check(strings == listOf("Hello there!", "Hello there!"))
  * ```
  */
-public fun <T : Clone<T>> repeat(value: T, n: Int = 0): List<T> {
+public fun <T : Clone<T>> repeat(value: T, n: Usize = Usize.ZERO): List<T> {
     val iter = repeatN(value, n)
     // SAFETY: Unless a panic occurs, fromFn will call the closure N times,
     // and repeatN's next() will return Some for N times.
@@ -145,7 +147,7 @@ public fun <T : Clone<T>> repeat(value: T, n: Int = 0): List<T> {
  * check(a == listOf(1, 2, 4, 8, 16, 32))
  * ```
  */
-public fun <T> fromFn(f: (Int) -> T, n: Int = 0): List<T> = tryFromFn(NeverShortCircuit.wrapMut1(f), n, fromOutputTryTypeFn = { wArg0: List<T> -> NeverShortCircuit.fromOutput(wArg0) }, fromResidualTryTypeFn = { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<List<T>>(wArg0) }).value
+public fun <T> fromFn(f: (Usize) -> T, n: Usize = Usize.ZERO): List<T> = tryFromFn(NeverShortCircuit.wrapMut1(f), n, fromOutputTryTypeFn = { wArg0: List<T> -> NeverShortCircuit.fromOutput(wArg0) }, fromResidualTryTypeFn = { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<List<T>>(wArg0) }).value
 
 /**
  * Creates an array `[T; N]` where each fallible array element `T` is returned by the `cb` call.
@@ -179,13 +181,13 @@ public fun <T> fromFn(f: (Int) -> T, n: Int = 0): List<T> = tryFromFn(NeverShort
  * ```
  */
 public fun <Output, Residual, TryType, R> tryFromFn(
-    cb: (Int) -> R,
-    n: Int = 0,
+    cb: (Usize) -> R,
+    n: Usize = Usize.ZERO,
     fromOutputTryTypeFn: (List<Output>) -> TryType,
     fromResidualTryTypeFn: (Residual) -> TryType,
     typeLayoutOutput: TypeLayout<Output> = NativeHandleTypeLayout(),
 ): TryType where R : Try<R, Output, Residual>, TryType : Try<TryType, List<Output>, Residual> {
-    val array = MutableList(n) { MaybeUninit.uninit(typeLayoutOutput) }
+    val array = MutableList(n.toIndex()) { MaybeUninit.uninit(typeLayoutOutput) }
     return when (val matchVal = tryFromFnErased(array, cb)) {
         is ControlFlow.Break -> {
             val r = matchVal.cfBreakValue()
@@ -193,7 +195,7 @@ public fun <Output, Residual, TryType, R> tryFromFn(
         }
         is ControlFlow.Continue -> {
             // SAFETY: All elements of the array were populated.
-            fromOutputTryTypeFn(MaybeUninit.arrayAssumeInit(array, n))
+            fromOutputTryTypeFn(MaybeUninit.arrayAssumeInit(array, n.toIndex()))
         }
     }
 }
@@ -229,9 +231,9 @@ public fun <T> fromMut(s: T): List<T> {
  * not optimizing away.  So if you give it a shot, make sure to watch what
  * happens in the codegen tests.
  */
-internal fun <Output, Residual, R : Try<R, Output, Residual>> tryFromFnErased(buffer: MutableList<MaybeUninit<Output>>, generator: (Int) -> R): ControlFlow<Residual, Unit> {
-    val guard = Guard(arrayMut = buffer, initialized = 0)
-    while (guard.initialized < guard.arrayMut.size) {
+internal fun <Output, Residual, R : Try<R, Output, Residual>> tryFromFnErased(buffer: MutableList<MaybeUninit<Output>>, generator: (Usize) -> R): ControlFlow<Residual, Unit> {
+    val guard = Guard(arrayMut = buffer, initialized = Usize.ZERO)
+    while (guard.initialized < guard.arrayMut.size.toUsize()) {
         val item =
             when (val tryResult = generator(guard.initialized).branch()) {
                 is ControlFlow.Continue -> tryResult.cfContinueValue()
@@ -260,13 +262,13 @@ internal fun <Output, Residual, R : Try<R, Output, Residual>> tryFromFnErased(bu
  */
 public fun <T, ImplI : Iterator<ImplI, T>> iterNextChunk(
     iter: ImplI,
-    n: Int = 0,
+    n: Usize = Usize.ZERO,
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): Result<List<T>, IntoIter<T>> = iter.specNextChunk(n, typeLayoutT)
 
 // SAFETY: `from` must have len items, and len items must be < N.
-internal fun <T, ImplI : Iterator<ImplI, T>> write(to: MutableList<MaybeUninit<T>>, from: ImplI, len: Int, n: Int = to.size) {
-    val guard = Guard(arrayMut = to, initialized = 0)
+internal fun <T, ImplI : Iterator<ImplI, T>> write(to: MutableList<MaybeUninit<T>>, from: ImplI, len: Usize, n: Usize = to.size.toUsize()) {
+    val guard = Guard(arrayMut = to, initialized = Usize.ZERO)
     while (guard.initialized < len) {
         // SAFETY: caller has guaranteed, from has len items.
         val item = from.next()!!
@@ -283,23 +285,23 @@ internal fun <T, ImplI : Iterator<ImplI, T>> write(to: MutableList<MaybeUninit<T
  * Unfortunately this loop has two exit conditions, the buffer filling up
  * or the iterator running out of items, making it tend to optimize poorly.
  */
-internal fun <T, ImplI : Iterator<ImplI, T>> iterNextChunkErased(buffer: MutableList<MaybeUninit<T>>, iter: ImplI): Result<Unit, Int> {
+internal fun <T, ImplI : Iterator<ImplI, T>> iterNextChunkErased(buffer: MutableList<MaybeUninit<T>>, iter: ImplI): Result<Unit, Usize> {
     // if `Iterator.next` panics, this guard will drop already initialized items
-    val guard = Guard(arrayMut = buffer, initialized = 0)
-    while (guard.initialized < guard.arrayMut.size) {
+    val guard = Guard(arrayMut = buffer, initialized = Usize.ZERO)
+    while (guard.initialized < guard.arrayMut.size.toUsize()) {
         val item =
             iter.next() ?: run {
                 // Unlike `tryFromFnErased`, we want to keep the partial results,
                 // so we need to defuse the guard instead of using `?`.
                 val initialized = guard.initialized
                 forget(guard)
-                return Result.Err<Unit, Int>(initialized)
+                return Result.Err<Unit, Usize>(initialized)
             }
         // SAFETY: The loop condition ensures we have space to push the item
         guard.pushUnchecked(item)
     }
     forget(guard)
-    return Result.Ok<Unit, Int>(Unit)
+    return Result.Ok<Unit, Usize>(Unit)
 }
 
 /**
@@ -318,13 +320,13 @@ internal fun <T, ImplI : Iterator<ImplI, T>> iterNextChunkErased(buffer: Mutable
  */
 public fun <T, ImplI : DoubleEndedIterator<ImplI, T>> iterNextChunkBack(
     iter: ImplI,
-    n: Int = 0,
+    n: Usize = Usize.ZERO,
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): Result<List<T>, IntoIter<T>> = iter.specNextChunkBack(n, typeLayoutT)
 
 // SAFETY: `from` must have len items, and len items must be < N.
-internal fun <T, ImplI : DoubleEndedIterator<ImplI, T>> writeBack(to: MutableList<MaybeUninit<T>>, from: ImplI, len: Int, n: Int = to.size) {
-    val guard = GuardBack(arrayMut = to, initialized = 0)
+internal fun <T, ImplI : DoubleEndedIterator<ImplI, T>> writeBack(to: MutableList<MaybeUninit<T>>, from: ImplI, len: Usize, n: Usize = to.size.toUsize()) {
+    val guard = GuardBack(arrayMut = to, initialized = Usize.ZERO)
     while (guard.initialized < len) {
         // SAFETY: caller has guaranteed, from has len items.
         val item = from.nextBack()!!
@@ -341,30 +343,30 @@ internal fun <T, ImplI : DoubleEndedIterator<ImplI, T>> writeBack(to: MutableLis
  * Unfortunately this loop has two exit conditions, the buffer filling up
  * or the iterator running out of items, making it tend to optimize poorly.
  */
-internal fun <T, ImplI : DoubleEndedIterator<ImplI, T>> iterNextChunkBackErased(buffer: MutableList<MaybeUninit<T>>, iter: ImplI): Result<Unit, Int> {
+internal fun <T, ImplI : DoubleEndedIterator<ImplI, T>> iterNextChunkBackErased(buffer: MutableList<MaybeUninit<T>>, iter: ImplI): Result<Unit, Usize> {
     // if `Iterator.nextBack` panics, this guard will drop already initialized items
-    val guard = GuardBack(arrayMut = buffer, initialized = 0)
-    while (guard.initialized < guard.arrayMut.size) {
+    val guard = GuardBack(arrayMut = buffer, initialized = Usize.ZERO)
+    while (guard.initialized < guard.arrayMut.size.toUsize()) {
         val item =
             iter.nextBack() ?: run {
                 val initialized = guard.initialized
                 forget(guard)
-                return Result.Err<Unit, Int>(initialized)
+                return Result.Err<Unit, Usize>(initialized)
             }
         // SAFETY: The loop condition ensures we have space to push the item
         guard.pushUnchecked(item)
     }
     forget(guard)
-    return Result.Ok<Unit, Int>(Unit)
+    return Result.Ok<Unit, Usize>(Unit)
 }
 
-public fun <T> List<T>.asRefTSliceFromTArrayn(n: Int = 0): List<T> = this
+public fun <T> List<T>.asRefTSliceFromTArrayn(n: Usize = Usize.ZERO): List<T> = this
 
-public fun <T> MutableList<T>.asMutTSliceFromTArrayn(n: Int = 0): MutableList<T> = this
+public fun <T> MutableList<T>.asMutTSliceFromTArrayn(n: Usize = Usize.ZERO): MutableList<T> = this
 
-public fun <T> List<T>.borrowTSliceFromTArrayn(n: Int = 0): List<T> = this
+public fun <T> List<T>.borrowTSliceFromTArrayn(n: Usize = Usize.ZERO): List<T> = this
 
-public fun <T> MutableList<T>.borrowMutTSliceFromTArrayn(n: Int = 0): MutableList<T> = this
+public fun <T> MutableList<T>.borrowMutTSliceFromTArrayn(n: Usize = Usize.ZERO): MutableList<T> = this
 
 /**
  * Tries to create an array `[T; N]` by copying from a slice `[T]`.
@@ -378,7 +380,7 @@ public fun <T> MutableList<T>.borrowMutTSliceFromTArrayn(n: Int = 0): MutableLis
  * check(512u.toUShort() == run { val bytesTmp1 = bytesTail; ((bytesTmp1[1].toInt() shl 8) or bytesTmp1[0].toInt()).toUShort() })
  * ```
  */
-public fun <T> tryFromTArrayn(slice: List<T>, n: Int = 0): Result<List<T>, TryFromSliceError> where T : Copy = tryFromTArraynTSlice(slice, n).copied()
+public fun <T> tryFromTArrayn(slice: List<T>, n: Usize = Usize.ZERO): Result<List<T>, TryFromSliceError> where T : Copy = tryFromTArraynTSlice(slice, n).copied()
 
 /**
  * Tries to create an array `[T; N]` by copying from a mutable slice `[T]`.
@@ -393,7 +395,7 @@ public fun <T> tryFromTArrayn(slice: List<T>, n: Int = 0): Result<List<T>, TryFr
  * ```
  */
 @kotlin.jvm.JvmName("tryFromTArraynMutable")
-public fun <T> tryFromTArrayn(slice: MutableList<T>, n: Int = 0): Result<List<T>, TryFromSliceError> where T : Copy = tryFromTArrayn((slice as List<T>), n)
+public fun <T> tryFromTArrayn(slice: MutableList<T>, n: Usize = Usize.ZERO): Result<List<T>, TryFromSliceError> where T : Copy = tryFromTArrayn((slice as List<T>), n)
 
 /**
  * Tries to create an array ref `[T; N]` from a slice ref `[T]`. Succeeds if
@@ -407,7 +409,7 @@ public fun <T> tryFromTArrayn(slice: MutableList<T>, n: Int = 0): Result<List<T>
  * check(512u.toUShort() == run { val bytesTmp1 = bytesTail; ((bytesTmp1[1].toInt() shl 8) or bytesTmp1[0].toInt()).toUShort() })
  * ```
  */
-public fun <T> tryFromTArraynTSlice(slice: List<T>, n: Int = 0): Result<List<T>, TryFromSliceError> =
+public fun <T> tryFromTArraynTSlice(slice: List<T>, n: Usize = Usize.ZERO): Result<List<T>, TryFromSliceError> =
     run {
         val optRecv0 = slice.asArray()
         val optErr0 = TryFromSliceError(Unit)
@@ -427,7 +429,7 @@ public fun <T> tryFromTArraynTSlice(slice: List<T>, n: Int = 0): Result<List<T>,
  * ```
  */
 @kotlin.jvm.JvmName("tryFromTArraynTSliceMutable")
-public fun <T> tryFromTArraynTSlice(slice: MutableList<T>, n: Int = 0): Result<List<T>, TryFromSliceError> =
+public fun <T> tryFromTArraynTSlice(slice: MutableList<T>, n: Usize = Usize.ZERO): Result<List<T>, TryFromSliceError> =
     run {
         val optRecv1 = slice.asMutArray()
         val optErr1 = TryFromSliceError(Unit)
@@ -447,11 +449,11 @@ public fun <T> tryFromTArraynTSlice(slice: MutableList<T>, n: Int = 0): Result<L
  * check(b.hashOne(a) == b.hashOne(s))
  * ```
  */
-public fun <T : Hash<*>, H : Hasher> List<T>.hashFromTArrayn(state: H, n: Int = 0) {
+public fun <T : Hash<*>, H : Hasher> List<T>.hashFromTArrayn(state: H, n: Usize = Usize.ZERO) {
     this.hashFromTSlice(state)
 }
 
-public fun <T> List<T>.fmtFromTArrayn(f: StringBuilder, n: Int = 0): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+public fun <T> List<T>.fmtFromTArrayn(f: StringBuilder, n: Usize = Usize.ZERO): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
     run {
         f.append((this).toString())
         Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
@@ -460,34 +462,34 @@ public fun <T> List<T>.fmtFromTArrayn(f: StringBuilder, n: Int = 0): Result<Unit
 /**
  * Implements comparison of arrays [lexicographically](Ord#lexicographical-comparison).
  */
-public fun <T : PartialOrd<T>> List<T>.partialCmpFromTArrayn(other: List<T>, n: Int = other.size): Ordering? = this.partialCmp(other)
+public fun <T : PartialOrd<T>> List<T>.partialCmpFromTArrayn(other: List<T>, n: Usize = other.size.toUsize()): Ordering? = this.partialCmp(other)
 
-public fun <T : PartialOrd<T>> List<T>.ltFromTArrayn(other: List<T>, n: Int = other.size): Boolean = this.lt(other)
+public fun <T : PartialOrd<T>> List<T>.ltFromTArrayn(other: List<T>, n: Usize = other.size.toUsize()): Boolean = this.lt(other)
 
-public fun <T : PartialOrd<T>> List<T>.leFromTArrayn(other: List<T>, n: Int = other.size): Boolean = this.le(other)
+public fun <T : PartialOrd<T>> List<T>.leFromTArrayn(other: List<T>, n: Usize = other.size.toUsize()): Boolean = this.le(other)
 
-public fun <T : PartialOrd<T>> List<T>.geFromTArrayn(other: List<T>, n: Int = other.size): Boolean = this.ge(other)
+public fun <T : PartialOrd<T>> List<T>.geFromTArrayn(other: List<T>, n: Usize = other.size.toUsize()): Boolean = this.ge(other)
 
-public fun <T : PartialOrd<T>> List<T>.gtFromTArrayn(other: List<T>, n: Int = other.size): Boolean = this.gt(other)
+public fun <T : PartialOrd<T>> List<T>.gtFromTArrayn(other: List<T>, n: Usize = other.size.toUsize()): Boolean = this.gt(other)
 
-public fun <T : PartialOrd<T>> List<T>.chainingLessFromTArrayn(other: List<T>, n: Int = other.size): ControlFlow<Boolean, Unit> = this.chainingLess(other)
+public fun <T : PartialOrd<T>> List<T>.chainingLessFromTArrayn(other: List<T>, n: Usize = other.size.toUsize()): ControlFlow<Boolean, Unit> = this.chainingLess(other)
 
-public fun <T : PartialOrd<T>> List<T>.chainingGreaterFromTArrayn(other: List<T>, n: Int = other.size): ControlFlow<Boolean, Unit> = this.chainingGreater(other)
+public fun <T : PartialOrd<T>> List<T>.chainingGreaterFromTArrayn(other: List<T>, n: Usize = other.size.toUsize()): ControlFlow<Boolean, Unit> = this.chainingGreater(other)
 
 /**
  * Implements comparison of arrays [lexicographically](Ord#lexicographical-comparison).
  */
-public fun <T : Ord<T>> List<T>.cmpFromTArrayn(other: List<T>, n: Int = other.size): Ordering = this.cmpFromTArrayn(other, n)
+public fun <T : Ord<T>> List<T>.cmpFromTArrayn(other: List<T>, n: Usize = other.size.toUsize()): Ordering = this.cmpFromTArrayn(other, n)
 
-public fun <T : Clone<T>> List<T>.cloneFromTArrayn(n: Int = 0): List<T> = specArrayCloneCloneT(this)
+public fun <T : Clone<T>> List<T>.cloneFromTArrayn(n: Usize = Usize.ZERO): List<T> = specArrayCloneCloneT(this)
 
-public fun <T : Clone<T>> MutableList<T>.cloneFromFromTArrayn(other: List<T>, n: Int = 0) {
+public fun <T : Clone<T>> MutableList<T>.cloneFromFromTArrayn(other: List<T>, n: Usize = Usize.ZERO) {
     this.cloneFromSlice(other)
 }
 
 public fun <T : Clone<T>> specArrayCloneCloneT(
     array: List<T>,
-    n: Int = array.size,
+    n: Usize = array.size.toUsize(),
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): List<T> {
     var ptr: ConstPtr = array.asPtr()
@@ -497,7 +499,7 @@ public fun <T : Clone<T>> specArrayCloneCloneT(
     return fromFn({
         run {
             val old = ptr
-            ptr = ptr.add(1, typeLayoutT)
+            ptr = ptr.add(Usize.ONE, typeLayoutT)
             (rustDerefPtr<T>(old)).clone()
         }
     }, n)
@@ -505,12 +507,12 @@ public fun <T : Clone<T>> specArrayCloneCloneT(
 
 public fun <T : TrivialClone<T>> specArrayCloneCloneTSpecArrayClone(
     array: List<T>,
-    n: Int = array.size,
+    n: Usize = array.size.toUsize(),
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): List<T> {
     // SAFETY: `TrivialClone` implies that this is equivalent to calling
     // `Clone` on every element.
-    return read<List<T>>(NonNull.from(array).asPtr().asConstPtr(), typeLayoutT = FixedArrayTypeLayout(typeLayoutT, n))
+    return read<List<T>>(NonNull.from(array).asPtr().asConstPtr(), typeLayoutT = FixedArrayTypeLayout(typeLayoutT, n.toIndex()))
 }
 
 public fun <T> defaultTArray32(defaultTFn: () -> T): List<T> where T : Default<T> = listOf(defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn(), defaultTFn())
@@ -644,7 +646,7 @@ public fun <T> defaultTArray3211111111111111111111111111111111(): List<T> = list
  * check(y2 == listOf(6, 9, 3, 3))
  * ```
  */
-public fun <T, U> List<T>.map(f: (T) -> U, n: Int = 0): List<U> = this.tryMap(NeverShortCircuit.wrapMut1(f), fromOutputTryTypeFn = { wArg0: List<U> -> NeverShortCircuit.fromOutput(wArg0) }, fromResidualTryTypeFn = { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<List<U>>(wArg0) }).value
+public fun <T, U> List<T>.map(f: (T) -> U, n: Usize = Usize.ZERO): List<U> = this.tryMap(NeverShortCircuit.wrapMut1(f), n, fromOutputTryTypeFn = { wArg0: List<U> -> NeverShortCircuit.fromOutput(wArg0) }, fromResidualTryTypeFn = { wArg0: NeverShortCircuitResidual -> NeverShortCircuit.fromResidual<List<U>>(wArg0) }).value
 
 /**
  * A fallible function `f` applied to each element on array `self` in order to
@@ -676,7 +678,7 @@ public fun <T, U> List<T>.map(f: (T) -> U, n: Int = 0): List<U> = this.tryMap(Ne
  * }
  * ```
  */
-public fun <Output, Residual, TryType, T, R> List<T>.tryMap(f: (T) -> R, n: Int = 0, fromOutputTryTypeFn: (List<Output>) -> TryType, fromResidualTryTypeFn: (Residual) -> TryType): TryType where R : Try<R, Output, Residual>, TryType : Try<TryType, List<Output>, Residual> {
+public fun <Output, Residual, TryType, T, R> List<T>.tryMap(f: (T) -> R, n: Usize = Usize.ZERO, fromOutputTryTypeFn: (List<Output>) -> TryType, fromResidualTryTypeFn: (Residual) -> TryType): TryType where R : Try<R, Output, Residual>, TryType : Try<TryType, List<Output>, Residual> {
     val me = ManuallyDrop.new(this)
     // SAFETY: tryFromFn calls `f` N times.
     val f1 = Drain.new(me, f, n)
@@ -686,13 +688,13 @@ public fun <Output, Residual, TryType, T, R> List<T>.tryMap(f: (T) -> R, n: Int 
 /**
  * Returns a slice containing the entire array. Equivalent to `s[..]`.
  */
-public fun <T> List<T>.asSlice(n: Int = 0): List<T> = this
+public fun <T> List<T>.asSlice(n: Usize = Usize.ZERO): List<T> = this
 
 /**
  * Returns a mutable slice containing the entire array. Equivalent to
  * `s[..]`.
  */
-public fun <T> MutableList<T>.asMutSlice(n: Int = 0): MutableList<T> = this
+public fun <T> MutableList<T>.asMutSlice(n: Usize = Usize.ZERO): MutableList<T> = this
 
 /**
  * Borrows each element and returns an array of references with the same
@@ -721,25 +723,25 @@ public fun <T> MutableList<T>.asMutSlice(n: Int = 0): MutableList<T> = this
  * ```
  */
 public fun <T> List<T>.eachRef(
-    n: Int = this.size,
+    n: Usize = this.size.toUsize(),
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): List<T> {
     val buf =
         run {
             val repeatElem2 = ConstPtr(0L)
-            MutableList(n) { repeatElem2 }
+            MutableList(n.toIndex()) { repeatElem2 }
         }
     // Note(constTraitImpl): We would like to simply use iterators for this (as in the original implementation), but this is not allowed in constant expressions.
-    var i = 0
+    var i = Usize.ZERO
     while (i < n) {
-        buf[i] = addrOf(this[i])
-        i += 1
+        buf[i.toIndex()] = addrOf(this[i.toIndex()])
+        i += Usize.ONE
     }
     // SAFETY: `* const T` has the same layout as `T`, and we've also initialised each pointer as a valid reference.
     return transmuteWithLayouts<List<ConstPtr>, List<T>>(
         buf,
-        fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64L), n),
-        FixedArrayTypeLayout(typeLayoutT, n),
+        fixedListTypeLayout(PrimitiveLayouts.constPtrLayout(64L), n.toIndex()),
+        FixedArrayTypeLayout(typeLayoutT, n.toIndex()),
     )
 }
 
@@ -758,25 +760,25 @@ public fun <T> List<T>.eachRef(
  * ```
  */
 public fun <T> MutableList<T>.eachMut(
-    n: Int = this.size,
+    n: Usize = this.size.toUsize(),
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): List<T> {
     val buf =
         run {
             val repeatElem3 = MutPtr(0L)
-            MutableList(n) { repeatElem3 }
+            MutableList(n.toIndex()) { repeatElem3 }
         }
     // Note(constTraitImpl): We would like to simply use iterators for this (as in the original implementation), but this is not allowed in constant expressions.
-    var i = 0
+    var i = Usize.ZERO
     while (i < n) {
-        buf[i] = addrOfMut(this[i])
-        i += 1
+        buf[i.toIndex()] = addrOfMut(this[i.toIndex()])
+        i += Usize.ONE
     }
     // SAFETY: `* T` has the same layout as `T`, and we've also initialised each pointer as a valid reference.
     return transmuteWithLayouts<List<MutPtr>, List<T>>(
         buf,
-        fixedListTypeLayout(PrimitiveLayouts.mutPtrLayout(64L), n),
-        FixedArrayTypeLayout(typeLayoutT, n),
+        fixedListTypeLayout(PrimitiveLayouts.mutPtrLayout(64L), n.toIndex()),
+        FixedArrayTypeLayout(typeLayoutT, n.toIndex()),
     )
 }
 
@@ -815,7 +817,7 @@ public fun <T> MutableList<T>.eachMut(
  * }
  * ```
  */
-public fun <T> List<T>.splitArrayRef(n: Int = 0, m: Int = 0): Pair<List<T>, List<T>> = this.splitFirstChunk(m)!!
+public fun <T> List<T>.splitArrayRef(n: Usize = Usize.ZERO, m: Usize = Usize.ZERO): Pair<List<T>, List<T>> = this.splitFirstChunk(m)!!
 
 /**
  * Divides one mutable array reference into two at an index.
@@ -843,7 +845,7 @@ public fun <T> List<T>.splitArrayRef(n: Int = 0, m: Int = 0): Pair<List<T>, List
  * }
  * ```
  */
-public fun <T> MutableList<T>.splitArrayMut(n: Int = 0, m: Int = 0): Pair<List<T>, MutableList<T>> = this.splitFirstChunkMut(m)!!
+public fun <T> MutableList<T>.splitArrayMut(n: Usize = Usize.ZERO, m: Usize = Usize.ZERO): Pair<List<T>, MutableList<T>> = this.splitFirstChunkMut(m)!!
 
 /**
  * Divides one array reference into two at an index from the end.
@@ -880,7 +882,7 @@ public fun <T> MutableList<T>.splitArrayMut(n: Int = 0, m: Int = 0): Pair<List<T
  * }
  * ```
  */
-public fun <T> List<T>.rsplitArrayRef(n: Int = 0, m: Int = 0): Pair<List<T>, List<T>> = this.splitLastChunk(m)!!
+public fun <T> List<T>.rsplitArrayRef(n: Usize = Usize.ZERO, m: Usize = Usize.ZERO): Pair<List<T>, List<T>> = this.splitLastChunk(m)!!
 
 /**
  * Divides one mutable array reference into two at an index from the end.
@@ -908,49 +910,49 @@ public fun <T> List<T>.rsplitArrayRef(n: Int = 0, m: Int = 0): Pair<List<T>, Lis
  * }
  * ```
  */
-public fun <T> MutableList<T>.rsplitArrayMut(n: Int = 0, m: Int = 0): Pair<MutableList<T>, List<T>> = this.splitLastChunkMut(m)!!
+public fun <T> MutableList<T>.rsplitArrayMut(n: Usize = Usize.ZERO, m: Usize = Usize.ZERO): Pair<MutableList<T>, List<T>> = this.splitLastChunkMut(m)!!
 
 public fun <I : Iterator<I, T>, T> I.specNextChunk(
-    n: Int = 0,
+    n: Usize = Usize.ZERO,
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): Result<List<T>, IntoIter<T>> {
-    val array = MutableList(n) { MaybeUninit.uninit(typeLayoutT) }
+    val array = MutableList(n.toIndex()) { MaybeUninit.uninit(typeLayoutT) }
     val r = iterNextChunkErased(array, this)
     return when (r) {
         is Result.Ok<*, *> -> {
-            Result.Ok<List<T>, IntoIter<T>>(MaybeUninit.arrayAssumeInit(array, n))
+            Result.Ok<List<T>, IntoIter<T>>(MaybeUninit.arrayAssumeInit(array, n.toIndex()))
         }
         is Result.Err<*, *> -> {
             val initialized = r.errValue()
-            Result.Err<List<T>, IntoIter<T>>(IntoIter.newUnchecked(array, Range(start = 0, end = initialized), n))
+            Result.Err<List<T>, IntoIter<T>>(IntoIter.newUnchecked(array, Range(start = Usize.ZERO, end = initialized), n))
         }
     }
 }
 
 public fun <I, T> I.specNextChunkTN(
-    n: Int = 0,
+    n: Usize = Usize.ZERO,
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): Result<List<T>, IntoIter<T>> where I : Iterator<I, T>, I : TrustedLen {
     val len = this.sizeHint().first
-    val array = MutableList(n) { MaybeUninit.uninit(typeLayoutT) }
+    val array = MutableList(n.toIndex()) { MaybeUninit.uninit(typeLayoutT) }
     return if (len < n) {
         write(array, this, len, n)
-        Result.Err<List<T>, IntoIter<T>>(IntoIter.newUnchecked(array, Range(start = 0, end = len), n))
+        Result.Err<List<T>, IntoIter<T>>(IntoIter.newUnchecked(array, Range(start = Usize.ZERO, end = len), n))
     } else {
         write(array, this, n, n)
-        Result.Ok<List<T>, IntoIter<T>>(MaybeUninit.arrayAssumeInit(array, n))
+        Result.Ok<List<T>, IntoIter<T>>(MaybeUninit.arrayAssumeInit(array, n.toIndex()))
     }
 }
 
 public fun <I : DoubleEndedIterator<I, T>, T> I.specNextChunkBack(
-    n: Int = 0,
+    n: Usize = Usize.ZERO,
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): Result<List<T>, IntoIter<T>> {
-    val array = MutableList(n) { MaybeUninit.uninit(typeLayoutT) }
+    val array = MutableList(n.toIndex()) { MaybeUninit.uninit(typeLayoutT) }
     val r = iterNextChunkBackErased(array, this)
     return when (r) {
         is Result.Ok<*, *> -> {
-            Result.Ok<List<T>, IntoIter<T>>(MaybeUninit.arrayAssumeInit(array, n))
+            Result.Ok<List<T>, IntoIter<T>>(MaybeUninit.arrayAssumeInit(array, n.toIndex()))
         }
         is Result.Err<*, *> -> {
             val initialized = r.errValue()
@@ -960,16 +962,16 @@ public fun <I : DoubleEndedIterator<I, T>, T> I.specNextChunkBack(
 }
 
 public fun <I, T> I.specNextChunkBackTN(
-    n: Int = 0,
+    n: Usize = Usize.ZERO,
     typeLayoutT: TypeLayout<T> = NativeHandleTypeLayout(),
 ): Result<List<T>, IntoIter<T>> where I : DoubleEndedIterator<I, T>, I : TrustedLen {
     val len = this.sizeHint().first
-    val array = MutableList(n) { MaybeUninit.uninit(typeLayoutT) }
+    val array = MutableList(n.toIndex()) { MaybeUninit.uninit(typeLayoutT) }
     return if (len < n) {
         writeBack(array, this, len, n)
         Result.Err<List<T>, IntoIter<T>>(IntoIter.newUnchecked(array, Range(start = n - len, end = n), n))
     } else {
         writeBack(array, this, n, n)
-        Result.Ok<List<T>, IntoIter<T>>(MaybeUninit.arrayAssumeInit(array, n))
+        Result.Ok<List<T>, IntoIter<T>>(MaybeUninit.arrayAssumeInit(array, n.toIndex()))
     }
 }

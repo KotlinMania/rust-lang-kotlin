@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/map.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.map
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.adapters.SourceIter
@@ -90,13 +91,13 @@ internal fun <T, B, Acc, R> mapTryFold(f: (T) -> B, g: (Acc, B) -> R): (Acc, T) 
 
 public fun <Item, B, I : Iterator<I, Item>> (Map<I, (Item) -> B>).next(): B? = this.iter.next()?.let(this.f)
 
-public fun <Item, B, I : Iterator<I, Item>> (Map<I, (Item) -> B>).sizeHint(): Pair<Int, Int?> = this.iter.sizeHint()
+public fun <Item, B, I : Iterator<I, Item>> (Map<I, (Item) -> B>).sizeHint(): Pair<Usize, Usize?> = this.iter.sizeHint()
 
 public fun <Item, Residual, B, I : Iterator<I, Item>, Acc, R> (Map<I, (Item) -> B>).tryFold(init: Acc, g: (Acc, B) -> R, fromOutputRFn: (Acc) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, Acc, Residual> = this.iter.tryFold(init, mapTryFold(this.f, g), fromOutputRFn, fromResidualRFn)
 
 public fun <Item, B, I : Iterator<I, Item>, Acc> (Map<I, (Item) -> B>).fold(init: Acc, g: (Acc, B) -> Acc): Acc = this.iter.fold(init, mapFold(this.f, g))
 
-public fun <Item, B, I : Iterator<I, Item>> (Map<I, (Item) -> B>).iteratorGetUnchecked(idx: Int): B {
+public fun <Item, B, I : Iterator<I, Item>> (Map<I, (Item) -> B>).iteratorGetUnchecked(idx: Usize): B {
     // SAFETY: the caller must uphold the contract for
     // `Iterator.__iterator_get_unchecked`.
     return (this.f)(tryGetUnchecked(this.iter, idx))
@@ -107,7 +108,7 @@ public class MapIteratorAdapter<Item, B, I : Iterator<I, Item>>(
 ) : Iterator<MapIteratorAdapter<Item, B, I>, B> {
     public override fun next(): B? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, B, I : Iterator<I, Item>> (Map<I, (Item) -> B>).asIterator(): MapIteratorAdapter<Item, B, I> = MapIteratorAdapter<Item, B, I>(this)
@@ -123,14 +124,14 @@ public class MapDoubleEndedIteratorAdapter<Item, B, I : DoubleEndedIterator<I, I
 ) : DoubleEndedIterator<MapDoubleEndedIteratorAdapter<Item, B, I>, B> {
     public override fun next(): B? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): B? = this.value.nextBack()
 }
 
 public fun <Item, B, I : DoubleEndedIterator<I, Item>> (Map<I, (Item) -> B>).asDoubleEndedIterator(): MapDoubleEndedIteratorAdapter<Item, B, I> = MapDoubleEndedIteratorAdapter<Item, B, I>(this)
 
-public fun <Item, B, I : ExactSizeIterator<I, Item>> (Map<I, (Item) -> B>).len(): Int = this.iter.len()
+public fun <Item, B, I : ExactSizeIterator<I, Item>> (Map<I, (Item) -> B>).len(): Usize = this.iter.len()
 
 public fun <Item, B, I : ExactSizeIterator<I, Item>> (Map<I, (Item) -> B>).isEmpty(): Boolean = this.iter.isEmpty()
 

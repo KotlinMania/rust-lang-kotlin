@@ -1,6 +1,7 @@
 // port-lint: source iter/sources/empty.rs
 package io.github.kotlinmania.rustlang.core.iter.sources.empty
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
@@ -72,11 +73,11 @@ public open class Empty<T> internal constructor(
 
     public override fun next(): T? = null
 
-    public override fun sizeHint(): Pair<Int, Int?> = Pair(0, 0)
+    public override fun sizeHint(): Pair<Usize, Usize?> = Pair(Usize.ZERO, Usize.ZERO)
 
     public override fun nextBack(): T? = null
 
-    public override fun len(): Int = 0
+    public override fun len(): Usize = Usize.ZERO
 
     // not @derive because that adds a Clone bound on T,
     // which isn't necessary.

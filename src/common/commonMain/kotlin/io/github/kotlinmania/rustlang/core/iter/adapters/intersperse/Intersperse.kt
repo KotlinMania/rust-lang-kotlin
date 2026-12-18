@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/intersperse.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.intersperse
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -58,7 +59,7 @@ public open class Intersperse<I : Iterator<I, Item>, Item>(
             item
         }
 
-    public override fun sizeHint(): Pair<Int, Int?> = intersperseSizeHint(this.iter, this.started, this.nextItem != null)
+    public override fun sizeHint(): Pair<Usize, Usize?> = intersperseSizeHint(this.iter, this.started, this.nextItem != null)
 
     public override fun <B> fold(init: B, f: (B, Item) -> B): B {
         val separator = this.separator
@@ -123,7 +124,7 @@ public fun <Item, I> (IntersperseWith<I, () -> Item, Item>).next(): Item? where 
         item
     }
 
-public fun <Item, I> (IntersperseWith<I, () -> Item, Item>).sizeHint(): Pair<Int, Int?> where I : Iterator<I, Item> = intersperseSizeHint(this.iter, this.started, this.nextItem != null)
+public fun <Item, I> (IntersperseWith<I, () -> Item, Item>).sizeHint(): Pair<Usize, Usize?> where I : Iterator<I, Item> = intersperseSizeHint(this.iter, this.started, this.nextItem != null)
 
 public fun <Item, I, B> (IntersperseWith<I, () -> Item, Item>).fold(init: B, f: (B, Item) -> B): B where I : Iterator<I, Item> = intersperseFold(this.iter, init, f, this.separator, this.started, this.nextItem)
 
@@ -132,17 +133,17 @@ public class IntersperseWithIteratorAdapter<Item, I>(
 ) : Iterator<IntersperseWithIteratorAdapter<Item, I>, Item> where I : Iterator<I, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, I> (IntersperseWith<I, () -> Item, Item>).asIterator(): IntersperseWithIteratorAdapter<Item, I> where I : Iterator<I, Item> = IntersperseWithIteratorAdapter<Item, I>(this)
 
-internal fun <Item, I> intersperseSizeHint(iter: I, started: Boolean, nextIsSome: Boolean): Pair<Int, Int?> where I : Iterator<I, Item> {
+internal fun <Item, I> intersperseSizeHint(iter: I, started: Boolean, nextIsSome: Boolean): Pair<Usize, Usize?> where I : Iterator<I, Item> {
     val (lo, hi) = iter.sizeHint()
     return Pair(
-        lo.saturatingSub((if (!started) 1 else 0)).saturatingAdd((if (nextIsSome) 1 else 0)).saturatingAdd(lo),
+        lo.saturatingSub(if (!started) Usize.ONE else Usize.ZERO).saturatingAdd(if (nextIsSome) Usize.ONE else Usize.ZERO).saturatingAdd(lo),
         hi?.let({ hi1 ->
-            hi1.saturatingSub((if (!started) 1 else 0)).saturatingAdd((if (nextIsSome) 1 else 0)).checkedAdd(hi1)
+            hi1.saturatingSub(if (!started) Usize.ONE else Usize.ZERO).saturatingAdd(if (nextIsSome) Usize.ONE else Usize.ZERO).checkedAdd(hi1)
         }),
     )
 }

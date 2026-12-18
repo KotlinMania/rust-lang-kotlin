@@ -1,6 +1,7 @@
 // port-lint: source iter/sources/repeat_n.rs
 package io.github.kotlinmania.rustlang.core.iter.sources.repeatn
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
@@ -10,7 +11,6 @@ import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Break
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Continue
@@ -65,20 +65,20 @@ import io.github.kotlinmania.rustlang.core.str.len
  * check(null == it.next())
  * ```
  */
-public fun <T : Clone<T>> repeatN(element: T, count: Int): RepeatN<T> = RepeatN(inner = RepeatNInner.new(element, count))
+public fun <T : Clone<T>> repeatN(element: T, count: Usize): RepeatN<T> = RepeatN(inner = RepeatNInner.new(element, count))
 
 public open class RepeatNInner<T> internal constructor(
-    countCtorArg: NonZero<Int, NonZeroUsizeInner>,
+    countCtorArg: NonZero<Usize, NonZeroUsizeInner>,
     public var element: T,
 ) {
-    public var count: NonZero<Int, NonZeroUsizeInner> = countCtorArg
+    public var count: NonZero<Usize, NonZeroUsizeInner> = countCtorArg
         internal set
 
     public open fun clone(): RepeatNInner<T> = RepeatNInner(count, element)
 
     public companion object {
         public operator fun <T> invoke(
-            count: NonZero<Int, NonZeroUsizeInner>,
+            count: NonZero<Usize, NonZeroUsizeInner>,
             element: T,
         ): RepeatNInner<T> =
             RepeatNInner<T>(
@@ -86,8 +86,8 @@ public open class RepeatNInner<T> internal constructor(
                 element = element,
             )
 
-        public fun <T> new(element: T, count: Int): RepeatNInner<T>? {
-            val count1 = (NonZero.new<NonZeroUsizeInner, Int>(count) ?: return null)
+        public fun <T> new(element: T, count: Usize): RepeatNInner<T>? {
+            val count1 = (NonZero.new<NonZeroUsizeInner, Usize>(count) ?: return null)
             return RepeatNInner(element = element, count = count1)
         }
     }
@@ -112,7 +112,7 @@ public open class RepeatN<A>(
     public open fun fmt(f: StringBuilder): Result<Unit, Error> {
         val (count, element) =
             when (val matchVal = this.inner) {
-                null -> Pair(0, null)
+                null -> Pair(Usize.ZERO, null)
                 else -> {
                     val inner = matchVal
                     Pair(inner.count.get(), inner.element)
@@ -138,7 +138,7 @@ public open class RepeatN<A>(
 public fun <A : Clone<A>> RepeatN<A>.next(): A? {
     val inner = (this.inner ?: return null)
     val count = inner.count.get()
-    when (val matchVal = NonZero.new<NonZeroUsizeInner, Int>(count - 1)) {
+    when (val matchVal = NonZero.new<NonZeroUsizeInner, Usize>(count - Usize.ONE)) {
         null -> {}
         else -> {
             val decremented = matchVal
@@ -151,38 +151,38 @@ public fun <A : Clone<A>> RepeatN<A>.next(): A? {
     return this.takeElement()
 }
 
-public fun <A : Clone<A>> RepeatN<A>.sizeHint(): Pair<Int, Int?> {
+public fun <A : Clone<A>> RepeatN<A>.sizeHint(): Pair<Usize, Usize?> {
     val len = this.len()
     return Pair(len, len)
 }
 
-public fun <A : Clone<A>> RepeatN<A>.advanceBy(skip: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> {
+public fun <A : Clone<A>> RepeatN<A>.advanceBy(skip: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> {
     val inner =
         this.inner ?: return run {
-            val optRecv0 = (NonZero.new<NonZeroUsizeInner, Int>(skip))?.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) })
-            val optDefault0 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+            val optRecv0 = (NonZero.new<NonZeroUsizeInner, Usize>(skip))?.let({ Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(it) })
+            val optDefault0 = Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
             optRecv0 ?: optDefault0
         }
     val len = inner.count.get()
-    when (val matchVal = len.checkedSub(skip)?.let({ NonZero.new<NonZeroUsizeInner, Int>(it) })) {
+    when (val matchVal = len.checkedSub(skip)?.let({ NonZero.new<NonZeroUsizeInner, Usize>(it) })) {
         null -> {}
         else -> {
             val newLen = matchVal
             inner.count = newLen
-            return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+            return Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
         }
     }
     this.inner = null
     return run {
-        val optRecv1 = (NonZero.new<NonZeroUsizeInner, Int>(skip - len))?.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) })
-        val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+        val optRecv1 = (NonZero.new<NonZeroUsizeInner, Usize>(skip - len))?.let({ Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(it) })
+        val optDefault1 = Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
         optRecv1 ?: optDefault1
     }
 }
 
 public fun <A : Clone<A>> RepeatN<A>.last(): A? = this.takeElement()
 
-public fun <A : Clone<A>> RepeatN<A>.count(): Int = this.len()
+public fun <A : Clone<A>> RepeatN<A>.count(): Usize = this.len()
 
 /**
  * Returns the `n`th element of the iterator.
@@ -223,7 +223,7 @@ public fun <A : Clone<A>> RepeatN<A>.count(): Int = this.len()
  * check(a.intoIter().nth(10) == null)
  * ```
  */
-public fun <A : Clone<A>> RepeatN<A>.nth(n: Int): A? {
+public fun <A : Clone<A>> RepeatN<A>.nth(n: Usize): A? {
     (this.advanceBy(n).ok() ?: return null)
     return this.next()
 }
@@ -443,18 +443,18 @@ public class RepeatNIteratorAdapter<A : Clone<A>>(
 ) : Iterator<RepeatNIteratorAdapter<A>, A> {
     public override fun next(): A? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <A : Clone<A>> RepeatN<A>.asIterator(): RepeatNIteratorAdapter<A> = RepeatNIteratorAdapter<A>(this)
 
-public fun <A : Clone<A>> RepeatN<A>.len(): Int = (this.inner?.let({ inner -> inner.count.get() }) ?: 0)
+public fun <A : Clone<A>> RepeatN<A>.len(): Usize = (this.inner?.let({ inner -> inner.count.get() }) ?: Usize.ZERO)
 
 public fun <A : Clone<A>> RepeatN<A>.nextBack(): A? = this.next()
 
-public fun <A : Clone<A>> RepeatN<A>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> = this.advanceBy(n)
+public fun <A : Clone<A>> RepeatN<A>.advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> = this.advanceBy(n)
 
-public fun <A : Clone<A>> RepeatN<A>.nthBack(n: Int): A? = this.nth(n)
+public fun <A : Clone<A>> RepeatN<A>.nthBack(n: Usize): A? = this.nth(n)
 
 public fun <Residual, A : Clone<A>, B, R> RepeatN<A>.tryRfold(init: B, f: (B, A) -> R, fromOutputRFn: (B) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, B, Residual> = this.tryFold(init, f, fromOutputRFn, fromResidualRFn)
 
@@ -465,7 +465,7 @@ public class RepeatNDoubleEndedIteratorAdapter<A : Clone<A>>(
 ) : DoubleEndedIterator<RepeatNDoubleEndedIteratorAdapter<A>, A> {
     public override fun next(): A? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): A? = this.value.nextBack()
 }

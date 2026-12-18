@@ -7,6 +7,7 @@ import io.github.kotlinmania.rustlang.alloc.io.read.Read
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.alloc.vec.new
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.io.error.Error
 import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
 import io.github.kotlinmania.rustlang.core.io.error.Result
@@ -15,6 +16,7 @@ import io.github.kotlinmania.rustlang.core.iter.traits.collect.Extend
 import io.github.kotlinmania.rustlang.core.iter.traits.collect.IntoIterator
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.option.expect
+import io.github.kotlinmania.rustlang.core.toUsize
 import io.github.kotlinmania.rustlang.std.env.VarError
 import io.github.kotlinmania.rustlang.std.env.varOs
 import io.github.kotlinmania.rustlang.std.env.varStr
@@ -41,20 +43,20 @@ private class ChunkedMemoryReader(
     private var offset: Int = 0
     private var interrupted: Boolean = false
 
-    override fun read(buf: MutableList<UByte>): Result<Int> {
+    override fun read(buf: MutableList<UByte>): Result<Usize> {
         if (interruptOnce && !interrupted) {
             interrupted = true
             return RustResult.Err(Error.from(ErrorKind.Interrupted))
         }
         if (offset >= data.size || buf.isEmpty()) {
-            return RustResult.Ok(0)
+            return RustResult.Ok(Usize.ZERO)
         }
         val toRead = minOf(maxChunk, buf.size, data.size - offset)
         for (i in 0 until toRead) {
             buf[i] = data[offset + i]
         }
         offset += toRead
-        return RustResult.Ok(toRead)
+        return RustResult.Ok(toRead.toUsize())
     }
 }
 
@@ -92,14 +94,14 @@ class StdPathEnvFsAndIoReadTest {
         val reader = ChunkedMemoryReader(payload, maxChunk = 4, interruptOnce = true)
         val out = Vec.new(PrimitiveLayouts.U8)
         val n = reader.readToEnd(out).unwrap()
-        assertEquals(payload.size, n)
+        assertEquals(payload.size.toUsize(), n)
         assertEquals(payload, out.asSlice())
         out.drop()
 
         val strReader = ChunkedMemoryReader(payload, maxChunk = 5, interruptOnce = true)
         val sb = RustAllocString()
         val strBytes = strReader.readToString(sb).unwrap()
-        assertEquals(payload.size, strBytes)
+        assertEquals(payload.size.toUsize(), strBytes)
         assertEquals("hello-rust-kotlin", sb.asStr())
         sb.drop()
 
@@ -126,13 +128,13 @@ class StdPathEnvFsAndIoReadTest {
         val s2 = MutableList(4) { 0u.toUByte() }
         val slices = mutableListOf(IoSliceMut.new(s1), IoSliceMut.new(s2))
         val vectoredN = vectoredReader.readVectored(slices).unwrap()
-        assertEquals(4, vectoredN)
+        assertEquals(4.toUsize(), vectoredN)
     }
 
     @Test
     fun extendTraitSupportsExtendAndExtendOne() {
         val appender = ListAppender<Int>()
-        appender.extendReserve(4)
+        appender.extendReserve(4.toUsize())
         appender.extend(SimpleRustIter(listOf(1, 2)))
         appender.extendOne(3)
         assertEquals(listOf(1, 2, 3), appender.items)
@@ -142,7 +144,7 @@ class StdPathEnvFsAndIoReadTest {
     fun osStrAndOsStringConversions() {
         val osStr = OsStr.new("SystemVersion")
         assertEquals("SystemVersion", osStr.toStr())
-        assertEquals(13, osStr.len())
+        assertEquals(13.toUsize(), osStr.len())
         assertFalse(osStr.isEmpty())
         assertTrue(osStr.isAscii())
 

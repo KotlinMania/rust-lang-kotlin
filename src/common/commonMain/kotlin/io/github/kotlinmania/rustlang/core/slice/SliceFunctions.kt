@@ -1,6 +1,10 @@
 // rust-kotlin: manual
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.rustlang.core.slice
 
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.UsizeRange
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
 import io.github.kotlinmania.rustlang.core.clone.TrivialClone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
@@ -21,6 +25,7 @@ import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.replace
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
+import io.github.kotlinmania.rustlang.core.mem.usizeRangeToBoundsOrNull
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.checkedSub
 import io.github.kotlinmania.rustlang.core.num.f32.totalCmp
@@ -40,6 +45,9 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.splitAtMut
 import io.github.kotlinmania.rustlang.core.ptr.swap
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.iter.Iter
+import io.github.kotlinmania.rustlang.core.slice.iter.IterMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 private enum class Direction {
     Front,
@@ -55,26 +63,29 @@ private fun <T> kmCompareOrdering(a: T, b: T): Ordering {
     }
 }
 
-private fun boundIntValue(value: Any?): Int {
-    require(value is Int) { "range bound must be Int, got $value" }
-    return value
-}
-
-private fun resolveIntRangeBounds(range: RangeBounds<*>, len: Int): Pair<Int, Int> {
-    val start =
+private fun resolveIntRangeBounds(range: RangeBounds<Usize>, len: Int): Pair<Int, Int> {
+    val startU =
         when (val b = range.startBound()) {
-            is Bound.Included -> boundIntValue(b.value)
-            is Bound.Excluded -> boundIntValue(b.value) + 1
-            is Bound.Unbounded -> 0
+            is Bound.Included -> b.value
+            is Bound.Excluded -> {
+                b.value.checkedAdd(Usize.ONE)
+                    ?: error("range start bound overflow")
+            }
+            is Bound.Unbounded -> Usize.ZERO
         }
-    val end =
+    val endU =
         when (val b = range.endBound()) {
-            is Bound.Included -> boundIntValue(b.value) + 1
-            is Bound.Excluded -> boundIntValue(b.value)
-            is Bound.Unbounded -> len
+            is Bound.Included -> {
+                b.value.checkedAdd(Usize.ONE)
+                    ?: error("range end bound overflow")
+            }
+            is Bound.Excluded -> b.value
+            is Bound.Unbounded -> len.toUsize()
         }
-    check(start in 0..end && end <= len) { "range bounds out of range: $start..<$end for len $len" }
-    return Pair(start, end)
+    check(startU <= endU && endU.toULong() <= len.toULong()) {
+        "range bounds out of range: $startU..<$endU for len $len"
+    }
+    return Pair(startU.toInt(), endU.toInt())
 }
 
 /**
@@ -84,21 +95,21 @@ private fun resolveIntRangeBounds(range: RangeBounds<*>, len: Int): Pair<Int, In
  * the direction of the split (front or back) as well as the index at
  * which to split. Returns `None` if the split index would overflow.
  */
-private fun splitPointOf(range: OneSidedRange<*>): Pair<Direction, Int>? {
+private fun splitPointOf(range: OneSidedRange<Usize>): Pair<Direction, Usize>? {
     return run {
         val matchVal = range.bound()
         when {
             matchVal.first == StartInclusive -> {
-                val i = boundIntValue(matchVal.second)
+                val i = matchVal.second
                 Pair(Direction.Back, i)
             }
             matchVal.first == End -> {
-                val i1 = boundIntValue(matchVal.second)
+                val i1 = matchVal.second
                 Pair(Direction.Front, i1)
             }
             else -> {
-                val i2 = boundIntValue(matchVal.second)
-                Pair(Direction.Front, (i2.checkedAdd(1) ?: return null))
+                val i2 = matchVal.second
+                Pair(Direction.Front, (i2.checkedAdd(Usize.ONE) ?: return null))
             }
         }
     }
@@ -129,7 +140,7 @@ public fun <T> copyFromSliceImpl(dest: MutableList<T>, src: List<T>) {
  * check(a.len() == 3)
  * ```
  */
-public fun <T> List<T>.len(): Int = this.size
+public fun <T> List<T>.len(): Usize = this.size.toUsize()
 
 /**
  * Returns `true` if the slice has a length of 0.
@@ -367,8 +378,8 @@ public fun <T> List<T>.lastMut(): T? =
  * check(listOf() == w.firstChunk(0))
  * ```
  */
-public fun <T> List<T>.firstChunk(n: Int = 0): List<T>? =
-    if (this.size < n) null else this.subList(0, n)
+public fun <T> List<T>.firstChunk(n: Usize = Usize.ZERO): List<T>? =
+    if (this.len() < n) null else this.subList(0, n.toInt())
 
 /**
  * Returns a mutable array reference to the first `N` items in the slice.
@@ -391,11 +402,12 @@ public fun <T> List<T>.firstChunk(n: Int = 0): List<T>? =
  * check(null == x.firstChunkMut(4))
  * ```
  */
-public fun <T> List<T>.firstChunkMut(n: Int = 0): List<T>? =
-    if (this.size < n) {
+public fun <T> List<T>.firstChunkMut(n: Usize = Usize.ZERO): List<T>? =
+    if (this.len() < n) {
         null
     } else {
-        (this as? MutableList<T>)?.subList(0, n) ?: this.subList(0, n)
+        val nInt = n.toInt()
+        (this as? MutableList<T>)?.subList(0, nInt) ?: this.subList(0, nInt)
     }
 
 /**
@@ -419,7 +431,7 @@ public fun <T> List<T>.firstChunkMut(n: Int = 0): List<T>? =
  * check(null == x.splitFirstChunk(4))
  * ```
  */
-public fun <T> List<T>.splitFirstChunk(n: Int = 0): Pair<List<T>, List<T>>? = this.splitAtChecked(n)
+public fun <T> List<T>.splitFirstChunk(n: Usize = Usize.ZERO): Pair<List<T>, List<T>>? = this.splitAtChecked(n)
 
 /**
  * Returns a mutable array reference to the first `N` items in the slice and the remaining
@@ -445,7 +457,7 @@ public fun <T> List<T>.splitFirstChunk(n: Int = 0): Pair<List<T>, List<T>>? = th
  * check(null == x.splitFirstChunkMut(4))
  * ```
  */
-public fun <T> List<T>.splitFirstChunkMut(n: Int = 0): Pair<List<T>, MutableList<T>>? {
+public fun <T> List<T>.splitFirstChunkMut(n: Usize = Usize.ZERO): Pair<List<T>, MutableList<T>>? {
     val (first, tail) = this.splitAtMutChecked(n) ?: return null
     return Pair(first, tail)
 }
@@ -471,8 +483,8 @@ public fun <T> List<T>.splitFirstChunkMut(n: Int = 0): Pair<List<T>, MutableList
  * check(null == x.splitLastChunk(4))
  * ```
  */
-public fun <T> List<T>.splitLastChunk(n: Int = 0): Pair<List<T>, List<T>>? {
-    val index = this.size.checkedSub(n) ?: return null
+public fun <T> List<T>.splitLastChunk(n: Usize = Usize.ZERO): Pair<List<T>, List<T>>? {
+    val index = this.len().checkedSub(n) ?: return null
     return this.splitAt(index)
 }
 
@@ -500,8 +512,8 @@ public fun <T> List<T>.splitLastChunk(n: Int = 0): Pair<List<T>, List<T>>? {
  * check(null == x.splitLastChunkMut(4))
  * ```
  */
-public fun <T> List<T>.splitLastChunkMut(n: Int = 0): Pair<MutableList<T>, List<T>>? {
-    val index = this.size.checkedSub(n) ?: return null
+public fun <T> List<T>.splitLastChunkMut(n: Usize = Usize.ZERO): Pair<MutableList<T>, List<T>>? {
+    val index = this.len().checkedSub(n) ?: return null
     return this.splitAtMut(index)
 }
 
@@ -521,9 +533,9 @@ public fun <T> List<T>.splitLastChunkMut(n: Int = 0): Pair<MutableList<T>, List<
  * check(listOf() == w.lastChunk(0))
  * ```
  */
-public fun <T> List<T>.lastChunk(n: Int = 0): List<T>? {
-    val index = this.size.checkedSub(n) ?: return null
-    return this.subList(index, this.size)
+public fun <T> List<T>.lastChunk(n: Usize = Usize.ZERO): List<T>? {
+    val index = this.len().checkedSub(n) ?: return null
+    return this.subList(index.toInt(), this.size)
 }
 
 /**
@@ -547,40 +559,41 @@ public fun <T> List<T>.lastChunk(n: Int = 0): List<T>? {
  * check(null == x.lastChunkMut(4))
  * ```
  */
-public fun <T> List<T>.lastChunkMut(n: Int = 0): List<T>? {
-    val index = this.size.checkedSub(n) ?: return null
-    return (this as? MutableList<T>)?.subList(index, this.size) ?: this.subList(index, this.size)
+public fun <T> List<T>.lastChunkMut(n: Usize = Usize.ZERO): List<T>? {
+    val index = this.len().checkedSub(n) ?: return null
+    val idxInt = index.toInt()
+    return (this as? MutableList<T>)?.subList(idxInt, this.size) ?: this.subList(idxInt, this.size)
 }
 
-public fun <T> List<T>.get(range: IntRange): List<T>? =
-    if (range.first >= 0 && range.last + 1 <= this.size && range.first <= range.last + 1) {
-        this.subList(range.first, range.last + 1)
-    } else {
-        null
-    }
-
-public fun <T> List<T>.getMut(index: Int): T? =
-    if (index in 0 until this.size) this[index] else null
-
-public fun <T> List<T>.getMut(range: IntRange): MutableList<T>? =
-    if (range.first >= 0 && range.last + 1 <= this.size && range.first <= range.last + 1) {
-        (this as? MutableList<T>)?.subList(range.first, range.last + 1) ?: this.subList(range.first, range.last + 1).toMutableList()
-    } else {
-        null
-    }
-
-public fun <T> List<T>.getUnchecked(index: Int): T = this[index]
-
-public fun <T> List<T>.getUnchecked(range: IntRange): List<T> {
-    val endExclusive = if (range.last == Int.MAX_VALUE - 1) this.size else range.last + 1
-    return this.subList(range.first, endExclusive)
+public fun <T> List<T>.get(range: UsizeRange): List<T>? {
+    val (start, endExclusive) = usizeRangeToBoundsOrNull(range, this.size) ?: return null
+    return this.subList(start, endExclusive)
 }
 
-public fun <T> List<T>.getUncheckedMut(index: Int): T = this[index]
+public fun <T> List<T>.getMut(index: Usize): T? =
+    if (index < this.len()) this[index.toInt()] else null
 
-public fun <T> List<T>.getUncheckedMut(range: IntRange): MutableList<T> {
-    val endExclusive = if (range.last == Int.MAX_VALUE - 1) this.size else range.last + 1
-    return (this as? MutableList<T>)?.subList(range.first, endExclusive) ?: this.subList(range.first, endExclusive).toMutableList()
+public fun <T> List<T>.getMut(range: UsizeRange): MutableList<T>? {
+    val (start, endExclusive) = usizeRangeToBoundsOrNull(range, this.size) ?: return null
+    return (this as? MutableList<T>)?.subList(start, endExclusive) ?: this.subList(start, endExclusive).toMutableList()
+}
+
+public fun <T> List<T>.getUnchecked(index: Usize): T = this[index.toInt()]
+
+public fun <T> List<T>.getUnchecked(range: UsizeRange): List<T> {
+    val (start, endExclusive) =
+        usizeRangeToBoundsOrNull(range, this.size)
+            ?: throw IndexOutOfBoundsException("UsizeRange $range out of bounds for length ${this.size}")
+    return this.subList(start, endExclusive)
+}
+
+public fun <T> List<T>.getUncheckedMut(index: Usize): T = this[index.toInt()]
+
+public fun <T> List<T>.getUncheckedMut(range: UsizeRange): MutableList<T> {
+    val (start, endExclusive) =
+        usizeRangeToBoundsOrNull(range, this.size)
+            ?: throw IndexOutOfBoundsException("UsizeRange $range out of bounds for length ${this.size}")
+    return (this as? MutableList<T>)?.subList(start, endExclusive) ?: this.subList(start, endExclusive).toMutableList()
 }
 
 /**
@@ -706,16 +719,16 @@ public fun <T> List<T>.asMutPtrRange(typeLayoutT: TypeLayout<T>? = null): Range<
  *
  * If `N` is not exactly equal to the length of `self`, then this method returns `None`.
  */
-public fun <T> List<T>.asArray(n: Int = 0): List<T>? =
-    if (this.size == n) this else null
+public fun <T> List<T>.asArray(n: Usize = Usize.ZERO): List<T>? =
+    if (this.len() == n) this else null
 
 /**
  * Gets a mutable reference to the slice's underlying array.
  *
  * If `N` is not exactly equal to the length of `self`, then this method returns `None`.
  */
-public fun <T> List<T>.asMutArray(n: Int = 0): List<T>? =
-    if (this.size == n) this else null
+public fun <T> List<T>.asMutArray(n: Usize = Usize.ZERO): List<T>? =
+    if (this.len() == n) this else null
 
 /**
  * Swaps two elements in the slice.
@@ -739,7 +752,7 @@ public fun <T> List<T>.asMutArray(n: Int = 0): List<T>? =
  * check(v == listOf("a", "b", "e", "d", "c"))
  * ```
  */
-public fun <T> List<T>.swap(a: Int, b: Int) {
+public fun <T> List<T>.swap(a: Usize, b: Usize) {
     // Bounds checks that panic exactly like indexing would.
     this[a]
     this[b]
@@ -779,11 +792,13 @@ public fun <T> List<T>.swap(a: Int, b: Int) {
  * [swap]: slice.swap
  * [undefined behavior]: https://doc.rust-lang.org/reference/behavior-considered-undefined.html
  */
-public fun <T> List<T>.swapUnchecked(a: Int, b: Int) {
+public fun <T> List<T>.swapUnchecked(a: Usize, b: Usize) {
     if (this is MutableList<T>) {
-        val tmp = this[a]
-        this[a] = this[b]
-        this[b] = tmp
+        val ai = a.toInt()
+        val bi = b.toInt()
+        val tmp = this[ai]
+        this[ai] = this[bi]
+        this[bi] = tmp
     }
 }
 
@@ -849,14 +864,15 @@ public fun <T> List<T>.reverse() {
  * // let chunks: &[[_; 0]] = slice.asChunksUnchecked() // Zero-length chunks are never allowed
  * ```
  */
-public fun <T> List<T>.asChunksUnchecked(n: Int = 0): List<List<T>> {
-    check(n > 0 && this.size % n == 0) {
+public fun <T> List<T>.asChunksUnchecked(n: Usize = Usize.ZERO): List<List<T>> {
+    check(n > Usize.ZERO && this.len() % n == Usize.ZERO) {
         "asChunksUnchecked requires positive chunk size dividing slice length"
     }
-    val newLen = this.size / n
+    val nInt = n.toInt()
+    val newLen = this.size / nInt
     return List(newLen) { i ->
-        val start = i * n
-        this.subList(start, start + n)
+        val start = i * nInt
+        this.subList(start, start + nInt)
     }
 }
 
@@ -904,15 +920,16 @@ public fun <T> List<T>.asChunksUnchecked(n: Int = 0): List<List<T>> {
  * check(chunks == listOf(listOf('R', 'u'), listOf('s', 't')))
  * ```
  */
-public fun <T> List<T>.asChunks(n: Int = 0): Pair<List<List<T>>, List<T>> {
-    check(n != 0) { "chunk size must be non-zero" }
-    val lenRoundedDown = this.size / n * n
+public fun <T> List<T>.asChunks(n: Usize = Usize.ZERO): Pair<List<List<T>>, List<T>> {
+    check(n != Usize.ZERO) { "chunk size must be non-zero" }
+    val selfLen = this.len()
+    val lenRoundedDown = (selfLen / n) * n
     // SAFETY: The rounded-down value is always the same or smaller than the
     // original length, and thus must be in-bounds of the slice.
     val (multipleOfN, remainder) = this.splitAtUnchecked(lenRoundedDown)
     // SAFETY: We already panicked for zero, and ensured by construction
     // that the length of the subslice is a multiple of N.
-    val arraySlice = multipleOfN.asChunksUnchecked()
+    val arraySlice = multipleOfN.asChunksUnchecked(n)
     return Pair(arraySlice, remainder)
 }
 
@@ -950,13 +967,14 @@ public fun <T> List<T>.asChunks(n: Int = 0): Pair<List<List<T>>, List<T>> {
  * check(chunks == listOf(listOf('o', 'r'), listOf('e', 'm')))
  * ```
  */
-public fun <T> List<T>.asRchunks(n: Int = 0): Pair<List<T>, List<List<T>>> {
-    check(n != 0) { "chunk size must be non-zero" }
-    val len = this.size / n
-    val (remainder, multipleOfN) = this.splitAt(this.size - len * n)
+public fun <T> List<T>.asRchunks(n: Usize = Usize.ZERO): Pair<List<T>, List<List<T>>> {
+    check(n != Usize.ZERO) { "chunk size must be non-zero" }
+    val selfLen = this.len()
+    val len = selfLen / n
+    val (remainder, multipleOfN) = this.splitAt(selfLen - len * n)
     // SAFETY: We already panicked for zero, and ensured by construction
     // that the length of the subslice is a multiple of N.
-    val arraySlice = multipleOfN.asChunksUnchecked()
+    val arraySlice = multipleOfN.asChunksUnchecked(n)
     return Pair(remainder, arraySlice)
 }
 
@@ -999,18 +1017,19 @@ public fun <T> List<T>.asRchunks(n: Int = 0): Pair<List<T>, List<List<T>>> {
  * // let chunks: &[[_; 0]] = slice.asChunksUncheckedMut() // Zero-length chunks are never allowed
  * ```
  */
-private fun <T> List<T>.asChunksUncheckedMutList(n: Int = 0): MutableList<List<T>> {
-    check(n > 0 && this.size % n == 0) { "invalid chunk size $n for length ${this.size}" }
-    val out = ArrayList<List<T>>(this.size / n)
+private fun <T> List<T>.asChunksUncheckedMutList(n: Usize = Usize.ZERO): MutableList<List<T>> {
+    check(n > Usize.ZERO && this.len() % n == Usize.ZERO) { "invalid chunk size $n for length ${this.size}" }
+    val nInt = n.toInt()
+    val out = ArrayList<List<T>>(this.size / nInt)
     var i = 0
     while (i < this.size) {
-        out.add((this as? MutableList<T>)?.subList(i, i + n) ?: this.subList(i, i + n))
-        i += n
+        out.add((this as? MutableList<T>)?.subList(i, i + nInt) ?: this.subList(i, i + nInt))
+        i += nInt
     }
     return out
 }
 
-public fun <T> List<T>.asChunksUncheckedMut(n: Int = 0): List<List<T>> = this.asChunksUncheckedMutList(n)
+public fun <T> List<T>.asChunksUncheckedMut(n: Usize = Usize.ZERO): List<List<T>> = this.asChunksUncheckedMutList(n)
 
 /**
  * Splits the slice into a slice of `N`-element arrays,
@@ -1049,9 +1068,10 @@ public fun <T> List<T>.asChunksUncheckedMut(n: Int = 0): List<List<T>> = this.as
  * check((v).contentEquals(listOf(1, 1, 2, 2, 9)))
  * ```
  */
-public fun <T> List<T>.asChunksMut(n: Int = 0): Pair<MutableList<List<T>>, MutableList<T>> {
-    check(n != 0) { "chunk size must be non-zero" }
-    val lenRoundedDown = this.size / n * n
+public fun <T> List<T>.asChunksMut(n: Usize = Usize.ZERO): Pair<MutableList<List<T>>, MutableList<T>> {
+    check(n != Usize.ZERO) { "chunk size must be non-zero" }
+    val selfLen = this.len()
+    val lenRoundedDown = (selfLen / n) * n
     // SAFETY: The rounded-down value is always the same or smaller than the
     // original length, and thus must be in-bounds of the slice.
     val (multipleOfN, remainder) = this.splitAtMutUnchecked(lenRoundedDown)
@@ -1098,10 +1118,11 @@ public fun <T> List<T>.asChunksMut(n: Int = 0): Pair<MutableList<List<T>>, Mutab
  * check((v).contentEquals(listOf(9, 1, 1, 2, 2)))
  * ```
  */
-public fun <T> List<T>.asRchunksMut(n: Int = 0): Pair<MutableList<T>, MutableList<List<T>>> {
-    check(n != 0) { "chunk size must be non-zero" }
-    val len = this.size / n
-    val (remainder, multipleOfN) = this.splitAtMut(this.size - len * n)
+public fun <T> List<T>.asRchunksMut(n: Usize = Usize.ZERO): Pair<MutableList<T>, MutableList<List<T>>> {
+    check(n != Usize.ZERO) { "chunk size must be non-zero" }
+    val selfLen = this.len()
+    val len = selfLen / n
+    val (remainder, multipleOfN) = this.splitAtMut(selfLen - len * n)
     // SAFETY: We already panicked for zero, and ensured by construction
     // that the length of the subslice is a multiple of N.
     val arraySlice = multipleOfN.asChunksUncheckedMutList(n)
@@ -1174,7 +1195,7 @@ public fun <T> List<T>.asRchunksMut(n: Int = 0): Pair<MutableList<T>, MutableLis
  * }
  * ```
  */
-public fun <T> List<T>.splitAt(mid: Int): Pair<List<T>, List<T>> =
+public fun <T> List<T>.splitAt(mid: Usize): Pair<List<T>, List<T>> =
     when (val matchVal = this.splitAtChecked(mid)) {
         null -> error("mid > len")
         else -> {
@@ -1207,7 +1228,7 @@ public fun <T> List<T>.splitAt(mid: Int): Pair<List<T>, List<T>> =
  * check(v == listOf(1, 2, 3, 4, 5, 6))
  * ```
  */
-public fun <T> List<T>.splitAtMut(mid: Int): Pair<MutableList<T>, MutableList<T>> =
+public fun <T> List<T>.splitAtMut(mid: Usize): Pair<MutableList<T>, MutableList<T>> =
     when (val matchVal = this.splitAtMutChecked(mid)) {
         null -> error("mid > len")
         else -> {
@@ -1255,8 +1276,10 @@ public fun <T> List<T>.splitAtMut(mid: Int): Pair<MutableList<T>, MutableList<T>
  * }
  * ```
  */
-public fun <T> List<T>.splitAtUnchecked(mid: Int): Pair<List<T>, List<T>> =
-    Pair(this.subList(0, mid), this.subList(mid, this.size))
+public fun <T> List<T>.splitAtUnchecked(mid: Usize): Pair<List<T>, List<T>> {
+    val midInt = mid.toIndex()
+    return Pair(this.subList(0, midInt), this.subList(midInt, this.size))
+}
 
 /**
  * Divides one mutable slice into two at an index, without doing bounds checking.
@@ -1291,12 +1314,14 @@ public fun <T> List<T>.splitAtUnchecked(mid: Int): Pair<List<T>, List<T>> =
  * check(v == listOf(1, 2, 3, 4, 5, 6))
  * ```
  */
-public fun <T> List<T>.splitAtMutUnchecked(mid: Int): Pair<MutableList<T>, MutableList<T>> =
-    if (this is MutableList<T>) {
-        Pair(this.subList(0, mid), this.subList(mid, this.size))
+public fun <T> List<T>.splitAtMutUnchecked(mid: Usize): Pair<MutableList<T>, MutableList<T>> {
+    val midInt = mid.toIndex()
+    return if (this is MutableList<T>) {
+        Pair(this.subList(0, midInt), this.subList(midInt, this.size))
     } else {
-        Pair(this.subList(0, mid).toMutableList(), this.subList(mid, this.size).toMutableList())
+        Pair(this.subList(0, midInt).toMutableList(), this.subList(midInt, this.size).toMutableList())
     }
+}
 
 /**
  * Divides one slice into two at an index, returning `None` if the slice is
@@ -1331,8 +1356,8 @@ public fun <T> List<T>.splitAtMutUnchecked(mid: Int): Pair<MutableList<T>, Mutab
  * check(null == v.splitAtChecked(7))
  * ```
  */
-public fun <T> List<T>.splitAtChecked(mid: Int): Pair<List<T>, List<T>>? =
-    if (mid <= this.size) {
+public fun <T> List<T>.splitAtChecked(mid: Usize): Pair<List<T>, List<T>>? =
+    if (mid <= this.len()) {
         // SAFETY: `[ptr; mid]` and `[mid; len]` are inside `self`, which
         // fulfills the requirements of `splitAtUnchecked`.
         this.splitAtUnchecked(mid)
@@ -1370,8 +1395,8 @@ public fun <T> List<T>.splitAtChecked(mid: Int): Pair<List<T>, List<T>>? =
  * check(null == v.splitAtMutChecked(7))
  * ```
  */
-public fun <T> List<T>.splitAtMutChecked(mid: Int): Pair<MutableList<T>, MutableList<T>>? =
-    if (mid <= this.size) {
+public fun <T> List<T>.splitAtMutChecked(mid: Usize): Pair<MutableList<T>, MutableList<T>>? =
+    if (mid <= this.len()) {
         // SAFETY: `[ptr; mid]` and `[mid; len]` are inside `self`, which
         // fulfills the requirements of `splitAtUnchecked`.
         this.splitAtMutUnchecked(mid)
@@ -1579,8 +1604,8 @@ public fun <T> List<T>.endsWith(needle: List<T>): Boolean {
  * ```
  */
 public fun <T> List<T>.stripPrefix(prefix: List<T>): List<T>? {
-    val n = prefix.size
-    if (n <= this.size) {
+    val n = prefix.len()
+    if (n <= this.len()) {
         val (head, tail) = this.splitAt(n)
         if (head == prefix) {
             return tail
@@ -1610,7 +1635,7 @@ public fun <T> List<T>.stripPrefix(prefix: List<T>): List<T>? {
  * ```
  */
 public fun <T> List<T>.stripSuffix(suffix: List<T>): List<T>? {
-    val (len, n) = Pair(this.size, suffix.size)
+    val (len, n) = Pair(this.len(), suffix.len())
     if (n <= len) {
         val (head, tail) = this.splitAt(len - n)
         if (tail == suffix) {
@@ -1763,7 +1788,7 @@ public fun <T> List<T>.trimSuffix(suffix: List<T>): List<T> = this.stripSuffix(s
  * check(s == listOf(0, 1, 1, 1, 1, 2, 3, 5, 8, 13, 21, 34, 42, 55))
  * ```
  */
-public fun <T> List<T>.binarySearch(x: T): Result<Int, Int> = this.binarySearchBy({ p -> kmCompareOrdering(p, x) })
+public fun <T> List<T>.binarySearch(x: T): Result<Usize, Usize> = this.binarySearchBy({ p -> kmCompareOrdering(p, x) })
 
 /**
  * Binary searches this slice with a comparator function.
@@ -1811,10 +1836,10 @@ public fun <T> List<T>.binarySearch(x: T): Result<Int, Int> = this.binarySearchB
  * })
  * ```
  */
-public fun <T> List<T>.binarySearchBy(f: (T) -> Ordering): Result<Int, Int> {
+public fun <T> List<T>.binarySearchBy(f: (T) -> Ordering): Result<Usize, Usize> {
     var size = this.size
     if (size == 0) {
-        return Result.Err<Int, Int>(0)
+        return Result.Err<Usize, Usize>(Usize.ZERO)
     }
     var base = 0
     // This loop intentionally doesn't have an early exit if the comparison
@@ -1827,7 +1852,7 @@ public fun <T> List<T>.binarySearchBy(f: (T) -> Ordering): Result<Int, Int> {
         // SAFETY: the call is made safe by the following invariants:
         // - `mid >= 0`: by definition
         // - `mid<size`: `mid = size / 2 + size / 4 + size / 8 ...`
-        val cmp = f(this.getUnchecked(mid))
+        val cmp = f(this.getUnchecked(mid.toUsize()))
         // Binary search interacts poorly with branch prediction, so force
         // the compiler to use conditional moves if supported by the target
         // architecture.
@@ -1843,17 +1868,17 @@ public fun <T> List<T>.binarySearchBy(f: (T) -> Ordering): Result<Int, Int> {
         size -= half
     }
     // SAFETY: base is always in [0, size) because base <= mid.
-    val cmp1 = f(this.getUnchecked(base))
+    val cmp1 = f(this.getUnchecked(base.toUsize()))
     return if (cmp1 == Equal) {
         // SAFETY: same as the `getUnchecked` above.
         assertUnchecked(base < this.size)
-        Result.Ok<Int, Int>(base)
+        Result.Ok<Usize, Usize>(base.toUsize())
     } else {
         val result = base + (if (cmp1 == Less) 1 else 0)
         // SAFETY: same as the `getUnchecked` above.
         // Note that this is `<=`, unlike the assume in the `Ok` path.
         assertUnchecked(result <= this.size)
-        Result.Err<Int, Int>(result)
+        Result.Err<Usize, Usize>(result.toUsize())
     }
 }
 
@@ -1904,7 +1929,7 @@ public fun <T> List<T>.binarySearchBy(f: (T) -> Ordering): Result<Int, Int> {
  * })
  * ```
  */
-public fun <T, B> List<T>.binarySearchByKey(b: B, f: (T) -> B): Result<Int, Int> =
+public fun <T, B> List<T>.binarySearchByKey(b: B, f: (T) -> B): Result<Usize, Usize> =
     this.binarySearchBy({ k ->
         kmCompareValues(f(k), b).let { cmpSign ->
             when {
@@ -2146,7 +2171,7 @@ public fun <T, K> List<T>.sortUnstableByKey(f: (T) -> K) {
  *
  * [sortUnstable]: slice.sortUnstable
  */
-public fun <T, I, R : RangeBounds<I>> List<T>.partialSortUnstable(range: R, ltTFn: (T, T) -> Boolean = { a, b -> kmCompareValues(a, b) < 0 }) {
+public fun <T> List<T>.partialSortUnstable(range: RangeBounds<Usize>, ltTFn: (T, T) -> Boolean = { a, b -> kmCompareValues(a, b) < 0 }) {
     resolveIntRangeBounds(range, this.size)
     this.sortUnstable(ltTFn)
 }
@@ -2210,7 +2235,7 @@ public fun <T, I, R : RangeBounds<I>> List<T>.partialSortUnstable(range: R, ltTF
  *
  * [sortUnstableBy]: slice.sortUnstableBy
  */
-public fun <T, I, R : RangeBounds<I>> List<T>.partialSortUnstableBy(range: R, compare: (T, T) -> Ordering) {
+public fun <T> List<T>.partialSortUnstableBy(range: RangeBounds<Usize>, compare: (T, T) -> Ordering) {
     resolveIntRangeBounds(range, this.size)
     this.sortUnstableBy(compare)
 }
@@ -2274,7 +2299,7 @@ public fun <T, I, R : RangeBounds<I>> List<T>.partialSortUnstableBy(range: R, co
  *
  * [sortUnstableByKey]: slice.sortUnstableByKey
  */
-public fun <T, K, I, R : RangeBounds<I>> List<T>.partialSortUnstableByKey(range: R, f: (T) -> K) {
+public fun <T, K> List<T>.partialSortUnstableByKey(range: RangeBounds<Usize>, f: (T) -> K) {
     resolveIntRangeBounds(range, this.size)
     this.sortUnstableByKey(f)
 }
@@ -2332,12 +2357,13 @@ public fun <T, K, I, R : RangeBounds<I>> List<T>.partialSortUnstableByKey(range:
  * [ipnsort]: https://github.com/Voultapher/sort-research-rs/tree/main/ipnsort
  * [total order]: https://en.wikipedia.org/wiki/TotalOrder
  */
-public fun <T> List<T>.selectNthUnstable(index: Int, ltTFn: (T, T) -> Boolean = { a, b -> kmCompareValues(a, b) < 0 }): Triple<MutableList<T>, T, MutableList<T>> {
-    check(index in 0 until this.size) { "index $index out of bounds for slice length ${this.size}" }
+public fun <T> List<T>.selectNthUnstable(index: Usize, ltTFn: (T, T) -> Boolean = { a, b -> kmCompareValues(a, b) < 0 }): Triple<MutableList<T>, T, MutableList<T>> {
+    check(index < this.len()) { "index $index out of bounds for slice length ${this.size}" }
+    val idx = index.toInt()
     this.sortUnstable(ltTFn)
-    val left = (this as? MutableList<T>)?.subList(0, index) ?: this.subList(0, index).toMutableList()
-    val right = (this as? MutableList<T>)?.subList(index + 1, this.size) ?: this.subList(index + 1, this.size).toMutableList()
-    return Triple(left, this[index], right)
+    val left = (this as? MutableList<T>)?.subList(0, idx) ?: this.subList(0, idx).toMutableList()
+    val right = (this as? MutableList<T>)?.subList(idx + 1, this.size) ?: this.subList(idx + 1, this.size).toMutableList()
+    return Triple(left, this[idx], right)
 }
 
 /**
@@ -2396,12 +2422,13 @@ public fun <T> List<T>.selectNthUnstable(index: Int, ltTFn: (T, T) -> Boolean = 
  * [ipnsort]: https://github.com/Voultapher/sort-research-rs/tree/main/ipnsort
  * [total order]: https://en.wikipedia.org/wiki/TotalOrder
  */
-public fun <T> List<T>.selectNthUnstableBy(index: Int, compare: (T, T) -> Ordering): Triple<MutableList<T>, T, MutableList<T>> {
-    check(index in 0 until this.size) { "index $index out of bounds for slice length ${this.size}" }
+public fun <T> List<T>.selectNthUnstableBy(index: Usize, compare: (T, T) -> Ordering): Triple<MutableList<T>, T, MutableList<T>> {
+    check(index < this.len()) { "index $index out of bounds for slice length ${this.size}" }
+    val idx = index.toInt()
     this.sortUnstableBy(compare)
-    val left = (this as? MutableList<T>)?.subList(0, index) ?: this.subList(0, index).toMutableList()
-    val right = (this as? MutableList<T>)?.subList(index + 1, this.size) ?: this.subList(index + 1, this.size).toMutableList()
-    return Triple(left, this[index], right)
+    val left = (this as? MutableList<T>)?.subList(0, idx) ?: this.subList(0, idx).toMutableList()
+    val right = (this as? MutableList<T>)?.subList(idx + 1, this.size) ?: this.subList(idx + 1, this.size).toMutableList()
+    return Triple(left, this[idx], right)
 }
 
 /**
@@ -2454,12 +2481,13 @@ public fun <T> List<T>.selectNthUnstableBy(index: Int, compare: (T, T) -> Orderi
  * [ipnsort]: https://github.com/Voultapher/sort-research-rs/tree/main/ipnsort
  * [total order]: https://en.wikipedia.org/wiki/TotalOrder
  */
-public fun <T, K> List<T>.selectNthUnstableByKey(index: Int, f: (T) -> K): Triple<MutableList<T>, T, MutableList<T>> {
-    check(index in 0 until this.size) { "index $index out of bounds for slice length ${this.size}" }
+public fun <T, K> List<T>.selectNthUnstableByKey(index: Usize, f: (T) -> K): Triple<MutableList<T>, T, MutableList<T>> {
+    check(index < this.len()) { "index $index out of bounds for slice length ${this.size}" }
+    val idx = index.toInt()
     this.sortUnstableByKey(f)
-    val left = (this as? MutableList<T>)?.subList(0, index) ?: this.subList(0, index).toMutableList()
-    val right = (this as? MutableList<T>)?.subList(index + 1, this.size) ?: this.subList(index + 1, this.size).toMutableList()
-    return Triple(left, this[index], right)
+    val left = (this as? MutableList<T>)?.subList(0, idx) ?: this.subList(0, idx).toMutableList()
+    val right = (this as? MutableList<T>)?.subList(idx + 1, this.size) ?: this.subList(idx + 1, this.size).toMutableList()
+    return Triple(left, this[idx], right)
 }
 
 /**
@@ -2539,7 +2567,7 @@ public fun <T> List<T>.partitionDedupBy(sameBucket: (T, T) -> Boolean): Pair<Mut
             nextRead += 1
         }
     }
-    return this.splitAtMut(nextWrite)
+    return this.splitAtMut(nextWrite.toUsize())
 }
 
 /**
@@ -2601,12 +2629,13 @@ public fun <T, K> List<T>.partitionDedupByKey(key: (T) -> K): Pair<MutableList<T
  * check(a == listOf('a', 'c', 'd', 'e', 'b', 'f'))
  * ```
  */
-public fun <T> List<T>.rotateLeft(mid: Int) {
-    check(mid in 0..this.size)
-    if (mid == 0 || mid == this.size) return
+public fun <T> List<T>.rotateLeft(mid: Usize) {
+    check(mid <= this.len())
+    if (mid == Usize.ZERO || mid == this.len()) return
+    val midInt = mid.toInt()
     if (this is MutableList<T>) {
-        this.subList(0, mid).reverse()
-        this.subList(mid, this.size).reverse()
+        this.subList(0, midInt).reverse()
+        this.subList(midInt, this.size).reverse()
         this.reverse()
     }
 }
@@ -2645,9 +2674,9 @@ public fun <T> List<T>.rotateLeft(mid: Int) {
  * check(a == listOf('a', 'e', 'b', 'c', 'd', 'f'))
  * ```
  */
-public fun <T> List<T>.rotateRight(k: Int) {
-    check(k in 0..this.size)
-    this.rotateLeft(this.size - k)
+public fun <T> List<T>.rotateRight(k: Usize) {
+    check(k <= this.len())
+    this.rotateLeft(this.len() - k)
 }
 
 /**
@@ -2709,8 +2738,8 @@ public fun <T> List<T>.rotateRight(k: Int) {
  * }
  * ```
  */
-public fun <T> List<T>.shiftLeft(inserted: List<T>, n: Int = 0): List<T> {
-    val count = if (n == 0) inserted.size else n
+public fun <T> List<T>.shiftLeft(inserted: List<T>, n: Usize = Usize.ZERO): List<T> {
+    val count = if (n == Usize.ZERO) inserted.size else n.toCount()
     val len = this.size
     if (count == 0) return emptyList()
     val returned = ArrayList<T>(count)
@@ -2785,8 +2814,8 @@ public fun <T> List<T>.shiftLeft(inserted: List<T>, n: Int = 0): List<T> {
  * }
  * ```
  */
-public fun <T> List<T>.shiftRight(inserted: List<T>, n: Int = 0): List<T> {
-    val count = if (n == 0) inserted.size else n
+public fun <T> List<T>.shiftRight(inserted: List<T>, n: Usize = Usize.ZERO): List<T> {
+    val count = if (n == Usize.ZERO) inserted.size else n.toCount()
     val len = this.size
     if (count == 0) return emptyList()
     val returned = ArrayList<T>(count)
@@ -2993,18 +3022,19 @@ public fun <T> List<T>.copyFromSlice(src: List<T>) {
  * check(bytes == "Hello, Wello!".encodeToByteArray())
  * ```
  */
-public fun <T, I, R : RangeBounds<I>> List<T>.copyWithin(src: R, dest: Int) {
+public fun <T> List<T>.copyWithin(src: RangeBounds<Usize>, dest: Usize) {
     val (srcStart, srcEnd) = resolveIntRangeBounds(src, this.size)
     val count = srcEnd - srcStart
-    check(dest in 0..(this.size - count)) { "dest is out of bounds" }
+    check(dest.toULong() <= (this.size - count).toULong()) { "dest is out of bounds" }
+    val destInt = dest.toInt()
     if (this is MutableList<T> && count > 0) {
-        if (dest > srcStart) {
+        if (destInt > srcStart) {
             for (i in (count - 1) downTo 0) {
-                this[dest + i] = this[srcStart + i]
+                this[destInt + i] = this[srcStart + i]
             }
-        } else if (dest < srcStart) {
+        } else if (destInt < srcStart) {
             for (i in 0 until count) {
-                this[dest + i] = this[srcStart + i]
+                this[destInt + i] = this[srcStart + i]
             }
         }
     }
@@ -3071,40 +3101,21 @@ public fun <T> List<T>.swapWithSlice(other: MutableList<T>) {
 /**
  * Function to calculate lengths of the middle and trailing slice for `alignTo ( , _mut )`.
  */
-public fun <T, U> List<T>.alignToOffsets(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): Pair<Int, Int> {
-    // What we gonna do about `rest` is figure out what multiple of `U`s we can put in a
-    // lowest number of `T`s. And how many `T`s we need for each such "multiple".
-    //
-    // Consider for example T=u8 U=u16. Then we can put 1 U in 2 Ts. Simple. Now, consider
-    // for example a case where sizeOf::<T> = 16, sizeOf::<U> = 24. We can put 2 Us in
-    // place of every 3 Ts in the `rest` slice. A bit more complicated.
-    //
-    // Formula to calculate this is:
-    //
-    // Us = lcm(sizeOf::<T>, sizeOf::<U>) / sizeOf::<U>
-    // Ts = lcm(sizeOf::<T>, sizeOf::<U>) / sizeOf::<T>
-    //
-    // Expanded and simplified:
-    //
-    // Us = sizeOf::<T> / gcd(sizeOf::<T>, sizeOf::<U>)
-    // Ts = sizeOf::<U> / gcd(sizeOf::<T>, sizeOf::<U>)
-    //
-    // Luckily since all this is constant-evaluated... performance here matters not!
-    fun gcd(a: Int, b: Int): Int =
-        if (b == 0) {
+public fun <T, U> List<T>.alignToOffsets(typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout(), typeLayoutU: TypeLayout<U> = UnresolvedTypeLayout()): Pair<Usize, Usize> {
+    fun gcd(a: ULong, b: ULong): ULong =
+        if (b == 0uL) {
             a
         } else {
             gcd(b, a % b)
         }
-    // Explicitly wrap the function call in a const block so it gets
-    // constant-evaluated even in debug mode.
-    val gcd: Int = gcd(sizeOf<T>(typeLayoutT = typeLayoutT), sizeOf<U>(typeLayoutT = typeLayoutU))
-    val ts: Int = sizeOf<U>(typeLayoutT = typeLayoutU) / gcd
-    val us: Int = sizeOf<T>(typeLayoutT = typeLayoutT) / gcd
-    // Armed with this knowledge, we can find how many `U`s we can fit!
-    val usLen = this.size / ts * us
-    // And how many `T`s will be in the trailing slice!
-    val tsLen = this.size % ts
+    val sizeT = sizeOf<T>(typeLayoutT = typeLayoutT).toULong()
+    val sizeU = sizeOf<U>(typeLayoutT = typeLayoutU).toULong()
+    val g = gcd(sizeT, sizeU)
+    val ts = (sizeU / g).toUsize()
+    val us = (sizeT / g).toUsize()
+    val selfLen = this.len()
+    val usLen = (selfLen / ts) * us
+    val tsLen = selfLen % ts
     return Pair(usLen, tsLen)
 }
 
@@ -3151,7 +3162,7 @@ public fun <T, U> List<T>.alignTo(typeLayoutU: TypeLayout<U> = UnresolvedTypeLay
     }
     val ptr = this.asPtr()
     val offset = alignOffset(ptr, alignOf<U>(typeLayoutT = typeLayoutU), typeLayoutT = typeLayoutT)
-    return if (offset > this.size) {
+    return if (offset > this.len()) {
         Triple(this, listOf(), listOf())
     } else {
         val (left, rest) = this.splitAt(offset)
@@ -3204,7 +3215,7 @@ public fun <T, U> List<T>.alignToMut(typeLayoutU: TypeLayout<U> = UnresolvedType
     }
     val ptr = selfMut.asPtr()
     val offset = alignOffset(ptr, alignOf<U>(typeLayoutT = typeLayoutU), typeLayoutT = typeLayoutT)
-    return if (offset > selfMut.size) {
+    return if (offset > selfMut.len()) {
         Triple(selfMut, mutableListOf(), mutableListOf())
     } else {
         val (left, rest) = selfMut.splitAtMut(offset)
@@ -3386,7 +3397,7 @@ public fun <T, K> List<T>.isSortedByKey(f: (T) -> K): Boolean {
  * check(s == listOf(0, 1, 1, 1, 1, 2, 3, 5, 8, 13, 21, 34, 42, 55))
  * ```
  */
-public fun <T> List<T>.partitionPoint(pred: (T) -> Boolean): Int =
+public fun <T> List<T>.partitionPoint(pred: (T) -> Boolean): Usize =
     this
         .binarySearchBy({ x ->
             if (pred(x)) {
@@ -3444,10 +3455,10 @@ public fun <T> List<T>.partitionPoint(pred: (T) -> Boolean): Int =
  * check(expected == slice.splitOff(0 until 4))
  * ```
  */
-public fun <T, I, R : OneSidedRange<I>> List<T>.splitOff(range: R): List<T>? {
+public fun <T> List<T>.splitOff(range: OneSidedRange<Usize>): List<T>? {
     var selfMut = this
     val (direction, splitIndex) = (splitPointOf(range) ?: return null)
-    if (splitIndex > selfMut.size) {
+    if (splitIndex > selfMut.len()) {
         return null
     }
     val (front, back) = selfMut.splitAt(splitIndex)
@@ -3510,10 +3521,10 @@ public fun <T, I, R : OneSidedRange<I>> List<T>.splitOff(range: R): List<T>? {
  * check(expected == slice.splitOffMut(0 until 4))
  * ```
  */
-public fun <T, I, R : OneSidedRange<I>> List<T>.splitOffMut(range: R): List<T>? {
+public fun <T> List<T>.splitOffMut(range: OneSidedRange<Usize>): List<T>? {
     var selfMut = this
     val (direction, splitIndex) = (splitPointOf(range) ?: return null)
-    if (splitIndex > selfMut.size) {
+    if (splitIndex > selfMut.len()) {
         return null
     }
     val (front, back) = selfMut.splitAtMut(splitIndex)
@@ -3685,12 +3696,12 @@ public fun <T> List<T>.splitOffLastMut(): T? {
  *
  * Returns `None` if `element` does not point to the start of an element within the slice.
  */
-public fun <T> List<T>.elementOffset(element: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Int? {
+public fun <T> List<T>.elementOffset(element: T, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Usize? {
     if (typeLayoutT !is UnresolvedTypeLayout<*> && typeLayoutT.sizeBytes == 0L) {
         error("elements are zero-sized")
     }
     val idx = this.indexOf(element)
-    return if (idx >= 0) idx else null
+    return if (idx >= 0) idx.toUsize() else null
 }
 
 /**
@@ -3699,7 +3710,7 @@ public fun <T> List<T>.elementOffset(element: T, typeLayoutT: TypeLayout<T> = Un
  * Returns `None` if `subslice` does not point within the slice or if it is not aligned with the
  * elements in the slice.
  */
-public fun <T> List<T>.subsliceRange(subslice: List<T>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Range<Int>? {
+public fun <T> List<T>.subsliceRange(subslice: List<T>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Range<Usize>? {
     if (typeLayoutT !is UnresolvedTypeLayout<*> && typeLayoutT.sizeBytes == 0L) {
         error("elements are zero-sized")
     }
@@ -3710,10 +3721,11 @@ public fun <T> List<T>.subsliceRange(subslice: List<T>, typeLayoutT: TypeLayout<
     if (elemSize <= 0L || byteStart < 0L || (byteStart % elemSize) != 0L) {
         return null
     }
-    val start = (byteStart / elemSize).toInt()
-    val end = start + subslice.size
-    return if (start <= this.size && end <= this.size) {
-        Range(start = start, end = end)
+    val start = (byteStart.toULong() / elemSize.toULong()).toUsize()
+    val subLen = subslice.len()
+    val selfLen = this.len()
+    return if (start <= selfLen && subLen <= selfLen - start) {
+        Range(start = start, end = start + subLen)
     } else {
         null
     }
@@ -3748,13 +3760,13 @@ public fun <T, U> List<MaybeUninit<T>>.alignToUninitMut(): Triple<List<MaybeUnin
 /**
  * Takes a `[[T; N]]`, and flattens it to a `[T]`.
  */
-public fun <T> List<List<T>>.asFlattened(n: Int = 0, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): List<T> =
+public fun <T> List<List<T>>.asFlattened(n: Usize = Usize.ZERO, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): List<T> =
     this.flatten()
 
 /**
  * Takes a `[[T; N]]`, and flattens it to a `[T]`.
  */
-public fun <T> List<List<T>>.asFlattenedMut(n: Int = 0, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutableList<T> =
+public fun <T> List<List<T>>.asFlattenedMut(n: Usize = Usize.ZERO, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): MutableList<T> =
     this.flatten().toMutableList()
 
 /**
@@ -3786,15 +3798,25 @@ public fun <T> defaultTSlice(): List<T> = listOf()
 
 public fun <T> List<T>.asSliceFromTSlice(): List<T> = this
 
-public fun <T> List<T>.asSliceFromTArrayn(n: Int = 0): List<T> = this
+public fun <T> List<T>.asSliceFromTArrayn(n: Usize = Usize.ZERO): List<T> = this
 
-public fun Int.isInBounds(len: Int): Boolean = this in 0 until len
+public fun Usize.isInBounds(len: Usize): Boolean = this < len
 
-public fun Int.isOverlapping(other: Int): Boolean = this == other
+public fun Usize.isOverlapping(other: Usize): Boolean = this == other
 
-public fun IntRange.isInBounds(len: Int): Boolean = (this.first <= this.last + 1) && (this.last + 1 <= len)
+public fun UsizeRange.isInBounds(len: Usize): Boolean =
+    if (this.first == Usize.ONE && this.last == Usize.ZERO) {
+        true
+    } else if (this.isEmpty()) {
+        this.last + Usize.ONE == this.first && this.first <= len
+    } else {
+        this.last != Usize.MAX && (this.last + Usize.ONE) <= len
+    }
 
-public fun IntRange.isOverlapping(other: IntRange): Boolean = (this.first < other.last + 1) && (other.first < this.last + 1)
+public fun UsizeRange.isOverlapping(other: UsizeRange): Boolean {
+    if (this.isEmpty() || other.isEmpty()) return false
+    return this.first <= other.last && other.first <= this.last
+}
 
 public fun List<UByte>.asAscii(): List<AsciiChar>? {
     val out = ArrayList<AsciiChar>(this.size)
@@ -3813,3 +3835,136 @@ public fun ByteArray.asAscii(): List<AsciiChar>? {
     }
     return out
 }
+
+private fun <T> fixedSizeArraySliceView(
+    arraySize: Int,
+    getter: (Int) -> T,
+    setter: (Int, T) -> T,
+): MutableList<T> =
+    object : AbstractMutableList<T>() {
+        override val size: Int get() = arraySize
+
+        override fun get(index: Int): T {
+            check(index in 0 until size) { "index $index out of bounds for length $size" }
+            return getter(index)
+        }
+
+        override fun set(
+            index: Int,
+            element: T,
+        ): T {
+            check(index in 0 until size) { "index $index out of bounds for length $size" }
+            return setter(index, element)
+        }
+
+        override fun add(
+            index: Int,
+            element: T,
+        ): Unit = throw UnsupportedOperationException("fixed-size slice view does not support structural resizing")
+
+        override fun removeAt(index: Int): T =
+            throw UnsupportedOperationException("fixed-size slice view does not support structural resizing")
+    }
+
+public fun <T> List<T>.iter(): Iter<T> = Iter.new(this)
+
+public fun <T> MutableList<T>.iterMut(): IterMut<T> = IterMut.new(this)
+
+public fun <T> Array<T>.iter(): Iter<T> = Iter.new(this.asList())
+
+public fun <T> Array<T>.iterMut(): IterMut<T> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun ByteArray.iter(): Iter<Byte> = Iter.new(this.asList())
+
+public fun ByteArray.iterMut(): IterMut<Byte> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun UByteArray.iter(): Iter<UByte> = Iter.new(this.asList())
+
+public fun UByteArray.iterMut(): IterMut<UByte> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun ShortArray.iter(): Iter<Short> = Iter.new(this.asList())
+
+public fun ShortArray.iterMut(): IterMut<Short> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun UShortArray.iter(): Iter<UShort> = Iter.new(this.asList())
+
+public fun UShortArray.iterMut(): IterMut<UShort> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun IntArray.iter(): Iter<Int> = Iter.new(this.asList())
+
+public fun IntArray.iterMut(): IterMut<Int> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun UIntArray.iter(): Iter<UInt> = Iter.new(this.asList())
+
+public fun UIntArray.iterMut(): IterMut<UInt> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun LongArray.iter(): Iter<Long> = Iter.new(this.asList())
+
+public fun LongArray.iterMut(): IterMut<Long> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )
+
+public fun ULongArray.iter(): Iter<ULong> = Iter.new(this.asList())
+
+public fun ULongArray.iterMut(): IterMut<ULong> =
+    IterMut.new(
+        fixedSizeArraySliceView(this.size, { this[it] }, { i, v ->
+            val prev = this[i]
+            this[i] = v
+            prev
+        }),
+    )

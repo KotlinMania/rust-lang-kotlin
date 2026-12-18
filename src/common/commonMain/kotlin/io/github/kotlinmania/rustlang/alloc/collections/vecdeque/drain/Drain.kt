@@ -3,6 +3,7 @@ package io.github.kotlinmania.rustlang.alloc.collections.vecdeque.drain
 
 import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.VecDeque
 import io.github.kotlinmania.rustlang.alloc.collections.vecdeque.WrappedIndex
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -16,8 +17,6 @@ import io.github.kotlinmania.rustlang.core.ptr.dropInPlace
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
 /**
  * A draining iterator over the elements of a `VecDeque`.
@@ -31,12 +30,12 @@ public open class Drain<T, A : Allocator> internal constructor(
     dequeCtorArg: NonNull,
     internal val dequeRef: VecDeque<T, A>,
     // drainStart is stored in deque.len
-    public var drainLen: Int,
+    public var drainLen: Usize,
     // index into the logical array, not the physical one (always lies in [0..deque.len))
-    public var idx: Int,
+    public var idx: Usize,
     // number of elements after the drained range
-    public var tailLen: Int,
-    public var remaining: Int,
+    public var tailLen: Usize,
+    public var remaining: Usize,
     // Needed to make Drain covariant over T
     public var marker: PhantomData<T>,
 ) : Iterable<T>,
@@ -68,9 +67,9 @@ public open class Drain<T, A : Allocator> internal constructor(
         val (aRange, bRange) =
             deque.sliceRanges(
                 (logicalRemainingRange.clone()).let { rbRange0 ->
-                    object : RangeBounds<Int> {
-                        override fun startBound(): Bound<Int> = Bound.Included(rbRange0.start)
-                        override fun endBound(): Bound<Int> = Bound.Excluded(rbRange0.end)
+                    object : RangeBounds<Usize> {
+                        override fun startBound(): Bound<Usize> = Bound.Included(rbRange0.start)
+                        override fun endBound(): Bound<Usize> = Bound.Excluded(rbRange0.end)
                     }
                 },
                 logicalRemainingRange.end,
@@ -101,7 +100,7 @@ public open class Drain<T, A : Allocator> internal constructor(
 
             // Dropping `guard` handles moving the remaining elements into place.
             public open fun drop() {
-                if (needsDrop<T>() && this.value.remaining != 0) {
+                if (needsDrop<T>() && this.value.remaining != Usize.ZERO) {
                     // SAFETY: We just checked that `self.remaining != 0`.
                     run {
                         val (front, back) = this.value.asSlices()
@@ -171,17 +170,22 @@ public open class Drain<T, A : Allocator> internal constructor(
                 // [ . . . . . . h h t t t t . . ]
                 // When draining at the front (`.drain(.. n)`) or at the back (`.drain(n ..)`),
                 // we don't need to copy any data. The number of elements copied would be 0.
-                if (headLen != 0 && tailLen != 0) {
+                if (headLen != Usize.ZERO && tailLen != Usize.ZERO) {
                     // Marking this function as cold helps LLVM to eliminate it entirely if
                     // this branch is never taken.
                     // We use `@cold` instead of `@inline(never)`, because inlining this
                     // function into the general case (`.drain(n .. m)`) is fine.
                     // See `tests / codegen - llvm / vecdeque - drain.rs` for a test.
-                    fun <T, A : Allocator> joinHeadAndTailWrapping(sourceDeque1: VecDeque<T, A>, drainLen1: Int, headLen1: Int, tailLen1: Int) {
+                    fun <T, A : Allocator> joinHeadAndTailWrapping(
+                        sourceDeque1: VecDeque<T, A>,
+                        drainLen1: Usize,
+                        headLen1: Usize,
+                        tailLen1: Usize,
+                    ) {
                         // Pick whether to move the head or the tail here.
                         val src: WrappedIndex
                         val dst: WrappedIndex
-                        val len: Int
+                        val len: Usize
                         if (headLen1 < tailLen1) {
                             src = sourceDeque1.head
                             dst = sourceDeque1.toWrappedIndex(drainLen1)
@@ -198,7 +202,7 @@ public open class Drain<T, A : Allocator> internal constructor(
                     }
                     joinHeadAndTailWrapping(sourceDeque, drainLen, headLen, tailLen)
                 }
-                if (newLen == 0) {
+                if (newLen == Usize.ZERO) {
                     // Special case: If the entire deque was drained, reset the head back to 0,
                     // like `.clear()` does.
                     sourceDeque.head = WrappedIndex.zero()
@@ -210,47 +214,51 @@ public open class Drain<T, A : Allocator> internal constructor(
             }
         }
         val guard = DropGuard(this)
-        if (needsDrop<T>() && guard.value.remaining != 0) {
-            // SAFETY: We just checked that `self.remaining != 0`.
-            val (front, back) = guard.value.asSlices()
-            // since idx is a logical index, we don't need to worry about wrapping.
-            guard.value.idx += front.len()
-            guard.value.remaining -= front.len()
-            // SAFETY: This can't have been dropped before since
-            // `idx` & `remaining` track what's been dropped.
-            dropInPlace<MutableList<T>>(front)
-            guard.value.remaining = 0
-            // SAFETY: Ditto.
-            dropInPlace<MutableList<T>>(back)
+        try {
+            if (needsDrop<T>() && guard.value.remaining != Usize.ZERO) {
+                // SAFETY: We just checked that `self.remaining != 0`.
+                val (front, back) = guard.value.asSlices()
+                // since idx is a logical index, we don't need to worry about wrapping.
+                guard.value.idx += front.len()
+                guard.value.remaining -= front.len()
+                // SAFETY: This can't have been dropped before since
+                // `idx` & `remaining` track what's been dropped.
+                dropInPlace<MutableList<T>>(front)
+                guard.value.remaining = Usize.ZERO
+                // SAFETY: Ditto.
+                dropInPlace<MutableList<T>>(back)
+            }
+        } finally {
+            guard.drop()
         }
     }
 
     public open fun next(): T? {
-        if (this.remaining == 0) {
+        if (this.remaining == Usize.ZERO) {
             return null
         }
         val wrappedIdx = this.dequeRef.toWrappedIndex(this.idx)
-        this.idx += 1
-        this.remaining -= 1
+        this.idx += Usize.ONE
+        this.remaining -= Usize.ONE
         return this.dequeRef.bufferRead(wrappedIdx)
     }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<Usize, Usize?> {
         val len = this.remaining
         return Pair(len, len)
     }
 
     public open fun nextBack(): T? {
-        if (this.remaining == 0) {
+        if (this.remaining == Usize.ZERO) {
             return null
         }
-        this.remaining -= 1
+        this.remaining -= Usize.ONE
         val wrappedIdx = this.dequeRef.toWrappedIndex(this.idx + this.remaining)
         return this.dequeRef.bufferRead(wrappedIdx)
     }
 
     public companion object {
-        public fun <T, A : Allocator> new(deque: VecDeque<T, A>, drainStart: Int, drainLen: Int): Drain<T, A> {
+        public fun <T, A : Allocator> new(deque: VecDeque<T, A>, drainStart: Usize, drainLen: Usize): Drain<T, A> {
             val origLen = (deque.len).also { deque.len = drainStart }
             val tailLen = origLen - drainStart - drainLen
             return Drain<T, A>(

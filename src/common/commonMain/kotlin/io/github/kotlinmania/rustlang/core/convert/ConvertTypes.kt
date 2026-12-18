@@ -544,7 +544,6 @@ public interface TryFrom<T, SelfType, Error> {
  * preferred to use `!` directly unless targeting older Rust versions. `Infallible` may be
  * deprecated in a future Rust version.
  */
-public typealias Nothing = kotlin.Nothing
 
 /**
  * Uninstantiable error type corresponding to Rust's `core::convert::Infallible`.

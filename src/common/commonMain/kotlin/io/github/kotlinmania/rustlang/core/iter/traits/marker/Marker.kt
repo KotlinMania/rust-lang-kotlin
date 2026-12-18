@@ -1,10 +1,10 @@
 // port-lint: source iter/traits/marker.rs
 package io.github.kotlinmania.rustlang.core.iter.traits.marker
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.iter.range.Step
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 
 /**
  * Same as FusedIterator
@@ -88,7 +88,7 @@ public interface InPlaceIterable {
      * This is an upper bound, i.e. the transformations will produce at most this many items per
      * input. It's meant for layout calculations.
      */
-    public val EXPAND_BY: NonZero<Int, NonZeroUsizeInner>?
+    public val EXPAND_BY: NonZero<Usize, NonZeroUsizeInner>?
 
     /**
      * The product of many-to-one item reductions that happen throughout the iterator pipeline.
@@ -96,7 +96,7 @@ public interface InPlaceIterable {
      * This is a lower bound, i.e. the transformations will consume at least this many items per
      * output.
      */
-    public val MERGE_BY: NonZero<Int, NonZeroUsizeInner>?
+    public val MERGE_BY: NonZero<Usize, NonZeroUsizeInner>?
 }
 
 /**

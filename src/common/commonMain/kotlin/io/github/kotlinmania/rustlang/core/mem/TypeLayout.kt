@@ -1,12 +1,45 @@
 // rust-kotlin: manual
 package io.github.kotlinmania.rustlang.core.mem
 
+import io.github.kotlinmania.rustlang.core.C_CHAR_SIGNED
+import io.github.kotlinmania.rustlang.core.C_LONG_WIDTH
 import io.github.kotlinmania.rustlang.core.F128
 import io.github.kotlinmania.rustlang.core.F16
 import io.github.kotlinmania.rustlang.core.I128
+import io.github.kotlinmania.rustlang.core.Isize
+import io.github.kotlinmania.rustlang.core.POINTER_WIDTH
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.UsizeRange
 import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CDouble
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CFloat
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CLong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CLonglong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CPtrdiffT
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CSchar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CShort
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CSizeT
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CSsizeT
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CUchar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CUint
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CUlong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CUlonglong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.CUshort
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCChar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCInt
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCLong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCLonglong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCSchar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCShort
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUchar
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUint
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUlong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUlonglong
+import io.github.kotlinmania.rustlang.core.ffi.primitives.toCUshort
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAddWithOverflowI128
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAddWithOverflowI16
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAddWithOverflowI32
@@ -114,6 +147,7 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmMulWithOverflowU16
 import io.github.kotlinmania.rustlang.core.intrinsics.kmMulWithOverflowU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmMulWithOverflowU64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmMulWithOverflowU8
+import io.github.kotlinmania.rustlang.core.intrinsics.kmNeonMemcpy
 import io.github.kotlinmania.rustlang.core.intrinsics.kmPowf32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmPowf64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmPowif32
@@ -190,9 +224,13 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmVolatileStoreU16
 import io.github.kotlinmania.rustlang.core.intrinsics.kmVolatileStoreU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmVolatileStoreU64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmVolatileStoreU8
+import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
+import io.github.kotlinmania.rustlang.core.num.wrapping.Wrapping
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
+import io.github.kotlinmania.rustlang.core.toIsize
+import io.github.kotlinmania.rustlang.core.toUsize
 
 public fun alignUpBytes(offset: Long, align: Long): Long {
     if (align <= 1L) return offset
@@ -629,58 +667,332 @@ public object PrimitiveLayouts {
 
     public val F128_LAYOUT: TypeLayout<F128> = u128Layout(::F128, { it.high }, { it.low }, isSigned = true)
 
-    public val ISIZE64: TypeLayout<Int> =
-        object : TypeLayout<Int> {
+    public val USIZE: TypeLayout<Usize> =
+        object : TypeLayout<Usize> {
+            override val sizeBytes: Long = (POINTER_WIDTH / 8).toLong()
+            override val alignBytes: Long = sizeBytes
+            override fun readNative(addr: Long): Usize =
+                if (sizeBytes == 8L) kmLoadU64(addr).toUsize() else kmLoadU32(addr).toUsize()
+            override fun writeNative(addr: Long, value: Usize) {
+                if (sizeBytes == 8L) kmStoreU64(addr, value.toULong()) else kmStoreU32(addr, value.toUInt())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): Usize =
+                if (sizeBytes == 8L) kmBytesLoadU64Le(buf, offset).toUsize() else kmBytesLoadU32Le(buf, offset).toUsize()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: Usize) {
+                if (sizeBytes == 8L) kmBytesStoreU64Le(buf, offset, value.toULong()) else kmBytesStoreU32Le(buf, offset, value.toUInt())
+            }
+            override fun readVolatileNative(addr: Long): Usize =
+                if (sizeBytes == 8L) kmVolatileLoadU64(addr).toUsize() else kmVolatileLoadU32(addr).toUsize()
+            override fun writeVolatileNative(addr: Long, value: Usize) {
+                if (sizeBytes == 8L) kmVolatileStoreU64(addr, value.toULong()) else kmVolatileStoreU32(addr, value.toUInt())
+            }
+            override fun toBitsU64(value: Usize): ULong = value.toULong()
+            override fun fromBitsU64(bits: ULong): Usize = bits.toUsize()
+        }
+
+    public val ISIZE: TypeLayout<Isize> =
+        object : TypeLayout<Isize> {
+            override val sizeBytes: Long = (POINTER_WIDTH / 8).toLong()
+            override val alignBytes: Long = sizeBytes
+            override val isSigned: Boolean = true
+            override fun readNative(addr: Long): Isize =
+                if (sizeBytes == 8L) kmLoadU64(addr).toLong().toIsize() else kmLoadU32(addr).toInt().toIsize()
+            override fun writeNative(addr: Long, value: Isize) {
+                if (sizeBytes == 8L) kmStoreU64(addr, value.toULong()) else kmStoreU32(addr, value.toUInt())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): Isize =
+                if (sizeBytes == 8L) kmBytesLoadU64Le(buf, offset).toLong().toIsize() else kmBytesLoadU32Le(buf, offset).toInt().toIsize()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: Isize) {
+                if (sizeBytes == 8L) kmBytesStoreU64Le(buf, offset, value.toULong()) else kmBytesStoreU32Le(buf, offset, value.toUInt())
+            }
+            override fun readVolatileNative(addr: Long): Isize =
+                if (sizeBytes == 8L) kmVolatileLoadU64(addr).toLong().toIsize() else kmVolatileLoadU32(addr).toInt().toIsize()
+            override fun writeVolatileNative(addr: Long, value: Isize) {
+                if (sizeBytes == 8L) kmVolatileStoreU64(addr, value.toULong()) else kmVolatileStoreU32(addr, value.toUInt())
+            }
+            override fun toBitsU64(value: Isize): ULong = value.toULong()
+            override fun fromBitsU64(bits: ULong): Isize = bits.toLong().toIsize()
+        }
+
+    public val C_CHAR: TypeLayout<CChar> =
+        object : TypeLayout<CChar> {
+            override val sizeBytes: Long = 1L
+            override val alignBytes: Long = 1L
+            override val isSigned: Boolean = C_CHAR_SIGNED
+            override fun readNative(addr: Long): CChar = kmLoadU8(addr).toCChar()
+            override fun writeNative(addr: Long, value: CChar) {
+                kmStoreU8(addr, value.toUByte())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): CChar = buf[offset].toCChar()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CChar) {
+                buf[offset] = value.toByte()
+            }
+            override fun readVolatileNative(addr: Long): CChar = kmVolatileLoadU8(addr).toCChar()
+            override fun writeVolatileNative(addr: Long, value: CChar) {
+                kmVolatileStoreU8(addr, value.toUByte())
+            }
+            override fun toBitsU64(value: CChar): ULong = value.toUByte().toULong()
+            override fun fromBitsU64(bits: ULong): CChar = bits.toUByte().toCChar()
+        }
+
+    public val C_SCHAR: TypeLayout<CSchar> =
+        object : TypeLayout<CSchar> {
+            override val sizeBytes: Long = 1L
+            override val alignBytes: Long = 1L
+            override val isSigned: Boolean = true
+            override fun readNative(addr: Long): CSchar = kmLoadU8(addr).toByte().toCSchar()
+            override fun writeNative(addr: Long, value: CSchar) {
+                kmStoreU8(addr, value.toUByte())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): CSchar = buf[offset].toCSchar()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CSchar) {
+                buf[offset] = value.toByte()
+            }
+            override fun readVolatileNative(addr: Long): CSchar = kmVolatileLoadU8(addr).toByte().toCSchar()
+            override fun writeVolatileNative(addr: Long, value: CSchar) {
+                kmVolatileStoreU8(addr, value.toUByte())
+            }
+            override fun toBitsU64(value: CSchar): ULong = value.toUByte().toULong()
+            override fun fromBitsU64(bits: ULong): CSchar = bits.toByte().toCSchar()
+        }
+
+    public val C_UCHAR: TypeLayout<CUchar> =
+        object : TypeLayout<CUchar> {
+            override val sizeBytes: Long = 1L
+            override val alignBytes: Long = 1L
+            override fun readNative(addr: Long): CUchar = kmLoadU8(addr).toCUchar()
+            override fun writeNative(addr: Long, value: CUchar) {
+                kmStoreU8(addr, value.toUByte())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): CUchar = buf[offset].toCUchar()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CUchar) {
+                buf[offset] = value.toByte()
+            }
+            override fun readVolatileNative(addr: Long): CUchar = kmVolatileLoadU8(addr).toCUchar()
+            override fun writeVolatileNative(addr: Long, value: CUchar) {
+                kmVolatileStoreU8(addr, value.toUByte())
+            }
+            override fun toBitsU64(value: CUchar): ULong = value.toULong()
+            override fun fromBitsU64(bits: ULong): CUchar = bits.toUByte().toCUchar()
+        }
+
+    public val C_SHORT: TypeLayout<CShort> =
+        object : TypeLayout<CShort> {
+            override val sizeBytes: Long = 2L
+            override val alignBytes: Long = 2L
+            override val isSigned: Boolean = true
+            override fun readNative(addr: Long): CShort = kmLoadU16(addr).toShort().toCShort()
+            override fun writeNative(addr: Long, value: CShort) {
+                kmStoreU16(addr, value.toUShort())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): CShort = kmBytesLoadU16Le(buf, offset).toShort().toCShort()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CShort) {
+                kmBytesStoreU16Le(buf, offset, value.toUShort())
+            }
+            override fun readVolatileNative(addr: Long): CShort = kmVolatileLoadU16(addr).toShort().toCShort()
+            override fun writeVolatileNative(addr: Long, value: CShort) {
+                kmVolatileStoreU16(addr, value.toUShort())
+            }
+            override fun toBitsU64(value: CShort): ULong = value.toUShort().toULong()
+            override fun fromBitsU64(bits: ULong): CShort = bits.toShort().toCShort()
+        }
+
+    public val C_USHORT: TypeLayout<CUshort> =
+        object : TypeLayout<CUshort> {
+            override val sizeBytes: Long = 2L
+            override val alignBytes: Long = 2L
+            override fun readNative(addr: Long): CUshort = kmLoadU16(addr).toCUshort()
+            override fun writeNative(addr: Long, value: CUshort) {
+                kmStoreU16(addr, value.toUShort())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): CUshort = kmBytesLoadU16Le(buf, offset).toCUshort()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CUshort) {
+                kmBytesStoreU16Le(buf, offset, value.toUShort())
+            }
+            override fun readVolatileNative(addr: Long): CUshort = kmVolatileLoadU16(addr).toCUshort()
+            override fun writeVolatileNative(addr: Long, value: CUshort) {
+                kmVolatileStoreU16(addr, value.toUShort())
+            }
+            override fun toBitsU64(value: CUshort): ULong = value.toULong()
+            override fun fromBitsU64(bits: ULong): CUshort = bits.toUShort().toCUshort()
+        }
+
+    public val C_INT: TypeLayout<CInt> =
+        object : TypeLayout<CInt> {
+            override val sizeBytes: Long = 4L
+            override val alignBytes: Long = 4L
+            override val isSigned: Boolean = true
+            override fun readNative(addr: Long): CInt = kmLoadU32(addr).toInt().toCInt()
+            override fun writeNative(addr: Long, value: CInt) {
+                kmStoreU32(addr, value.toUInt())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): CInt = kmBytesLoadU32Le(buf, offset).toInt().toCInt()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CInt) {
+                kmBytesStoreU32Le(buf, offset, value.toUInt())
+            }
+            override fun readVolatileNative(addr: Long): CInt = kmVolatileLoadU32(addr).toInt().toCInt()
+            override fun writeVolatileNative(addr: Long, value: CInt) {
+                kmVolatileStoreU32(addr, value.toUInt())
+            }
+            override fun toBitsU64(value: CInt): ULong = value.toUInt().toULong()
+            override fun fromBitsU64(bits: ULong): CInt = bits.toInt().toCInt()
+        }
+
+    public val C_UINT: TypeLayout<CUint> =
+        object : TypeLayout<CUint> {
+            override val sizeBytes: Long = 4L
+            override val alignBytes: Long = 4L
+            override fun readNative(addr: Long): CUint = kmLoadU32(addr).toCUint()
+            override fun writeNative(addr: Long, value: CUint) {
+                kmStoreU32(addr, value.toUInt())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): CUint = kmBytesLoadU32Le(buf, offset).toCUint()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CUint) {
+                kmBytesStoreU32Le(buf, offset, value.toUInt())
+            }
+            override fun readVolatileNative(addr: Long): CUint = kmVolatileLoadU32(addr).toCUint()
+            override fun writeVolatileNative(addr: Long, value: CUint) {
+                kmVolatileStoreU32(addr, value.toUInt())
+            }
+            override fun toBitsU64(value: CUint): ULong = value.toULong()
+            override fun fromBitsU64(bits: ULong): CUint = bits.toUInt().toCUint()
+        }
+
+    public val C_LONG: TypeLayout<CLong> =
+        object : TypeLayout<CLong> {
+            override val sizeBytes: Long = (C_LONG_WIDTH / 8).toLong()
+            override val alignBytes: Long = sizeBytes
+            override val isSigned: Boolean = true
+            override fun readNative(addr: Long): CLong =
+                if (sizeBytes == 8L) kmLoadU64(addr).toLong().toCLong() else kmLoadU32(addr).toInt().toCLong()
+            override fun writeNative(addr: Long, value: CLong) {
+                if (sizeBytes == 8L) kmStoreU64(addr, value.toULong()) else kmStoreU32(addr, value.toUInt())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): CLong =
+                if (sizeBytes == 8L) kmBytesLoadU64Le(buf, offset).toLong().toCLong() else kmBytesLoadU32Le(buf, offset).toInt().toCLong()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CLong) {
+                if (sizeBytes == 8L) kmBytesStoreU64Le(buf, offset, value.toULong()) else kmBytesStoreU32Le(buf, offset, value.toUInt())
+            }
+            override fun readVolatileNative(addr: Long): CLong =
+                if (sizeBytes == 8L) kmVolatileLoadU64(addr).toLong().toCLong() else kmVolatileLoadU32(addr).toInt().toCLong()
+            override fun writeVolatileNative(addr: Long, value: CLong) {
+                if (sizeBytes == 8L) kmVolatileStoreU64(addr, value.toULong()) else kmVolatileStoreU32(addr, value.toUInt())
+            }
+            override fun toBitsU64(value: CLong): ULong = value.toULong()
+            override fun fromBitsU64(bits: ULong): CLong = bits.toLong().toCLong()
+        }
+
+    public val C_ULONG: TypeLayout<CUlong> =
+        object : TypeLayout<CUlong> {
+            override val sizeBytes: Long = (C_LONG_WIDTH / 8).toLong()
+            override val alignBytes: Long = sizeBytes
+            override fun readNative(addr: Long): CUlong =
+                if (sizeBytes == 8L) kmLoadU64(addr).toCUlong() else kmLoadU32(addr).toCUlong()
+            override fun writeNative(addr: Long, value: CUlong) {
+                if (sizeBytes == 8L) kmStoreU64(addr, value.toULong()) else kmStoreU32(addr, value.toUInt())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): CUlong =
+                if (sizeBytes == 8L) kmBytesLoadU64Le(buf, offset).toCUlong() else kmBytesLoadU32Le(buf, offset).toCUlong()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CUlong) {
+                if (sizeBytes == 8L) kmBytesStoreU64Le(buf, offset, value.toULong()) else kmBytesStoreU32Le(buf, offset, value.toUInt())
+            }
+            override fun readVolatileNative(addr: Long): CUlong =
+                if (sizeBytes == 8L) kmVolatileLoadU64(addr).toCUlong() else kmVolatileLoadU32(addr).toCUlong()
+            override fun writeVolatileNative(addr: Long, value: CUlong) {
+                if (sizeBytes == 8L) kmVolatileStoreU64(addr, value.toULong()) else kmVolatileStoreU32(addr, value.toUInt())
+            }
+            override fun toBitsU64(value: CUlong): ULong = value.toULong()
+            override fun fromBitsU64(bits: ULong): CUlong = bits.toCUlong()
+        }
+
+    public val C_LONGLONG: TypeLayout<CLonglong> =
+        object : TypeLayout<CLonglong> {
             override val sizeBytes: Long = 8L
             override val alignBytes: Long = 8L
             override val isSigned: Boolean = true
-            override fun readNative(addr: Long): Int = kmLoadU64(addr).toLong().toInt()
-            override fun writeNative(addr: Long, value: Int) {
-                kmStoreU64(addr, value.toLong().toULong())
+            override fun readNative(addr: Long): CLonglong = kmLoadU64(addr).toLong().toCLonglong()
+            override fun writeNative(addr: Long, value: CLonglong) {
+                kmStoreU64(addr, value.toULong())
             }
-            override fun readBytes(buf: ByteArray, offset: Int): Int = kmBytesLoadU64Le(buf, offset).toLong().toInt()
-            override fun writeBytes(buf: ByteArray, offset: Int, value: Int): Unit =
-                kmBytesStoreU64Le(buf, offset, value.toLong().toULong())
-            override fun readVolatileNative(addr: Long): Int = kmVolatileLoadU64(addr).toLong().toInt()
-            override fun writeVolatileNative(addr: Long, value: Int): Unit = kmVolatileStoreU64(addr, value.toLong().toULong())
-            override fun toBitsU64(value: Int): ULong = value.toLong().toULong()
-            override fun fromBitsU64(bits: ULong): Int = bits.toLong().toInt()
+            override fun readBytes(buf: ByteArray, offset: Int): CLonglong = kmBytesLoadU64Le(buf, offset).toLong().toCLonglong()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CLonglong) {
+                kmBytesStoreU64Le(buf, offset, value.toULong())
+            }
+            override fun readVolatileNative(addr: Long): CLonglong = kmVolatileLoadU64(addr).toLong().toCLonglong()
+            override fun writeVolatileNative(addr: Long, value: CLonglong) {
+                kmVolatileStoreU64(addr, value.toULong())
+            }
+            override fun toBitsU64(value: CLonglong): ULong = value.toULong()
+            override fun fromBitsU64(bits: ULong): CLonglong = bits.toLong().toCLonglong()
         }
 
-    public val USIZE64: TypeLayout<Int> =
-        object : TypeLayout<Int> {
+    public val C_ULONGLONG: TypeLayout<CUlonglong> =
+        object : TypeLayout<CUlonglong> {
             override val sizeBytes: Long = 8L
             override val alignBytes: Long = 8L
-            override fun readNative(addr: Long): Int = kmLoadU64(addr).toInt()
-            override fun writeNative(addr: Long, value: Int) {
-                kmStoreU64(addr, value.toUInt().toULong())
+            override fun readNative(addr: Long): CUlonglong = kmLoadU64(addr).toCUlonglong()
+            override fun writeNative(addr: Long, value: CUlonglong) {
+                kmStoreU64(addr, value.toULong())
             }
-            override fun readBytes(buf: ByteArray, offset: Int): Int = kmBytesLoadU64Le(buf, offset).toInt()
-            override fun writeBytes(buf: ByteArray, offset: Int, value: Int): Unit =
-                kmBytesStoreU64Le(buf, offset, value.toUInt().toULong())
-            override fun readVolatileNative(addr: Long): Int = kmVolatileLoadU64(addr).toInt()
-            override fun writeVolatileNative(addr: Long, value: Int): Unit = kmVolatileStoreU64(addr, value.toUInt().toULong())
-            override fun toBitsU64(value: Int): ULong = value.toUInt().toULong()
-            override fun fromBitsU64(bits: ULong): Int = bits.toInt()
+            override fun readBytes(buf: ByteArray, offset: Int): CUlonglong = kmBytesLoadU64Le(buf, offset).toCUlonglong()
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CUlonglong) {
+                kmBytesStoreU64Le(buf, offset, value.toULong())
+            }
+            override fun readVolatileNative(addr: Long): CUlonglong = kmVolatileLoadU64(addr).toCUlonglong()
+            override fun writeVolatileNative(addr: Long, value: CUlonglong) {
+                kmVolatileStoreU64(addr, value.toULong())
+            }
+            override fun toBitsU64(value: CUlonglong): ULong = value.toULong()
+            override fun fromBitsU64(bits: ULong): CUlonglong = bits.toCUlonglong()
         }
 
-    public val ISIZE32: TypeLayout<Int> = I32
-    public val USIZE32: TypeLayout<Int> =
-        object : TypeLayout<Int> {
+    public val C_FLOAT: TypeLayout<CFloat> =
+        object : TypeLayout<CFloat> {
             override val sizeBytes: Long = 4L
             override val alignBytes: Long = 4L
-            override val isSigned: Boolean = false
-            override fun readNative(addr: Long): Int = I32.readNative(addr)
-            override fun writeNative(addr: Long, value: Int): Unit = I32.writeNative(addr, value)
-            override fun readBytes(buf: ByteArray, offset: Int): Int = I32.readBytes(buf, offset)
-            override fun writeBytes(buf: ByteArray, offset: Int, value: Int): Unit = I32.writeBytes(buf, offset, value)
-            override fun readVolatileNative(addr: Long): Int = I32.readVolatileNative(addr)
-            override fun writeVolatileNative(addr: Long, value: Int): Unit = I32.writeVolatileNative(addr, value)
-            override fun toBitsU64(value: Int): ULong = I32.toBitsU64(value)
-            override fun fromBitsU64(bits: ULong): Int = I32.fromBitsU64(bits)
+            override val isSigned: Boolean = true
+            override fun readNative(addr: Long): CFloat = CFloat(kmLoadF32(addr))
+            override fun writeNative(addr: Long, value: CFloat) {
+                kmStoreF32(addr, value.toFloat())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): CFloat = CFloat.fromBits(kmBytesLoadU32Le(buf, offset))
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CFloat) {
+                kmBytesStoreU32Le(buf, offset, value.toRawBits())
+            }
+            override fun readVolatileNative(addr: Long): CFloat = CFloat.fromBits(kmVolatileLoadU32(addr))
+            override fun writeVolatileNative(addr: Long, value: CFloat) {
+                kmVolatileStoreU32(addr, value.toRawBits())
+            }
+            override fun toBitsU64(value: CFloat): ULong = value.toRawBits().toULong()
+            override fun fromBitsU64(bits: ULong): CFloat = CFloat.fromBits(bits.toUInt())
         }
 
-    public fun constPtrLayout(pointerWidthBits: Long = 64L): TypeLayout<ConstPtr> {
+    public val C_DOUBLE: TypeLayout<CDouble> =
+        object : TypeLayout<CDouble> {
+            override val sizeBytes: Long = 8L
+            override val alignBytes: Long = 8L
+            override val isSigned: Boolean = true
+            override fun readNative(addr: Long): CDouble = CDouble(kmLoadF64(addr))
+            override fun writeNative(addr: Long, value: CDouble) {
+                kmStoreF64(addr, value.toDouble())
+            }
+            override fun readBytes(buf: ByteArray, offset: Int): CDouble = CDouble.fromBits(kmBytesLoadU64Le(buf, offset))
+            override fun writeBytes(buf: ByteArray, offset: Int, value: CDouble) {
+                kmBytesStoreU64Le(buf, offset, value.toRawBits())
+            }
+            override fun readVolatileNative(addr: Long): CDouble = CDouble.fromBits(kmVolatileLoadU64(addr))
+            override fun writeVolatileNative(addr: Long, value: CDouble) {
+                kmVolatileStoreU64(addr, value.toRawBits())
+            }
+            override fun toBitsU64(value: CDouble): ULong = value.toRawBits()
+            override fun fromBitsU64(bits: ULong): CDouble = CDouble.fromBits(bits)
+        }
+
+    public val C_SIZE_T: TypeLayout<CSizeT> = USIZE
+    public val C_PTRDIFF_T: TypeLayout<CPtrdiffT> = ISIZE
+    public val C_SSIZE_T: TypeLayout<CSsizeT> = ISIZE
+
+    public fun constPtrLayout(pointerWidthBits: Long = POINTER_WIDTH.toLong()): TypeLayout<ConstPtr> {
         val bytes = pointerWidthBits / 8L
         return object : TypeLayout<ConstPtr> {
             override val sizeBytes: Long = bytes
@@ -712,7 +1024,7 @@ public object PrimitiveLayouts {
         }
     }
 
-    public fun mutPtrLayout(pointerWidthBits: Long = 64L): TypeLayout<MutPtr> {
+    public fun mutPtrLayout(pointerWidthBits: Long = POINTER_WIDTH.toLong()): TypeLayout<MutPtr> {
         val bytes = pointerWidthBits / 8L
         return object : TypeLayout<MutPtr> {
             override val sizeBytes: Long = bytes
@@ -744,7 +1056,7 @@ public object PrimitiveLayouts {
         }
     }
 
-    public fun nonNullLayout(pointerWidthBits: Long = 64L): TypeLayout<NonNull> {
+    public fun nonNullLayout(pointerWidthBits: Long = POINTER_WIDTH.toLong()): TypeLayout<NonNull> {
         val bytes = pointerWidthBits / 8L
         return object : TypeLayout<NonNull> {
             override val sizeBytes: Long = bytes
@@ -785,13 +1097,13 @@ public object PrimitiveLayouts {
         }
     }
 
-    public val CONST_PTR: TypeLayout<ConstPtr> = constPtrLayout(64L)
-    public val MUT_PTR: TypeLayout<MutPtr> = mutPtrLayout(64L)
-    public val NON_NULL: TypeLayout<NonNull> = nonNullLayout(64L)
+    public val CONST_PTR: TypeLayout<ConstPtr> = constPtrLayout(POINTER_WIDTH.toLong())
+    public val MUT_PTR: TypeLayout<MutPtr> = mutPtrLayout(POINTER_WIDTH.toLong())
+    public val NON_NULL: TypeLayout<NonNull> = nonNullLayout(POINTER_WIDTH.toLong())
 
     public fun <T> mutableReferenceLayout(
         innerLayout: TypeLayout<T>,
-        pointerWidthBits: Long = 64L,
+        pointerWidthBits: Long = POINTER_WIDTH.toLong(),
     ): TypeLayout<RustMutableReference<T>> {
         val bytes = pointerWidthBits / 8L
         return object : TypeLayout<RustMutableReference<T>> {
@@ -1135,6 +1447,8 @@ internal class LinearSliceView<T>(
     public val pointer: ConstPtr,
     override val size: Int,
     public val elementLayout: TypeLayout<T>,
+    @Suppress("unused")
+    internal val ownerPin: Any? = null,
 ) : AbstractList<T>() {
     override fun get(index: Int): T {
         if (index < 0 || index >= size) {
@@ -1151,7 +1465,7 @@ internal class LinearSliceView<T>(
             throw IndexOutOfBoundsException("Slice subView($fromIndex, $toIndex) out of bounds for length $size")
         }
         val offsetPtr = ConstPtr(pointer.rawAddress + fromIndex.toLong() * elementLayout.strideBytes, pointer.rawMeta)
-        return LinearSliceView(offsetPtr, toIndex - fromIndex, elementLayout)
+        return LinearSliceView(offsetPtr, toIndex - fromIndex, elementLayout, ownerPin)
     }
 
     override fun subList(
@@ -1163,29 +1477,54 @@ internal class LinearSliceView<T>(
 internal interface LinearMutSliceMeta {
     val pointer: MutPtr
     val sliceSize: Int
+    val elementLayout: TypeLayout<*>
+    val ownerPin: Any?
 }
 
 public fun <T> linearSliceView(
     ptr: ConstPtr,
-    len: Int,
+    len: Usize,
     layout: TypeLayout<T>,
-): List<T> = LinearSliceView(ptr, maxOf(0, len), layout)
+): List<T> = linearSliceView(ptr, len, layout, ownerPin = null)
+
+internal fun <T> linearSliceView(
+    ptr: ConstPtr,
+    len: Usize,
+    layout: TypeLayout<T>,
+    ownerPin: Any?,
+): List<T> = LinearSliceView(ptr, len.toIndex(), layout, ownerPin)
 
 public fun <T> linearSliceView(
     ptr: MutPtr,
-    len: Int,
+    len: Usize,
     layout: TypeLayout<T>,
-): List<T> = LinearSliceView(ConstPtr(ptr.rawAddress, ptr.rawMeta), maxOf(0, len), layout)
+): List<T> = linearSliceView(ptr, len, layout, ownerPin = null)
+
+internal fun <T> linearSliceView(
+    ptr: MutPtr,
+    len: Usize,
+    layout: TypeLayout<T>,
+    ownerPin: Any?,
+): List<T> = LinearSliceView(ConstPtr(ptr.rawAddress, ptr.rawMeta), len.toIndex(), layout, ownerPin)
 
 public fun <T> linearMutSliceView(
     ptr: MutPtr,
-    len: Int,
+    len: Usize,
     layout: TypeLayout<T>,
+): MutableList<T> = linearMutSliceView(ptr, len, layout, ownerPin = null)
+
+internal fun <T> linearMutSliceView(
+    ptr: MutPtr,
+    len: Usize,
+    layout: TypeLayout<T>,
+    ownerPin: Any?,
 ): MutableList<T> {
-    val boundedLen = maxOf(0, len)
+    val boundedLen = len.toIndex()
     return object : AbstractMutableList<T>(), LinearMutSliceMeta {
         override val pointer: MutPtr = ptr
         override val sliceSize: Int = boundedLen
+        override val elementLayout: TypeLayout<*> = layout
+        override val ownerPin: Any? = ownerPin
         override val size: Int = boundedLen
 
         override fun get(index: Int): T {
@@ -1224,14 +1563,52 @@ public fun <T> linearMutSliceView(
                 throw IndexOutOfBoundsException("Slice subView($fromIndex, $toIndex) out of bounds for length $size")
             }
             val offsetPtr = MutPtr(ptr.rawAddress + fromIndex.toLong() * layout.strideBytes, ptr.rawMeta)
-            return linearMutSliceView(offsetPtr, toIndex - fromIndex, layout)
+            return linearMutSliceView(offsetPtr, (toIndex - fromIndex).toUsize(), layout, ownerPin)
         }
     }
 }
 
+internal fun usizeRangeToBoundsOrNull(
+    range: UsizeRange,
+    len: Int,
+): Pair<Int, Int>? =
+    if (range.first == Usize.ONE && range.last == Usize.ZERO) {
+        Pair(0, 0)
+    } else if (range.isEmpty()) {
+        if (range.last + Usize.ONE == range.first && range.first.toULong() <= len.toULong()) {
+            val s = range.first.toInt()
+            Pair(s, s)
+        } else {
+            null
+        }
+    } else {
+        if (range.last == Usize.MAX) {
+            null
+        } else {
+            val s = range.first.toULong()
+            val e = range.last.toULong() + 1uL
+            if (e <= len.toULong()) Pair(s.toInt(), e.toInt()) else null
+        }
+    }
+
+private fun usizeRangeToBoundsOrThrow(
+    range: UsizeRange,
+    len: Int,
+): Pair<Int, Int> =
+    usizeRangeToBoundsOrNull(range, len)
+        ?: throw IndexOutOfBoundsException("UsizeRange $range out of bounds for length $len")
+
 public operator fun <T> List<T>.get(range: IntRange): List<T> {
     val start = range.first
     val endExclusive = range.last + 1
+    return when (this) {
+        is LinearSliceView<T> -> subView(start, endExclusive)
+        else -> subList(start, endExclusive)
+    }
+}
+
+public operator fun <T> List<T>.get(range: UsizeRange): List<T> {
+    val (start, endExclusive) = usizeRangeToBoundsOrThrow(range, size)
     return when (this) {
         is LinearSliceView<T> -> subView(start, endExclusive)
         else -> subList(start, endExclusive)
@@ -1245,12 +1622,34 @@ public operator fun <T> MutableList<T>.get(range: IntRange): MutableList<T> {
     return subList(start, endExclusive)
 }
 
+@kotlin.jvm.JvmName("getMutableUsizeRange")
+public operator fun <T> MutableList<T>.get(range: UsizeRange): MutableList<T> {
+    val (start, endExclusive) = usizeRangeToBoundsOrThrow(range, size)
+    return subList(start, endExclusive)
+}
+
 public operator fun String.get(range: IntRange): String = substring(range)
+
+public operator fun String.get(range: UsizeRange): String {
+    val (start, endExclusive) = usizeRangeToBoundsOrThrow(range, length)
+    return substring(start, endExclusive)
+}
 
 public operator fun ByteArray.get(range: IntRange): ByteArray = sliceArray(range)
 
+public operator fun ByteArray.get(range: UsizeRange): ByteArray {
+    val (start, endExclusive) = usizeRangeToBoundsOrThrow(range, size)
+    return sliceArray(start until endExclusive)
+}
+
 @OptIn(ExperimentalUnsignedTypes::class)
 public operator fun UByteArray.get(range: IntRange): UByteArray = sliceArray(range)
+
+@OptIn(ExperimentalUnsignedTypes::class)
+public operator fun UByteArray.get(range: UsizeRange): UByteArray {
+    val (start, endExclusive) = usizeRangeToBoundsOrThrow(range, size)
+    return sliceArray(start until endExclusive)
+}
 
 public fun BooleanArray.asPtr(): ConstPtr = constPtrFromRustCast(this)
 
@@ -1320,6 +1719,16 @@ public fun kmCompareValues(
 ): Int = a.rawAddress.toULong().compareTo(b.rawAddress.toULong())
 
 public fun kmCompareValues(
+    a: Usize,
+    b: Usize,
+): Int = a.compareTo(b)
+
+public fun kmCompareValues(
+    a: Isize,
+    b: Isize,
+): Int = a.compareTo(b)
+
+public fun kmCompareValues(
     a: U128,
     b: U128,
 ): Int = a.compareTo(b)
@@ -1362,6 +1771,8 @@ public fun kmCompareValues(
         is String -> a.compareTo(b as String)
         is F16 -> a.compareTo(b as F16)
         is F128 -> a.compareTo(b as F128)
+        is Usize -> a.compareTo(b as Usize)
+        is Isize -> a.compareTo(b as Isize)
         is U128 -> a.compareTo(b as U128)
         is I128 -> a.compareTo(b as I128)
         is ConstPtr -> a.rawAddress.toULong().compareTo((b as ConstPtr).rawAddress.toULong())
@@ -1893,56 +2304,142 @@ public object PrimitiveArrayLayouts {
 private fun <T> allocNativeArrayFromList(
     values: List<*>,
     layout: TypeLayout<T>,
+    alloc: (bytes: Long, align: Long) -> Long = ::kmAlloc,
     cast: (Any?) -> T,
 ): MutPtr {
     val count = values.size.toLong()
     val stride = maxOf(1L, layout.strideBytes)
     val bytes = maxOf(1L, count * stride)
-    val addr = kmAlloc(bytes, maxOf(1L, layout.alignBytes))
+    val addr = alloc(bytes, maxOf(1L, layout.alignBytes))
     for (index in values.indices) {
         layout.writeNative(addr + index.toLong() * stride, cast(values[index]))
     }
     return MutPtr(addr, count)
 }
 
-private fun nativePtrFromList(values: List<*>): MutPtr {
+private fun nativePtrFromList(
+    values: List<*>,
+    alloc: (bytes: Long, align: Long) -> Long = ::kmAlloc,
+): MutPtr {
     if (values.isEmpty()) return MutPtr(16L, 0L)
     return when (values[0]) {
-        is Boolean -> allocNativeArrayFromList(values, PrimitiveLayouts.BOOL) { it as Boolean }
-        is Byte -> allocNativeArrayFromList(values, PrimitiveLayouts.I8) { it as Byte }
-        is UByte -> allocNativeArrayFromList(values, PrimitiveLayouts.U8) { it as UByte }
-        is Short -> allocNativeArrayFromList(values, PrimitiveLayouts.I16) { it as Short }
-        is UShort -> allocNativeArrayFromList(values, PrimitiveLayouts.U16) { it as UShort }
-        is Int -> allocNativeArrayFromList(values, PrimitiveLayouts.I32) { it as Int }
-        is UInt -> allocNativeArrayFromList(values, PrimitiveLayouts.U32) { it as UInt }
-        is Long -> allocNativeArrayFromList(values, PrimitiveLayouts.I64) { it as Long }
-        is ULong -> allocNativeArrayFromList(values, PrimitiveLayouts.U64) { it as ULong }
-        is Float -> allocNativeArrayFromList(values, PrimitiveLayouts.F32) { it as Float }
-        is Double -> allocNativeArrayFromList(values, PrimitiveLayouts.F64) { it as Double }
-        is Char -> allocNativeArrayFromList(values, PrimitiveLayouts.CHAR) { it as Char }
-        is F16 -> allocNativeArrayFromList(values, PrimitiveLayouts.F16_LAYOUT) { it as F16 }
-        is F128 -> allocNativeArrayFromList(values, PrimitiveLayouts.F128_LAYOUT) { it as F128 }
+        is Boolean -> allocNativeArrayFromList(values, PrimitiveLayouts.BOOL, alloc) { it as Boolean }
+        is Byte -> allocNativeArrayFromList(values, PrimitiveLayouts.I8, alloc) { it as Byte }
+        is UByte -> allocNativeArrayFromList(values, PrimitiveLayouts.U8, alloc) { it as UByte }
+        is Short -> allocNativeArrayFromList(values, PrimitiveLayouts.I16, alloc) { it as Short }
+        is UShort -> allocNativeArrayFromList(values, PrimitiveLayouts.U16, alloc) { it as UShort }
+        is Int -> allocNativeArrayFromList(values, PrimitiveLayouts.I32, alloc) { it as Int }
+        is UInt -> allocNativeArrayFromList(values, PrimitiveLayouts.U32, alloc) { it as UInt }
+        is Long -> allocNativeArrayFromList(values, PrimitiveLayouts.I64, alloc) { it as Long }
+        is ULong -> allocNativeArrayFromList(values, PrimitiveLayouts.U64, alloc) { it as ULong }
+        is Float -> allocNativeArrayFromList(values, PrimitiveLayouts.F32, alloc) { it as Float }
+        is Double -> allocNativeArrayFromList(values, PrimitiveLayouts.F64, alloc) { it as Double }
+        is Char -> allocNativeArrayFromList(values, PrimitiveLayouts.CHAR, alloc) { it as Char }
+        is Usize -> allocNativeArrayFromList(values, PrimitiveLayouts.USIZE, alloc) { it as Usize }
+        is Isize -> allocNativeArrayFromList(values, PrimitiveLayouts.ISIZE, alloc) { it as Isize }
+        is CChar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_CHAR, alloc) { it as CChar }
+        is CSchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SCHAR, alloc) { it as CSchar }
+        is CUchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UCHAR, alloc) { it as CUchar }
+        is CShort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SHORT, alloc) { it as CShort }
+        is CUshort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_USHORT, alloc) { it as CUshort }
+        is CInt -> allocNativeArrayFromList(values, PrimitiveLayouts.C_INT, alloc) { it as CInt }
+        is CUint -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UINT, alloc) { it as CUint }
+        is CLong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONG, alloc) { it as CLong }
+        is CUlong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONG, alloc) { it as CUlong }
+        is CLonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONGLONG, alloc) { it as CLonglong }
+        is CUlonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONGLONG, alloc) { it as CUlonglong }
+        is CFloat -> allocNativeArrayFromList(values, PrimitiveLayouts.C_FLOAT, alloc) { it as CFloat }
+        is CDouble -> allocNativeArrayFromList(values, PrimitiveLayouts.C_DOUBLE, alloc) { it as CDouble }
+        is F16 -> allocNativeArrayFromList(values, PrimitiveLayouts.F16_LAYOUT, alloc) { it as F16 }
+        is F128 -> allocNativeArrayFromList(values, PrimitiveLayouts.F128_LAYOUT, alloc) { it as F128 }
         is U128 ->
             allocNativeArrayFromList(
                 values,
                 PrimitiveLayouts.u128Layout({ hi, lo -> U128(hi, lo) }, { it.high }, { it.low }),
+                alloc,
             ) { it as U128 }
         is I128 ->
             allocNativeArrayFromList(
                 values,
                 PrimitiveLayouts.i128Layout({ hi, lo -> I128(hi, lo) }, { it.high }, { it.low }),
+                alloc,
             ) { it as I128 }
-        is ConstPtr -> allocNativeArrayFromList(values, PrimitiveLayouts.constPtrLayout()) { it as ConstPtr }
-        is MutPtr -> allocNativeArrayFromList(values, PrimitiveLayouts.mutPtrLayout()) { it as MutPtr }
+        is ConstPtr -> allocNativeArrayFromList(values, PrimitiveLayouts.constPtrLayout(), alloc) { it as ConstPtr }
+        is MutPtr -> allocNativeArrayFromList(values, PrimitiveLayouts.mutPtrLayout(), alloc) { it as MutPtr }
         is RustMutableReference<*> -> {
             val layout = PrimitiveLayouts.mutPtrLayout()
-            allocNativeArrayFromList(values, layout) { (it as RustMutableReference<*>).pointer }
+            allocNativeArrayFromList(values, layout, alloc) { (it as RustMutableReference<*>).pointer }
         }
+        is Wrapping<*> -> allocNativeWrappingList(values, alloc)
+        is MaybeUninit<*> -> allocNativeMaybeUninitList(values, alloc)
         else -> {
             val elemName = values[0]?.let { it::class.simpleName } ?: "null"
             throw UnsupportedOperationException("Cannot convert List<$elemName> to raw native pointer")
         }
     }
+}
+
+private fun allocNativeWrappingList(
+    values: List<*>,
+    alloc: (bytes: Long, align: Long) -> Long = ::kmAlloc,
+): MutPtr =
+    when ((values[0] as Wrapping<*>).value) {
+        is Byte -> allocNativeArrayFromList(values, PrimitiveLayouts.I8, alloc) { (it as Wrapping<*>).value as Byte }
+        is UByte -> allocNativeArrayFromList(values, PrimitiveLayouts.U8, alloc) { (it as Wrapping<*>).value as UByte }
+        is Short -> allocNativeArrayFromList(values, PrimitiveLayouts.I16, alloc) { (it as Wrapping<*>).value as Short }
+        is UShort -> allocNativeArrayFromList(values, PrimitiveLayouts.U16, alloc) { (it as Wrapping<*>).value as UShort }
+        is Int -> allocNativeArrayFromList(values, PrimitiveLayouts.I32, alloc) { (it as Wrapping<*>).value as Int }
+        is UInt -> allocNativeArrayFromList(values, PrimitiveLayouts.U32, alloc) { (it as Wrapping<*>).value as UInt }
+        is Long -> allocNativeArrayFromList(values, PrimitiveLayouts.I64, alloc) { (it as Wrapping<*>).value as Long }
+        is ULong -> allocNativeArrayFromList(values, PrimitiveLayouts.U64, alloc) { (it as Wrapping<*>).value as ULong }
+        is Usize -> allocNativeArrayFromList(values, PrimitiveLayouts.USIZE, alloc) { (it as Wrapping<*>).value as Usize }
+        is Isize -> allocNativeArrayFromList(values, PrimitiveLayouts.ISIZE, alloc) { (it as Wrapping<*>).value as Isize }
+        is U128 ->
+            allocNativeArrayFromList(
+                values,
+                PrimitiveLayouts.u128Layout({ hi, lo -> U128(hi, lo) }, { it.high }, { it.low }),
+                alloc,
+            ) { (it as Wrapping<*>).value as U128 }
+        is I128 ->
+            allocNativeArrayFromList(
+                values,
+                PrimitiveLayouts.i128Layout({ hi, lo -> I128(hi, lo) }, { it.high }, { it.low }),
+                alloc,
+            ) { (it as Wrapping<*>).value as I128 }
+        is CChar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_CHAR, alloc) { (it as Wrapping<*>).value as CChar }
+        is CSchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SCHAR, alloc) { (it as Wrapping<*>).value as CSchar }
+        is CUchar -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UCHAR, alloc) { (it as Wrapping<*>).value as CUchar }
+        is CShort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_SHORT, alloc) { (it as Wrapping<*>).value as CShort }
+        is CUshort -> allocNativeArrayFromList(values, PrimitiveLayouts.C_USHORT, alloc) { (it as Wrapping<*>).value as CUshort }
+        is CInt -> allocNativeArrayFromList(values, PrimitiveLayouts.C_INT, alloc) { (it as Wrapping<*>).value as CInt }
+        is CUint -> allocNativeArrayFromList(values, PrimitiveLayouts.C_UINT, alloc) { (it as Wrapping<*>).value as CUint }
+        is CLong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONG, alloc) { (it as Wrapping<*>).value as CLong }
+        is CUlong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONG, alloc) { (it as Wrapping<*>).value as CUlong }
+        is CLonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_LONGLONG, alloc) { (it as Wrapping<*>).value as CLonglong }
+        is CUlonglong -> allocNativeArrayFromList(values, PrimitiveLayouts.C_ULONGLONG, alloc) { (it as Wrapping<*>).value as CUlonglong }
+        else -> {
+            val innerName = (values[0] as Wrapping<*>).value?.let { it::class.simpleName } ?: "null"
+            throw UnsupportedOperationException("Cannot convert List<Wrapping<$innerName>> to raw native pointer")
+        }
+    }
+
+private fun allocNativeMaybeUninitList(
+    values: List<*>,
+    alloc: (bytes: Long, align: Long) -> Long = ::kmAlloc,
+): MutPtr {
+    val first = values[0] as MaybeUninit<*>
+    val layout = first.layout
+    val count = values.size.toLong()
+    val stride = maxOf(1L, layout.strideBytes)
+    val bytes = maxOf(1L, count * stride)
+    val addr = alloc(bytes, maxOf(1L, layout.alignBytes))
+    if (layout.sizeBytes > 0L) {
+        for (index in values.indices) {
+            val elem = values[index] as MaybeUninit<*>
+            kmNeonMemcpy(addr + index.toLong() * stride, elem.fieldStorage.rawAddress, layout.sizeBytes)
+        }
+    }
+    return MutPtr(addr, count)
 }
 
 private var nextObjectPtrAddr: Long = 0x4000_0000_0000_0000L
@@ -1975,8 +2472,22 @@ public fun <T> rustDerefPtr(ptr: MutPtr): T =
 public fun <T> rustDerefPtr(ptr: ConstPtr): T =
     lookupObjectPtr(ptr.rawAddress) as T
 
+private fun <A> allocNativeArrayValue(
+    layout: TypeLayout<A>,
+    value: A,
+    length: Int,
+    alloc: (bytes: Long, align: Long) -> Long,
+): MutPtr {
+    val addr = alloc(maxOf(1L, layout.sizeBytes), maxOf(1L, layout.alignBytes))
+    layout.writeNative(addr, value)
+    return MutPtr(addr, length.toLong())
+}
+
 @OptIn(ExperimentalUnsignedTypes::class)
-public fun mutPtrFromRustCast(value: Any?): MutPtr =
+private fun mutPtrFromRustCastWithAlloc(
+    value: Any?,
+    alloc: (bytes: Long, align: Long) -> Long,
+): MutPtr =
     when (value) {
         null -> MutPtr(0L, 0L)
         is ConstPtr -> MutPtr(value.rawAddress, value.rawMeta)
@@ -1986,24 +2497,35 @@ public fun mutPtrFromRustCast(value: Any?): MutPtr =
         is RustMutableReference<*> -> MutPtr(value.pointer.rawAddress, value.pointer.rawMeta)
         is AddressableLocal<*> -> MutPtr(value.rawAddress)
         is AddressableArrayLocal<*> -> MutPtr(value.rawAddress, value.length.toLong())
-        is BooleanArray -> AddressableArrayLocal.fromBooleanArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is ByteArray -> AddressableArrayLocal.fromByteArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is UByteArray -> AddressableArrayLocal.fromUByteArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is ShortArray -> AddressableArrayLocal.fromShortArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is UShortArray -> AddressableArrayLocal.fromUShortArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is IntArray -> AddressableArrayLocal.fromIntArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is UIntArray -> AddressableArrayLocal.fromUIntArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is LongArray -> AddressableArrayLocal.fromLongArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is ULongArray -> AddressableArrayLocal.fromULongArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is FloatArray -> AddressableArrayLocal.fromFloatArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
-        is DoubleArray -> AddressableArrayLocal.fromDoubleArray(value).let { MutPtr(it.rawAddress, it.length.toLong()) }
+        is BooleanArray -> allocNativeArrayValue(PrimitiveArrayLayouts.booleanArray(value.size), value, value.size, alloc)
+        is ByteArray -> allocNativeArrayValue(PrimitiveArrayLayouts.byteArray(value.size), value, value.size, alloc)
+        is UByteArray -> allocNativeArrayValue(PrimitiveArrayLayouts.uByteArray(value.size), value, value.size, alloc)
+        is ShortArray -> allocNativeArrayValue(PrimitiveArrayLayouts.shortArray(value.size), value, value.size, alloc)
+        is UShortArray -> allocNativeArrayValue(PrimitiveArrayLayouts.uShortArray(value.size), value, value.size, alloc)
+        is IntArray -> allocNativeArrayValue(PrimitiveArrayLayouts.intArray(value.size), value, value.size, alloc)
+        is UIntArray -> allocNativeArrayValue(PrimitiveArrayLayouts.uIntArray(value.size), value, value.size, alloc)
+        is LongArray -> allocNativeArrayValue(PrimitiveArrayLayouts.longArray(value.size), value, value.size, alloc)
+        is ULongArray -> allocNativeArrayValue(PrimitiveArrayLayouts.uLongArray(value.size), value, value.size, alloc)
+        is FloatArray -> allocNativeArrayValue(PrimitiveArrayLayouts.floatArray(value.size), value, value.size, alloc)
+        is DoubleArray -> allocNativeArrayValue(PrimitiveArrayLayouts.doubleArray(value.size), value, value.size, alloc)
         is String ->
             value.encodeToByteArray().let { bytes ->
-                AddressableArrayLocal.fromByteArray(bytes).let { MutPtr(it.rawAddress, it.length.toLong()) }
+                allocNativeArrayValue(PrimitiveArrayLayouts.byteArray(bytes.size), bytes, bytes.size, alloc)
             }
-        is List<*> -> nativePtrFromList(value)
+        is List<*> -> nativePtrFromList(value, alloc)
         else -> MutPtr(registerObjectPtr(value), 0L)
     }
+
+internal fun stackMutPtrFromRustCast(
+    frame: KmStackFrame,
+    value: Any?,
+): MutPtr =
+    mutPtrFromRustCastWithAlloc(value) { bytes, align ->
+        frame.allocRaw(bytes, align).rawAddress
+    }
+
+@OptIn(ExperimentalUnsignedTypes::class)
+public fun mutPtrFromRustCast(value: Any?): MutPtr = mutPtrFromRustCastWithAlloc(value, ::kmAlloc)
 
 public fun constPtrFromRustCast(value: Any?): ConstPtr {
     val mutPtr = mutPtrFromRustCast(value)
@@ -3288,6 +3810,11 @@ internal fun kmToUByte(raw: Any?): UByte =
         is UShort -> raw.toUByte()
         is UInt -> raw.toUByte()
         is ULong -> raw.toUByte()
+        is CChar -> raw.toUByte()
+        is CSchar -> raw.toUByte()
+        is CUchar -> raw.toUByte()
+        is Usize -> raw.toUByte()
+        is Isize -> raw.toUByte()
         is Number -> raw.toInt().toUByte()
         else -> throw ClassCastException("Expected UByte-compatible element, got ${raw?.let { it::class.simpleName } ?: "null"}")
     }

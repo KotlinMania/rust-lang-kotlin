@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/chain.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.chain
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.iter.traits.collect.IntoIterator
 import io.github.kotlinmania.rustlang.core.iter.traits.doubleended.DoubleEndedIterator
@@ -8,7 +9,6 @@ import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
 import io.github.kotlinmania.rustlang.core.num.checkedAdd
 import io.github.kotlinmania.rustlang.core.num.nichetypes.NonZeroUsizeInner
 import io.github.kotlinmania.rustlang.core.num.nonzero.NonZero
-import io.github.kotlinmania.rustlang.core.num.nonzero.compareTo
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow
 import io.github.kotlinmania.rustlang.core.ops.controlflow.ControlFlow.Break
@@ -80,10 +80,10 @@ public fun <Item, A, B> Chain<A, B>.next(): Item? where A : Iterator<A, Item>, B
     return (andThenOrClear(this.a, { it.next() }) ?: run closure@{ (this.b ?: return@closure null).next() })
 }
 
-public fun <Item, A, B> Chain<A, B>.count(): Int where A : Iterator<A, Item>, B : Iterator<B, Item> {
+public fun <Item, A, B> Chain<A, B>.count(): Usize where A : Iterator<A, Item>, B : Iterator<B, Item> {
     val aCount =
         when (val matchVal = this.a) {
-            null -> 0
+            null -> Usize.ZERO
             else -> {
                 val a = matchVal
                 a.count()
@@ -91,7 +91,7 @@ public fun <Item, A, B> Chain<A, B>.count(): Int where A : Iterator<A, Item>, B 
         }
     val bCount =
         when (val matchVal1 = this.b) {
-            null -> 0
+            null -> Usize.ZERO
             else -> {
                 val b = matchVal1
                 b.count()
@@ -148,7 +148,7 @@ public fun <Item, A, B, Acc> Chain<A, B>.fold(acc: Acc, f: (Acc, Item) -> Acc): 
     return acc1
 }
 
-public fun <Item, A, B> Chain<A, B>.advanceBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where A : Iterator<A, Item>, B : Iterator<B, Item> {
+public fun <Item, A, B> Chain<A, B>.advanceBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where A : Iterator<A, Item>, B : Iterator<B, Item> {
     var n1 = n
     when (val matchVal = this.a) {
         null -> {}
@@ -159,7 +159,7 @@ public fun <Item, A, B> Chain<A, B>.advanceBy(n: Int): Result<Unit, NonZero<Int,
                     val matchVal1 = a.advanceBy(n1)
                     when (matchVal1) {
                         is Result.Ok<*, *> -> {
-                            return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+                            return Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
                         }
                         is Result.Err<*, *> -> {
                             val k = matchVal1.errValue()
@@ -179,13 +179,13 @@ public fun <Item, A, B> Chain<A, B>.advanceBy(n: Int): Result<Unit, NonZero<Int,
         }
     }
     return run {
-        val optRecv1 = NonZero.new<NonZeroUsizeInner, Int>(n1)
-        val optDefault1 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-        if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault1
+        val optRecv1 = NonZero.new<NonZeroUsizeInner, Usize>(n1)
+        val optDefault1 = Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+        if (optRecv1 != null) optRecv1.let({ Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(it) }) else optDefault1
     }
 }
 
-public fun <Item, A, B> Chain<A, B>.nth(n: Int): Item? where A : Iterator<A, Item>, B : Iterator<B, Item> {
+public fun <Item, A, B> Chain<A, B>.nth(n: Usize): Item? where A : Iterator<A, Item>, B : Iterator<B, Item> {
     var n1 = n
     when (val matchVal = this.a) {
         null -> {}
@@ -197,7 +197,7 @@ public fun <Item, A, B> Chain<A, B>.nth(n: Int): Item? where A : Iterator<A, Ite
                     when (matchVal1) {
                         is Result.Ok<*, *> -> {
                             when (val matchVal2 = a.next()) {
-                                null -> 0
+                                null -> Usize.ZERO
                                 else -> {
                                     val x = matchVal2
                                     return x
@@ -227,7 +227,7 @@ public fun <Item, A, B> Chain<A, B>.last(): Item? where A : Iterator<A, Item>, B
     return (bLast ?: aLast)
 }
 
-public fun <Item, A, B> Chain<A, B>.sizeHint(): Pair<Int, Int?> where A : Iterator<A, Item>, B : Iterator<B, Item> =
+public fun <Item, A, B> Chain<A, B>.sizeHint(): Pair<Usize, Usize?> where A : Iterator<A, Item>, B : Iterator<B, Item> =
     when {
         this.a != null && this.b != null -> {
             val a = this.a!!
@@ -257,7 +257,7 @@ public fun <Item, A, B> Chain<A, B>.sizeHint(): Pair<Int, Int?> where A : Iterat
             val b1 = this.b!!
             b1.sizeHint()
         }
-        else -> Pair(0, 0)
+        else -> Pair(Usize.ZERO, Usize.ZERO)
     }
 
 public class ChainIteratorAdapter<Item, A, B>(
@@ -265,7 +265,7 @@ public class ChainIteratorAdapter<Item, A, B>(
 ) : Iterator<ChainIteratorAdapter<Item, A, B>, Item> where A : Iterator<A, Item>, B : Iterator<B, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, A, B> Chain<A, B>.asIterator(): ChainIteratorAdapter<Item, A, B> where A : Iterator<A, Item>, B : Iterator<B, Item> = ChainIteratorAdapter<Item, A, B>(this)
@@ -274,7 +274,7 @@ public fun <Item, A, B> Chain<A, B>.nextBack(): Item? where A : DoubleEndedItera
     return (andThenOrClear(this.b, { b -> b.nextBack() }) ?: run closure3@{ (this.a ?: return@closure3 null).nextBack() })
 }
 
-public fun <Item, A, B> Chain<A, B>.advanceBackBy(n: Int): Result<Unit, NonZero<Int, NonZeroUsizeInner>> where A : DoubleEndedIterator<A, Item>, B : DoubleEndedIterator<B, Item> {
+public fun <Item, A, B> Chain<A, B>.advanceBackBy(n: Usize): Result<Unit, NonZero<Usize, NonZeroUsizeInner>> where A : DoubleEndedIterator<A, Item>, B : DoubleEndedIterator<B, Item> {
     var n1 = n
     when (val matchVal = this.b) {
         null -> {}
@@ -285,7 +285,7 @@ public fun <Item, A, B> Chain<A, B>.advanceBackBy(n: Int): Result<Unit, NonZero<
                     val matchVal1 = b.advanceBackBy(n1)
                     when (matchVal1) {
                         is Result.Ok<*, *> -> {
-                            return Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
+                            return Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
                         }
                         is Result.Err<*, *> -> {
                             val k = matchVal1.errValue()
@@ -305,13 +305,13 @@ public fun <Item, A, B> Chain<A, B>.advanceBackBy(n: Int): Result<Unit, NonZero<
         }
     }
     return run {
-        val optRecv4 = NonZero.new<NonZeroUsizeInner, Int>(n1)
-        val optDefault4 = Result.Ok<Unit, NonZero<Int, NonZeroUsizeInner>>(Unit)
-        if (optRecv4 != null) optRecv4.let({ Result.Err<Unit, NonZero<Int, NonZeroUsizeInner>>(it) }) else optDefault4
+        val optRecv4 = NonZero.new<NonZeroUsizeInner, Usize>(n1)
+        val optDefault4 = Result.Ok<Unit, NonZero<Usize, NonZeroUsizeInner>>(Unit)
+        if (optRecv4 != null) optRecv4.let({ Result.Err<Unit, NonZero<Usize, NonZeroUsizeInner>>(it) }) else optDefault4
     }
 }
 
-public fun <Item, A, B> Chain<A, B>.nthBack(n: Int): Item? where A : DoubleEndedIterator<A, Item>, B : DoubleEndedIterator<B, Item> {
+public fun <Item, A, B> Chain<A, B>.nthBack(n: Usize): Item? where A : DoubleEndedIterator<A, Item>, B : DoubleEndedIterator<B, Item> {
     var n1 = n
     when (val matchVal = this.b) {
         null -> {}
@@ -323,7 +323,7 @@ public fun <Item, A, B> Chain<A, B>.nthBack(n: Int): Item? where A : DoubleEnded
                     when (matchVal1) {
                         is Result.Ok<*, *> -> {
                             when (val matchVal2 = b.nextBack()) {
-                                null -> 0
+                                null -> Usize.ZERO
                                 else -> {
                                     val x = matchVal2
                                     return x
@@ -399,7 +399,7 @@ public class ChainDoubleEndedIteratorAdapter<Item, A, B>(
 ) : DoubleEndedIterator<ChainDoubleEndedIteratorAdapter<Item, A, B>, Item> where A : DoubleEndedIterator<A, Item>, B : DoubleEndedIterator<B, Item> {
     public override fun next(): Item? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): Item? = this.value.nextBack()
 }

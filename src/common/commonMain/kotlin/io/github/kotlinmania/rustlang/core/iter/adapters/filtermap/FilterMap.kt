@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/filter_map.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.filtermap
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.array.iter.IntoIter
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
@@ -30,6 +31,7 @@ import io.github.kotlinmania.rustlang.core.ptr.copyNonoverlapping
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * An iterator that uses `f` to both filter and map elements from `iter`.
@@ -106,7 +108,7 @@ internal fun <Residual, T, B, Acc, R : Try<R, Acc, Residual>> filterMapTryFold(f
 
 public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).next(): B? = this.iter.findMap(this.f)
 
-public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextChunk(n: Int = 0): Result<List<B>, IntoIter<B>> {
+public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextChunk(n: Usize = Usize.ZERO): Result<List<B>, IntoIter<B>> {
     open class Guard<T>(
         public var array: MutableList<MaybeUninit<T>>,
         public var initialized: Int,
@@ -120,7 +122,8 @@ public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextChu
             }
         }
     }
-    val array: MutableList<MaybeUninit<B>> = MutableList(n) { MaybeUninit.uninit(UnresolvedTypeLayout<B>()) }
+    val nCount = n.toIndex()
+    val array: MutableList<MaybeUninit<B>> = MutableList(nCount) { MaybeUninit.uninit(UnresolvedTypeLayout<B>()) }
     val guard = Guard(array = array, initialized = 0)
     val result =
         this.iter.tryForEach({ element ->
@@ -130,12 +133,12 @@ public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextChu
             guard.initialized = idx + (if (value != null) 1 else 0)
             // SAFETY: Loop conditions ensure the index is in bounds.
             run {
-                val optPayloadAt: ConstPtr = (localStorageL94C12.asConstPtr()).byteAdd(0).cast()
-                val dst = guard.array.asMutPtr().add(idx, UnresolvedTypeLayout<MaybeUninit<B>>())
-                copyNonoverlapping<MaybeUninit<B>>(optPayloadAt, dst, 1, typeLayoutT = UnresolvedTypeLayout<MaybeUninit<B>>())
+                val optPayloadAt: ConstPtr = (localStorageL94C12.asConstPtr()).byteAdd(Usize.ZERO).cast()
+                val dst = guard.array.asMutPtr().add(idx.toUsize(), UnresolvedTypeLayout<MaybeUninit<B>>())
+                copyNonoverlapping<MaybeUninit<B>>(optPayloadAt, dst, Usize.ONE, typeLayoutT = UnresolvedTypeLayout<MaybeUninit<B>>())
                 forget(value)
             }
-            if (guard.initialized < n) {
+            if (guard.initialized < nCount) {
                 ControlFlow.Continue(Unit)
             } else {
                 ControlFlow.Break(Unit)
@@ -145,19 +148,19 @@ public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).nextChu
     return when (result) {
         is ControlFlow.Break -> {
             // SAFETY: The loop above is only explicitly broken when the array has been fully initialized
-            Result.Ok<List<B>, IntoIter<B>>(MaybeUninit.arrayAssumeInit(array, n))
+            Result.Ok<List<B>, IntoIter<B>>(MaybeUninit.arrayAssumeInit(array, nCount))
         }
         is ControlFlow.Continue -> {
             val initialized = (guard1).deref().initialized
             // SAFETY: The range is in bounds since the loop breaks when reaching N elements.
-            Result.Err<List<B>, IntoIter<B>>(IntoIter.newUnchecked(array, Range(start = 0, end = initialized), n))
+            Result.Err<List<B>, IntoIter<B>>(IntoIter.newUnchecked(array, Range(start = Usize.ZERO, end = initialized.toUsize()), n))
         }
     }
 }
 
-public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).sizeHint(): Pair<Int, Int?> {
+public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).sizeHint(): Pair<Usize, Usize?> {
     val (_, upper) = this.iter.sizeHint()
-    return Pair(0, upper)
+    return Pair(Usize.ZERO, upper)
     // can't know a lower bound, due to the predicate
 }
 
@@ -170,7 +173,7 @@ public class FilterMapIteratorAdapter<Item, B, I : Iterator<I, Item>>(
 ) : Iterator<FilterMapIteratorAdapter<Item, B, I>, B> {
     public override fun next(): B? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <Item, B, I : Iterator<I, Item>> (FilterMap<I, (Item) -> B?>).asIterator(): FilterMapIteratorAdapter<Item, B, I> = FilterMapIteratorAdapter<Item, B, I>(this)
@@ -198,7 +201,7 @@ public class FilterMapDoubleEndedIteratorAdapter<Item, B, I : DoubleEndedIterato
 ) : DoubleEndedIterator<FilterMapDoubleEndedIteratorAdapter<Item, B, I>, B> {
     public override fun next(): B? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 
     public override fun nextBack(): B? = this.value.nextBack()
 }

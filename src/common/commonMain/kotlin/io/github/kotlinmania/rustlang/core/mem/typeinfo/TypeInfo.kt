@@ -2,6 +2,7 @@
 // port-lint: source mem/type_info.rs
 package io.github.kotlinmania.rustlang.core.mem.typeinfo
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.any.TypeId
 import io.github.kotlinmania.rustlang.core.intrinsics.reflection.typeIdSizeOf
 import io.github.kotlinmania.rustlang.core.intrinsics.reflection.typeIdTypeOf
@@ -96,4 +97,4 @@ public fun TypeId.info(): Type = typeIdTypeOf(this)
 /**
  * Returns the byte size for this [TypeId], or `null` if unknown/unsized.
  */
-public fun TypeId.size(): Int? = typeIdSizeOf(this)
+public fun TypeId.size(): Usize? = typeIdSizeOf(this)

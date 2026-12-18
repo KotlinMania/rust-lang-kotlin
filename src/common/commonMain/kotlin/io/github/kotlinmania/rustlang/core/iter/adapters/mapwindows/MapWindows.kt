@@ -1,6 +1,7 @@
 // port-lint: source iter/adapters/map_windows.rs
 package io.github.kotlinmania.rustlang.core.iter.adapters.mapwindows
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.array.iterNextChunk
 import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.clone.clone
@@ -29,6 +30,7 @@ import io.github.kotlinmania.rustlang.core.ptr.mutptr.castSlice
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
  * An iterator over the mapped windows of another iterator.
@@ -43,7 +45,7 @@ public open class MapWindows<I : Iterator<I, Item>, F, Item> internal constructo
     public var inner: MapWindowsInner<I, Item> = innerCtorArg
         internal set
 
-    public val n: Int = 0
+    public val n: Usize = Usize.ZERO
 
     public open fun fmt(f: StringBuilder): Result<Unit, Error> =
         run {
@@ -61,11 +63,11 @@ public open class MapWindows<I : Iterator<I, Item>, F, Item> internal constructo
                 innerCtorArg = inner,
             )
 
-        public fun <Item, I : Iterator<I, Item>, F> new(iter: I, f: F, n: Int = 0, typeLayoutI: TypeLayout<I> = UnresolvedTypeLayout()): MapWindows<I, F, Item> {
-            check(n != 0) { "array in `Iterator::map_windows` must contain more than 0 elements" }
+        public fun <Item, I : Iterator<I, Item>, F> new(iter: I, f: F, n: Usize = Usize.ZERO, typeLayoutI: TypeLayout<I> = UnresolvedTypeLayout()): MapWindows<I, F, Item> {
+            check(n != Usize.ZERO) { "array in `Iterator::map_windows` must contain more than 0 elements" }
             // Only ZST arrays' length can be so large.
             if (((UnresolvedTypeLayout<Item>()).sizeBytes == 0L)) {
-                checkNotNull(n.checkedMul(2)) { "array size of `Iterator::map_windows` is too large" }
+                checkNotNull(n.checkedMul(2.toUsize())) { "array size of `Iterator::map_windows` is too large" }
             }
             return MapWindows(inner = MapWindowsInner.new(iter, n), f = f)
         }
@@ -91,7 +93,7 @@ public open class MapWindowsInner<I : Iterator<I, Item>, Item> internal construc
     public var buffer: Buffer<Item>? = bufferCtorArg
         internal set
 
-    public val n: Int = 0
+    public val n: Usize = Usize.ZERO
 
     public open fun nextWindow(): List<Item>? {
         when (val matchVal = this.buffer) {
@@ -117,7 +119,7 @@ public open class MapWindowsInner<I : Iterator<I, Item>, Item> internal construc
         return this.buffer?.let({ it.asArrayRef() })
     }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<Usize, Usize?> {
         val (lo, hi) = this.iter.sizeHint()
         return if (this.buffer != null) {
             // If the first `N` items are already yielded by the inner iterator,
@@ -127,7 +129,7 @@ public open class MapWindowsInner<I : Iterator<I, Item>, Item> internal construc
             // If the first `N` items are not yet yielded by the inner iterator,
             // the first `N` elements should be counted as one window, so both bounds
             // should subtract `N - 1`.
-            Pair(lo.saturatingSub(n - 1), hi?.let({ hi1 -> hi1.saturatingSub(n - 1) }))
+            Pair(lo.saturatingSub(n - Usize.ONE), hi?.let({ hi1 -> hi1.saturatingSub(n - Usize.ONE) }))
         }
     }
 
@@ -141,7 +143,7 @@ public open class MapWindowsInner<I : Iterator<I, Item>, Item> internal construc
                 bufferCtorArg = buffer,
             )
 
-        public fun <Item, I : Iterator<I, Item>> new(iter: I, n: Int = 0): MapWindowsInner<I, Item> = MapWindowsInner(iter = iter, buffer = null)
+        public fun <Item, I : Iterator<I, Item>> new(iter: I, n: Usize = Usize.ZERO): MapWindowsInner<I, Item> = MapWindowsInner(iter = iter, buffer = null)
     }
 }
 
@@ -162,7 +164,7 @@ public open class Buffer<T>(
     public var start: Int,
 ) : Drop,
     AutoCloseable {
-    public val n: Int = 0
+    public val nBuf: Int = 0
 
     override fun close() {
         this.drop()
@@ -174,18 +176,18 @@ public open class Buffer<T>(
 
     public open fun asArrayRef(): List<T> {
         if (false) {
-            check(this.start + n <= 2 * n)
+            check(this.start + nBuf <= 2 * nBuf)
         }
         // SAFETY: our invariant guarantees these elements are initialized.
-        return rustDerefPtr<List<T>>(this.bufferPtr().add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>()).cast())
+        return rustDerefPtr<List<T>>(this.bufferPtr().add(this.start.toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>()).cast())
     }
 
     public open fun asUninitArrayMut(): MaybeUninit<List<T>> {
         if (false) {
-            check(this.start + n <= 2 * n)
+            check(this.start + nBuf <= 2 * nBuf)
         }
         // SAFETY: our invariant guarantees these elements are in bounds.
-        return rustDerefPtr<MaybeUninit<List<T>>>(this.bufferMutPtr().add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>()).cast())
+        return rustDerefPtr<MaybeUninit<List<T>>>(this.bufferMutPtr().add(this.start.toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>()).cast())
     }
 
     /**
@@ -197,52 +199,23 @@ public open class Buffer<T>(
     public open fun push(next: T) {
         val bufferMutPtr = this.bufferMutPtr()
         if (false) {
-            check(this.start + n <= 2 * n)
+            check(this.start + nBuf <= 2 * nBuf)
         }
         val toDrop2 =
-            if (this.start == n) {
-                // We have reached the end of our buffer and have to copy
-                // everything to the start. Example layout for N = 3.
-                //
-                // 0   1   2   3   4   5            0   1   2   3   4   5
-                // ┌───┬───┬───┬───┬───┬───┐        ┌───┬───┬───┬───┬───┬───┐
-                // │ - │ - │ - │ a │ b │ c │   ->   │ b │ c │ n │ - │ - │ - │
-                // └───┴───┴───┴───┴───┴───┘        └───┴───┴───┴───┴───┴───┘
-                // ↑                    ↑
-                // start                start
-                // SAFETY: the two pointers are valid for reads/writes of N -1
-                // elements because our array's size is semantically 2 * N. The
-                // regions also don't overlap for the same reason.
-                //
-                // We leave the old elements in place. As soon as `start` is set
-                // to 0, we treat them as uninitialized and treat their copies
-                // as initialized.
+            if (this.start == nBuf) {
                 val toDrop =
                     run {
-                        copyNonoverlapping<MaybeUninit<T>>((bufferMutPtr.add(this.start + 1, UnresolvedTypeLayout<MaybeUninit<T>>())).asConstPtr(), bufferMutPtr, n - 1, typeLayoutT = UnresolvedTypeLayout<MaybeUninit<T>>())
-                        rustDerefPtr<MaybeUninit<T>>(bufferMutPtr.add(n - 1, UnresolvedTypeLayout<MaybeUninit<T>>())).write(next)
-                        bufferMutPtr.add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>())
+                        copyNonoverlapping<MaybeUninit<T>>((bufferMutPtr.add((this.start + 1).toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())).asConstPtr(), bufferMutPtr, (nBuf - 1).toUsize(), typeLayoutT = UnresolvedTypeLayout<MaybeUninit<T>>())
+                        rustDerefPtr<MaybeUninit<T>>(bufferMutPtr.add((nBuf - 1).toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())).write(next)
+                        bufferMutPtr.add(this.start.toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())
                     }
                 this.start = 0
                 toDrop
             } else {
-                // SAFETY: `self.start` is < N as guaranteed by the invariant
-                // plus the check above. Even if the drop at the end panics,
-                // the invariant is upheld.
-                //
-                // Example layout for N = 3:
-                //
-                // 0   1   2   3   4   5            0   1   2   3   4   5
-                // ┌───┬───┬───┬───┬───┬───┐        ┌───┬───┬───┬───┬───┬───┐
-                // │ - │ a │ b │ c │ - │ - │   ->   │ - │ - │ b │ c │ n │ - │
-                // └───┴───┴───┴───┴───┴───┘        └───┴───┴───┴───┴───┴───┘
-                // ↑                                    ↑
-                // start                                start
-                //
                 val toDrop1 =
                     run {
-                        rustDerefPtr<MaybeUninit<T>>(bufferMutPtr.add(this.start + n, UnresolvedTypeLayout<MaybeUninit<T>>())).write(next)
-                        bufferMutPtr.add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>())
+                        rustDerefPtr<MaybeUninit<T>>(bufferMutPtr.add((this.start + nBuf).toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())).write(next)
+                        bufferMutPtr.add(this.start.toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())
                     }
                 this.start += 1
                 toDrop1
@@ -259,40 +232,42 @@ public open class Buffer<T>(
             val initializedPart: MutPtr =
                 this
                     .bufferMutPtr()
-                    .add(this.start, UnresolvedTypeLayout<MaybeUninit<T>>())
+                    .add(this.start.toUsize(), UnresolvedTypeLayout<MaybeUninit<T>>())
                     .cast()
-                    .castSlice(n)
+                    .castSlice(nBuf.toUsize())
             dropInPlace<List<T>>(initializedPart)
         }
     }
 
     public companion object {
-        public fun <T, ImplI : Iterator<ImplI, T>> tryFromIter(iter: ImplI, n: Int = 0): Buffer<T>? {
+        public fun <T, ImplI : Iterator<ImplI, T>> tryFromIter(iter: ImplI, n: Usize = Usize.ZERO): Buffer<T>? {
             val firstHalf = (iterNextChunk(iter, n).ok() ?: return null)
-            val buffer = mutableListOf(MaybeUninit.new(firstHalf, UnresolvedTypeLayout()).transpose().toMutableList(), MutableList(n) { MaybeUninit.uninit(UnresolvedTypeLayout<T>()) })
+            val nCount = n.toIndex()
+            val buffer = mutableListOf(MaybeUninit.new(firstHalf, UnresolvedTypeLayout()).transpose().toMutableList(), MutableList(nCount) { MaybeUninit.uninit(UnresolvedTypeLayout<T>()) })
             return Buffer(buffer = buffer, start = 0)
         }
     }
 }
 
-public fun <T : Clone<T>> Buffer<T>.clone(n: Int = 0): Buffer<T> {
+public fun <T : Clone<T>> Buffer<T>.clone(n: Usize = Usize.ZERO): Buffer<T> {
     // Use `ManuallyDrop` until buffer is fully written to avoid dropping uninitialized elements on panic.
     // (See `Buffer` rustdoc for safety invariant)
-    val buffer = ManuallyDrop.new(Buffer(buffer = mutableListOf(MutableList(n) { MaybeUninit.uninit(UnresolvedTypeLayout<T>()) }, MutableList(n) { MaybeUninit.uninit(UnresolvedTypeLayout<T>()) }), start = this.start))
+    val nCount = n.toIndex()
+    val buffer = ManuallyDrop.new(Buffer(buffer = mutableListOf(MutableList(nCount) { MaybeUninit.uninit(UnresolvedTypeLayout<T>()) }, MutableList(nCount) { MaybeUninit.uninit(UnresolvedTypeLayout<T>()) }), start = this.start))
     // `clone()` could panic; `ManuallyDrop` guards against that.
     buffer.deref().asUninitArrayMut().write(this.asArrayRef().clone())
     // We initialized the buffer above, so we are good now
     return ManuallyDrop.intoInner(buffer)
 }
 
-public fun <Item, I> MapWindowsInner<I, Item>.clone(n: Int = 0): MapWindowsInner<I, Item> where I : Iterator<I, Item>, I : Clone<I>, Item : Clone<Item> = MapWindowsInner(iter = this.iter.clone(), buffer = this.buffer)
+public fun <Item, I> MapWindowsInner<I, Item>.clone(n: Usize = Usize.ZERO): MapWindowsInner<I, Item> where I : Iterator<I, Item>, I : Clone<I>, Item : Clone<Item> = MapWindowsInner(iter = this.iter.clone(), buffer = this.buffer)
 
-public fun <Item, I, R> (MapWindows<I, (List<Item>) -> R, Item>).next(n: Int = 0): R? where I : Iterator<I, Item> {
+public fun <Item, I, R> (MapWindows<I, (List<Item>) -> R, Item>).next(n: Usize = Usize.ZERO): R? where I : Iterator<I, Item> {
     val window = (this.inner.nextWindow() ?: return null)
     val out = (this.f)(window)
     return out
 }
 
-public fun <Item, I, R> (MapWindows<I, (List<Item>) -> R, Item>).sizeHint(n: Int = 0): Pair<Int, Int?> where I : Iterator<I, Item> = this.inner.sizeHint()
+public fun <Item, I, R> (MapWindows<I, (List<Item>) -> R, Item>).sizeHint(n: Usize = Usize.ZERO): Pair<Usize, Usize?> where I : Iterator<I, Item> = this.inner.sizeHint()
 
-public fun <Item, I, F> MapWindows<I, F, Item>.clone(n: Int = 0): MapWindows<I, F, Item> where I : Iterator<I, Item>, I : Clone<I>, F : Clone<F>, Item : Clone<Item> = MapWindows(f = this.f.clone(), inner = this.inner.clone())
+public fun <Item, I, F> MapWindows<I, F, Item>.clone(n: Usize = Usize.ZERO): MapWindows<I, F, Item> where I : Iterator<I, Item>, I : Clone<I>, F : Clone<F>, Item : Clone<Item> = MapWindows(f = this.f.clone(), inner = this.inner.clone())

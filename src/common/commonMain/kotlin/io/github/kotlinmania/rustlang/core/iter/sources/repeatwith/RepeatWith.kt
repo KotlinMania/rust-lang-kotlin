@@ -1,6 +1,7 @@
 // port-lint: source iter/sources/repeat_with.rs
 package io.github.kotlinmania.rustlang.core.iter.sources.repeatwith
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.iter.traits.iterator.Iterator
@@ -91,7 +92,7 @@ public open class RepeatWith<F>(
 
 public fun <A> (RepeatWith<() -> A>).next(): A? = (this.repeater)()
 
-public fun <A> (RepeatWith<() -> A>).sizeHint(): Pair<Int, Int?> = Pair(Int.MAX_VALUE, null)
+public fun <A> (RepeatWith<() -> A>).sizeHint(): Pair<Usize, Usize?> = Pair(Usize.MAX, null)
 
 public fun <Residual, A, Acc, R> (RepeatWith<() -> A>).tryFold(init: Acc, fold: (Acc, A) -> R, fromResidualRFn: (Residual) -> R): R where R : Try<R, Acc, Residual> {
     var init1 = init
@@ -113,7 +114,7 @@ public class RepeatWithIteratorAdapter<A>(
 ) : Iterator<RepeatWithIteratorAdapter<A>, A> {
     public override fun next(): A? = this.value.next()
 
-    public override fun sizeHint(): Pair<Int, Int?> = this.value.sizeHint()
+    public override fun sizeHint(): Pair<Usize, Usize?> = this.value.sizeHint()
 }
 
 public fun <A> (RepeatWith<() -> A>).asIterator(): RepeatWithIteratorAdapter<A> = RepeatWithIteratorAdapter<A>(this)

@@ -4,7 +4,6 @@ package io.github.kotlinmania.rustlang.core.io.error.osfunctions
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.io.error.ErrorKind
 import io.github.kotlinmania.rustlang.core.io.error.OsFunctions
-import io.github.kotlinmania.rustlang.core.io.error.RawOsError
 import io.github.kotlinmania.rustlang.core.result.Result
 
 /**
@@ -18,17 +17,17 @@ public fun setFunctions(f: OsFunctions) {
     // these methods to be overridden even when atomic pointers are not supported.
 }
 
-public fun formatOsError(errno: RawOsError, fmt: StringBuilder): Result<Unit, Error> {
+public fun formatOsError(errno: Int, fmt: StringBuilder): Result<Unit, Error> {
     val f = OsFunctions.DEFAULT
     return (f.formatOsError)(errno, fmt)
 }
 
-public fun decodeErrorKind(errno: RawOsError): ErrorKind {
+public fun decodeErrorKind(errno: Int): ErrorKind {
     val f = OsFunctions.DEFAULT
     return (f.decodeErrorKind)(errno)
 }
 
-public fun isInterrupted(errno: RawOsError): Boolean {
+public fun isInterrupted(errno: Int): Boolean {
     val f = OsFunctions.DEFAULT
     return (f.isInterrupted)(errno)
 }

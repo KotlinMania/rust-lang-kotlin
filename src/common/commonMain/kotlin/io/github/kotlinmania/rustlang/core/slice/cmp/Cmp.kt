@@ -2,6 +2,7 @@
 // port-lint: source slice/cmp.rs
 package io.github.kotlinmania.rustlang.core.slice.cmp
 
+import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.rustlang.core.cmp.Ord
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
@@ -28,6 +29,7 @@ import io.github.kotlinmania.rustlang.core.ptr.constptr.cast
 import io.github.kotlinmania.rustlang.core.slice.asPtr
 import io.github.kotlinmania.rustlang.core.slice.chunksExact
 import io.github.kotlinmania.rustlang.core.slice.memchr.memchr
+import io.github.kotlinmania.rustlang.core.toUsize
 
 // Comparison traits for `[T]`.
 
@@ -83,25 +85,27 @@ public interface SlicePartialEq<B, T> {
      * # Safety
      * `lhs` and `rhs` are both readable for `len` elements
      */
-    public fun equalSameLength(lhs: ConstPtr, rhs: ConstPtr, len: Int): Boolean
+    public fun equalSameLength(lhs: ConstPtr, rhs: ConstPtr, len: Usize): Boolean
 }
 
 public fun <A, B> slicePartialEqEqualSameLengthA(
     lhs: ConstPtr,
     rhs: ConstPtr,
-    len: Int,
+    len: Usize,
     typeLayoutA: TypeLayout<A>,
     typeLayoutB: TypeLayout<B>,
 ): Boolean where A : PartialEq<B> {
     require(typeLayoutA !is UnresolvedTypeLayout<*> && typeLayoutB !is UnresolvedTypeLayout<*>) {
         "slicePartialEqEqualSameLengthA requires concrete TypeLayout instances"
     }
-    for (idx in 0 until len) {
+    var idx = Usize.ZERO
+    while (idx < len) {
         val left = typeLayoutA.readNative(lhs.add(idx, typeLayoutA).rawAddress)
         val right = typeLayoutB.readNative(rhs.add(idx, typeLayoutB).rawAddress)
         if (!left.eq(right)) {
             return false
         }
+        idx += Usize.ONE
     }
     return true
 }
@@ -109,7 +113,7 @@ public fun <A, B> slicePartialEqEqualSameLengthA(
 public fun <A> slicePartialEqEqualSameLengthBytes(
     lhs: ConstPtr,
     rhs: ConstPtr,
-    len: Int,
+    len: Usize,
     typeLayoutA: TypeLayout<A>,
 ): Boolean {
     require(typeLayoutA !is UnresolvedTypeLayout<*>) {
@@ -313,17 +317,17 @@ public interface SliceContains<T> {
 public fun <T> T.sliceContains(x: List<T>): Boolean where T : PartialEq<T> = x.any({ y -> y == this })
 
 public fun <T : PartialEq<T>> T.sliceContains(x: List<T>, typeLayoutT: TypeLayout<T> = UnresolvedTypeLayout()): Boolean =
-    if (typeLayoutT !is UnresolvedTypeLayout<*> && sizeOf<T>(typeLayoutT = typeLayoutT) == 1) {
+    if (typeLayoutT !is UnresolvedTypeLayout<*> && sizeOf<T>(typeLayoutT = typeLayoutT).toInt() == 1) {
         val byte = transmuteCopy<T, UByte>(this, typeLayoutSrc = typeLayoutT, typeLayoutDst = PrimitiveLayouts.U8)
-        val bytes = linearSliceView(x.asPtr().cast(), x.size, PrimitiveLayouts.U8)
+        val bytes = linearSliceView(x.asPtr().cast(), x.size.toUsize(), PrimitiveLayouts.U8)
         memchr(byte, bytes) != null
     } else {
         x.any({ y -> y == this })
     }
 
 public fun UShort.sliceContains(arr: List<UShort>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16) * 8))
-    val chunks = arr.chunksExact(LANE_COUNT)
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<UShort>(typeLayoutT = PrimitiveLayouts.U16).toInt() * 8))
+    val chunks = arr.chunksExact(LANE_COUNT.toUsize())
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
             return true
@@ -333,8 +337,8 @@ public fun UShort.sliceContains(arr: List<UShort>): Boolean {
 }
 
 public fun UInt.sliceContains(arr: List<UInt>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32) * 8))
-    val chunks = arr.chunksExact(LANE_COUNT)
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<UInt>(typeLayoutT = PrimitiveLayouts.U32).toInt() * 8))
+    val chunks = arr.chunksExact(LANE_COUNT.toUsize())
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
             return true
@@ -344,8 +348,8 @@ public fun UInt.sliceContains(arr: List<UInt>): Boolean {
 }
 
 public fun ULong.sliceContains(arr: List<ULong>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64) * 8))
-    val chunks = arr.chunksExact(LANE_COUNT)
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<ULong>(typeLayoutT = PrimitiveLayouts.U64).toInt() * 8))
+    val chunks = arr.chunksExact(LANE_COUNT.toUsize())
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
             return true
@@ -355,8 +359,8 @@ public fun ULong.sliceContains(arr: List<ULong>): Boolean {
 }
 
 public fun Short.sliceContains(arr: List<Short>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Short>(typeLayoutT = PrimitiveLayouts.I16) * 8))
-    val chunks = arr.chunksExact(LANE_COUNT)
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Short>(typeLayoutT = PrimitiveLayouts.I16).toInt() * 8))
+    val chunks = arr.chunksExact(LANE_COUNT.toUsize())
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
             return true
@@ -366,8 +370,8 @@ public fun Short.sliceContains(arr: List<Short>): Boolean {
 }
 
 public fun Int.sliceContains(arr: List<Int>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Int>(typeLayoutT = PrimitiveLayouts.I32) * 8))
-    val chunks = arr.chunksExact(LANE_COUNT)
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Int>(typeLayoutT = PrimitiveLayouts.I32).toInt() * 8))
+    val chunks = arr.chunksExact(LANE_COUNT.toUsize())
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
             return true
@@ -377,8 +381,8 @@ public fun Int.sliceContains(arr: List<Int>): Boolean {
 }
 
 public fun Long.sliceContains(arr: List<Long>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Long>(typeLayoutT = PrimitiveLayouts.I64) * 8))
-    val chunks = arr.chunksExact(LANE_COUNT)
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Long>(typeLayoutT = PrimitiveLayouts.I64).toInt() * 8))
+    val chunks = arr.chunksExact(LANE_COUNT.toUsize())
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
             return true
@@ -388,8 +392,8 @@ public fun Long.sliceContains(arr: List<Long>): Boolean {
 }
 
 public fun kotlin.Float.sliceContains(arr: List<kotlin.Float>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<kotlin.Float>(typeLayoutT = PrimitiveLayouts.F32) * 8))
-    val chunks = arr.chunksExact(LANE_COUNT)
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<kotlin.Float>(typeLayoutT = PrimitiveLayouts.F32).toInt() * 8))
+    val chunks = arr.chunksExact(LANE_COUNT.toUsize())
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
             return true
@@ -399,8 +403,8 @@ public fun kotlin.Float.sliceContains(arr: List<kotlin.Float>): Boolean {
 }
 
 public fun Double.sliceContains(arr: List<Double>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Double>(typeLayoutT = PrimitiveLayouts.F64) * 8))
-    val chunks = arr.chunksExact(LANE_COUNT)
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Double>(typeLayoutT = PrimitiveLayouts.F64).toInt() * 8))
+    val chunks = arr.chunksExact(LANE_COUNT.toUsize())
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
             return true
@@ -410,8 +414,8 @@ public fun Double.sliceContains(arr: List<Double>): Boolean {
 }
 
 public fun Char.sliceContainsChar(arr: List<Char>): Boolean {
-    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Char>(typeLayoutT = PrimitiveLayouts.CHAR) * 8))
-    val chunks = arr.chunksExact(LANE_COUNT)
+    val LANE_COUNT: Int = 4 * (128 / (sizeOf<Char>(typeLayoutT = PrimitiveLayouts.CHAR).toInt() * 8))
+    val chunks = arr.chunksExact(LANE_COUNT.toUsize())
     for (chunk in chunks) {
         if (chunk.fold(false, { acc, x -> acc or (x == this) })) {
             return true
@@ -430,12 +434,13 @@ public fun SliceRef<UByte>.eqBytes(other: SliceRef<UByte>): Boolean =
  * SIMD-accelerated unsigned lexicographical comparison for contiguous byte slices (`kmNeonMemcmp`).
  */
 public fun SliceRef<UByte>.cmpBytes(other: SliceRef<UByte>): Ordering {
-    val minLen = if (len < other.len) len else other.len
+    val minLen = minOf(len, other.len)
     val order = kmNeonMemcmp(rawAddress, other.rawAddress, minLen.toLong())
-    val finalOrder = if (order != 0) order else (len - other.len)
     return when {
-        finalOrder < 0 -> Ordering.Less
-        finalOrder > 0 -> Ordering.Greater
+        order < 0 -> Ordering.Less
+        order > 0 -> Ordering.Greater
+        len < other.len -> Ordering.Less
+        len > other.len -> Ordering.Greater
         else -> Ordering.Equal
     }
 }
@@ -444,15 +449,17 @@ public fun SliceRef<UByte>.cmpBytes(other: SliceRef<UByte>): Ordering {
  * SIMD-accelerated byte membership test (`kmNeonMemchr`).
  */
 public fun SliceRef<UByte>.containsByte(needle: UByte): Boolean =
-    len > 0 && kmNeonMemchr(rawAddress, needle, len.toLong()) >= 0L
+    len > Usize.ZERO && kmNeonMemchr(rawAddress, needle, len.toLong()) >= 0L
 
 /**
  * Contiguous linear-memory slice equality over arbitrary [TypeLayout] elements.
  */
 public fun <T> SliceRef<T>.eqSlice(other: SliceRef<T>): Boolean {
     if (len != other.len) return false
-    for (i in 0 until len) {
+    var i = Usize.ZERO
+    while (i < len) {
         if (this[i] != other[i]) return false
+        i += Usize.ONE
     }
     return true
 }
@@ -461,11 +468,13 @@ public fun <T> SliceRef<T>.eqSlice(other: SliceRef<T>): Boolean {
  * Contiguous linear-memory lexicographical comparison over arbitrary [TypeLayout] elements.
  */
 public fun <T> SliceRef<T>.cmpSlice(other: SliceRef<T>): Ordering {
-    val minLen = if (len < other.len) len else other.len
-    for (i in 0 until minLen) {
+    val minLen = minOf(len, other.len)
+    var i = Usize.ZERO
+    while (i < minLen) {
         val c = kmCompareValues(this[i], other[i])
         if (c < 0) return Ordering.Less
         if (c > 0) return Ordering.Greater
+        i += Usize.ONE
     }
     return when {
         len < other.len -> Ordering.Less
@@ -478,8 +487,10 @@ public fun <T> SliceRef<T>.cmpSlice(other: SliceRef<T>): Ordering {
  * Contiguous linear-memory membership check for 4-byte [RustChar] slices.
  */
 public fun RustChar.sliceContainsRustChar(haystack: SliceRef<RustChar>): Boolean {
-    for (i in 0 until haystack.len) {
+    var i = Usize.ZERO
+    while (i < haystack.len) {
         if (haystack[i] == this) return true
+        i += Usize.ONE
     }
     return false
 }

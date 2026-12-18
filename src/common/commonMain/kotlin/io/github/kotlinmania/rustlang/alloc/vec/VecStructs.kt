@@ -4,6 +4,8 @@ package io.github.kotlinmania.rustlang.alloc.vec
 import io.github.kotlinmania.rustlang.alloc.alloc.Global
 import io.github.kotlinmania.rustlang.alloc.collections.TryReserveError
 import io.github.kotlinmania.rustlang.alloc.rawvec.RawVec
+import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.UsizeRange
 import io.github.kotlinmania.rustlang.core.alloc.Allocator
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.convert.AsMut
@@ -26,6 +28,7 @@ import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.kmCompareValues
 import io.github.kotlinmania.rustlang.core.mem.kmPartialCompareValues
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
+import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.ops.deref.DerefPure
 import io.github.kotlinmania.rustlang.core.ops.drop.Drop
@@ -42,6 +45,9 @@ import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.result.Result
+import io.github.kotlinmania.rustlang.core.slice.iter.Iter
+import io.github.kotlinmania.rustlang.core.slice.iter.IterMut
+import io.github.kotlinmania.rustlang.core.toUsize
 
 private fun orderingFromCmpInt(cmp: Int): Ordering =
     when {
@@ -50,31 +56,26 @@ private fun orderingFromCmpInt(cmp: Int): Ordering =
         else -> Ordering.Equal
     }
 
-private fun boundIntValue(value: Any?): Int {
-    require(value is Int) { "range bound must be Int, got $value" }
-    return value
-}
-
 private fun resolveRangeBounds(
-    src: RangeBounds<*>,
-    len: Int,
-): IntRange {
+    src: RangeBounds<Usize>,
+    len: Usize,
+): Range<Usize> {
     val start =
         when (val sb = src.startBound()) {
-            is Bound.Included -> boundIntValue(sb.value)
-            is Bound.Excluded -> boundIntValue(sb.value) + 1
-            is Bound.Unbounded -> 0
+            is Bound.Included -> sb.value
+            is Bound.Excluded -> sb.value + Usize.ONE
+            is Bound.Unbounded -> Usize.ZERO
         }
     val endExclusive =
         when (val eb = src.endBound()) {
-            is Bound.Included -> boundIntValue(eb.value) + 1
-            is Bound.Excluded -> boundIntValue(eb.value)
+            is Bound.Included -> eb.value + Usize.ONE
+            is Bound.Excluded -> eb.value
             is Bound.Unbounded -> len
         }
-    check(start >= 0 && endExclusive <= len && start <= endExclusive) {
+    check(endExclusive <= len && start <= endExclusive) {
         "range $start..<$endExclusive out of bounds for Vec of len $len"
     }
-    return start until endExclusive
+    return Range(start = start, end = endExclusive)
 }
 
 internal interface OwningNativeTypeLayout<T> : TypeLayout<T> {
@@ -97,8 +98,8 @@ private class VecNativeTypeLayout<T>(
 
     override fun readOwnedNative(addr: Long): Vec<T, Global> {
         val ptr = MutPtr(kmLoadU64(addr).toLong())
-        val cap = kmLoadU64(addr + 8L).toInt()
-        val len = kmLoadU64(addr + 16L).toInt()
+        val cap = kmLoadU64(addr + 8L).toUsize()
+        val len = kmLoadU64(addr + 16L).toUsize()
         return Vec.fromRawParts(ptr, len, cap, elemLayout)
     }
 
@@ -146,7 +147,7 @@ internal fun isTrivialCopyLayout(layout: TypeLayout<*>): Boolean =
  */
 public open class Vec<T, A : Allocator> internal constructor(
     bufCtorArg: RawVec<T, A>,
-    lenCtorArg: Int,
+    lenCtorArg: Usize,
 ) : ExtendFromWithinSpec,
     DerefPure,
     AsRef<Vec<T, A>>,
@@ -157,7 +158,7 @@ public open class Vec<T, A : Allocator> internal constructor(
     public var buf: RawVec<T, A> = bufCtorArg
         internal set
 
-    internal var len: Int = lenCtorArg
+    internal var len: Usize = lenCtorArg
 
     public val elemLayout: TypeLayout<T>
         get() = this.buf.elemLayout
@@ -275,13 +276,13 @@ public open class Vec<T, A : Allocator> internal constructor(
     }
 
     public override fun drop() {
-        val curLen = this.len
+        val curLen = this.len.toIndex()
         if (curLen > 0 && !isTrivialCopyLayout(this.elemLayout)) {
             for (i in 0 until curLen) {
                 this.dropElementAt(i)
             }
         }
-        this.len = 0
+        this.len = Usize.ZERO
         this.buf.drop()
     }
 
@@ -291,7 +292,7 @@ public open class Vec<T, A : Allocator> internal constructor(
         val ptr = this.asMutPtr()
         val alloc = this.allocator()
         this.disarmCleaner()
-        this.len = 0
+        this.len = Usize.ZERO
         return listOf(ptr, len, capacity, alloc)
     }
 
@@ -301,24 +302,24 @@ public open class Vec<T, A : Allocator> internal constructor(
         val ptr = this.asNonNull()
         val alloc = this.allocator()
         this.disarmCleaner()
-        this.len = 0
+        this.len = Usize.ZERO
         return listOf(ptr, len, capacity, alloc)
     }
 
-    public open fun capacity(): Int = this.buf.capacity()
+    public open fun capacity(): Usize = this.buf.capacity()
 
-    public open fun reserve(additional: Int) {
+    public open fun reserve(additional: Usize) {
         this.buf.reserve(this.len, additional)
     }
 
-    public open fun reserveExact(additional: Int) {
+    public open fun reserveExact(additional: Usize) {
         this.buf.reserveExact(this.len, additional)
     }
 
-    public open fun tryReserve(additional: Int): Result<Unit, TryReserveError> =
+    public open fun tryReserve(additional: Usize): Result<Unit, TryReserveError> =
         this.buf.tryReserve(this.len, additional)
 
-    public open fun tryReserveExact(additional: Int): Result<Unit, TryReserveError> =
+    public open fun tryReserveExact(additional: Usize): Result<Unit, TryReserveError> =
         this.buf.tryReserveExact(this.len, additional)
 
     public open fun shrinkToFit() {
@@ -327,7 +328,7 @@ public open class Vec<T, A : Allocator> internal constructor(
         }
     }
 
-    public open fun shrinkTo(minCapacity: Int) {
+    public open fun shrinkTo(minCapacity: Usize) {
         if (this.capacity() > minCapacity) {
             this.buf.shrinkToFit(maxOf(this.len, minCapacity))
         }
@@ -340,7 +341,7 @@ public open class Vec<T, A : Allocator> internal constructor(
             Result.Ok(Unit)
         }
 
-    public open fun tryShrinkTo(minCapacity: Int): Result<Unit, TryReserveError> =
+    public open fun tryShrinkTo(minCapacity: Usize): Result<Unit, TryReserveError> =
         if (this.capacity() > minCapacity) {
             this.buf.tryShrinkToFit(maxOf(this.len, minCapacity))
         } else {
@@ -348,27 +349,27 @@ public open class Vec<T, A : Allocator> internal constructor(
         }
 
     public open fun intoBoxedSlice(): List<T> {
-        val slice = this.asSlice()
+        val slice = this.asSlice().toList()
         this.drop()
         return slice
     }
 
-    public open fun truncate(len: Int) {
+    public open fun truncate(len: Usize) {
         val curLen = this.len
         if (len >= curLen) {
             return
         }
-        val target = len.coerceAtLeast(0)
+        val target = len.toIndex()
         if (!isTrivialCopyLayout(this.elemLayout)) {
-            for (i in (curLen - 1) downTo target) {
+            for (i in (curLen.toIndex() - 1) downTo target) {
                 this.dropElementAt(i)
             }
         }
-        this.len = target
+        this.len = len
     }
 
     public open fun clear() {
-        this.truncate(0)
+        this.truncate(Usize.ZERO)
     }
 
     public open fun asSliceRef(): SliceRef<T> = SliceRef(this.buf.ptr().rawAddress, this.len, this.elemLayout)
@@ -382,59 +383,59 @@ public open class Vec<T, A : Allocator> internal constructor(
     public open fun spareCapacityMut(): MutableList<MaybeUninit<T>> {
         val spareLen = this.capacity() - this.len
         val spareAddr = if (this.isZst) this.buf.ptr().rawAddress else this.buf.ptr().rawAddress + this.len.toLong() * this.elemStride
-        return linearMutSliceView(MutPtr(spareAddr, spareLen.toLong()), spareLen, MaybeUninit.typeLayout(this.elemLayout))
+        return linearMutSliceView(MutPtr(spareAddr, spareLen.toLong()), spareLen, MaybeUninit.typeLayout(this.elemLayout), ownerPin = this.buf)
     }
 
-    public open fun refAt(index: Int): Ref<T> {
-        check(index in 0 until this.len) { "index out of bounds: $index not in 0..<${this.len}" }
-        return Ref(this.slotAddr(index), this.elemLayout)
+    public open fun refAt(index: Usize): Ref<T> {
+        check(index < this.len) { "index out of bounds: $index not in 0..<${this.len}" }
+        return Ref(this.slotAddr(index.toIndex()), this.elemLayout)
     }
 
-    public open fun mutRefAt(index: Int): MutRef<T> {
-        check(index in 0 until this.len) { "index out of bounds: $index not in 0..<${this.len}" }
-        return MutRef(this.slotAddr(index), this.elemLayout)
+    public open fun mutRefAt(index: Usize): MutRef<T> {
+        check(index < this.len) { "index out of bounds: $index not in 0..<${this.len}" }
+        return MutRef(this.slotAddr(index.toIndex()), this.elemLayout)
     }
 
-    public open fun asSlice(): List<T> {
-        val curLen = this.len
-        if (curLen == 0) return emptyList()
-        val base = this.buf.ptr().rawAddress
-        val layout = this.elemLayout
-        if (this.isZst) {
-            return List(curLen) { layout.readNative(base) }
-        }
-        val stride = this.elemStride
-        return List(curLen) { idx ->
-            layout.readNative(base + idx.toLong() * stride)
-        }
-    }
-    public open operator fun get(index: Int): T {
-        check(index in 0 until this.len) { "index out of bounds: $index not in 0..<${this.len}" }
-        return this.readAt(index)
+    public open fun asSlice(): List<T> =
+        linearSliceView(this.buf.ptr().asConstPtr(), this.len, this.elemLayout, ownerPin = this.buf)
+
+    public open fun asMutSlice(): MutableList<T> =
+        linearMutSliceView(this.buf.ptr(), this.len, this.elemLayout, ownerPin = this.buf)
+
+    public open fun iter(): Iter<T> = Iter.new(this.asSlice())
+
+    public open fun iterMut(): IterMut<T> = IterMut.new(this.asMutSlice())
+
+    public open fun derefMut(): MutableList<T> = this.asMutSlice()
+
+    public open operator fun get(index: Usize): T {
+        check(index < this.len) { "index out of bounds: $index not in 0..<${this.len}" }
+        return this.readAt(index.toIndex())
     }
 
-    public open fun getChecked(index: Int): T? =
-        if (index in 0 until this.len) {
-            this.readAt(index)
+    public open fun getChecked(index: Usize): T? =
+        if (index < this.len) {
+            this.readAt(index.toIndex())
         } else {
             null
         }
 
-    public open fun getMut(index: Int): T? = this.getChecked(index)
+    public open fun getMut(index: Usize): T? = this.getChecked(index)
 
     public open operator fun set(
-        index: Int,
+        index: Usize,
         element: T,
     ): T {
-        check(index in 0 until this.len) { "index out of bounds: $index not in 0..<${this.len}" }
-        val prev = this.readAt(index)
-        this.overwriteAt(index, element)
+        check(index < this.len) { "index out of bounds: $index not in 0..<${this.len}" }
+        val idx = index.toIndex()
+        val prev = this.readAt(idx)
+        this.overwriteAt(idx, element)
         return prev
     }
 
     public open fun fill(value: T) {
         val curLen = this.len
-        if (curLen == 0) return
+        if (curLen == Usize.ZERO) return
         val layout = this.elemLayout
         if (layout === PrimitiveLayouts.U8) {
             kmNeonMemset(this.buf.ptr().rawAddress, value as UByte, curLen.toLong())
@@ -444,26 +445,28 @@ public open class Vec<T, A : Allocator> internal constructor(
             kmNeonMemset(this.buf.ptr().rawAddress, (value as Byte).toUByte(), curLen.toLong())
             return
         }
-        for (i in 0 until curLen) {
+        val curLenIdx = curLen.toIndex()
+        for (i in 0 until curLenIdx) {
             this.overwriteAt(i, value)
         }
     }
 
     public open fun fillWith(f: () -> T) {
-        for (i in 0 until this.len) {
+        val curLenIdx = this.len.toIndex()
+        for (i in 0 until curLenIdx) {
             this.overwriteAt(i, f())
         }
     }
 
     public open fun swap(
-        a: Int,
-        b: Int,
+        a: Usize,
+        b: Usize,
     ) {
-        check(a in 0 until this.len) { "swap index a (is $a) should be < len (is ${this.len})" }
-        check(b in 0 until this.len) { "swap index b (is $b) should be < len (is ${this.len})" }
+        check(a < this.len) { "swap index a (is $a) should be < len (is ${this.len})" }
+        check(b < this.len) { "swap index b (is $b) should be < len (is ${this.len})" }
         if (a == b || this.isZst) return
-        val addrA = this.slotAddr(a)
-        val addrB = this.slotAddr(b)
+        val addrA = this.slotAddr(a.toIndex())
+        val addrB = this.slotAddr(b.toIndex())
         if (this.elemLayout is NativeHandleTypeLayout<*>) {
             val hA = kmLoadU64(addrA)
             val hB = kmLoadU64(addrB)
@@ -477,42 +480,47 @@ public open class Vec<T, A : Allocator> internal constructor(
     }
 
     public open fun reverse() {
-        if (this.isZst) return
-        var lo = 0
-        var hi = this.len - 1
+        if (this.isZst || this.len <= Usize.ONE) return
+        var lo = Usize.ZERO
+        var hi = this.len - Usize.ONE
         while (lo < hi) {
             this.swap(lo, hi)
-            lo += 1
-            hi -= 1
+            lo += Usize.ONE
+            hi -= Usize.ONE
         }
     }
 
-    public open fun drain(): Vec<T, Global> = this.drain(0 until this.len)
+    public open fun drain(): Vec<T, Global> = this.drain(Range(start = Usize.ZERO, end = this.len))
 
-    public open fun drain(range: RangeFull): Vec<T, Global> = this.drain(0 until this.len)
+    public open fun drain(range: RangeFull): Vec<T, Global> = this.drain(Range(start = Usize.ZERO, end = this.len))
 
-    public open fun drain(range: Range<Int>): Vec<T, Global> = this.drain(range.start until range.end)
+    public open fun drain(range: UsizeRange): Vec<T, Global> =
+        if (range.isEmpty()) {
+            this.drain(Range(start = Usize.ZERO, end = Usize.ZERO))
+        } else {
+            this.drain(Range(start = range.first, end = range.last + Usize.ONE))
+        }
 
-    public open fun drain(range: RangeInclusive<Int>): Vec<T, Global> =
+    public open fun drain(range: RangeInclusive<Usize>): Vec<T, Global> =
         if (range.exhausted) {
             Vec.new(this.elemLayout)
         } else {
-            this.drain(range.start()..range.end())
+            this.drain(Range(start = range.start(), end = range.end() + Usize.ONE))
         }
 
-    public open fun <I, R : RangeBounds<I>> drain(range: R): Vec<T, Global> =
+    public open fun drain(range: RangeBounds<Usize>): Vec<T, Global> =
         this.drain(resolveRangeBounds(range, this.len))
 
-    public open fun drain(range: IntRange): Vec<T, Global> {
-        val start = range.first
-        val endExclusive = if (range.isEmpty()) range.first else range.last + 1
+    public open fun drain(range: Range<Usize>): Vec<T, Global> {
+        val start = range.start
+        val endExclusive = range.end
         val curLen = this.len
-        check(start >= 0 && endExclusive <= curLen && start <= endExclusive) {
+        check(endExclusive <= curLen && start <= endExclusive) {
             "range $start..<$endExclusive out of bounds for Vec of len $curLen"
         }
         val count = endExclusive - start
         val drained = Vec.withCapacity(count, this.elemLayout)
-        if (count == 0) {
+        if (count == Usize.ZERO) {
             return drained
         }
         if (!this.isZst) {
@@ -521,7 +529,7 @@ public open class Vec<T, A : Allocator> internal constructor(
             val dstBase = drained.buf.ptr().rawAddress
             kmNeonMemcpy(dstBase, srcBase + start.toLong() * stride, count.toLong() * stride)
             val tailLen = curLen - endExclusive
-            if (tailLen > 0) {
+            if (tailLen > Usize.ZERO) {
                 kmCopy(
                     srcBase + start.toLong() * stride,
                     srcBase + endExclusive.toLong() * stride,
@@ -534,9 +542,9 @@ public open class Vec<T, A : Allocator> internal constructor(
         return drained
     }
 
-    public open fun first(): T? = if (this.len > 0) this.readAt(0) else null
+    public open fun first(): T? = if (this.len > Usize.ZERO) this.readAt(0) else null
 
-    public open fun last(): T? = if (this.len > 0) this.readAt(this.len - 1) else null
+    public open fun last(): T? = if (this.len > Usize.ZERO) this.readAt((this.len - Usize.ONE).toIndex()) else null
 
     public open fun asPtr(): ConstPtr = this.buf.ptr().asConstPtr()
 
@@ -546,16 +554,17 @@ public open class Vec<T, A : Allocator> internal constructor(
 
     public open fun allocator(): A = this.buf.allocator()
 
-    public open fun setLen(newLen: Int) {
+    public open fun setLen(newLen: Usize) {
         this.len = newLen
     }
 
-    public open fun swapRemove(index: Int): T {
+    public open fun swapRemove(index: Usize): T {
         val curLen = this.len
-        check(index in 0 until curLen) { "swap_remove index (is $index) should be < len (is $curLen)" }
-        val value = this.readOwnedAt(index)
-        this.releaseMovedOutAt(index)
-        val lastIdx = curLen - 1
+        check(index < curLen) { "swap_remove index (is $index) should be < len (is $curLen)" }
+        val indexInt = index.toIndex()
+        val value = this.readOwnedAt(indexInt)
+        this.releaseMovedOutAt(indexInt)
+        val lastIdx = curLen - Usize.ONE
         if (index != lastIdx && !this.isZst) {
             val stride = this.elemStride
             val base = this.buf.ptr().rawAddress
@@ -566,41 +575,43 @@ public open class Vec<T, A : Allocator> internal constructor(
     }
 
     public open fun insert(
-        index: Int,
+        index: Usize,
         element: T,
     ) {
         this.insertMut(index, element)
     }
 
     public open fun insertMut(
-        index: Int,
+        index: Usize,
         element: T,
     ): T {
         val curLen = this.len
-        check(index in 0..curLen) { "insertion index (is $index) should be <= len (is $curLen)" }
+        check(index <= curLen) { "insertion index (is $index) should be <= len (is $curLen)" }
         if (curLen == this.capacity()) {
             this.buf.growOne()
         }
+        val idxInt = index.toIndex()
         if (index < curLen) {
-            this.shiftRight(index, curLen - index)
+            this.shiftRight(idxInt, (curLen - index).toIndex())
         }
-        this.writeUninitAt(index, element)
-        this.len = curLen + 1
+        this.writeUninitAt(idxInt, element)
+        this.len = curLen + Usize.ONE
         return element
     }
 
-    public open fun remove(index: Int): T =
+    public open fun remove(index: Usize): T =
         this.tryRemove(index) ?: error("removal index (is $index) should be < len (is ${this.len})")
 
-    public open fun tryRemove(index: Int): T? {
+    public open fun tryRemove(index: Usize): T? {
         val curLen = this.len
-        if (index !in 0 until curLen) {
+        if (index >= curLen) {
             return null
         }
-        val ret = this.readOwnedAt(index)
-        this.releaseMovedOutAt(index)
-        this.shiftLeft(index, curLen)
-        this.len = curLen - 1
+        val idxInt = index.toIndex()
+        val ret = this.readOwnedAt(idxInt)
+        this.releaseMovedOutAt(idxInt)
+        this.shiftLeft(idxInt, curLen.toIndex())
+        this.len = curLen - Usize.ONE
         return ret
     }
 
@@ -610,7 +621,7 @@ public open class Vec<T, A : Allocator> internal constructor(
 
     public open fun retainMut(f: (T) -> Boolean) {
         var writeIdx = 0
-        val curLen = this.len
+        val curLen = this.len.toIndex()
         val stride = this.elemStride
         val base = if (this.isZst) 0L else this.buf.ptr().rawAddress
         for (readIdx in 0 until curLen) {
@@ -624,14 +635,14 @@ public open class Vec<T, A : Allocator> internal constructor(
                 this.dropElementAt(readIdx)
             }
         }
-        this.len = writeIdx
+        this.len = writeIdx.toUsize()
     }
 
     public open fun retainUnstable(f: (T) -> Boolean) {
-        var idx = 0
+        var idx = Usize.ZERO
         while (idx < this.len) {
-            if (f(this.readAt(idx))) {
-                idx += 1
+            if (f(this.readAt(idx.toIndex()))) {
+                idx += Usize.ONE
             } else {
                 val removed = this.swapRemove(idx)
                 if (removed is Drop) {
@@ -650,7 +661,7 @@ public open class Vec<T, A : Allocator> internal constructor(
     }
 
     public open fun dedupBy(sameBucket: (T, T) -> Boolean) {
-        val curLen = this.len
+        val curLen = this.len.toIndex()
         if (curLen <= 1) return
         var writeIdx = 1
         var prev = this.readAt(0)
@@ -668,7 +679,7 @@ public open class Vec<T, A : Allocator> internal constructor(
                 this.dropElementAt(readIdx)
             }
         }
-        this.len = writeIdx
+        this.len = writeIdx.toUsize()
     }
 
     public open fun push(value: T) {
@@ -676,8 +687,8 @@ public open class Vec<T, A : Allocator> internal constructor(
         if (curLen == this.capacity()) {
             this.buf.growOne()
         }
-        this.writeUninitAt(curLen, value)
-        this.len = curLen + 1
+        this.writeUninitAt(curLen.toIndex(), value)
+        this.len = curLen + Usize.ONE
     }
 
     public open fun pushWithinCapacity(value: T): Result<Unit, T> {
@@ -685,17 +696,18 @@ public open class Vec<T, A : Allocator> internal constructor(
         if (curLen == this.capacity()) {
             return Result.Err(value)
         }
-        this.writeUninitAt(curLen, value)
-        this.len = curLen + 1
+        this.writeUninitAt(curLen.toIndex(), value)
+        this.len = curLen + Usize.ONE
         return Result.Ok(Unit)
     }
 
     public open fun pop(): T? {
         val curLen = this.len
-        if (curLen == 0) return null
-        val nextLen = curLen - 1
-        val ret = this.readOwnedAt(nextLen)
-        this.releaseMovedOutAt(nextLen)
+        if (curLen == Usize.ZERO) return null
+        val nextLen = curLen - Usize.ONE
+        val nextIdx = nextLen.toIndex()
+        val ret = this.readOwnedAt(nextIdx)
+        this.releaseMovedOutAt(nextIdx)
         this.len = nextLen
         return ret
     }
@@ -707,7 +719,7 @@ public open class Vec<T, A : Allocator> internal constructor(
 
     public open fun append(other: Vec<T, A>) {
         val otherLen = other.len
-        if (otherLen == 0) return
+        if (otherLen == Usize.ZERO) return
         this.reserve(otherLen)
         if (!this.isZst) {
             val stride = this.elemStride
@@ -716,15 +728,15 @@ public open class Vec<T, A : Allocator> internal constructor(
             kmNeonMemcpy(dstBase + this.len.toLong() * stride, srcBase, otherLen.toLong() * stride)
         }
         this.len += otherLen
-        other.len = 0
+        other.len = Usize.ZERO
     }
 
-    public open fun splitOff(at: Int): Vec<T, A> {
+    public open fun splitOff(at: Usize): Vec<T, A> {
         val curLen = this.len
-        check(at in 0..curLen) { "`at` split index (is $at) should be <= len (is $curLen)" }
+        check(at <= curLen) { "`at` split index (is $at) should be <= len (is $curLen)" }
         val otherLen = curLen - at
         val other = Vec.withCapacityIn(otherLen, this.allocator(), this.elemLayout)
-        if (otherLen > 0 && !this.isZst) {
+        if (otherLen > Usize.ZERO && !this.isZst) {
             val stride = this.elemStride
             val srcBase = this.buf.ptr().rawAddress
             val dstBase = other.buf.ptr().rawAddress
@@ -736,7 +748,7 @@ public open class Vec<T, A : Allocator> internal constructor(
     }
 
     public open fun resize(
-        newLen: Int,
+        newLen: Usize,
         value: T,
     ) {
         val curLen = this.len
@@ -754,8 +766,10 @@ public open class Vec<T, A : Allocator> internal constructor(
                 this.len = newLen
                 return
             }
-            repeat(additional) {
+            var i = Usize.ZERO
+            while (i < additional) {
                 this.push(value)
+                i += Usize.ONE
             }
         } else {
             this.truncate(newLen)
@@ -763,15 +777,17 @@ public open class Vec<T, A : Allocator> internal constructor(
     }
 
     public open fun resizeWith(
-        newLen: Int,
+        newLen: Usize,
         f: () -> T,
     ) {
         val curLen = this.len
         if (newLen > curLen) {
             val additional = newLen - curLen
             this.reserve(additional)
-            repeat(additional) {
+            var i = Usize.ZERO
+            while (i < additional) {
                 this.push(f())
+                i += Usize.ONE
             }
         } else {
             this.truncate(newLen)
@@ -786,7 +802,7 @@ public open class Vec<T, A : Allocator> internal constructor(
 
     public open fun extendFromSlice(other: List<T>) {
         if (other.isEmpty()) return
-        this.reserve(other.size)
+        this.reserve(other.size.toUsize())
         for (item in other) {
             this.push(item)
         }
@@ -794,7 +810,7 @@ public open class Vec<T, A : Allocator> internal constructor(
 
     public open fun extendFromSliceRef(other: SliceRef<T>) {
         val count = other.len
-        if (count == 0) return
+        if (count == Usize.ZERO) return
         this.reserve(count)
         if (!this.isZst && this.elemLayout !is NativeHandleTypeLayout<*>) {
             val stride = this.elemStride
@@ -802,27 +818,34 @@ public open class Vec<T, A : Allocator> internal constructor(
             this.len += count
             return
         }
-        for (i in 0 until count) {
+        var i = Usize.ZERO
+        while (i < count) {
             this.push(other[i])
+            i += Usize.ONE
         }
     }
 
-    public open fun <I, R : RangeBounds<I>> extendFromWithin(src: R) {
+    public open fun extendFromWithin(src: RangeBounds<Usize>) {
         this.specExtendFromWithin(resolveRangeBounds(src, this.len))
     }
 
-    public open fun extendFromWithin(src: IntRange) {
+    public open fun extendFromWithin(src: UsizeRange) {
+        if (src.isEmpty()) return
+        this.specExtendFromWithin(Range(start = src.first, end = src.last + Usize.ONE))
+    }
+
+    public open fun extendFromWithin(src: Range<Usize>) {
         this.specExtendFromWithin(src)
     }
 
-    public override fun specExtendFromWithin(src: IntRange) {
-        val start = src.first
-        val endExclusive = if (src.isEmpty()) src.first else src.last + 1
-        check(start >= 0 && endExclusive <= this.len && start <= endExclusive) {
+    public override fun specExtendFromWithin(src: Range<Usize>) {
+        val start = src.start
+        val endExclusive = src.end
+        check(endExclusive <= this.len && start <= endExclusive) {
             "range $start..<$endExclusive out of bounds for Vec of len ${this.len}"
         }
         val count = endExclusive - start
-        if (count <= 0) return
+        if (count == Usize.ZERO) return
         this.reserve(count)
         if (!this.isZst && this.elemLayout !is NativeHandleTypeLayout<*>) {
             val stride = this.elemStride
@@ -831,16 +854,18 @@ public open class Vec<T, A : Allocator> internal constructor(
             this.len += count
             return
         }
-        for (offset in 0 until count) {
-            this.push(this.readAt(start + offset))
+        val startIdx = start.toIndex()
+        val countIdx = count.toIndex()
+        for (offset in 0 until countIdx) {
+            this.push(this.readAt(startIdx + offset))
         }
     }
 
     public open fun extendWith(
-        n: Int,
+        n: Usize,
         value: T,
     ) {
-        if (n <= 0) return
+        if (n == Usize.ZERO) return
         this.reserve(n)
         val layout = this.elemLayout
         if (layout === PrimitiveLayouts.U8) {
@@ -853,8 +878,10 @@ public open class Vec<T, A : Allocator> internal constructor(
             this.len += n
             return
         }
-        repeat(n) {
+        var i = Usize.ZERO
+        while (i < n) {
             this.push(value)
+            i += Usize.ONE
         }
     }
 
@@ -868,29 +895,30 @@ public open class Vec<T, A : Allocator> internal constructor(
         this.push(item)
     }
 
-    public open fun extendReserve(additional: Int) {
+    public open fun extendReserve(additional: Usize) {
         this.reserve(additional)
     }
 
     public open fun <U> recycle(typeLayoutU: TypeLayout<U>): Vec<U, A> where U : Recyclable<T> =
-        Vec.withCapacityIn(0, this.allocator(), typeLayoutU)
+        Vec.withCapacityIn(Usize.ZERO, this.allocator(), typeLayoutU)
 
     public open fun deref(): List<T> = this.asSlice()
 
-    public open fun len(): Int = this.len
+    public open fun len(): Usize = this.len
 
-    public open fun isEmpty(): Boolean = this.len == 0
+    public open fun isEmpty(): Boolean = this.len == Usize.ZERO
 
     public open fun clone(): Vec<T, A> {
         val curLen = this.len
         val out = Vec.withCapacityIn(curLen, this.allocator(), this.elemLayout)
-        if (curLen == 0) return out
+        if (curLen == Usize.ZERO) return out
         if (!this.isZst && this.elemLayout !is NativeHandleTypeLayout<*>) {
             kmNeonMemcpy(out.buf.ptr().rawAddress, this.buf.ptr().rawAddress, curLen.toLong() * this.elemStride)
             out.len = curLen
             return out
         }
-        for (i in 0 until curLen) {
+        val curLenIdx = curLen.toIndex()
+        for (i in 0 until curLenIdx) {
             out.push(this.readAt(i))
         }
         return out
@@ -899,14 +927,15 @@ public open class Vec<T, A : Allocator> internal constructor(
     public open fun cloneFrom(source: Vec<T, A>) {
         this.clear()
         val srcLen = source.len
-        if (srcLen == 0) return
+        if (srcLen == Usize.ZERO) return
         this.reserve(srcLen)
         if (!this.isZst && this.elemLayout !is NativeHandleTypeLayout<*>) {
             kmNeonMemcpy(this.buf.ptr().rawAddress, source.buf.ptr().rawAddress, srcLen.toLong() * this.elemStride)
             this.len = srcLen
             return
         }
-        for (i in 0 until srcLen) {
+        val srcLenIdx = srcLen.toIndex()
+        for (i in 0 until srcLenIdx) {
             this.push(source.readAt(i))
         }
     }
@@ -914,12 +943,13 @@ public open class Vec<T, A : Allocator> internal constructor(
     public open fun <A2 : Allocator> eq(other: Vec<T, A2>): Boolean {
         if (this.len != other.len) return false
         val curLen = this.len
-        if (curLen == 0) return true
+        if (curLen == Usize.ZERO) return true
         val layout = this.elemLayout
         if (layout === PrimitiveLayouts.U8 || layout === PrimitiveLayouts.I8) {
             return kmNeonMemcmp(this.buf.ptr().rawAddress, other.buf.ptr().rawAddress, curLen.toLong()) == 0
         }
-        for (i in 0 until curLen) {
+        val curLenIdx = curLen.toIndex()
+        for (i in 0 until curLenIdx) {
             if (this.readAt(i) != other.readAt(i)) return false
         }
         return true
@@ -934,7 +964,7 @@ public open class Vec<T, A : Allocator> internal constructor(
         val layout = this.elemLayout
         if (layout === PrimitiveLayouts.U8) {
             val minLen = minOf(this.len, other.len)
-            if (minLen > 0) {
+            if (minLen > Usize.ZERO) {
                 val c = kmNeonMemcmp(this.buf.ptr().rawAddress, other.buf.ptr().rawAddress, minLen.toLong())
                 if (c != 0) return orderingFromCmpInt(c)
             }
@@ -980,13 +1010,13 @@ public open class Vec<T, A : Allocator> internal constructor(
         }
 
         public fun <T, A : Allocator> withCapacityIn(
-            capacity: Int,
+            capacity: Usize,
             alloc: A,
             typeLayoutT: TypeLayout<T>,
         ): Vec<T, A> =
             Vec(
                 bufCtorArg = RawVec.withCapacityIn(capacity, alloc, typeLayoutT),
-                lenCtorArg = 0,
+                lenCtorArg = Usize.ZERO,
             )
 
         public fun <T, A : Allocator> newIn(
@@ -995,11 +1025,11 @@ public open class Vec<T, A : Allocator> internal constructor(
         ): Vec<T, A> =
             Vec(
                 bufCtorArg = RawVec.newIn(alloc, typeLayoutT),
-                lenCtorArg = 0,
+                lenCtorArg = Usize.ZERO,
             )
 
         public fun <T, A : Allocator> tryWithCapacityIn(
-            capacity: Int,
+            capacity: Usize,
             alloc: A,
             typeLayoutT: TypeLayout<T>,
         ): Result<Vec<T, A>, TryReserveError> =
@@ -1008,7 +1038,7 @@ public open class Vec<T, A : Allocator> internal constructor(
                     Result.Ok(
                         Vec(
                             bufCtorArg = res.value,
-                            lenCtorArg = 0,
+                            lenCtorArg = Usize.ZERO,
                         ),
                     )
                 is Result.Err -> Result.Err(res.value)
@@ -1016,8 +1046,8 @@ public open class Vec<T, A : Allocator> internal constructor(
 
         public fun <T, A : Allocator> fromRawPartsIn(
             ptr: MutPtr,
-            length: Int,
-            capacity: Int,
+            length: Usize,
+            capacity: Usize,
             alloc: A,
             typeLayoutT: TypeLayout<T>,
         ): Vec<T, A> =
@@ -1028,8 +1058,8 @@ public open class Vec<T, A : Allocator> internal constructor(
 
         public fun <T, A : Allocator> fromPartsIn(
             ptr: NonNull,
-            length: Int,
-            capacity: Int,
+            length: Usize,
+            capacity: Usize,
             alloc: A,
             typeLayoutT: TypeLayout<T>,
         ): Vec<T, A> =
@@ -1043,14 +1073,14 @@ public open class Vec<T, A : Allocator> internal constructor(
             alloc: A,
             typeLayoutT: TypeLayout<T>,
         ): Vec<T, A> {
-            val out = withCapacityIn(items.size, alloc, typeLayoutT)
+            val out = withCapacityIn(items.size.toUsize(), alloc, typeLayoutT)
             out.extendFromSlice(items)
             return out
         }
 
         public fun <T, A : Allocator> fromElemIn(
             elem: T,
-            n: Int,
+            n: Usize,
             alloc: A,
             typeLayoutT: TypeLayout<T>,
         ): Vec<T, A> {
@@ -1061,7 +1091,7 @@ public open class Vec<T, A : Allocator> internal constructor(
 
         public fun <T> fromElem(
             elem: T,
-            n: Int,
+            n: Usize,
             typeLayoutT: TypeLayout<T>,
         ): Vec<T, Global> = fromElemIn(elem, n, Global(), typeLayoutT)
 
@@ -1085,71 +1115,73 @@ public fun <T> Vec.Companion.new(typeLayoutT: TypeLayout<T>): Vec<T, Global> =
     Vec.newIn(Global(), typeLayoutT)
 
 public fun <T> Vec.Companion.withCapacity(
-    capacity: Int,
+    capacity: Usize,
     typeLayoutT: TypeLayout<T>,
 ): Vec<T, Global> = Vec.withCapacityIn(capacity, Global(), typeLayoutT)
 
 public fun <T> Vec.Companion.tryWithCapacity(
-    capacity: Int,
+    capacity: Usize,
     typeLayoutT: TypeLayout<T>,
 ): Result<Vec<T, Global>, TryReserveError> = Vec.tryWithCapacityIn(capacity, Global(), typeLayoutT)
 
 public fun <T> Vec.Companion.fromRawParts(
     ptr: MutPtr,
-    length: Int,
-    capacity: Int,
+    length: Usize,
+    capacity: Usize,
     typeLayoutT: TypeLayout<T>,
 ): Vec<T, Global> = Vec.fromRawPartsIn(ptr, length, capacity, Global(), typeLayoutT)
 
 public fun <T> Vec.Companion.fromParts(
     ptr: NonNull,
-    length: Int,
-    capacity: Int,
+    length: Usize,
+    capacity: Usize,
     typeLayoutT: TypeLayout<T>,
 ): Vec<T, Global> = Vec.fromPartsIn(ptr, length, capacity, Global(), typeLayoutT)
 
 public fun <T> Vec.Companion.fromFn(
-    length: Int,
-    f: (Int) -> T,
+    length: Usize,
+    f: (Usize) -> T,
     typeLayoutT: TypeLayout<T>,
 ): Vec<T, Global> {
     val out = Vec.withCapacity(length, typeLayoutT)
-    for (i in 0 until length) {
+    var i = Usize.ZERO
+    while (i < length) {
         out.push(f(i))
+        i += Usize.ONE
     }
     return out
 }
 
-public fun <T> Vec<T, Global>.intoRawParts(): Triple<MutPtr, Int, Int> {
+public fun <T> Vec<T, Global>.intoRawParts(): Triple<MutPtr, Usize, Usize> {
     val len = this.len()
     val cap = this.capacity()
     val ptr = this.asMutPtr()
     this.disarmCleaner()
-    this.len = 0
+    this.len = Usize.ZERO
     return Triple(ptr, len, cap)
 }
 
-public fun <T> Vec<T, Global>.intoParts(): Triple<NonNull, Int, Int> {
+public fun <T> Vec<T, Global>.intoParts(): Triple<NonNull, Usize, Usize> {
     val len = this.len()
     val cap = this.capacity()
     val ptr = this.asNonNull()
     this.disarmCleaner()
-    this.len = 0
+    this.len = Usize.ZERO
     return Triple(ptr, len, cap)
 }
 
 public fun <A : Allocator> Vec<UByte, A>.tryExtendFromSliceOfBytes(other: List<UByte>): Result<Unit, TryReserveError> {
-    val tryRes = this.tryReserve(other.size)
+    val tryRes = this.tryReserve(other.size.toUsize())
     if (tryRes is Result.Err) return tryRes
     this.extendFromSlice(other)
     return Result.Ok(Unit)
 }
 
 public fun <T, A : Allocator> Vec<List<T>, A>.intoFlattened(typeLayoutT: TypeLayout<T>): Vec<T, A> {
-    var total = 0
+    var total = Usize.ZERO
     val slices = this.asSlice()
     for (s in slices) {
-        total += s.size
+        total += s.size.toUsize()
     }
     val out = Vec.withCapacityIn(total, this.allocator(), typeLayoutT)
     for (s in slices) {
@@ -1178,13 +1210,13 @@ public fun <T> fromVecT(
 
 public fun fromVecUByte(s: String): Vec<UByte, Global> {
     val bytes = s.encodeToByteArray()
-    val out = Vec.withCapacity(bytes.size, PrimitiveLayouts.U8)
+    val out = Vec.withCapacity(bytes.size.toUsize(), PrimitiveLayouts.U8)
     if (bytes.isNotEmpty()) {
         val base = out.asMutPtr().rawAddress
         for (i in bytes.indices) {
             kmStoreU8(base + i.toLong(), bytes[i].toUByte())
         }
-        out.setLen(bytes.size)
+        out.setLen(bytes.size.toUsize())
     }
     return out
 }
