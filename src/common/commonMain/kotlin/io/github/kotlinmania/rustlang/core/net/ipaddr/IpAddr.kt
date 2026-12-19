@@ -28,6 +28,7 @@ import io.github.kotlinmania.rustlang.core.ops.bit.bitandAssign
 import io.github.kotlinmania.rustlang.core.ops.bit.bitorAssign
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.splitFirst
+import io.github.kotlinmania.rustlang.core.slice.toUByteArray
 import io.github.kotlinmania.rustlang.core.toUsize
 
 /**
@@ -2245,7 +2246,7 @@ public open class Ipv6Addr(
          * check(Ipv6Addr.new(0x1020, 0x3040, 0x5060, 0x7080, 0x90A0, 0xB0C0, 0xD0E0, 0xF00D) == addr)
          * ```
          */
-        public fun fromBits(bits: U128): Ipv6Addr = Ipv6Addr(octets = bits.toBeBytes())
+        public fun fromBits(bits: U128): Ipv6Addr = Ipv6Addr(octets = bits.toBeBytes().toUByteArray())
 
         /**
          * An IPv6 address representing localhost: `.1`.

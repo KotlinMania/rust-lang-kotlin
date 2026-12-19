@@ -3,6 +3,10 @@
 
 package io.github.kotlinmania.rustlang.core
 
+import io.github.kotlinmania.rustlang.core.array.RustArray
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
+
 /** IEEE-754 binary16 half-precision floating-point value. */
 public class F16(
     public val bits: UShort = 0u.toUShort(),
@@ -47,13 +51,13 @@ public class F16(
     public fun toUInt(): UInt = toFloat().toUInt()
     public fun toULong(): ULong = toFloat().toULong()
 
-    public fun toBeBytes(): UByteArray =
-        ubyteArrayOf((bits.toInt() ushr 8).toUByte(), bits.toUByte())
+    public fun toBeBytes(): RustArray<UByte> =
+        RustArray.of(PrimitiveLayouts.U8, (bits.toInt() ushr 8).toUByte(), bits.toUByte())
 
-    public fun toLeBytes(): UByteArray =
-        ubyteArrayOf(bits.toUByte(), (bits.toInt() ushr 8).toUByte())
+    public fun toLeBytes(): RustArray<UByte> =
+        RustArray.of(PrimitiveLayouts.U8, bits.toUByte(), (bits.toInt() ushr 8).toUByte())
 
-    public fun toNeBytes(): UByteArray = toLeBytes()
+    public fun toNeBytes(): RustArray<UByte> = toLeBytes()
 
     public fun isNaN(): Boolean = (bits.toInt() and 0x7FFF) > 0x7C00
     public fun isInfinite(): Boolean = (bits.toInt() and 0x7FFF) == 0x7C00
@@ -184,6 +188,14 @@ public class F16(
         public fun fromULong(v: ULong): F16 = fromFloat(v.toFloat())
         public fun fromF128(v: F128): F16 = fromDouble(v.toDouble())
 
+        public fun fromBeBytes(bytes: SliceRef<UByte>): F16 =
+            F16((((bytes[0].toInt() and 0xFF) shl 8) or (bytes[1].toInt() and 0xFF)).toUShort())
+
+        public fun fromLeBytes(bytes: SliceRef<UByte>): F16 =
+            F16((((bytes[1].toInt() and 0xFF) shl 8) or (bytes[0].toInt() and 0xFF)).toUShort())
+
+        public fun fromNeBytes(bytes: SliceRef<UByte>): F16 = fromLeBytes(bytes)
+
         public fun fromBeBytes(bytes: UByteArray): F16 =
             F16((((bytes[0].toInt() and 0xFF) shl 8) or (bytes[1].toInt() and 0xFF)).toUShort())
 
@@ -249,9 +261,9 @@ public class F128(
     public fun toULong(): ULong = toDouble().toULong()
     public fun toF16(): F16 = F16.fromDouble(toDouble())
 
-    public fun toBeBytes(): UByteArray = U128(high, low).toBeBytes()
-    public fun toLeBytes(): UByteArray = U128(high, low).toLeBytes()
-    public fun toNeBytes(): UByteArray = U128(high, low).toNeBytes()
+    public fun toBeBytes(): RustArray<UByte> = U128(high, low).toBeBytes()
+    public fun toLeBytes(): RustArray<UByte> = U128(high, low).toLeBytes()
+    public fun toNeBytes(): RustArray<UByte> = U128(high, low).toNeBytes()
 
     public fun isNaN(): Boolean =
         ((high shr 48) and 0x7FFFuL) == 0x7FFFuL &&
@@ -380,6 +392,10 @@ public class F128(
         public fun fromUInt(v: UInt): F128 = fromDouble(v.toDouble())
         public fun fromULong(v: ULong): F128 = fromDouble(v.toDouble())
         public fun fromF16(v: F16): F128 = fromDouble(v.toDouble())
+
+        public fun fromBeBytes(bytes: SliceRef<UByte>): F128 = fromBits(U128.fromBeBytes(bytes))
+        public fun fromLeBytes(bytes: SliceRef<UByte>): F128 = fromBits(U128.fromLeBytes(bytes))
+        public fun fromNeBytes(bytes: SliceRef<UByte>): F128 = fromBits(U128.fromLeBytes(bytes))
 
         public fun fromBeBytes(bytes: UByteArray): F128 = fromBits(U128.fromBeBytes(bytes))
         public fun fromBeBytes(bytes: List<UByte>): F128 = fromBits(U128.fromBeBytes(bytes))

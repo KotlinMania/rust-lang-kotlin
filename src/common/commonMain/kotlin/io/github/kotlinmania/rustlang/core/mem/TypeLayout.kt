@@ -11,6 +11,7 @@ import io.github.kotlinmania.rustlang.core.POINTER_WIDTH
 import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.UsizeRange
+import io.github.kotlinmania.rustlang.core.array.RustArray
 import io.github.kotlinmania.rustlang.core.char.RustChar
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.ffi.primitives.CChar
@@ -228,6 +229,7 @@ import io.github.kotlinmania.rustlang.core.mem.maybeuninit.MaybeUninit
 import io.github.kotlinmania.rustlang.core.num.wrapping.Wrapping
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.ptr.nonnull.NonNull
 import io.github.kotlinmania.rustlang.core.toIsize
 import io.github.kotlinmania.rustlang.core.toUsize
@@ -1323,6 +1325,60 @@ public fun <T> fixedListTypeLayout(
     elementLayout: TypeLayout<T>,
     length: Int,
 ): TypeLayout<List<T>> = FixedArrayTypeLayout(elementLayout, length)
+
+public class RustArrayTypeLayout<T>(
+    public val elementLayout: TypeLayout<T>,
+    public val length: Int,
+) : TypeLayout<RustArray<T>> {
+    override val sizeBytes: Long = length.toLong() * elementLayout.strideBytes
+    override val alignBytes: Long = maxOf(1L, elementLayout.alignBytes)
+
+    override fun readNative(addr: Long): RustArray<T> {
+        val arr = RustArray.zeroed(length, elementLayout)
+        if (sizeBytes > 0L) {
+            kmNeonMemcpy(arr.rawAddress, addr, sizeBytes)
+        }
+        return arr
+    }
+
+    override fun writeNative(
+        addr: Long,
+        value: RustArray<T>,
+    ) {
+        val copyCount = minOf(length.toLong(), value.len.toLong())
+        val copyBytes = copyCount * elementLayout.strideBytes
+        if (copyBytes > 0L && addr != value.rawAddress) {
+            kmNeonMemcpy(addr, value.rawAddress, copyBytes)
+        }
+    }
+
+    override fun readBytes(
+        buf: ByteArray,
+        offset: Int,
+    ): RustArray<T> {
+        val stride = elementLayout.strideBytes.toInt()
+        return RustArray.allocate(length, elementLayout) { index ->
+            elementLayout.readBytes(buf, offset + index * stride)
+        }
+    }
+
+    override fun writeBytes(
+        buf: ByteArray,
+        offset: Int,
+        value: RustArray<T>,
+    ) {
+        val stride = elementLayout.strideBytes.toInt()
+        val limit = minOf(length, value.len.toIndex())
+        for (index in 0 until limit) {
+            elementLayout.writeBytes(buf, offset + index * stride, value[index])
+        }
+    }
+}
+
+public fun <T> rustArrayTypeLayout(
+    elementLayout: TypeLayout<T>,
+    length: Int,
+): TypeLayout<RustArray<T>> = RustArrayTypeLayout(elementLayout, length)
 
 public class UnresolvedTypeLayout<T>(
     private val typeDescription: String = "T",
@@ -2492,6 +2548,7 @@ private fun mutPtrFromRustCastWithAlloc(
         null -> MutPtr(0L, 0L)
         is ConstPtr -> MutPtr(value.rawAddress, value.rawMeta)
         is MutPtr -> MutPtr(value.rawAddress, value.rawMeta)
+        is SliceRef<*> -> MutPtr(value.rawAddress, value.len.toLong())
         is LinearSliceView<*> -> MutPtr(value.pointer.rawAddress, value.size.toLong())
         is LinearMutSliceMeta -> MutPtr(value.pointer.rawAddress, value.sliceSize.toLong())
         is RustMutableReference<*> -> MutPtr(value.pointer.rawAddress, value.pointer.rawMeta)

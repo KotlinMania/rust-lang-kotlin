@@ -4,6 +4,8 @@ package io.github.kotlinmania.rustlang.core.io.ioslice
 import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.fmt.Error
 import io.github.kotlinmania.rustlang.core.num.checkedSub
+import io.github.kotlinmania.rustlang.core.ptr.SliceMut
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.toUsize
 
@@ -78,6 +80,10 @@ public open class IoSliceMut(
 
     public open fun derefMut(): MutableList<UByte> = this.value.asMutSlice()
 
+    public open fun asSliceRef(): SliceRef<UByte> = this.value.asSliceRef()
+
+    public open fun asSliceMut(): SliceMut<UByte> = this.value.asSliceMut()
+
     public companion object {
         /**
          * Creates a new `IoSliceMut` wrapping a byte slice.
@@ -90,6 +96,12 @@ public open class IoSliceMut(
             IoSliceMut(
                 io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSliceMut
                     .new(buf),
+            )
+
+        public fun fromSliceMut(buf: SliceMut<UByte>): IoSliceMut =
+            IoSliceMut(
+                io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSliceMut
+                    .fromSliceMut(buf),
             )
 
         /**
@@ -226,6 +238,8 @@ public open class IoSlice(
 
     public open fun deref(): List<UByte> = this.value.asSlice()
 
+    public open fun asSliceRef(): SliceRef<UByte> = this.value.asSliceRef()
+
     public companion object {
         /**
          * Creates a new `IoSlice` wrapping a byte slice.
@@ -238,6 +252,12 @@ public open class IoSlice(
             IoSlice(
                 io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSlice
                     .new(buf),
+            )
+
+        public fun fromSliceRef(buf: SliceRef<UByte>): IoSlice =
+            IoSlice(
+                io.github.kotlinmania.rustlang.core.io.ioslice.repriovec.IoSlice
+                    .fromSliceRef(buf),
             )
 
         /**

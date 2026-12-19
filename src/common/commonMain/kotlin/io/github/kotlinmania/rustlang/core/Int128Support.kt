@@ -3,6 +3,7 @@
 
 package io.github.kotlinmania.rustlang.core
 
+import io.github.kotlinmania.rustlang.core.array.RustArray
 import io.github.kotlinmania.rustlang.core.intrinsics.kmI128DivRem
 import io.github.kotlinmania.rustlang.core.intrinsics.kmI128Shr
 import io.github.kotlinmania.rustlang.core.intrinsics.kmLoadU8
@@ -19,6 +20,7 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Mul
 import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Shl
 import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Shr
 import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Sub
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.ptr.SliceMut
 import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 
@@ -119,8 +121,9 @@ public class U128(
     public fun toU128(): U128 = this
     public fun toI128(): I128 = I128(high.toLong(), low)
 
-    public fun toBeBytes(): UByteArray =
-        ubyteArrayOf(
+    public fun toBeBytes(): RustArray<UByte> =
+        RustArray.of(
+            PrimitiveLayouts.U8,
             (high shr 56).toUByte(),
             (high shr 48).toUByte(),
             (high shr 40).toUByte(),
@@ -139,8 +142,9 @@ public class U128(
             low.toUByte(),
         )
 
-    public fun toLeBytes(): UByteArray =
-        ubyteArrayOf(
+    public fun toLeBytes(): RustArray<UByte> =
+        RustArray.of(
+            PrimitiveLayouts.U8,
             low.toUByte(),
             (low shr 8).toUByte(),
             (low shr 16).toUByte(),
@@ -159,7 +163,7 @@ public class U128(
             (high shr 56).toUByte(),
         )
 
-    public fun toNeBytes(): UByteArray = toLeBytes()
+    public fun toNeBytes(): RustArray<UByte> = toLeBytes()
 
     public fun writeNative(addr: Long) {
         kmNeonStore128(addr, low, high)
@@ -244,6 +248,10 @@ public class U128(
             for (i in 15 downTo 8) hi = (hi shl 8) or bytes[i].toULong()
             return U128(hi, lo)
         }
+
+        public fun fromBeBytes(bytes: SliceRef<UByte>): U128 = fromBeSlice(bytes)
+        public fun fromLeBytes(bytes: SliceRef<UByte>): U128 = fromLeSlice(bytes)
+        public fun fromNeBytes(bytes: SliceRef<UByte>): U128 = fromLeSlice(bytes)
 
         public fun fromLeBytes(bytes: List<UByte>): U128 {
             var hi = 0uL
@@ -374,9 +382,9 @@ public class I128(
     public fun toU128(): U128 = U128(high.toULong(), low)
     public fun toI128(): I128 = this
 
-    public fun toBeBytes(): UByteArray = U128(high.toULong(), low).toBeBytes()
-    public fun toLeBytes(): UByteArray = U128(high.toULong(), low).toLeBytes()
-    public fun toNeBytes(): UByteArray = U128(high.toULong(), low).toNeBytes()
+    public fun toBeBytes(): RustArray<UByte> = U128(high.toULong(), low).toBeBytes()
+    public fun toLeBytes(): RustArray<UByte> = U128(high.toULong(), low).toLeBytes()
+    public fun toNeBytes(): RustArray<UByte> = U128(high.toULong(), low).toNeBytes()
 
     public fun writeNative(addr: Long) {
         kmNeonStore128(addr, low, high.toULong())
@@ -436,6 +444,10 @@ public class I128(
         public fun fromUInt(v: UInt): I128 = I128(0L, v.toULong())
         public fun fromUShort(v: UShort): I128 = I128(0L, v.toULong())
         public fun fromUByte(v: UByte): I128 = I128(0L, v.toULong())
+
+        public fun fromBeBytes(bytes: SliceRef<UByte>): I128 = U128.fromBeSlice(bytes).toI128()
+        public fun fromLeBytes(bytes: SliceRef<UByte>): I128 = U128.fromLeSlice(bytes).toI128()
+        public fun fromNeBytes(bytes: SliceRef<UByte>): I128 = U128.fromLeSlice(bytes).toI128()
 
         public fun fromBeBytes(bytes: UByteArray): I128 = U128.fromBeBytes(bytes).toI128()
         public fun fromBeBytes(bytes: List<UByte>): I128 = U128.fromBeBytes(bytes).toI128()

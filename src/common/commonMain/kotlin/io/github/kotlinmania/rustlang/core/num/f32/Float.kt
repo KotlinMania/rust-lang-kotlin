@@ -4,6 +4,7 @@
 
 package io.github.kotlinmania.rustlang.core.num.f32
 
+import io.github.kotlinmania.rustlang.core.array.RustArray
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.clamp.FloatClampBounds
 import io.github.kotlinmania.rustlang.core.cmp.cmp
@@ -25,6 +26,7 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.floatBinaryWithLayout
 import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
 import io.github.kotlinmania.rustlang.core.num.FpCategory
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import kotlin.reflect.KClass
 import kotlin.math.cbrt as kotlinCbrt
 
@@ -1087,10 +1089,10 @@ public fun f32FromBits(v: UInt): kotlin.Float {
  * }
  * ```
  */
-public fun kotlin.Float.toBeBytes(): UByteArray =
+public fun kotlin.Float.toBeBytes(): RustArray<UByte> =
     run {
         val rawBits = this.toRawBits().toUInt()
-        ubyteArrayOf((rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte())
+        RustArray.of(PrimitiveLayouts.U8, (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte())
     }
 
 /**
@@ -1111,10 +1113,10 @@ public fun kotlin.Float.toBeBytes(): UByteArray =
  * }
  * ```
  */
-public fun kotlin.Float.toLeBytes(): UByteArray =
+public fun kotlin.Float.toLeBytes(): RustArray<UByte> =
     run {
         val rawBits = this.toRawBits().toUInt()
-        ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte())
+        RustArray.of(PrimitiveLayouts.U8, rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte())
     }
 
 /**
@@ -1145,10 +1147,10 @@ public fun kotlin.Float.toLeBytes(): UByteArray =
  * }
  * ```
  */
-public fun kotlin.Float.toNeBytes(): UByteArray =
+public fun kotlin.Float.toNeBytes(): RustArray<UByte> =
     run {
         val rawBits = this.toRawBits().toUInt()
-        ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte())
+        RustArray.of(PrimitiveLayouts.U8, rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte())
     }
 
 /**
@@ -1168,6 +1170,18 @@ public fun kotlin.Float.toNeBytes(): UByteArray =
  * }
  * ```
  */
+public fun f32FromBeBytes(bytes: SliceRef<UByte>): kotlin.Float =
+    f32FromBits(
+        (bytes[0].toUInt() shl 24) or (bytes[1].toUInt() shl 16) or (bytes[2].toUInt() shl 8) or bytes[3].toUInt(),
+    )
+
+public fun f32FromLeBytes(bytes: SliceRef<UByte>): kotlin.Float =
+    f32FromBits(
+        (bytes[3].toUInt() shl 24) or (bytes[2].toUInt() shl 16) or (bytes[1].toUInt() shl 8) or bytes[0].toUInt(),
+    )
+
+public fun f32FromNeBytes(bytes: SliceRef<UByte>): kotlin.Float = f32FromLeBytes(bytes)
+
 public fun f32FromBeBytes(bytes: UByteArray): kotlin.Float =
     f32FromBits(
         run {

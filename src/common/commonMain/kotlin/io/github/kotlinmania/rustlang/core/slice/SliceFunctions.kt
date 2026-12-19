@@ -5,6 +5,7 @@ package io.github.kotlinmania.rustlang.core.slice
 
 import io.github.kotlinmania.rustlang.core.Usize
 import io.github.kotlinmania.rustlang.core.UsizeRange
+import io.github.kotlinmania.rustlang.core.array.RustArray
 import io.github.kotlinmania.rustlang.core.ascii.asciichar.AsciiChar
 import io.github.kotlinmania.rustlang.core.clone.TrivialClone
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
@@ -13,6 +14,7 @@ import io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater
 import io.github.kotlinmania.rustlang.core.cmp.Ordering.Less
 import io.github.kotlinmania.rustlang.core.hint.assertUnchecked
 import io.github.kotlinmania.rustlang.core.hint.selectUnpredictable
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.alignOf
@@ -37,6 +39,7 @@ import io.github.kotlinmania.rustlang.core.ops.range.Range
 import io.github.kotlinmania.rustlang.core.ops.range.RangeBounds
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.ptr.alignOffset
 import io.github.kotlinmania.rustlang.core.ptr.constptr.add
 import io.github.kotlinmania.rustlang.core.ptr.constptr.len
@@ -3816,6 +3819,13 @@ public fun UsizeRange.isInBounds(len: Usize): Boolean =
 public fun UsizeRange.isOverlapping(other: UsizeRange): Boolean {
     if (this.isEmpty() || other.isEmpty()) return false
     return this.first <= other.last && other.first <= this.last
+}
+
+public fun SliceRef<UByte>.asAscii(): RustArray<AsciiChar>? {
+    if (!this.isAscii()) return null
+    return RustArray.allocate(this.len, NativeHandleTypeLayout<AsciiChar>()) { idx ->
+        AsciiChar.fromU8Unchecked(this.getUnchecked(idx))
+    }
 }
 
 public fun List<UByte>.asAscii(): List<AsciiChar>? {

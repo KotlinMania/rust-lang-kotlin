@@ -42,6 +42,11 @@ public fun fromUtf8UncheckedMut(v: MutableList<UByte>): String =
     io.github.kotlinmania.rustlang.core.str.converts
         .fromUtf8UncheckedMut(v)
 
+public fun fromUtf8Lossy(v: SliceRef<UByte>): String {
+    val bytes = ByteArray(v.len.toIndex()) { idx -> v.getUnchecked(idx.toUsize()).toByte() }
+    return bytes.decodeToString(throwOnInvalidSequence = false)
+}
+
 public fun fromUtf8Lossy(v: List<UByte>): String {
     val normalized = kmNormalizeUByteList(v)
     val bytes = ByteArray(normalized.size) { normalized[it].toByte() }

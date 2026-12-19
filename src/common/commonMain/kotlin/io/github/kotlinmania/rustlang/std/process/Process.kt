@@ -218,3 +218,11 @@ public open class Command private constructor(
         public fun new(program: OsStr): Command = Command(program.toStringLossy())
     }
 }
+
+/**
+ * Terminates the process in an abnormal fashion (`std::process::abort`).
+ *
+ * In Kotlin Multiplatform common code this throws a fatal [Error] so callers and tests
+ * across JVM, JS, Wasm, and Native observe an unrecoverable abort.
+ */
+public fun abort(): Nothing = throw Error("process aborted")

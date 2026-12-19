@@ -675,9 +675,9 @@ class UsizeIsizeAndCTypesTest {
     fun bytesParsingRangesIndexingAndLen() {
         val sample = 0x1234_5678u.toUsize()
         val expectedByteLen = POINTER_WIDTH / 8
-        assertEquals(expectedByteLen, sample.toLeBytes().size)
-        assertEquals(expectedByteLen, sample.toBeBytes().size)
-        assertEquals(expectedByteLen, sample.toNeBytes().size)
+        assertEquals(expectedByteLen, sample.toLeBytes().len.toInt())
+        assertEquals(expectedByteLen, sample.toBeBytes().len.toInt())
+        assertEquals(expectedByteLen, sample.toNeBytes().len.toInt())
         assertEquals(sample, Usize.fromLeBytes(sample.toLeBytes()))
         assertEquals(sample, Usize.fromBeBytes(sample.toBeBytes()))
         assertEquals(sample, Usize.fromNeBytes(sample.toNeBytes()))
@@ -1864,9 +1864,9 @@ class UsizeIsizeAndCTypesTest {
         assertEquals(expectedWidth, recorded.size)
 
         val sip1 = SipHasher.newWithKeys(1uL, 2uL)
-        sip1.write(0xABCD.toUsize().toLeBytes().asList())
+        sip1.write(0xABCD.toUsize().toLeBytes().toList())
         val sip2 = SipHasher.newWithKeys(1uL, 2uL)
-        sip2.write(0xABCD.toUsize().toLeBytes().asList())
+        sip2.write(0xABCD.toUsize().toLeBytes().toList())
         assertEquals(sip1.finish(), sip2.finish())
         assertEquals(
             64L + PrimitiveLayouts.USIZE.sizeBytes,
@@ -1972,10 +1972,10 @@ class UsizeIsizeAndCTypesTest {
 
         val uSample = if (POINTER_WIDTH == 64) 0x0102_0304_0506_0708uL.toUsize() else 0x0102_0304u.toUsize()
         val iSample = (-123456).toIsize()
-        assertEquals(uSample, fromEndianBytesReadLeFromUsize(MemReader(uSample.toLeBytes().asList())).unwrap())
-        assertEquals(uSample, fromEndianBytesReadBeFromUsize(MemReader(uSample.toBeBytes().asList())).unwrap())
-        assertEquals(iSample, fromEndianBytesReadLeFromIsize(MemReader(iSample.toLeBytes().asList())).unwrap())
-        assertEquals(iSample, fromEndianBytesReadBeFromIsize(MemReader(iSample.toBeBytes().asList())).unwrap())
+        assertEquals(uSample, fromEndianBytesReadLeFromUsize(MemReader(uSample.toLeBytes().toList())).unwrap())
+        assertEquals(uSample, fromEndianBytesReadBeFromUsize(MemReader(uSample.toBeBytes().toList())).unwrap())
+        assertEquals(iSample, fromEndianBytesReadLeFromIsize(MemReader(iSample.toLeBytes().toList())).unwrap())
+        assertEquals(iSample, fromEndianBytesReadBeFromIsize(MemReader(iSample.toBeBytes().toList())).unwrap())
 
         // 5. std OsString, Barrier, Builder
         val osStr = OsString.withCapacity(12.toUsize())
