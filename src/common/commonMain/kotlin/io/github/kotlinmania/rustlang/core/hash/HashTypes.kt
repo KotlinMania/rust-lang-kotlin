@@ -351,14 +351,14 @@ public interface Hasher {
      * Writes a single `ULong` into this hasher.
      */
     public fun writeU128(i: U128) {
-        this.write(i.toLeBytes().asList())
+        this.write(i.toLeBytes().toList())
     }
 
     /**
      * Writes a single [Usize] into this hasher.
      */
     public fun writeUsize(i: Usize) {
-        this.write(i.toNeBytes().asList())
+        this.write(i.toNeBytes().toList())
     }
 
     /**

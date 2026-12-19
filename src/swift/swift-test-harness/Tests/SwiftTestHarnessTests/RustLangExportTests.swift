@@ -264,5 +264,19 @@ struct RustLangExportTests {
         #expect(esc2.next() == 92)
         #expect(esc2.nextBack() == 116)
         #expect(esc2.len() == CorePkg.Usize.Companion.shared.ZERO)
+
+        typealias Intrinsics = ExportedKotlinPackages.io.github.kotlinmania.rustlang.core.intrinsics
+        typealias StdAllocPkg = ExportedKotlinPackages.io.github.kotlinmania.rustlang.std.alloc
+        let sysAlloc = StdAllocPkg.System()
+        let sysLayout = AllocLayoutPkg.Layout.Companion.shared.fromSizeAlignUnchecked(
+            size: CorePkg.toUsize(UInt32(16)),
+            align: CorePkg.toUsize(UInt32(8))
+        )
+        let sysPtr = sysAlloc.allocZeroed(layout: sysLayout)
+        #expect(sysPtr.rawAddress != 0)
+        #expect(Intrinsics.kmLoadU64(addr: sysPtr.rawAddress) == 0)
+        Intrinsics.kmStoreU64(addr: sysPtr.rawAddress, value: 0x0123_4567_89AB_CDEF)
+        #expect(Intrinsics.kmLoadU64(addr: sysPtr.rawAddress) == 0x0123_4567_89AB_CDEF)
+        sysAlloc.dealloc(ptr: sysPtr, layout: sysLayout)
     }
 }

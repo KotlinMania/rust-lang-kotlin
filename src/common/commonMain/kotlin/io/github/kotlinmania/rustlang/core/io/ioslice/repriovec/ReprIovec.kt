@@ -7,6 +7,8 @@ import io.github.kotlinmania.rustlang.core.mem.TypeLayout
 import io.github.kotlinmania.rustlang.core.mem.linearMutSliceView
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
+import io.github.kotlinmania.rustlang.core.ptr.SliceMut
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.ptr.mutptr.add
 import io.github.kotlinmania.rustlang.core.slice.asMutPtr
 import io.github.kotlinmania.rustlang.core.slice.asPtr
@@ -82,6 +84,9 @@ public open class IoSlice(
         return linearSliceView((this.vec.iovBase).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, this.vec.iovLen, PrimitiveLayouts.U8)
     }
 
+    public open fun asSliceRef(): SliceRef<UByte> =
+        SliceRef(this.vec.iovBase.rawAddress, this.vec.iovLen, PrimitiveLayouts.U8)
+
     public companion object {
         public fun typeLayout(): TypeLayout<IoSlice> =
             object : TypeLayout<IoSlice> {
@@ -109,6 +114,9 @@ public open class IoSlice(
             }
 
         public fun new(buf: List<UByte>): IoSlice = IoSlice(vec = Iovec(iovBase = ((buf.asPtr()).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, iovLen = buf.size.toUsize()), p = Unit)
+
+        public fun fromSliceRef(buf: SliceRef<UByte>): IoSlice =
+            IoSlice(vec = Iovec(iovBase = MutPtr(buf.rawAddress, buf.len.toLong()), iovLen = buf.len), p = Unit)
     }
 }
 
@@ -145,6 +153,12 @@ public open class IoSliceMut(
         return linearMutSliceView((this.vec.iovBase).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, this.vec.iovLen, PrimitiveLayouts.U8)
     }
 
+    public open fun asSliceRef(): SliceRef<UByte> =
+        SliceRef(this.vec.iovBase.rawAddress, this.vec.iovLen, PrimitiveLayouts.U8)
+
+    public open fun asSliceMut(): SliceMut<UByte> =
+        SliceMut(this.vec.iovBase.rawAddress, this.vec.iovLen, PrimitiveLayouts.U8)
+
     public companion object {
         public fun typeLayout(): TypeLayout<IoSliceMut> =
             object : TypeLayout<IoSliceMut> {
@@ -172,5 +186,8 @@ public open class IoSliceMut(
             }
 
         public fun new(buf: MutableList<UByte>): IoSliceMut = IoSliceMut(vec = Iovec(iovBase = (buf.asMutPtr()).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, iovLen = buf.size.toUsize()), p = Unit)
+
+        public fun fromSliceMut(buf: SliceMut<UByte>): IoSliceMut =
+            IoSliceMut(vec = Iovec(iovBase = MutPtr(buf.rawAddress, buf.len.toLong()), iovLen = buf.len), p = Unit)
     }
 }

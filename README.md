@@ -26,7 +26,7 @@ JVM-only or third-party Java dependencies in common code.
 
 ## Status
 
-Version `0.5.0` publishes target-accurate `Usize`, `Isize`, and C scalar value-class types
+Version `0.6.0` adds native-memory `RustArray<T>`, complete `SliceRef<T>`/`SliceMut<T>` operations, zero-GC slice iterators/chunks, `std.alloc.System`, and `std.process.abort` alongside the target-accurate `Usize`, `Isize`, and C scalar value-class types
 (`core.ffi.primitives`: `CChar`..`CDouble`, `CSizeT`, `CPtrdiffT`, `CSsizeT`) with full
 `Usize`/`Isize` API parity across `core`, `alloc`, and `std`, alongside the zero-fallback
 linear-memory Rust Kernel (`core.mem.StructLayout`,
@@ -38,7 +38,7 @@ linear-memory Rust Kernel (`core.mem.StructLayout`,
 `std.env`, `std.fs`, `std.process`, `std.thread`, `std.sync`: `OnceLock`, `LazyLock`, `Mutex`, `RwLock`,
 `Condvar`, `Barrier`) with the 17-target `KmCore` (NEON/JNI/N-API/KLang/WasmWasi linear memory) + `StdSysOs` FFI PAL
 (zero external dependencies beyond `kotlin-stdlib`) to Maven Central as
-`io.github.kotlinmania:rust-lang-kotlin:0.5.0`. It passes all 17 KotlinMania targets, Android
+`io.github.kotlinmania:rust-lang-kotlin:0.6.0`. It passes all 17 KotlinMania targets, Android
 emulator device tests, JNI/N-API/cinterop FFI tests, and Swift Export tests.
 
 Additional `std`, `core_arch`, `core_simd`, `compiler_builtins`, `libm`, `std_detect`,
@@ -56,7 +56,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.kotlinmania:rust-lang-kotlin:0.5.0")
+    implementation("io.github.kotlinmania:rust-lang-kotlin:0.6.0")
 }
 ```
 
@@ -68,7 +68,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'io.github.kotlinmania:rust-lang-kotlin:0.5.0'
+    implementation 'io.github.kotlinmania:rust-lang-kotlin:0.6.0'
 }
 ```
 
@@ -78,7 +78,7 @@ dependencies {
 <dependency>
     <groupId>io.github.kotlinmania</groupId>
     <artifactId>rust-lang-kotlin</artifactId>
-    <version>0.5.0</version>
+    <version>0.6.0</version>
 </dependency>
 ```
 

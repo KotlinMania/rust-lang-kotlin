@@ -568,6 +568,20 @@ public open class RustAllocString internal constructor(
             return out
         }
 
+        public fun fromUtf8(v: SliceRef<UByte>): Result<RustAllocString, FromUtf8Error> {
+            val list = v.toList()
+            return fromUtf8(list)
+        }
+
+        public fun fromUtf8Lossy(v: SliceRef<UByte>): Cow<String, RustAllocString> =
+            fromUtf8Lossy(v.toList())
+
+        public fun fromUtf8LossyOwned(v: SliceRef<UByte>): RustAllocString =
+            fromUtf8LossyOwned(v.toList())
+
+        public fun fromUtf8Unchecked(bytes: SliceRef<UByte>): RustAllocString =
+            fromUtf8Unchecked(bytes.toList())
+
         public fun fromUtf8(vec: List<UByte>): Result<RustAllocString, FromUtf8Error> {
             val normalized = kmNormalizeUByteList(vec)
             return when (val res = coreFromUtf8(normalized)) {

@@ -6,6 +6,7 @@ package io.github.kotlinmania.rustlang.core.num
 import io.github.kotlinmania.rustlang.core.Isize
 import io.github.kotlinmania.rustlang.core.POINTER_WIDTH
 import io.github.kotlinmania.rustlang.core.Usize
+import io.github.kotlinmania.rustlang.core.array.RustArray
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAddWithOverflowI32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAddWithOverflowI64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmAddWithOverflowU32
@@ -28,8 +29,10 @@ import io.github.kotlinmania.rustlang.core.intrinsics.kmSubWithOverflowI64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmSubWithOverflowU32
 import io.github.kotlinmania.rustlang.core.intrinsics.kmSubWithOverflowU64
 import io.github.kotlinmania.rustlang.core.intrinsics.kmU128Mul
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.num.error.IntErrorKind
 import io.github.kotlinmania.rustlang.core.num.error.ParseIntError
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.toIsize
 import io.github.kotlinmania.rustlang.core.toUsize
@@ -397,19 +400,41 @@ public fun Usize.rotateLeft(n: UInt): Usize =
 public fun Usize.rotateRight(n: UInt): Usize =
     if (POINTER_WIDTH == 32) this.toUInt().rotateRight(n.toInt()).toUsize() else this.toULong().rotateRight(n.toInt()).toUsize()
 
-public fun Usize.toLeBytes(): UByteArray {
+public fun Usize.toLeBytes(): RustArray<UByte> {
     val n = usizeByteWidth()
     val raw = this.toULong()
-    return UByteArray(n) { idx -> ((raw shr (idx * 8)) and 0xFFuL).toUByte() }
+    return RustArray.allocate(n, PrimitiveLayouts.U8) { idx -> ((raw shr (idx * 8)) and 0xFFuL).toUByte() }
 }
 
-public fun Usize.toBeBytes(): UByteArray {
+public fun Usize.toBeBytes(): RustArray<UByte> {
     val n = usizeByteWidth()
     val raw = this.toULong()
-    return UByteArray(n) { idx -> ((raw shr ((n - 1 - idx) * 8)) and 0xFFuL).toUByte() }
+    return RustArray.allocate(n, PrimitiveLayouts.U8) { idx -> ((raw shr ((n - 1 - idx) * 8)) and 0xFFuL).toUByte() }
 }
 
-public fun Usize.toNeBytes(): UByteArray = toLeBytes()
+public fun Usize.toNeBytes(): RustArray<UByte> = toLeBytes()
+
+public fun Usize.Companion.fromLeBytes(bytes: SliceRef<UByte>): Usize {
+    val n = usizeByteWidth()
+    require(bytes.len.toInt() == n) { "Expected $n bytes for Usize, got ${bytes.len}" }
+    var acc = 0uL
+    for (i in 0 until n) {
+        acc = acc or (bytes[i].toULong() shl (i * 8))
+    }
+    return acc.toUsize()
+}
+
+public fun Usize.Companion.fromBeBytes(bytes: SliceRef<UByte>): Usize {
+    val n = usizeByteWidth()
+    require(bytes.len.toInt() == n) { "Expected $n bytes for Usize, got ${bytes.len}" }
+    var acc = 0uL
+    for (i in 0 until n) {
+        acc = (acc shl 8) or bytes[i].toULong()
+    }
+    return acc.toUsize()
+}
+
+public fun Usize.Companion.fromNeBytes(bytes: SliceRef<UByte>): Usize = fromLeBytes(bytes)
 
 public fun Usize.Companion.fromLeBytes(bytes: UByteArray): Usize {
     val n = usizeByteWidth()
@@ -858,11 +883,17 @@ public fun Isize.rotateLeft(n: UInt): Isize = this.toUsize().rotateLeft(n).toIsi
 
 public fun Isize.rotateRight(n: UInt): Isize = this.toUsize().rotateRight(n).toIsize()
 
-public fun Isize.toLeBytes(): UByteArray = this.toUsize().toLeBytes()
+public fun Isize.toLeBytes(): RustArray<UByte> = this.toUsize().toLeBytes()
 
-public fun Isize.toBeBytes(): UByteArray = this.toUsize().toBeBytes()
+public fun Isize.toBeBytes(): RustArray<UByte> = this.toUsize().toBeBytes()
 
-public fun Isize.toNeBytes(): UByteArray = this.toUsize().toNeBytes()
+public fun Isize.toNeBytes(): RustArray<UByte> = this.toUsize().toNeBytes()
+
+public fun Isize.Companion.fromLeBytes(bytes: SliceRef<UByte>): Isize = Usize.fromLeBytes(bytes).toIsize()
+
+public fun Isize.Companion.fromBeBytes(bytes: SliceRef<UByte>): Isize = Usize.fromBeBytes(bytes).toIsize()
+
+public fun Isize.Companion.fromNeBytes(bytes: SliceRef<UByte>): Isize = Usize.fromNeBytes(bytes).toIsize()
 
 public fun Isize.Companion.fromLeBytes(bytes: UByteArray): Isize = Usize.fromLeBytes(bytes).toIsize()
 

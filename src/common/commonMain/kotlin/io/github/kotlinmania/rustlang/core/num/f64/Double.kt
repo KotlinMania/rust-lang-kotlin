@@ -4,6 +4,7 @@
 
 package io.github.kotlinmania.rustlang.core.num.f64
 
+import io.github.kotlinmania.rustlang.core.array.RustArray
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.clamp.DoubleClampBounds
 import io.github.kotlinmania.rustlang.core.cmp.cmp
@@ -25,6 +26,7 @@ import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.floatBinaryWithLayout
 import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
 import io.github.kotlinmania.rustlang.core.num.FpCategory
+import io.github.kotlinmania.rustlang.core.ptr.SliceRef
 import kotlin.reflect.KClass
 import kotlin.math.cbrt as kotlinCbrt
 
@@ -1098,10 +1100,10 @@ public fun f64FromBits(v: ULong): Double {
  * }
  * ```
  */
-public fun Double.toBeBytes(): UByteArray =
+public fun Double.toBeBytes(): RustArray<UByte> =
     run {
         val rawBits = this.toRawBits().toULong()
-        ubyteArrayOf((rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte())
+        RustArray.of(PrimitiveLayouts.U8, (rawBits shr 56).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 8).toUByte(), rawBits.toUByte())
     }
 
 /**
@@ -1122,10 +1124,10 @@ public fun Double.toBeBytes(): UByteArray =
  * }
  * ```
  */
-public fun Double.toLeBytes(): UByteArray =
+public fun Double.toLeBytes(): RustArray<UByte> =
     run {
         val rawBits = this.toRawBits().toULong()
-        ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte())
+        RustArray.of(PrimitiveLayouts.U8, rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte())
     }
 
 /**
@@ -1156,10 +1158,10 @@ public fun Double.toLeBytes(): UByteArray =
  * }
  * ```
  */
-public fun Double.toNeBytes(): UByteArray =
+public fun Double.toNeBytes(): RustArray<UByte> =
     run {
         val rawBits = this.toRawBits().toULong()
-        ubyteArrayOf(rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte())
+        RustArray.of(PrimitiveLayouts.U8, rawBits.toUByte(), (rawBits shr 8).toUByte(), (rawBits shr 16).toUByte(), (rawBits shr 24).toUByte(), (rawBits shr 32).toUByte(), (rawBits shr 40).toUByte(), (rawBits shr 48).toUByte(), (rawBits shr 56).toUByte())
     }
 
 /**
@@ -1179,6 +1181,18 @@ public fun Double.toNeBytes(): UByteArray =
  * }
  * ```
  */
+public fun f64FromBeBytes(bytes: SliceRef<UByte>): Double =
+    f64FromBits(
+        (bytes[0].toULong() shl 56) or (bytes[1].toULong() shl 48) or (bytes[2].toULong() shl 40) or (bytes[3].toULong() shl 32) or (bytes[4].toULong() shl 24) or (bytes[5].toULong() shl 16) or (bytes[6].toULong() shl 8) or bytes[7].toULong(),
+    )
+
+public fun f64FromLeBytes(bytes: SliceRef<UByte>): Double =
+    f64FromBits(
+        (bytes[7].toULong() shl 56) or (bytes[6].toULong() shl 48) or (bytes[5].toULong() shl 40) or (bytes[4].toULong() shl 32) or (bytes[3].toULong() shl 24) or (bytes[2].toULong() shl 16) or (bytes[1].toULong() shl 8) or bytes[0].toULong(),
+    )
+
+public fun f64FromNeBytes(bytes: SliceRef<UByte>): Double = f64FromLeBytes(bytes)
+
 public fun f64FromBeBytes(bytes: UByteArray): Double =
     f64FromBits(
         run {

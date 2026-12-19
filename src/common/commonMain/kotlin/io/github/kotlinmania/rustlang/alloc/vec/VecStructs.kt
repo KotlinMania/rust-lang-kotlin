@@ -372,9 +372,15 @@ public open class Vec<T, A : Allocator> internal constructor(
         this.truncate(Usize.ZERO)
     }
 
-    public open fun asSliceRef(): SliceRef<T> = SliceRef(this.buf.ptr().rawAddress, this.len, this.elemLayout)
+    public open fun asSliceRef(): SliceRef<T> = SliceRef(this.buf.ptr().rawAddress, this.len, this.elemLayout, ownerPin = this.buf)
 
-    public open fun asSliceMut(): SliceMut<T> = SliceMut(this.buf.ptr().rawAddress, this.len, this.elemLayout)
+    public open fun asSliceMut(): SliceMut<T> = SliceMut(this.buf.ptr().rawAddress, this.len, this.elemLayout, ownerPin = this.buf)
+
+    public open fun spareCapacitySliceMut(): SliceMut<MaybeUninit<T>> {
+        val spareLen = this.capacity() - this.len
+        val spareAddr = if (this.isZst) this.buf.ptr().rawAddress else this.buf.ptr().rawAddress + this.len.toLong() * this.elemStride
+        return SliceMut(spareAddr, spareLen, MaybeUninit.typeLayout(this.elemLayout), ownerPin = this.buf)
+    }
 
     /**
      * Returns the remaining spare capacity of the vector as a slice of
@@ -1104,6 +1110,15 @@ public open class Vec<T, A : Allocator> internal constructor(
             s: List<T>,
             typeLayoutT: TypeLayout<T>,
         ): Vec<T, Global> = fromList(s, typeLayoutT)
+
+        public fun <T> from(
+            src: SliceRef<T>,
+            typeLayoutT: TypeLayout<T>,
+        ): Vec<T, Global> {
+            val out = withCapacityIn(src.len, Global(), typeLayoutT)
+            out.extendFromSliceRef(src)
+            return out
+        }
 
         public fun <T> default(
             typeLayoutT: TypeLayout<T>,
